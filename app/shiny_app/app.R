@@ -3972,7 +3972,7 @@ server <- function(input, output, session) {
     }
     if (!is.null(sel_url)) {
       # Keep slashes unencoded so relative paths stay readable by the viewer
-      params[["source"]] <- utils::URLencode(sel_url, reserved = FALSE)
+      params[["image_url"]] <- utils::URLencode(sel_url, reserved = FALSE)
       info$image_url <- sel_url
     }
     # Channel config based on Channel_names mapping (base64-encoded per viewer expectation)

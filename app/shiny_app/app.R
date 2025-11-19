@@ -3946,12 +3946,19 @@ server <- function(input, output, session) {
     cat("[VIEWER] === End Selection Debug ===\n")
     
     if (!is.null(sel_basename) && nzchar(sel_basename)) {
-      # Build an app-absolute URL so it resolves correctly from /avivator/
-      appPath <- session$clientData$url_pathname
-      if (is.null(appPath) || !nzchar(appPath)) appPath <- "/"
-      if (!grepl("/$", appPath)) appPath <- paste0(appPath, "/")
-      sel_url <- paste0(appPath, "local_images/", sel_basename)
-      cat("[VIEWER] Using app-absolute URL:", sel_url, "\n")
+      # Build URL based on environment
+      if (env_info$is_reverse_proxy) {
+        # Reverse proxy setup: use full pathname
+        appPath <- session$clientData$url_pathname
+        if (is.null(appPath) || !nzchar(appPath)) appPath <- "/"
+        if (!grepl("/$", appPath)) appPath <- paste0(appPath, "/")
+        sel_url <- paste0(appPath, "local_images/", sel_basename)
+        cat("[VIEWER] Using reverse proxy URL:", sel_url, "\n")
+      } else {
+        # Local setup: use relative path
+        sel_url <- paste0("local_images/", sel_basename)
+        cat("[VIEWER] Using local www URL:", sel_url, "\n")
+      }
     } else if (!is.null(default_image_url) && nzchar(default_image_url)) {
       sel_url <- default_image_url
     }

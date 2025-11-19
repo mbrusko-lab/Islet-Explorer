@@ -2269,21 +2269,6 @@ ui <- fluidPage(
               )
             ),
             br(),
-            # Embedded vitessce viewer for selected islet
-            fluidRow(
-              column(12,
-                h3("Selected Islet Viewer", style = "font-weight: bold; margin-top: 20px; margin-bottom: 15px;"),
-                uiOutput("selected_islet_info"),
-                div(id = "vitessce-viewer-container",
-                  if (VITESSCE_AVAILABLE) {
-                    vitessceR::vitessce_output("traj_vitessce_viewer", height = 600)
-                  } else {
-                    uiOutput("traj_vitessce_fallback")
-                  }
-                )
-              )
-            ),
-            br(),
             # Outlier table (moved below viewer)
             fluidRow(
               column(12,
@@ -2296,8 +2281,7 @@ ui <- fluidPage(
         
         tabPanel("Viewer",
           div(style = "width: 100%;",
-              uiOutput("local_image_picker"),
-              uiOutput("vit_view")
+              uiOutput("local_image_picker")
           )
         ),
         
@@ -3781,138 +3765,9 @@ server <- function(input, output, session) {
   
   # Fallback UI when vitessceR not installed
   if (!VITESSCE_AVAILABLE) {
-    output$traj_vitessce_fallback <- renderUI({
-      tags$div(
-        style = "background:#fff3cd; padding:20px; border-radius:6px; border-left:4px solid #ffc107; margin:20px;",
-        tags$h4("⚠ vitessceR Package Not Installed", style = "margin-top:0;"),
-        tags$p("The vitessceR package is required to display the interactive islet image viewer."),
-        tags$p(tags$strong("To install vitessceR, run one of these commands in R:")),
-        tags$pre(
-          style = "background:#f8f8f8; padding:10px; border-radius:4px; overflow-x:auto;",
-          "# Option 1: Install from GitHub (recommended)\nremotes::install_github('vitessce/vitessceR')\n\n# Option 2: Install from CRAN (if available)\ninstall.packages('vitessceR')"
-        ),
-        tags$p(style = "margin-top:15px; color:#856404;",
-               tags$em("After installation, restart the Shiny app to enable the viewer."))
-      )
-    })
-  }
-  
-  # Discover available image and segmentation assets at startup
-  vitessce_assets <- reactive({
-    assets_list <- discover_islet_assets(
-      image_dir = file.path("www", "local_images"),
-      seg_dir = file.path("www", "LabelExports")
-    )
-    
-    if (nrow(assets_list) > 0) {
-      cat(sprintf("[ASSETS] Found %d image(s) with potential segmentation pairs\n", nrow(assets_list)))
-      cat(sprintf("[ASSETS] First case_id: %s\n", assets_list$case_id[1]))
-    } else {
-      cat("[ASSETS] No assets found\n")
-    }
-    
-    assets_list
-  })
-
-  # Render vitessce viewer for trajectory tab
-  if (VITESSCE_AVAILABLE) {
-    output$traj_vitessce_viewer <- vitessceR::render_vitessce({
-      islet <- selected_islet()
-      assets <- vitessce_assets()
-      
-      cat("\n[VITESSCE RENDER] ===== START =====\n")
-      cat(sprintf("[VITESSCE] Islet selected: %s\n", !is.null(islet)))
-      cat(sprintf("[VITESSCE] Assets available: %d\n", if(!is.null(assets)) nrow(assets) else 0))
-
-      # Handle no islet selected
-      if (is.null(islet)) {
-        cat("[VITESSCE] No islet selected, showing placeholder\n")
-        cfg <- vitessceR::VitessceConfig$new(
-          schema_version = "1.0.16",
-          name = "Click a point in the trajectory plot to view islet"
-        )
-        return(vitessceR::vitessce_widget(cfg, theme = "light", height = 600, element_id = "vitessce_placeholder"))
-      }
-
-      # Handle no assets available
-      if (is.null(assets) || !nrow(assets)) {
-        cat("[VITESSCE] No assets available\n")
-        cfg <- vitessceR::VitessceConfig$new(
-          schema_version = "1.0.16",
-          name = "No OME-TIFF images found in www/local_images"
-        )
-        return(vitessceR::vitessce_widget(cfg, theme = "light", height = 600, element_id = "vitessce_no_assets"))
-      }
-
-      # Find matching asset for the selected islet
-      cat(sprintf("[VITESSCE] Looking for case_id=%s, islet_key=%s\n", 
-                  islet$case_id, islet$islet_key %||% "NULL"))
-      
-      asset <- choose_islet_asset(assets, case_id = islet$case_id, islet_key = islet$islet_key)
-      
-      if (is.null(asset)) {
-        cat(sprintf("[VITESSCE] No matching asset found for case %s\n", islet$case_id))
-        cfg <- vitessceR::VitessceConfig$new(
-          schema_version = "1.0.16",
-          name = sprintf("No image found for case %s", islet$case_id)
-        )
-        return(vitessceR::vitessce_widget(cfg, theme = "light", height = 600, element_id = "vitessce_no_match"))
-      }
-
-      cat(sprintf("[VITESSCE] Found asset: %s\n", asset$image_name))
-      cat(sprintf("[VITESSCE] Image path: %s\n", asset$image_rel))
-      
-      # Get segmentation path(s)
-      seg_rel <- NULL
-      seg_labels <- NULL
-      if ("seg_rel_list" %in% names(asset) && length(asset$seg_rel_list[[1]]) > 0) {
-        seg_rel <- asset$seg_rel_list[[1]]
-        seg_labels <- if ("seg_label_list" %in% names(asset)) asset$seg_label_list[[1]] else NULL
-        cat(sprintf("[VITESSCE] %d segmentation layer(s) available\n", length(seg_rel)))
-      } else if (!is.na(asset$seg_rel) && nzchar(asset$seg_rel)) {
-        seg_rel <- asset$seg_rel
-        cat(sprintf("[VITESSCE] Segmentation path: %s\n", seg_rel))
-      } else {
-        cat("[VITESSCE] No segmentation layer available\n")
-      }
-
-      # Get center coordinates if available
-      center <- NULL
-      if (!is.null(islet$centroid_x_um) && !is.null(islet$centroid_y_um)) {
-        center <- list(
-          x = islet$centroid_x_um, 
-          y = islet$centroid_y_um, 
-          zoom = -1.0
-        )
-        cat(sprintf("[VITESSCE] Center: (%.1f, %.1f) zoom=%.1f\n", 
-                    center$x, center$y, center$zoom))
-      }
-
-      # Build title
-      title <- sprintf("Case %s", islet$case_id)
-      if (!is.null(islet$islet_key)) {
-        title <- sprintf("%s - %s", title, islet$islet_key)
-      }
-      if (!is.null(islet$donor_status)) {
-        title <- sprintf("%s (%s)", title, islet$donor_status)
-      }
-      
-      cat(sprintf("[VITESSCE] Building viewer: %s\n", title))
-      cat("[VITESSCE RENDER] ===== END =====\n\n")
-
-      # Build and return the vitessce widget
-      build_islet_vitessce(
-        image_rel = asset$image_rel,
-        seg_rel = seg_rel,
-        title = title,
-        channels = channel_names_vec,
-        center = center,
-        case_id = islet$case_id,
-        seg_labels = seg_labels,
-        use_physical_size_scaling = FALSE
-      )
-    })
-  }
+  # REMOVED: vitessceR viewer code (dysfunctional due to package schema issues)
+  # The Selected Islet Viewer in Trajectory tab has been removed.
+  # Use the main Viewer tab with AVIVATOR instead.
 
   viewer_info <- reactive({
     # Get forced image value if set (for trajectory integration)

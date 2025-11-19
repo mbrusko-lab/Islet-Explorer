@@ -3955,27 +3955,10 @@ server <- function(input, output, session) {
     cat("[VIEWER] === End Selection Debug ===\n")
     
     if (!is.null(sel_basename) && nzchar(sel_basename)) {
-      # Build URL based on environment
-      if (env_info$is_reverse_proxy) {
-        # Reverse proxy setup: use full pathname
-        appPath <- session$clientData$url_pathname
-        if (is.null(appPath) || !nzchar(appPath)) appPath <- "/"
-        if (!grepl("/$", appPath)) appPath <- paste0(appPath, "/")
-        sel_url <- paste0(appPath, "local_images/", sel_basename)
-        cat("[VIEWER] Using reverse proxy URL:", sel_url, "\n")
-      } else {
-        # Local setup: Check if we have www/local_images or need resource path
-        www_local_images_dir <- file.path("www", "local_images")
-        if (dir.exists(www_local_images_dir)) {
-          # Images are in www/local_images, use same path as remote for consistency
-          sel_url <- paste0("local_images/", sel_basename)
-          cat("[VIEWER] Using local www URL:", sel_url, "\n")
-        } else {
-          # Fall back to resource path with different name to avoid conflict
-          sel_url <- paste0("images/", sel_basename)
-          cat("[VIEWER] Using resource path URL:", sel_url, "\n")
-        }
-      }
+      # Use relative path from app root (works for both local and reverse proxy)
+      # AVIVATOR base is now absolute when in reverse proxy, so relative image paths work
+      sel_url <- paste0("local_images/", sel_basename)
+      cat("[VIEWER] Using relative image URL:", sel_url, "\n")
     } else if (!is.null(default_image_url) && nzchar(default_image_url)) {
       sel_url <- default_image_url
     }

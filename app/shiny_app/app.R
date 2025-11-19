@@ -4794,14 +4794,22 @@ server <- function(input, output, session) {
           " environment variable."
         )
       },
-      tags$iframe(
-        id = "avivator_viewer",
-        src = vi$iframe_src,
-        width = "100%",
-        frameBorder = 0,
-        allowfullscreen = NA,
-        style = "width:100%; height:calc(100vh - 180px); border:0;"
-      )
+      # Only render iframe if we have an image selected
+      if (!is.null(vi$image_url) && nzchar(vi$image_url)) {
+        tags$iframe(
+          id = "avivator_viewer",
+          src = vi$iframe_src,
+          width = "100%",
+          frameBorder = 0,
+          allowfullscreen = NA,
+          style = "width:100%; height:calc(100vh - 180px); border:0;"
+        )
+      } else {
+        tags$div(
+          style = "padding: 20px; text-align: center; color: #666;",
+          "Select an image from the dropdown above to view it in AVIVATOR."
+        )
+      }
     )
   })
 

@@ -3922,15 +3922,6 @@ server <- function(input, output, session) {
     env_info <- detect_environment(session)
 
     base <- resolve_avivator_base()
-    # In reverse proxy mode, make AVIVATOR base absolute
-    if (!is.null(base) && env_info$is_reverse_proxy) {
-      appPath <- session$clientData$url_pathname
-      if (!is.null(appPath) && nzchar(appPath)) {
-        if (!grepl("/$", appPath)) appPath <- paste0(appPath, "/")
-        base <- paste0(appPath, base)  # e.g., "/islet-explorer/avivator/index.html"
-      }
-    }
-
     info <- list(base = base, selection = NULL, mode = "picker", ok = FALSE,
                  iframe_src = NULL, image_url = NULL)
     if (is.null(base)) return(info)
@@ -3955,10 +3946,12 @@ server <- function(input, output, session) {
     cat("[VIEWER] === End Selection Debug ===\n")
     
     if (!is.null(sel_basename) && nzchar(sel_basename)) {
-      # Use relative path from app root (works for both local and reverse proxy)
-      # AVIVATOR base is now absolute when in reverse proxy, so relative image paths work
-      sel_url <- paste0("local_images/", sel_basename)
-      cat("[VIEWER] Using relative image URL:", sel_url, "\n")
+      # Build an app-absolute URL so it resolves correctly from /avivator/
+      appPath <- session$clientData$url_pathname
+      if (is.null(appPath) || !nzchar(appPath)) appPath <- "/"
+      if (!grepl("/$", appPath)) appPath <- paste0(appPath, "/")
+      sel_url <- paste0(appPath, "local_images/", sel_basename)
+      cat("[VIEWER] Using app-absolute URL:", sel_url, "\n")
     } else if (!is.null(default_image_url) && nzchar(default_image_url)) {
       sel_url <- default_image_url
     }

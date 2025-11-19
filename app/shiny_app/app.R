@@ -3805,16 +3805,24 @@ server <- function(input, output, session) {
         sel_url <- paste0(appPath, "local_images/", sel_basename)
         cat("[VIEWER] Using reverse proxy URL:", sel_url, "\n")
       } else {
-        # Local setup: use app-absolute path so AVIVATOR can find images from /avivator/
+        # Local setup: AVIVATOR needs full HTTP URL, not just path
+        hostname <- env_info$hostname
+        port <- session$clientData$url_port
+        protocol <- session$clientData$url_protocol
+
         www_local_images_dir <- file.path("www", "local_images")
         if (dir.exists(www_local_images_dir)) {
-          # Images are in www/local_images, use app-absolute path
-          sel_url <- paste0("/local_images/", sel_basename)
-          cat("[VIEWER] Using local www URL (app-absolute):", sel_url, "\n")
+          # Build full URL: http://hostname:port/local_images/filename
+          base_url <- paste0(protocol, "//", hostname)
+          if (!is.null(port) && nzchar(port)) base_url <- paste0(base_url, ":", port)
+          sel_url <- paste0(base_url, "/local_images/", sel_basename)
+          cat("[VIEWER] Using full HTTP URL:", sel_url, "\n")
         } else {
-          # Fall back to registered resource path /img_data
-          sel_url <- paste0("/img_data/", sel_basename)
-          cat("[VIEWER] Using resource path URL:", sel_url, "\n")
+          # Fall back to resource path
+          base_url <- paste0(protocol, "//", hostname)
+          if (!is.null(port) && nzchar(port)) base_url <- paste0(base_url, ":", port)
+          sel_url <- paste0(base_url, "/img_data/", sel_basename)
+          cat("[VIEWER] Using resource path HTTP URL:", sel_url, "\n")
         }
       }
     } else if (!is.null(default_image_url) && nzchar(default_image_url)) {

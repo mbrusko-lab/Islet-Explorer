@@ -3917,14 +3917,23 @@ server <- function(input, output, session) {
   viewer_info <- reactive({
     # Get forced image value if set (for trajectory integration)
     forced_img <- forced_image()
-    
+
+    # Detect environment to determine URL construction strategy
+    env_info <- detect_environment(session)
+
     base <- resolve_avivator_base()
+    # In reverse proxy mode, make AVIVATOR base absolute
+    if (!is.null(base) && env_info$is_reverse_proxy) {
+      appPath <- session$clientData$url_pathname
+      if (!is.null(appPath) && nzchar(appPath)) {
+        if (!grepl("/$", appPath)) appPath <- paste0(appPath, "/")
+        base <- paste0(appPath, base)  # e.g., "/islet-explorer/avivator/index.html"
+      }
+    }
+
     info <- list(base = base, selection = NULL, mode = "picker", ok = FALSE,
                  iframe_src = NULL, image_url = NULL)
     if (is.null(base)) return(info)
-    
-    # Detect environment to determine URL construction strategy
-    env_info <- detect_environment(session)
     cat("[VIEWER] Environment detection - reverse_proxy:", env_info$is_reverse_proxy, 
         "hostname:", env_info$hostname, "pathname:", env_info$pathname, "\n")
     

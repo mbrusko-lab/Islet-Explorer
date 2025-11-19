@@ -3971,8 +3971,8 @@ server <- function(input, output, session) {
       sel_url <- default_image_url
     }
     if (!is.null(sel_url)) {
-      # Keep slashes unencoded so relative paths stay readable by the viewer
-      params[["image_url"]] <- utils::URLencode(sel_url, reserved = FALSE)
+      # URL-encode for iframe parameter (reserved=TRUE encodes slashes)
+      params[["image_url"]] <- utils::URLencode(sel_url, reserved = TRUE)
       info$image_url <- sel_url
     }
     # Channel config based on Channel_names mapping (base64-encoded per viewer expectation)

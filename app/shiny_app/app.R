@@ -3762,13 +3762,8 @@ server <- function(input, output, session) {
       tags$span(paste(info_parts, collapse = " | "))
     )
   })
-  
-  # Fallback UI when vitessceR not installed
-  if (!VITESSCE_AVAILABLE) {
-  # REMOVED: vitessceR viewer code (dysfunctional due to package schema issues)
-  # The Selected Islet Viewer in Trajectory tab has been removed.
-  # Use the main Viewer tab with AVIVATOR instead.
 
+  # AVIVATOR viewer reactive (provides iframe src and image selection)
   viewer_info <- reactive({
     # Get forced image value if set (for trajectory integration)
     forced_img <- forced_image()

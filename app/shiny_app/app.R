@@ -3971,13 +3971,14 @@ server <- function(input, output, session) {
       sel_url <- default_image_url
     }
     if (!is.null(sel_url)) {
-      params[["image_url"]] <- utils::URLencode(sel_url, reserved = TRUE)
+      # Keep slashes unencoded so relative paths stay readable by the viewer
+      params[["image_url"]] <- utils::URLencode(sel_url, reserved = FALSE)
       info$image_url <- sel_url
     }
     # Channel config based on Channel_names mapping (base64-encoded per viewer expectation)
     ch_b64 <- tryCatch(build_channel_config_b64(channel_names_vec), error = function(e) NULL)
     if (!is.null(ch_b64) && nzchar(ch_b64)) {
-      # URL-encode to be safe; the viewer will decodeURIComponent before atob as needed
+      # Encode base64 for transport; viewer decodes via decodeURIComponent + atob
       params[["channel_config"]] <- utils::URLencode(ch_b64, reserved = TRUE)
     }
     

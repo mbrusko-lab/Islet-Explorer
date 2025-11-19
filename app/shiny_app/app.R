@@ -3805,15 +3805,15 @@ server <- function(input, output, session) {
         sel_url <- paste0(appPath, "local_images/", sel_basename)
         cat("[VIEWER] Using reverse proxy URL:", sel_url, "\n")
       } else {
-        # Local setup: Check if we have www/local_images or need resource path
+        # Local setup: use app-absolute path so AVIVATOR can find images from /avivator/
         www_local_images_dir <- file.path("www", "local_images")
         if (dir.exists(www_local_images_dir)) {
-          # Images are in www/local_images, use same path as remote for consistency
-          sel_url <- paste0("local_images/", sel_basename)
-          cat("[VIEWER] Using local www URL:", sel_url, "\n")
+          # Images are in www/local_images, use app-absolute path
+          sel_url <- paste0("/local_images/", sel_basename)
+          cat("[VIEWER] Using local www URL (app-absolute):", sel_url, "\n")
         } else {
-          # Fall back to resource path with different name to avoid conflict
-          sel_url <- paste0("images/", sel_basename)
+          # Fall back to registered resource path /img_data
+          sel_url <- paste0("/img_data/", sel_basename)
           cat("[VIEWER] Using resource path URL:", sel_url, "\n")
         }
       }

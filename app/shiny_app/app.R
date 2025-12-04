@@ -124,6 +124,25 @@ master_path <- file.path("..", "..", "data", "master_results.xlsx")
 
 project_root <- tryCatch(normalizePath(file.path("..", ".."), mustWork = FALSE), error = function(e) NULL)
 
+# Ensure reticulate/anndata can discover a Python binary when RETICULATE_PYTHON
+# isn't set (shiny-server environments often lack PATH). This happens before
+# any anndata import so reticulate locks onto the path once.
+if (!nzchar(Sys.getenv("RETICULATE_PYTHON", ""))) {
+  candidate_python <- NULL
+  venv_path <- "/home/smith6jt/.local/share/islet-explorer-py/bin/python"
+  if (file.exists(venv_path)) candidate_python <- venv_path
+  if (is.null(candidate_python) || !nzchar(candidate_python)) {
+    candidate_python <- Sys.getenv("PYTHON", Sys.which("python3"))
+    if (!nzchar(candidate_python)) candidate_python <- Sys.which("python")
+  }
+  if (nzchar(candidate_python)) {
+    Sys.setenv(RETICULATE_PYTHON = candidate_python)
+    message("[PYTHON] RETICULATE_PYTHON=", candidate_python)
+  } else {
+    message("[PYTHON] No python executable found. Set RETICULATE_PYTHON to a valid interpreter.")
+  }
+}
+
 AI_SYSTEM_PROMPT <- paste(
   "You are an AI assistant embedded in the Islet Explorer Shiny app.",
   "Help users interpret plots, statistics, and data preparation steps without hallucinating.",
@@ -133,6 +152,7 @@ AI_SYSTEM_PROMPT <- paste(
 # ===== Credential Loading =====
 # Set DEBUG_CREDENTIALS=1 to enable verbose logging
 DEBUG_CREDS <- isTRUE(as.logical(Sys.getenv("DEBUG_CREDENTIALS", "0")))
+VIEWER_DEBUG_ENABLED <- identical(Sys.getenv("VIEWER_DEBUG", "0"), "1")
 
 if (DEBUG_CREDS) {
   cat("\n=== CREDENTIAL LOADING DEBUG ===\n")
@@ -994,236 +1014,6 @@ choose_islet_asset <- function(assets, case_id, islet_key = NULL) {
   subset_assets[1, , drop = FALSE]
 }
 
-# Build a working vitessce viewer with proper segmentation layer control
-build_islet_vitessce <- function(image_rel, seg_rel = NULL, title = "Islet Viewer",
-                                 channels = NULL, center = NULL, case_id = NULL,
-                                 seg_labels = NULL, use_physical_size_scaling = FALSE) {
-  tryCatch({
-    # Create config
-    vc <- vitessceR::VitessceConfig$new(schema_version = "1.0.16", name = title)
-    dataset <- vc$add_dataset("Islet")
-    
-    # Convert relative paths to absolute paths for proper loading
-    # The key fix: use img_path with full normalized paths, not img_url with relative paths
-    image_abs <- tryCatch({
-      # Try to resolve relative path from www directory
-      if (file.exists(file.path("www", image_rel))) {
-        normalizePath(file.path("www", image_rel), mustWork = TRUE)
-      } else if (file.exists(image_rel)) {
-        normalizePath(image_rel, mustWork = TRUE)
-      } else {
-        stop("Image file not found: ", image_rel)
-      }
-    }, error = function(e) {
-      warning("[VITESSCE] Could not resolve image path: ", image_rel, " - ", e$message)
-      image_rel  # fallback to relative path
-    })
-    
-    message(sprintf("[VITESSCE] Primary image: %s", image_abs))
-    base_dims <- get_image_dims(image_abs)
-    if (!is.null(base_dims)) {
-      message(sprintf("[VITESSCE] Base dimensions: %dx%d px", base_dims$width, base_dims$height))
-    } else {
-      message("[VITESSCE] Base dimensions: unknown (magick not available)")
-    }
-    
-    # Build image wrappers list with absolute paths
-    # CRITICAL: Set unique UIDs for stable route registration
-    wrapper_idx <- 1L
-    primary_wrapper <- vitessceR::OmeTiffWrapper$new(
-      img_path = image_abs,
-      name = "Multiplex",
-      is_bitmask = FALSE
-    )
-    # Set unique identifier for route stability
-    if ("set_uid" %in% names(primary_wrapper)) {
-      primary_wrapper$set_uid(sprintf("wr_%03d", wrapper_idx))
-    } else if ("uid" %in% names(primary_wrapper)) {
-      primary_wrapper$uid <- sprintf("wr_%03d", wrapper_idx)
-    }
-    
-    image_wrappers <- list(primary_wrapper)
-    wrapper_idx <- wrapper_idx + 1L
-    
-  # Add segmentation layer(s) if available (vector input supported)
-    if (!is.null(seg_rel) && length(seg_rel) > 0) {
-      seg_vec <- as.character(seg_rel)
-      lab_vec <- if (!is.null(seg_labels) && length(seg_labels) == length(seg_vec)) as.character(seg_labels) else rep("Segmentation", length(seg_vec))
-      for (i in seq_along(seg_vec)) {
-        sr <- seg_vec[[i]]
-        if (!nzchar(sr)) next
-        seg_abs <- tryCatch({
-          if (file.exists(file.path("www", sr))) {
-            normalizePath(file.path("www", sr), mustWork = TRUE)
-          } else if (file.exists(sr)) {
-            normalizePath(sr, mustWork = TRUE)
-          } else {
-            stop("Segmentation file not found: ", sr)
-          }
-        }, error = function(e) {
-          warning("[VITESSCE] Could not resolve segmentation path: ", sr, " - ", e$message)
-          NULL
-        })
-        if (is.null(seg_abs)) next
-        # Optional: filter segmentation if dimensions don't match base (prevents obvious mis-scale)
-        if (!is.null(base_dims)) {
-          seg_dims <- get_image_dims(seg_abs)
-          if (!is.null(seg_dims)) {
-            if (seg_dims$width != base_dims$width || seg_dims$height != base_dims$height) {
-              message(sprintf("[VITESSCE] Skipping segmentation (dimension mismatch): %s (%dx%d vs base %dx%d)",
-                              seg_abs, seg_dims$width, seg_dims$height, base_dims$width, base_dims$height))
-              next
-            }
-          }
-        }
-        message(sprintf("[VITESSCE] Adding segmentation layer: %s", seg_abs))
-        seg_wrapper <- vitessceR::OmeTiffWrapper$new(
-          img_path = seg_abs,
-          name = lab_vec[[i]],
-          is_bitmask = TRUE
-        )
-        # Debug: log dimensions if available (will show once routes are active)
-        try({
-          if (!is.null(primary_wrapper$img_path) && !is.null(seg_wrapper$img_path)) {
-            message(sprintf("[VITESSCE DEBUG] base=%s seg=%s", primary_wrapper$img_path, seg_wrapper$img_path))
-          }
-        }, silent = TRUE)
-        if ("set_uid" %in% names(seg_wrapper)) {
-          seg_wrapper$set_uid(sprintf("wr_%03d", wrapper_idx))
-        } else if ("uid" %in% names(seg_wrapper)) {
-          seg_wrapper$uid <- sprintf("wr_%03d", wrapper_idx)
-        }
-        image_wrappers <- append(image_wrappers, list(seg_wrapper))
-        wrapper_idx <- wrapper_idx + 1L
-      }
-    }
-    
-    # Add multi-image wrapper to dataset
-    message(sprintf("[VITESSCE] Scaling mode: %s", if (isTRUE(use_physical_size_scaling)) "physical-size (µm)" else "pixel-based"))
-    if (isTRUE(use_physical_size_scaling) && is.null(base_dims)) {
-      message("[VITESSCE] Note: physical-size scaling requested but base pixel size metadata is unavailable in this context; visual alignment may still rely on pixel sizes.")
-    }
-    dataset$add_object(
-      vitessceR::MultiImageWrapper$new(
-        image_wrappers = image_wrappers,
-        use_physical_size_scaling = isTRUE(use_physical_size_scaling)
-      )
-    )
-    
-  # Create views: spatial view (9) + layer controller (3) — removed STATUS per request
-  spatial <- vc$add_view(dataset, vitessceR::Component$SPATIAL, x = 0, y = 0, w = 9, h = 12)
-  layer_ctrl <- vc$add_view(dataset, vitessceR::Component$LAYER_CONTROLLER, x = 9, y = 0, w = 3, h = 12)
-
-    # If center provided, always convert µm to px (robust even when layers disagree on physical-size)
-    if (!is.null(center)) {
-      px_size <- get_pixel_size_um(image_abs)
-      if (!is.null(px_size)) {
-        cx <- center$x / px_size$x_um_per_px
-        cy <- center$y / px_size$y_um_per_px
-        message(sprintf("[VITESSCE] Applying initial center/zoom (px): x=%.1f y=%.1f z=%s (µm/px: %.4f, %.4f)",
-                        cx, cy, ifelse(is.null(center$zoom), "NA", sprintf("%.2f", center$zoom)), px_size$x_um_per_px, px_size$y_um_per_px))
-        coord <- vc$add_coordination(c("spatialTargetX", "spatialTargetY", "spatialZoom"))
-        coord[[1]]$set_value(cx)
-        coord[[2]]$set_value(cy)
-        if (!is.null(center$zoom)) coord[[3]]$set_value(center$zoom)
-        spatial$use_coordination(coord)
-      } else {
-        message("[VITESSCE] Pixel centering skipped: base PhysicalSizeX/Y unavailable; user can pan/zoom manually.")
-      }
-    }
-    # Note: Do not add non-standard coordination keys like 'usePhysicalSizeScaling'.
-    # Scaling mode is controlled via MultiImageWrapper$use_physical_size_scaling above.
-    
-    # Do not set spatialTarget when using pixel-based alignment; avoid unit mismatches across layers
-    
-  # Layout with spatial view and layer controller only
-  vc$layout(vitessceR::hconcat(spatial, layer_ctrl))
-    
-    # Use the standard widget method to ensure proper Shiny integration
-    # This is CRITICAL - it registers the HTTP routes for serving image tiles
-    widget <- vc$widget(theme = "light", width = "100%", height = "80vh")
-
-    # Post-process: reduce default visible segmentation layers and inject channel names when possible
-    try({
-      cfg <- widget$x$config
-      # Inject channelNames into base image entries when available
-      if (!is.null(channels) && length(channels) > 0 && !is.null(cfg$datasets)) {
-        for (ds_name in names(cfg$datasets)) {
-          ds <- cfg$datasets[[ds_name]]
-          if (!is.null(ds$files)) {
-            for (fi in seq_along(ds$files)) {
-              f <- ds$files[[fi]]
-              if (!is.null(f$options) && !is.null(f$options$images)) {
-                for (im in seq_along(f$options$images)) {
-                  img <- f$options$images[[im]]
-                  if (is.null(img$name) || identical(img$name, "Multiplex") || im == 1L) {
-                    f$options$images[[im]]$channelNames <- as.list(as.character(channels))
-                  }
-                }
-                ds$files[[fi]] <- f
-              }
-            }
-          }
-          cfg$datasets[[ds_name]] <- ds
-        }
-      }
-      # Turn off all but first two raster layers by default, if coordination exists
-      if (!is.null(cfg$coordinationSpace) && !is.null(cfg$coordinationSpace$spatialRasterLayers)) {
-        scs <- cfg$coordinationSpace$spatialRasterLayers
-        for (scope in names(scs)) {
-          layers <- scs[[scope]]
-          if (is.list(layers) && length(layers) > 0) {
-            for (i in seq_along(layers)) {
-              if (is.null(layers[[i]]$visible)) layers[[i]]$visible <- TRUE
-              if (i > 2L) layers[[i]]$visible <- FALSE
-            }
-            scs[[scope]] <- layers
-          }
-        }
-        cfg$coordinationSpace$spatialRasterLayers <- scs
-      }
-      widget$x$config <- cfg
-    }, silent = TRUE)
-
-    # Only apply the legacy 'dataset' coordination removal for older vitessceR versions
-    # Newer versions (>= 0.1.0) should not require this and removing it can break the config
-    do_dataset_fix <- FALSE
-    vv <- tryCatch(packageVersion("vitessceR"), error = function(e) NULL)
-    if (!is.null(vv)) do_dataset_fix <- isTRUE(vv < "0.1.0")
-    if (isTRUE(do_dataset_fix)) {
-      if (!is.null(widget$x$config$coordinationSpace) && "dataset" %in% names(widget$x$config$coordinationSpace)) {
-        widget$x$config$coordinationSpace$dataset <- NULL
-        message("[VITESSCE FIX] Removed invalid 'dataset' coordination from coordinationSpace")
-      }
-      if (!is.null(widget$x$config$layout)) {
-        for (i in seq_along(widget$x$config$layout)) {
-          if (!is.null(widget$x$config$layout[[i]]$coordinationScopes)) {
-            if ("dataset" %in% names(widget$x$config$layout[[i]]$coordinationScopes)) {
-              widget$x$config$layout[[i]]$coordinationScopes$dataset <- NULL
-              message("[VITESSCE FIX] Removed 'dataset' from layout component coordinationScopes")
-            }
-          }
-        }
-      }
-    }
-    
-    # Set element ID if case_id provided (for debugging)
-    if (!is.null(case_id) && is.null(widget$elementId)) {
-      widget$elementId <- paste0("vitessce_", gsub("\\W", "_", case_id))
-    }
-    
-    widget
-    
-  }, error = function(e) {
-    message(sprintf("[VITESSCE ERROR] %s", e$message))
-    message(sprintf("[VITESSCE ERROR] image_rel=%s, seg_rel=%s", image_rel, seg_rel %||% "NULL"))
-    
-    # Return minimal fallback config
-    vc_fallback <- vitessceR::VitessceConfig$new(schema_version = "1.0.16", name = "Error")
-    vitessceR::vitessce_widget(vc_fallback, theme = "light", height = 800)
-  })
-}
-
 # Load at startup
 segmentation_data <- load_segmentation_data()
 islet_spatial_lookup <- load_islet_spatial_lookup()
@@ -1473,6 +1263,115 @@ build_channel_config_b64 <- function(names_vec) {
   )
   js <- jsonlite::toJSON(cfg, auto_unbox = TRUE)
   base64enc::base64encode(charToRaw(js))
+}
+
+# Construct an app-absolute URL (always rooted at the current Shiny pathname)
+# so embedded viewers resolve assets from the correct base whether or not the
+# app is hosted under a reverse proxy sub-path.
+build_app_absolute_url <- function(session, rel_path) {
+  if (is.null(rel_path) || !nzchar(rel_path)) return(NULL)
+  rel_clean <- gsub("\\\\", "/", rel_path)
+  rel_clean <- sub("^/+", "", rel_clean)
+
+  base_path <- "/"
+  path_candidate <- NULL
+  if (!is.null(session)) {
+    path_candidate <- tryCatch(session$clientData$url_pathname, error = function(e) NULL)
+  }
+  if (!is.null(path_candidate) && nzchar(path_candidate)) {
+    base_path <- trimws(path_candidate)
+  }
+  # Strip any query/hash fragments that occasionally show up in clientData
+  if (grepl("\\?", base_path, fixed = TRUE)) {
+    base_path <- strsplit(base_path, "?", fixed = TRUE)[[1]][1]
+  }
+  if (grepl("#", base_path, fixed = TRUE)) {
+    base_path <- strsplit(base_path, "#", fixed = TRUE)[[1]][1]
+  }
+  if (!nzchar(base_path)) base_path <- "/"
+  if (substr(base_path, 1, 1) != "/") {
+    base_path <- paste0("/", base_path)
+  }
+  base_path <- gsub("/+$", "", base_path)
+  if (!nzchar(base_path)) base_path <- "/"
+  if (!grepl("/$", base_path)) {
+    base_path <- paste0(base_path, "/")
+  }
+
+  paste0(base_path, rel_clean)
+}
+
+# Build a fully-qualified HTTP(S) URL using the current session origin so that
+# embedded clients (like Avivator) always receive a resolvable absolute URL.
+build_public_http_url <- function(session, rel_path) {
+  if (is.null(rel_path) || !nzchar(rel_path)) return(NULL)
+  app_path <- build_app_absolute_url(session, rel_path)
+  if (is.null(app_path)) return(NULL)
+
+  proto <- NULL
+  host <- NULL
+  port <- NULL
+  if (!is.null(session)) {
+    proto <- tryCatch(session$clientData$url_protocol, error = function(e) NULL)
+    host <- tryCatch(session$clientData$url_hostname, error = function(e) NULL)
+    port <- tryCatch(session$clientData$url_port, error = function(e) NULL)
+  }
+
+  proto <- trimws(proto %||% "http:")
+  proto <- sub(":$", "", proto)
+  if (!nzchar(proto)) proto <- "http"
+
+  host <- trimws(host %||% "127.0.0.1")
+  if (!nzchar(host)) host <- "127.0.0.1"
+
+  port <- trimws(port %||% "")
+  default_port <- if (proto == "https") "443" else "80"
+  port_fragment <- ""
+  if (nzchar(port) && port != default_port) {
+    port_fragment <- paste0(":", port)
+  }
+
+  paste0(proto, "://", host, port_fragment, app_path)
+}
+
+# Probe whether a relative viewer asset exists on disk and is reachable over HTTP.
+probe_viewer_asset <- function(session, rel_path) {
+  diag <- list(
+    rel_path = rel_path,
+    local_path = NULL,
+    file_exists = NA,
+    file_size = NA,
+    http_url = NULL,
+    http_status = NA_integer_,
+    http_error = NULL
+  )
+
+  if (is.null(rel_path) || !nzchar(rel_path)) return(diag)
+
+  # Resolve local filesystem path (only handles www/local_images or subdirectories)
+  rel_parts <- strsplit(rel_path, "/", fixed = TRUE)[[1]]
+  local_path <- do.call(file.path, as.list(c("www", rel_parts)))
+  local_path <- suppressWarnings(normalizePath(local_path, winslash = "/", mustWork = FALSE))
+  diag$local_path <- local_path
+  diag$file_exists <- file.exists(local_path)
+  if (isTRUE(diag$file_exists)) {
+    info <- file.info(local_path)
+    diag$file_size <- info$size
+  }
+
+  diag$http_url <- build_public_http_url(session, rel_path)
+  if (!is.null(diag$http_url) && requireNamespace("curl", quietly = TRUE)) {
+    h <- curl::new_handle()
+    curl::handle_setopt(h, nobody = TRUE, customrequest = "HEAD", timeout = 5)
+    tryCatch({
+      resp <- curl::curl_fetch_memory(diag$http_url, handle = h)
+      diag$http_status <- resp$status_code %||% NA_integer_
+    }, error = function(e) {
+      diag$http_error <- conditionMessage(e)
+    })
+  }
+
+  diag
 }
 
 # ---------- Data loading and wrangling ----------
@@ -2087,42 +1986,45 @@ ui <- fluidPage(
                  fluidRow(
                    # Left card: Main plot (smaller to align bottom with left panel)
                    column(4,
-                     div(class = "card", style = "margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; height: calc(100vh - 100px);",
+                     div(class = "card", style = "margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; height: calc(100vh - 100px); display: flex; flex-direction: column; gap: 12px;",
                        h5("Islet Size Distribution", style = "margin-top: 0; color: #333;"),
-                       plotlyOutput("plt", height = 500),
-                       br(),
-                       # Reorganized controls with better spacing
-                       fluidRow(
-                         column(4, 
-                           sliderInput("binwidth", "Diameter bin width (µm)", min = 1, max = 75, value = 50, step = 1),
-                           sliderInput("diam_range", "Islet diameter range (µm)", min = 0, max = 500, value = c(0, 350), step = 10)
-                         ),
-                         column(4,
-                           sliderInput("pt_size", "Point size", min = 0.3, max = 4.0, value = 0.8, step = 0.1),
-                           sliderInput("pt_alpha", "Point transparency", min = 0.05, max = 1.0, value = 0.25, step = 0.05)
-                         ),
-                         column(4,
-                           selectInput("plot_color_by", "Color points by:",
-                                      choices = c("Donor Status" = "donor_status", 
-                                                "Donor ID" = "donor_id"),
-                                      selected = "donor_status"),
-                           radioButtons("add_smooth", "Trend line", choices = c("None", "LOESS"), selected = "None", inline = TRUE)
-                         )
+                       div(style = "flex: 1; min-height: 0; display: flex;", 
+                         plotlyOutput("plt", height = "100%")
                        ),
-                       fluidRow(
-                         column(9),
-                         column(3,
-                           checkboxInput("exclude_zero_top", "Exclude zero values", value = FALSE),
-                           checkboxInput("show_points", "Show individual points", value = FALSE),
-                           checkboxInput("log_scale", "Log scale y-axis", value = FALSE),
-                           checkboxInput("log_scale_x", "Log2 scale x-axis", value = FALSE)
+                       div(style = "flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px;",
+                         # Reorganized controls with better spacing
+                         fluidRow(
+                           column(4, 
+                             sliderInput("binwidth", "Diameter bin width (µm)", min = 1, max = 75, value = 50, step = 1),
+                             sliderInput("diam_range", "Islet diameter range (µm)", min = 0, max = 500, value = c(0, 350), step = 10)
+                           ),
+                           column(4,
+                             sliderInput("pt_size", "Point size", min = 0.3, max = 4.0, value = 0.8, step = 0.1),
+                             sliderInput("pt_alpha", "Point transparency", min = 0.05, max = 1.0, value = 0.25, step = 0.05)
+                           ),
+                           column(4,
+                             selectInput("plot_color_by", "Color points by:",
+                                        choices = c("Donor Status" = "donor_status", 
+                                                  "Donor ID" = "donor_id"),
+                                        selected = "donor_status"),
+                             radioButtons("add_smooth", "Trend line", choices = c("None", "LOESS"), selected = "None", inline = TRUE)
+                           )
+                         ),
+                         fluidRow(
+                           column(9),
+                           column(3,
+                             checkboxInput("exclude_zero_top", "Exclude zero values", value = FALSE),
+                             checkboxInput("show_points", "Show individual points", value = FALSE),
+                             checkboxInput("log_scale", "Log scale y-axis", value = FALSE),
+                             checkboxInput("log_scale_x", "Log2 scale x-axis", value = FALSE)
+                           )
                          )
                        )
                      )
                    ),
                    # Middle card: Distribution plot (same height as main plot)
                    column(4,
-                     div(class = "card", style = "margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; height: calc(100vh - 100px); display: flex; flex-direction: column;",
+                     div(class = "card", style = "margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; height: calc(100vh - 100px); display: flex; flex-direction: column; gap: 12px;",
                        h5("Distribution Comparison", style = "margin-top: 0; color: #333;"),
                        div(style = "flex: 1; overflow-y: auto;",
                          plotlyOutput("dist", height = 400),
@@ -2134,7 +2036,7 @@ ui <- fluidPage(
                    ),
                    # Right card: AI Assistant
                    column(4,
-                     div(class = "card ai-chat-panel", style = "margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; height: calc(100vh - 100px); display: flex; flex-direction: column;",
+                     div(class = "card ai-chat-panel", style = "margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; height: calc(100vh - 100px); display: flex; flex-direction: column; gap: 12px;",
                        div(
                          class = "ai-chat-header",
                          style = "display: flex; align-items: center; padding-bottom: 12px; border-bottom: 1px solid rgba(44, 90, 160, 0.15);",
@@ -2184,23 +2086,10 @@ ui <- fluidPage(
         ),
         tabPanel("Trajectory",
           tagList(
-            fluidRow(
-              column(6,
-                radioButtons(
-                  "pseudotime_method",
-                  "Pseudotime Calculation Method:",
-                  choices = c("PAGA (Python/Scanpy)" = "paga", "Lamian (R/TSCAN)" = "lamian"),
-                  selected = "paga",
-                  inline = TRUE
-                )
-              ),
-              column(6,
-                checkboxInput(
-                  "show_outlier_table",
-                  "Show outlier table (if outliers detected)",
-                  value = FALSE
-                )
-              )
+            checkboxInput(
+              "show_outlier_table",
+              "Show outlier table (if outliers detected)",
+              value = FALSE
             ),
             uiOutput("traj_status"),
             fluidRow(
@@ -2268,22 +2157,6 @@ ui <- fluidPage(
                 )
               )
             ),
-            br(),
-            # Embedded vitessce viewer for selected islet
-            fluidRow(
-              column(12,
-                h3("Selected Islet Viewer", style = "font-weight: bold; margin-top: 20px; margin-bottom: 15px;"),
-                uiOutput("selected_islet_info"),
-                div(id = "vitessce-viewer-container",
-                  if (VITESSCE_AVAILABLE) {
-                    vitessceR::vitessce_output("traj_vitessce_viewer", height = 600)
-                  } else {
-                    uiOutput("traj_vitessce_fallback")
-                  }
-                )
-              )
-            ),
-            br(),
             # Outlier table (moved below viewer)
             fluidRow(
               column(12,
@@ -2362,6 +2235,21 @@ ui <- fluidPage(
 # ---------- Server ----------
 
 server <- function(input, output, session) {
+  # Shared donor ID palette so colors are consistent across main and distribution plots
+  get_donor_palette <- function(ids) {
+    if (is.null(ids)) return(character(0))
+    ids_chr <- sort(unique(as.character(ids)))
+    n <- length(ids_chr)
+    if (n == 0) return(character(0))
+    if (n <= 12) {
+      cols <- RColorBrewer::brewer.pal(min(12, max(3, n)), "Paired")
+    } else {
+      cols <- rainbow(n, s = 0.8, v = 0.8)
+    }
+    cols <- cols[seq_len(n)]
+    names(cols) <- ids_chr
+    cols
+  }
   # Variable to store forced image selection
   forced_image <- reactiveVal(NULL)
   
@@ -2810,24 +2698,12 @@ server <- function(input, output, session) {
     tr <- traj()
     if (is.null(tr) || !is.null(tr$error)) return(tr)
     
-    method <- input$pseudotime_method
-    if (is.null(method)) method <- "paga"  # default
-    
     obs <- tr$obs
     ad <- tr$adata
     
-    # Compute pseudotime based on selected method
-    if (method == "lamian" && !is.null(ad)) {
-      # Compute Lamian pseudotime
-      lamian_pt <- compute_lamian_pseudotime(ad)
-      if (!all(is.na(lamian_pt))) {
-        obs$pseudotime <- lamian_pt
-      }
-    } else {
-      # Use PAGA (dpt_pseudotime)
-      if ("dpt_pseudotime" %in% names(obs)) {
-        obs$pseudotime <- obs$dpt_pseudotime
-      }
+    # Always use PAGA pseudotime (default)
+    if ("dpt_pseudotime" %in% names(obs)) {
+      obs$pseudotime <- obs$dpt_pseudotime
     }
     
     # Return updated trajectory data
@@ -3084,9 +2960,6 @@ server <- function(input, output, session) {
     src <- if (!is.null(traj_path) && file.exists(traj_path)) traj_path else cur
     
     # Show pseudotime trajectory info
-    method <- input$pseudotime_method %||% "paga"
-    method_label <- if (method == "lamian") "Lamian (R/TSCAN)" else "PAGA (Python/Scanpy)"
-    
     # Just show data info, not trajectory range details
     tags$div(style = "color:#555;", 
       sprintf("Loaded AnnData (%d obs). Joined %d rows (%d unique islets) of %d islet metrics. Source: %s", 
@@ -3276,12 +3149,7 @@ server <- function(input, output, session) {
     metric_label <- "Expression Level"
     
     # Dynamic x-axis label based on pseudotime method
-    method <- input$pseudotime_method %||% "paga"
-    x_label <- if (method == "lamian") {
-      "Pseudotime (Lamian/TSCAN trajectory, INS-rooted)"
-    } else {
-      "Pseudotime (PAGA trajectory, INS-rooted)"
-    }
+    x_label <- "Pseudotime (PAGA trajectory, INS-rooted)"
     
     g <- g + labs(
       x = x_label,
@@ -3644,276 +3512,10 @@ server <- function(input, output, session) {
       return(g)
   })
 
-  # ---------- Interactive Islet Lookup ----------
-  
-  # Reactive to store the selected islet from plot clicks
-  selected_islet <- reactiveVal(NULL)
-  
-  # FIXED: Enhanced click handler with better debugging and UI feedback
-  observe({
-    click_data <- event_data("plotly_click", source = "traj_scatter")
-    if (is.null(click_data)) return()
-    
-    cat("[CLICK] ========== NEW CLICK EVENT ==========\n")
-    cat("[CLICK] Timestamp:", as.character(Sys.time()), "\n")
-    cat("[CLICK] Point number:", click_data$pointNumber, "\n")
-    cat("[CLICK] Coordinates: x =", click_data$x, ", y =", click_data$y, "\n")
-    flush.console()
-    
-    # Debug customdata
-    if (!is.null(click_data$customdata)) {
-      cat("[CLICK] customdata available:", length(click_data$customdata), "elements\n")
-      cat("[CLICK] customdata content:", paste(click_data$customdata, collapse=" | "), "\n")
-    } else {
-      cat("[CLICK] WARNING: No customdata available\n")
-    }
-    flush.console()
-    
-    # Method 1: Try customdata (most reliable)
-    islet_info <- NULL
-    if (!is.null(click_data$customdata) && length(click_data$customdata) >= 4) {
-      islet_info <- list(
-        case_id = as.character(click_data$customdata[1]),
-        islet_key = as.character(click_data$customdata[2]),
-        combined_islet_id = as.character(click_data$customdata[3]),
-        donor_status = as.character(click_data$customdata[4])
-      )
-      cat("[CLICK] Method: customdata\n")
-    } else if (exists("traj_coord_lookup")) {
-      # Method 2: Coordinate-based lookup
-      tolerance <- 0.01  # Increased tolerance for floating point comparison
-      x_match <- abs(traj_coord_lookup$pt - click_data$x) < tolerance
-      y_match <- abs(traj_coord_lookup$value - click_data$y) < tolerance
-      matching_rows <- which(x_match & y_match)
-      
-      if (length(matching_rows) > 0) {
-        idx <- matching_rows[1]
-        islet_info <- list(
-          case_id = as.character(traj_coord_lookup$case_id[idx]),
-          islet_key = as.character(traj_coord_lookup$islet_key[idx]),
-          combined_islet_id = as.character(traj_coord_lookup$combined_islet_id[idx]),
-          donor_status = as.character(traj_coord_lookup$donor_status[idx])
-        )
-        cat("[CLICK] Method: coordinate match (idx=", idx, ")\n")
-      } else {
-        # Nearest neighbor fallback
-        distances <- sqrt((traj_coord_lookup$pt - click_data$x)^2 + 
-                         (traj_coord_lookup$value - click_data$y)^2)
-        nearest_idx <- which.min(distances)
-        min_distance <- distances[nearest_idx]
-        
-        if (min_distance < 0.1) {  # Reasonable threshold
-          islet_info <- list(
-            case_id = as.character(traj_coord_lookup$case_id[nearest_idx]),
-            islet_key = as.character(traj_coord_lookup$islet_key[nearest_idx]),
-            combined_islet_id = as.character(traj_coord_lookup$combined_islet_id[nearest_idx]),
-            donor_status = as.character(traj_coord_lookup$donor_status[nearest_idx])
-          )
-          cat("[CLICK] Method: nearest neighbor (distance=", min_distance, ")\n")
-        }
-      }
-    }
-    
-    if (!is.null(islet_info)) {
-      cat("[CLICK] Selected: case=", islet_info$case_id, 
-          " islet=", islet_info$islet_key, 
-          " status=", islet_info$donor_status, "\n")
-      
-      # Add spatial coordinates if available
-      annot <- get_islet_annotations(islet_info$case_id, islet_info$islet_key)
-      if (!is.null(annot)) {
-        islet_info$centroid_x_um <- annot$centroid_x
-        islet_info$centroid_y_um <- annot$centroid_y
-        islet_info$has_spatial <- TRUE
-        islet_info$annotation_classes <- annot$classes
-        cat("[CLICK] Spatial coords: (", annot$centroid_x, ", ", annot$centroid_y, ")\n")
-        cat("[CLICK] Annotation classes:", paste(annot$classes, collapse = ", "), "\n")
-      } else {
-        islet_info$has_spatial <- FALSE
-      }
-      
-      # Update reactive value to trigger viewer update
-      selected_islet(islet_info)
-      cat("[CLICK] ✓ Islet selection updated - viewer should reload\n")
-    } else {
-      cat("[CLICK] Failed to identify islet\n")
-    }
-  })
-  
-  # Display selected islet information
-  output$selected_islet_info <- renderUI({
-    islet <- selected_islet()
-    
-    if (is.null(islet)) {
-      return(tags$div(
-        style = "padding: 10px; background: #f0f0f0; border-radius: 4px; margin-bottom: 10px;",
-        tags$em("Click a point in the trajectory plot above to view the islet image")
-      ))
-    }
-    
-    # Build info display
-    info_parts <- c(
-      paste0("📍 ", islet$combined_islet_id),
-      paste0("Case: ", islet$case_id),
-      paste0("Status: ", islet$donor_status)
-    )
-    
-    if (isTRUE(islet$has_spatial)) {
-      info_parts <- c(
-        info_parts,
-        sprintf("Coords: (%.1f, %.1f) µm", islet$centroid_x_um, islet$centroid_y_um)
-      )
-      
-      if (!is.null(islet$annotation_classes)) {
-        info_parts <- c(
-          info_parts,
-          paste0("Classes: ", paste(islet$annotation_classes, collapse = ", "))
-        )
-      }
-    }
-    
-    tags$div(
-      style = "padding: 10px; background: #e3f2fd; border-left: 4px solid #2c5aa0; border-radius: 4px; margin-bottom: 10px;",
-      tags$strong("Selected Islet: "),
-      tags$span(paste(info_parts, collapse = " | "))
-    )
-  })
-  
-  # Fallback UI when vitessceR not installed
-  if (!VITESSCE_AVAILABLE) {
-    output$traj_vitessce_fallback <- renderUI({
-      tags$div(
-        style = "background:#fff3cd; padding:20px; border-radius:6px; border-left:4px solid #ffc107; margin:20px;",
-        tags$h4("⚠ vitessceR Package Not Installed", style = "margin-top:0;"),
-        tags$p("The vitessceR package is required to display the interactive islet image viewer."),
-        tags$p(tags$strong("To install vitessceR, run one of these commands in R:")),
-        tags$pre(
-          style = "background:#f8f8f8; padding:10px; border-radius:4px; overflow-x:auto;",
-          "# Option 1: Install from GitHub (recommended)\nremotes::install_github('vitessce/vitessceR')\n\n# Option 2: Install from CRAN (if available)\ninstall.packages('vitessceR')"
-        ),
-        tags$p(style = "margin-top:15px; color:#856404;",
-               tags$em("After installation, restart the Shiny app to enable the viewer."))
-      )
-    })
-  }
-  
-  # Discover available image and segmentation assets at startup
-  vitessce_assets <- reactive({
-    assets_list <- discover_islet_assets(
-      image_dir = file.path("www", "local_images"),
-      seg_dir = file.path("www", "LabelExports")
-    )
-    
-    if (nrow(assets_list) > 0) {
-      cat(sprintf("[ASSETS] Found %d image(s) with potential segmentation pairs\n", nrow(assets_list)))
-      cat(sprintf("[ASSETS] First case_id: %s\n", assets_list$case_id[1]))
-    } else {
-      cat("[ASSETS] No assets found\n")
-    }
-    
-    assets_list
-  })
-
-  # Render vitessce viewer for trajectory tab
-  if (VITESSCE_AVAILABLE) {
-    output$traj_vitessce_viewer <- vitessceR::render_vitessce({
-      islet <- selected_islet()
-      assets <- vitessce_assets()
-      
-      cat("\n[VITESSCE RENDER] ===== START =====\n")
-      cat(sprintf("[VITESSCE] Islet selected: %s\n", !is.null(islet)))
-      cat(sprintf("[VITESSCE] Assets available: %d\n", if(!is.null(assets)) nrow(assets) else 0))
-
-      # Handle no islet selected
-      if (is.null(islet)) {
-        cat("[VITESSCE] No islet selected, showing placeholder\n")
-        cfg <- vitessceR::VitessceConfig$new(
-          schema_version = "1.0.16",
-          name = "Click a point in the trajectory plot to view islet"
-        )
-        return(vitessceR::vitessce_widget(cfg, theme = "light", height = 600, element_id = "vitessce_placeholder"))
-      }
-
-      # Handle no assets available
-      if (is.null(assets) || !nrow(assets)) {
-        cat("[VITESSCE] No assets available\n")
-        cfg <- vitessceR::VitessceConfig$new(
-          schema_version = "1.0.16",
-          name = "No OME-TIFF images found in www/local_images"
-        )
-        return(vitessceR::vitessce_widget(cfg, theme = "light", height = 600, element_id = "vitessce_no_assets"))
-      }
-
-      # Find matching asset for the selected islet
-      cat(sprintf("[VITESSCE] Looking for case_id=%s, islet_key=%s\n", 
-                  islet$case_id, islet$islet_key %||% "NULL"))
-      
-      asset <- choose_islet_asset(assets, case_id = islet$case_id, islet_key = islet$islet_key)
-      
-      if (is.null(asset)) {
-        cat(sprintf("[VITESSCE] No matching asset found for case %s\n", islet$case_id))
-        cfg <- vitessceR::VitessceConfig$new(
-          schema_version = "1.0.16",
-          name = sprintf("No image found for case %s", islet$case_id)
-        )
-        return(vitessceR::vitessce_widget(cfg, theme = "light", height = 600, element_id = "vitessce_no_match"))
-      }
-
-      cat(sprintf("[VITESSCE] Found asset: %s\n", asset$image_name))
-      cat(sprintf("[VITESSCE] Image path: %s\n", asset$image_rel))
-      
-      # Get segmentation path(s)
-      seg_rel <- NULL
-      seg_labels <- NULL
-      if ("seg_rel_list" %in% names(asset) && length(asset$seg_rel_list[[1]]) > 0) {
-        seg_rel <- asset$seg_rel_list[[1]]
-        seg_labels <- if ("seg_label_list" %in% names(asset)) asset$seg_label_list[[1]] else NULL
-        cat(sprintf("[VITESSCE] %d segmentation layer(s) available\n", length(seg_rel)))
-      } else if (!is.na(asset$seg_rel) && nzchar(asset$seg_rel)) {
-        seg_rel <- asset$seg_rel
-        cat(sprintf("[VITESSCE] Segmentation path: %s\n", seg_rel))
-      } else {
-        cat("[VITESSCE] No segmentation layer available\n")
-      }
-
-      # Get center coordinates if available
-      center <- NULL
-      if (!is.null(islet$centroid_x_um) && !is.null(islet$centroid_y_um)) {
-        center <- list(
-          x = islet$centroid_x_um, 
-          y = islet$centroid_y_um, 
-          zoom = -1.0
-        )
-        cat(sprintf("[VITESSCE] Center: (%.1f, %.1f) zoom=%.1f\n", 
-                    center$x, center$y, center$zoom))
-      }
-
-      # Build title
-      title <- sprintf("Case %s", islet$case_id)
-      if (!is.null(islet$islet_key)) {
-        title <- sprintf("%s - %s", title, islet$islet_key)
-      }
-      if (!is.null(islet$donor_status)) {
-        title <- sprintf("%s (%s)", title, islet$donor_status)
-      }
-      
-      cat(sprintf("[VITESSCE] Building viewer: %s\n", title))
-      cat("[VITESSCE RENDER] ===== END =====\n\n")
-
-      # Build and return the vitessce widget
-      build_islet_vitessce(
-        image_rel = asset$image_rel,
-        seg_rel = seg_rel,
-        title = title,
-        channels = channel_names_vec,
-        center = center,
-        case_id = islet$case_id,
-        seg_labels = seg_labels,
-        use_physical_size_scaling = FALSE
-      )
-    })
-  }
-
+  # Selected islet viewer removed
+ 
+  # Selected islet vitessce viewer removed
+ 
   viewer_info <- reactive({
     # Get forced image value if set (for trajectory integration)
     forced_img <- forced_image()
@@ -3922,15 +3524,26 @@ server <- function(input, output, session) {
     env_info <- detect_environment(session)
 
     base <- resolve_avivator_base()
-    info <- list(base = base, selection = NULL, mode = "picker", ok = FALSE,
-                 iframe_src = NULL, image_url = NULL)
+    info <- list(
+      base = base,
+      selection = NULL,
+      mode = "picker",
+      ok = FALSE,
+      iframe_src = NULL,
+      image_url = NULL,
+      image_public_url = NULL,
+      image_rel = NULL,
+      image_app_url = NULL,
+      asset_diag = NULL,
+      env = env_info
+    )
     if (is.null(base)) return(info)
     cat("[VIEWER] Environment detection - reverse_proxy:", env_info$is_reverse_proxy, 
         "hostname:", env_info$hostname, "pathname:", env_info$pathname, "\n")
     
     params <- list()
     # Select image: prefer forced image first, then user selection
-    sel_url <- NULL
+    rel_url <- NULL
     
     # Check for forced image first (use stored value to ensure consistency)
     sel_basename <- forced_img
@@ -3946,26 +3559,71 @@ server <- function(input, output, session) {
     cat("[VIEWER] === End Selection Debug ===\n")
     
     if (!is.null(sel_basename) && nzchar(sel_basename)) {
-      # Build URL based on environment
-      if (env_info$is_reverse_proxy) {
-        # Reverse proxy setup: use full pathname
-        appPath <- session$clientData$url_pathname
-        if (is.null(appPath) || !nzchar(appPath)) appPath <- "/"
-        if (!grepl("/$", appPath)) appPath <- paste0(appPath, "/")
-        sel_url <- paste0(appPath, "local_images/", sel_basename)
-        cat("[VIEWER] Using reverse proxy URL:", sel_url, "\n")
-      } else {
-        # Local setup: use relative path
-        sel_url <- paste0("local_images/", sel_basename)
-        cat("[VIEWER] Using local www URL:", sel_url, "\n")
+      rel_url <- NULL
+      www_candidate <- file.path("www", "local_images", sel_basename)
+      resource_candidate <- NULL
+      if (!is.null(local_images_root) && dir.exists(local_images_root)) {
+        resource_candidate <- file.path(local_images_root, sel_basename)
       }
+
+      if (file.exists(www_candidate)) {
+        rel_url <- paste("local_images", sel_basename, sep = "/")
+        cat("[VIEWER] Using www/local_images asset:", www_candidate, "\n")
+      } else if (!is.null(resource_candidate) && file.exists(resource_candidate)) {
+        rel_url <- paste("images", sel_basename, sep = "/")
+        cat("[VIEWER] Using /images resource asset:", resource_candidate, "\n")
+      }
+
+      if (!is.null(rel_url)) {
+        info$selection <- sel_basename
+        cat("[VIEWER] Using rel URL:", rel_url, "\n")
+      } else {
+        fallback_rel <- paste("local_images", sel_basename, sep = "/")
+        rel_url <- fallback_rel
+        info$selection <- sel_basename
+        cat("[VIEWER] WARNING: image not found on disk, falling back to rel:", rel_url, "\n")
+      }
+    }
+    
+    asset_diag <- probe_viewer_asset(session, rel_url)
+    info$asset_diag <- asset_diag
+    if (!is.null(asset_diag$rel_path)) {
+      cat("[VIEWER] Asset diag: exists=", asset_diag$file_exists,
+          "size=", asset_diag$file_size,
+          "http=", asset_diag$http_status %||% "NA",
+          if (!is.null(asset_diag$http_error)) paste("err=", asset_diag$http_error) else "",
+          "\n")
+    }
+    
+    resolved_app_url <- NULL
+    resolved_public_url <- NULL
+    if (!is.null(rel_url) && nzchar(rel_url)) {
+      info$image_rel <- rel_url
+      resolved_app_url <- build_app_absolute_url(session, rel_url)
+      resolved_public_url <- build_public_http_url(session, rel_url)
+      info$image_app_url <- resolved_app_url
+      info$image_public_url <- resolved_public_url
+      cat("[VIEWER] App URL:", resolved_app_url %||% "NULL", "\n")
+      cat("[VIEWER] Public URL:", resolved_public_url %||% "NULL", "\n")
+    }
+
+    sel_url <- NULL
+    if (!is.null(resolved_public_url) && nzchar(resolved_public_url)) {
+      sel_url <- resolved_public_url
+    } else if (!is.null(resolved_app_url) && nzchar(resolved_app_url)) {
+      sel_url <- resolved_app_url
     } else if (!is.null(default_image_url) && nzchar(default_image_url)) {
       sel_url <- default_image_url
     }
+
     if (!is.null(sel_url)) {
       # Keep slashes unencoded (reserved=FALSE) so relative paths work correctly
       params[["image_url"]] <- utils::URLencode(sel_url, reserved = FALSE)
-      info$image_url <- sel_url
+      info$image_param <- sel_url
+      if (is.null(info$image_public_url)) {
+        info$image_public_url <- if (!identical(sel_url, resolved_app_url)) sel_url else NULL
+      }
+      info$image_url <- resolved_app_url %||% sel_url
     }
     # Channel config based on Channel_names mapping (base64-encoded per viewer expectation)
     ch_b64 <- tryCatch(build_channel_config_b64(channel_names_vec), error = function(e) NULL)
@@ -4005,21 +3663,40 @@ server <- function(input, output, session) {
       return(prepared()$targets_all[FALSE, , drop = FALSE])
     }
     pd <- prepared()
+    mode <- input$mode %||% "Composition"
     groups <- input$groups
-    w <- input$which
-    # Resolve composition default early
-    if (identical(input$mode, "Composition")) {
-      if (is.null(w) || !(w %in% c("Ins_any","Glu_any","Stt_any"))) w <- "Ins_any"
+    if (is.null(groups) || !length(groups)) {
+      groups <- c("ND", "Aab+", "T1D")
     }
-    if (identical(input$mode, "Targets")) {
-      req(input$region, !is.null(w) && nzchar(w))
-      region_tag <- paste0("islet_", tolower(input$region))
+    w <- input$which
+    if (is.null(w) || length(w) == 0) w <- NA_character_
+    # Resolve defaults before branching so initial renders don't error while inputs initialize
+    if (identical(mode, "Composition")) {
+      if (!is.character(w) || length(w) != 1 || !nzchar(w) || !(w %in% c("Ins_any","Glu_any","Stt_any"))) {
+        w <- "Ins_any"
+      }
+    } else if (identical(mode, "Targets")) {
+      if (!is.character(w) || length(w) != 1 || !nzchar(w)) {
+        candidate_classes <- pd$targets_all %>% dplyr::pull(class) %>% unique() %>% na.omit() %>% sort()
+        if (length(candidate_classes) > 0) w <- candidate_classes[1]
+      }
+    } else if (identical(mode, "Markers")) {
+      if (!is.character(w) || length(w) != 1 || !nzchar(w)) {
+        candidate_markers <- pd$markers_all %>% dplyr::pull(marker) %>% unique() %>% na.omit() %>% sort()
+        if (length(candidate_markers) > 0) w <- candidate_markers[1]
+      }
+    }
+    region_val <- input$region %||% "band"
+    # Resolve composition default early
+    if (identical(mode, "Targets")) {
+      req(!is.null(w) && nzchar(w))
+      region_tag <- paste0("islet_", tolower(region_val))
       df <- pd$targets_all %>% dplyr::filter(`Donor Status` %in% groups, class == w, tolower(type) == region_tag)
       df <- df %>% dplyr::filter(is.finite(islet_diam_um))
       df <- df %>% dplyr::mutate(value = as.numeric(if (!is.null(input$target_metric) && input$target_metric == "Counts") count else area_density))
-    } else if (identical(input$mode, "Markers")) {
-      req(input$region, !is.null(w) && nzchar(w))
-      region_tag <- paste0("islet_", tolower(input$region))
+    } else if (identical(mode, "Markers")) {
+      req(!is.null(w) && nzchar(w))
+      region_tag <- paste0("islet_", tolower(region_val))
       df <- pd$markers_all %>% dplyr::filter(`Donor Status` %in% groups, marker == w, tolower(region_type) == region_tag)
       df <- df %>% dplyr::filter(is.finite(islet_diam_um))
       if (!is.null(input$marker_metric) && input$marker_metric == "Counts") {
@@ -4072,15 +3749,21 @@ server <- function(input, output, session) {
       }
     }
     out <- dplyr::bind_rows(others, aabp)
+    attr(out, "selection_used") <- w
+    attr(out, "mode_used") <- mode
     out
   })
 
   # Raw per-islet dataset, with top-plot zero filtering applied if selected
   raw_df <- reactive({
     out <- raw_df_base()
+    sel_used <- attr(out, "selection_used")
+    mode_used <- attr(out, "mode_used")
     if (isTRUE(input$exclude_zero_top)) {
       out <- out %>% dplyr::filter(value != 0)
     }
+    attr(out, "selection_used") <- sel_used
+    attr(out, "mode_used") <- mode_used
     out
   })
 
@@ -4153,7 +3836,19 @@ server <- function(input, output, session) {
   # Dataset for plotting: build from raw_df then bin and normalize
   plot_df <- reactive({
     df <- raw_df()
-    req(nrow(df) > 0)
+    if (is.null(df) || !nrow(df)) {
+      return(df %||% data.frame())
+    }
+    mode <- attr(df, "mode_used") %||% (input$mode %||% "Composition")
+    selection_label <- attr(df, "selection_used") %||% input$which
+    if (is.null(selection_label) || length(selection_label) == 0 || is.na(selection_label[1]) || !nzchar(selection_label[1])) {
+      selection_label <- if (identical(mode, "Composition")) "Ins_any" else ""
+    }
+    selection_label <- selection_label[1]
+    bw <- suppressWarnings(as.numeric(input$binwidth))
+    if (length(bw) != 1 || !is.finite(bw) || bw <= 0) {
+      bw <- 50
+    }
     
     # Identify outliers (>3 SD from mean) but keep them in data, just mark them
     df_original <- df
@@ -4167,8 +3862,8 @@ server <- function(input, output, session) {
     # Store outliers for display in table
     plot_outliers <<- if (nrow(outliers) > 0) {
       data.frame(
-        Mode = input$mode,
-        Selection = input$which,
+        Mode = mode,
+        Selection = selection_label,
         Case_ID = outliers$`Case ID`,
         Islet = outliers$islet_key,
         Donor_Status = outliers$donor_status,
@@ -4185,12 +3880,12 @@ server <- function(input, output, session) {
     cat(sprintf("[PLOT] Identified %d outliers (>3 SD) - will be colored red\n", nrow(outliers)))
     
     # attach bins on the fly
-    df <- bin_islet_sizes(df, "islet_diam_um", input$binwidth)
+    df <- bin_islet_sizes(df, "islet_diam_um", bw)
     
     # Identify the metric column name to group by for normalization
-    metric_col <- if (identical(input$mode, "Targets")) {
+    metric_col <- if (identical(mode, "Targets")) {
       paste0(input$target_region, "__", input$target_class)
-    } else if (identical(input$mode, "Markers")) {
+    } else if (identical(mode, "Markers")) {
       paste0(input$marker_region, "__", input$marker_name)
     } else {
       paste0("comp__", input$comp_choice)
@@ -4222,13 +3917,19 @@ server <- function(input, output, session) {
       return(data.frame())
     }
     df <- plot_df()
-    req(nrow(df) > 0)
-    summary_stats(df, group_cols = c("donor_status", "diam_bin", "diam_mid"), value_col = "value", stat = input$stat)
+    if (is.null(df) || !nrow(df)) return(data.frame())
+    stat_choice <- input$stat %||% "mean_se"
+    if (!stat_choice %in% c("mean_se","mean_sd","median_iqr")) {
+      stat_choice <- "mean_se"
+    }
+    summary_stats(df, group_cols = c("donor_status", "diam_bin", "diam_mid"), value_col = "value", stat = stat_choice)
   })
 
   output$plt <- renderPlotly({
     sm <- summary_df()
-    req(nrow(sm) > 0)
+    if (is.null(sm) || !nrow(sm)) {
+      return(plotly_empty() %>% layout(title = "Loading trajectory data..."))
+    }
 
     # Order groups ND, Aab+, T1D and set colors
     grp_levels <- c("ND","Aab+","T1D")
@@ -4354,20 +4055,13 @@ server <- function(input, output, session) {
         # Color by donor ID
         if ("Case ID" %in% colnames(raw_normal)) {
           raw_normal$donor_id <- factor(raw_normal$`Case ID`)
-          n_donors <- length(levels(raw_normal$donor_id))
-          if (n_donors <= 12) {
-            donor_colors <- RColorBrewer::brewer.pal(min(12, max(3, n_donors)), "Paired")
-            names(donor_colors) <- levels(raw_normal$donor_id)
-          } else {
-            donor_colors <- rainbow(n_donors, s = 0.8, v = 0.8)
-            names(donor_colors) <- levels(raw_normal$donor_id)
-          }
+          donor_colors <- get_donor_palette(levels(raw_normal$donor_id))
           p <- p +
             geom_point(data = raw_normal, aes(x = diam_mid, y = value, color = donor_id),
                        position = position_jitter(width = jw, height = jh), size = input$pt_size, alpha = input$pt_alpha, inherit.aes = FALSE) +
-            scale_color_manual(values = c(color_map, donor_colors), 
-                             breaks = c(grp_levels, levels(raw_normal$donor_id)),
-                             name = "Color")
+            scale_color_manual(values = donor_colors, 
+                             breaks = levels(raw_normal$donor_id),
+                             name = "Donor ID")
         } else {
           # Fallback to donor_status if Case ID not available
           p <- p +
@@ -4709,7 +4403,8 @@ server <- function(input, output, session) {
     }
     
     vi <- viewer_info()
-    cat("[VIEWER RENDER] Base:", vi$base, "Image URL:", vi$image_url, "\n")
+    cat("[VIEWER RENDER] Base:", vi$base, "Image URL (app):", vi$image_url, 
+        "Public:", vi$image_public_url %||% "NULL", "\n")
     cat("[VIEWER RENDER] Full iframe src:", vi$iframe_src, "\n")
     
     if (is.null(vi$base)) {
@@ -4735,8 +4430,16 @@ server <- function(input, output, session) {
     }
     
     # Check if image is accessible and not too large for web serving
-    if (!is.null(vi$image_url)) {
+    image_basename <- NULL
+    if (!is.null(vi$image_rel)) {
+      image_basename <- basename(vi$image_rel)
+    } else if (!is.null(vi$image_url)) {
       image_basename <- basename(vi$image_url)
+    } else if (!is.null(vi$image_public_url)) {
+      image_basename <- basename(vi$image_public_url)
+    }
+
+    if (!is.null(image_basename) && nzchar(image_basename)) {
       local_image_path <- file.path("www", "local_images", image_basename)
       file_exists <- file.exists(local_image_path)
       
@@ -4784,6 +4487,23 @@ server <- function(input, output, session) {
           " or set ",
           tags$code("LOCAL_IMAGE_ROOT"),
           " environment variable."
+        )
+      },
+      if (VIEWER_DEBUG_ENABLED) {
+        tags$details(
+          style = "margin: 10px 0;",
+          tags$summary("Viewer debug info"),
+          tags$pre(
+            style = "max-height:200px; overflow:auto;",
+            jsonlite::toJSON(list(
+              env = vi$env,
+              image_rel = vi$image_rel,
+              image_app = vi$image_app_url %||% vi$image_url,
+              image_public = vi$image_public_url,
+              iframe_src = vi$iframe_src,
+              asset_diag = vi$asset_diag
+            ), auto_unbox = TRUE, pretty = TRUE)
+          )
         )
       },
       # Only render iframe if we have an image selected
@@ -4900,11 +4620,10 @@ server <- function(input, output, session) {
     }
     ylab <- ylab_base  # Normalization selector removed, always use base label
     
-    # ALWAYS group and color violin/box by donor_status
+    # Standard ggplot-based violin/box with jitter; keep styling
     g <- ggplot(rdf, aes(x = donor_status, y = value, fill = donor_status))
     
     if (!is.null(input$dist_type) && input$dist_type == "Box") {
-      # NUCLEAR OPTION: combine ALL outlier suppression methods
       g <- g + geom_boxplot(
         outlier.shape = NA,
         outlier.size = 0,
@@ -4918,47 +4637,30 @@ server <- function(input, output, session) {
       g <- g + geom_violin(trim = FALSE, alpha = 0.8)
     }
     
-    # Apply standard donor status colors to violin/box - NO LEGEND
     g <- g + scale_fill_manual(values = c("ND" = "#1f77b4", "Aab+" = "#ff7f0e", "T1D" = "#d62728"), guide = "none")
     
-    # Add points with color scheme based on selector
     if (isTRUE(input$dist_show_points)) {
       if (color_by == "donor_id" && "donor_id" %in% colnames(rdf)) {
-        # Color points by donor ID with distinct colors
-        n_donors <- length(levels(rdf$donor_id))
-        cat(sprintf("[DIST] Coloring by donor_id: %d donors\n", n_donors))
-        cat(sprintf("[DIST] Donor IDs: %s\n", paste(unique(rdf$donor_id), collapse=", ")))
-        
-        if (n_donors <= 12) {
-          donor_colors <- RColorBrewer::brewer.pal(min(12, max(3, n_donors)), "Paired")
-        } else {
-          donor_colors <- rainbow(n_donors, s = 0.9, v = 0.9)
-        }
-        names(donor_colors) <- levels(rdf$donor_id)
-        
-        cat(sprintf("[DIST] Assigned colors: %s\n", paste(names(donor_colors), "=", donor_colors, collapse="; ")))
-        
+        donor_colors <- get_donor_palette(levels(rdf$donor_id))
         g <- g + geom_jitter(aes(color = donor_id), width = 0.18,
-                           alpha = ifelse(is.null(input$dist_pt_alpha), 0.5, input$dist_pt_alpha),
-                           size = ifelse(is.null(input$dist_pt_size), 1.5, input$dist_pt_size),
-                           stroke = 0) +
-          scale_color_manual(values = donor_colors, guide = "none")  # NO LEGEND
+                             alpha = ifelse(is.null(input$dist_pt_alpha), 0.5, input$dist_pt_alpha),
+                             size = ifelse(is.null(input$dist_pt_size), 1.5, input$dist_pt_size),
+                             stroke = 0) +
+          scale_color_manual(values = donor_colors,
+                             guide = guide_legend(override.aes = list(size = 3, alpha = 1)))
       } else {
-        # Color points by donor_status (match violin/box colors)
-        cat("[DIST] Coloring by donor_status\n")
         g <- g + geom_jitter(aes(color = donor_status), width = 0.18,
-                           alpha = ifelse(is.null(input$dist_pt_alpha), 0.25, input$dist_pt_alpha),
-                           size = ifelse(is.null(input$dist_pt_size), 0.7, input$dist_pt_size),
-                           stroke = 0) +
+                             alpha = ifelse(is.null(input$dist_pt_alpha), 0.25, input$dist_pt_alpha),
+                             size = ifelse(is.null(input$dist_pt_size), 0.7, input$dist_pt_size),
+                             stroke = 0) +
           scale_color_manual(values = c("ND" = "#1f77b4", "Aab+" = "#ff7f0e", "T1D" = "#d62728"), guide = "none")
       }
     }
     
     g <- g + labs(x = "Donor Status", y = ylab, title = "Distribution across donor groups") +
       theme_minimal(base_size = 14) +
-      theme(legend.position = "none")  # NO LEGEND for Distribution plot
+      theme(legend.position = if (color_by == "donor_id") "right" else "none")
     
-    # Apply log scale to y-axis if selected (use dist-specific control)
     if (!is.null(input$dist_log_scale) && input$dist_log_scale) {
       g <- g + scale_y_log10()
     }
@@ -4971,30 +4673,25 @@ server <- function(input, output, session) {
         axis.text = element_text(color = "#e6e6e6"),
         axis.title = element_text(color = "#f0f0f0"),
         plot.title = element_text(color = "#f0f0f0"),
-        legend.position = "none"
+        legend.position = if (color_by == "donor_id") "right" else "none"
       )
     }
     
-    # Convert to plotly with showlegend=FALSE to completely remove legend
-    p <- ggplotly(g, tooltip = c("x", "y"))
+    p <- ggplotly(g, tooltip = c("x", "y", "colour"))
     
-    # AGGRESSIVELY HIDE boxplot outliers in plotly
     if (!is.null(input$dist_type) && input$dist_type == "Box") {
       for (i in seq_along(p$x$data)) {
         if (!is.null(p$x$data[[i]]$type) && p$x$data[[i]]$type == "box") {
-          # Try multiple ways to hide outliers
           p$x$data[[i]]$marker$opacity <- 0
           p$x$data[[i]]$marker$size <- 0
           p$x$data[[i]]$marker$color <- "rgba(0,0,0,0)"
           p$x$data[[i]]$marker$outliercolor <- "rgba(0,0,0,0)"
-          p$x$data[[i]]$boxpoints <- FALSE  # This should disable all points
+          p$x$data[[i]]$boxpoints <- FALSE
         }
       }
     }
     
-    # Hide all legend entries in plotly
-    p <- p %>% layout(showlegend = FALSE)
-    
+    p <- p %>% layout(showlegend = isTRUE(color_by == "donor_id"))
     p
   })
 

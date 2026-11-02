@@ -8,10 +8,53 @@ check their distributor package versions instead of rejecting those strings.
 """
 
 import json
+import os
 import pathlib
 import re
 import subprocess
 import sys
+
+
+# Use the upstream regression vector, in an isolated subprocess with no data
+# mounts/network (scan-image.sh). A version string cannot identify a backport.
+# https://github.com/duckdb/duckdb/pull/27791
+DUCKDB_PROBE = r'''
+import ctypes as c, json, sys
+c.CDLL(sys.argv[2], mode=c.RTLD_GLOBAL)
+lib = c.CDLL(sys.argv[1])
+u8 = c.c_uint8
+ptr = c.POINTER(u8)
+sizeptr = c.POINTER(c.c_size_t)
+create = lib._ZN13duckdb_brotli27BrotliDecoderCreateInstanceEPFPvS0_mEPFvS0_S0_ES0_
+create.argtypes = [c.c_void_p] * 3
+create.restype = c.c_void_p
+decode = lib._ZN13duckdb_brotli29BrotliDecoderDecompressStreamEPNS_24BrotliDecoderStateStructEPmPPKhS2_PPhS2_
+decode.argtypes = [c.c_void_p, sizeptr, c.POINTER(ptr), sizeptr, c.POINTER(ptr), sizeptr]
+decode.restype = c.c_int
+error = lib._ZN13duckdb_brotli25BrotliDecoderGetErrorCodeEPKNS_24BrotliDecoderStateStructE
+error.argtypes = [c.c_void_p]
+error.restype = c.c_int
+destroy = lib._ZN13duckdb_brotli28BrotliDecoderDestroyInstanceEPNS_24BrotliDecoderStateStructE
+destroy.argtypes = [c.c_void_p]
+destroy.restype = None
+data = bytes.fromhex('200010414141fcffff07002228f00b60f7f41f000000')
+source = (u8 * len(data)).from_buffer_copy(data)
+target = (u8 * 65536)()
+next_in, next_out = c.cast(source, ptr), c.cast(target, ptr)
+available_in, available_out, total_out = c.c_size_t(len(data)), c.c_size_t(len(target)), c.c_size_t()
+state = create(None, None, None)
+if not state:
+    raise RuntimeError('Brotli decoder allocation failed')
+try:
+    for _ in range(256):
+        next_out, available_out = c.cast(target, ptr), c.c_size_t(len(target))
+        result = decode(state, c.byref(available_in), c.byref(next_in), c.byref(available_out), c.byref(next_out), c.byref(total_out))
+        if result != 3:  # BROTLI_DECODER_RESULT_NEEDS_MORE_OUTPUT
+            break
+    print(json.dumps({'result': result, 'error_code': error(state), 'expected_error_code': -17}))
+finally:
+    destroy(state)
+'''
 
 
 def command(*args):
@@ -54,6 +97,23 @@ def verify():
         errors.append("Pillow must link transitively to the Ubuntu-managed Brotli decoder.")
     if "not found" in linkage:
         errors.append("Pillow has an unresolved shared-library dependency.")
+
+    # DuckDB statically vendors Brotli in its Parquet reader; it is absent from
+    # package-only scans and cannot be repaired by upgrading libbrotli1.
+    r_home = pathlib.Path(command("R", "RHOME"))
+    duckdb_version, duckdb_library = command(
+        "Rscript", "--vanilla", "-e",
+        'cat(as.character(packageVersion("duckdb")), system.file("libs", "duckdb.so", package="duckdb"), sep="\\t")',
+    ).split("\t")
+    env = dict(os.environ)
+    env["LD_LIBRARY_PATH"] = str(r_home / "lib") + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+    probe = subprocess.run(
+        [sys.executable, "-c", DUCKDB_PROBE, duckdb_library, str(r_home / "lib/libR.so")],
+        env=env, text=True, capture_output=True, timeout=15, check=True,
+    )
+    report["duckdb"] = {"version": duckdb_version, "library": duckdb_library, **json.loads(probe.stdout)}
+    if report["duckdb"]["result"] != 0 or report["duckdb"]["error_code"] != -17:
+        errors.append("DuckDB's bundled Brotli fails the upstream block-switch regression (CVE-2026-111497).")
     if not errors:
         report["result"] = "pass"
     return report

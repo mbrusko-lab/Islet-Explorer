@@ -93,6 +93,38 @@ optional `debug` peer unchanged), so its lock entry changes only in version, URL
 integrity; the tarball's SHA-512 and SHA-1 matched the registry, and `npm ci --dry-run`
 accepted the lock. Nothing else in the graph changes.
 
+## 2026-11-02: bundled Brotli in Pillow and DuckDB; services stopped
+
+The UFRC alert still identified CVE-2026-111497 in the v20 image even after its
+Node and Ubuntu packages had been patched. Inspection found Pillow 13.0.0's
+wheel bundles a separate Brotli 1.2.0 decoder, reached through its FreeType
+library. The package SBOM did not catalog that copy: rescanning the image with
+the November 2 Grype database still reported zero High/Critical findings.
+
+The Python lock now forces Pillow to build from source against Ubuntu's patched
+FreeType/Brotli libraries; Pillow's Python API version remains 13.0.0. The image
+scan additionally runs `verify-brotli.py` inside the exact image to check the
+Ubuntu and Node patch levels, reject vendored Brotli in the venv, and inspect
+Pillow's actual shared-library linkage. Its JSON report is hashed in `.scan.txt`
+and checked when generating a release manifest. No CVE suppression is used.
+See [Ubuntu's package fix](https://ubuntu.com/security/CVE-2026-111497),
+[Pillow's dependency update](https://github.com/python-pillow/Pillow/pull/10340),
+and [the remediation record](../docs/container_security_20261102.md).
+
+DuckDB 1.5.2 also compiles a private Brotli 1.1.0 decoder into `duckdb.so`.
+The pinned source lacks the fix, and the actual library returns the vulnerable
+error (-9) on the upstream regression vector, instead of the patched -17.
+`verify-brotli.py` now checks that decoder in a bounded, isolated subprocess too.
+The attempted replacements were stopped: a Pillow-only fix cannot pass this gate.
+The [DuckDB fix proposal](https://github.com/duckdb/duckdb/pull/27791) was still
+unmerged when inspected. No complete replacement image has been published.
+
+At the owner's request dev was stopped. Both PubApps services are persistently
+masked; replacement-image preparation does not authorize restarting either one.
+Old releases are not eligible rollback targets until rebuilt and reverified.
+
+## Original base review
+
 The inspected `rocker/shiny:4.5.1` base contained Shiny Server 1.5.24.1034,
 Node 20.17.0, and npm 10.8.2. Its registry SBOM/Grype report recorded **33 High
 and 3 Critical matches**. These were real package findings; none is suppressed.

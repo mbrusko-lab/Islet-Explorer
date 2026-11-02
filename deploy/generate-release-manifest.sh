@@ -170,6 +170,21 @@ verify_evidence_hash REPORT_SHA256 "${report}" || exit $?
 verify_evidence_hash R_PACKAGES_SHA256 "${r_packages}" || exit $?
 verify_evidence_hash PYTHON_PACKAGES_SHA256 "${python_packages}" || exit $?
 
+# Older release attestations predate this supplementary gate. When present,
+# bind and validate its result just like the scanner report.
+brotli_report="${attestations_dir}/${safe_name}.brotli.json"
+brotli_hash="$(read_optional_evidence_value "${scan_attestation}" BROTLI_REPORT_SHA256)" || exit 65
+if [[ -e "${brotli_report}" || -n "${brotli_hash}" ]]; then
+  [[ -f "${brotli_report}" && ! -L "${brotli_report}" ]] || exit 66
+  verify_evidence_hash BROTLI_REPORT_SHA256 "${brotli_report}" || exit $?
+  python3 - "${brotli_report}" <<'PY'
+import json, sys
+report = json.load(open(sys.argv[1]))
+if report.get("result") != "pass" or report.get("cve") != "CVE-2026-111497" or report.get("errors") != []:
+    raise SystemExit("ERROR: Brotli verification did not pass.")
+PY
+fi
+
 grype_db_status="${attestations_dir}/${safe_name}.grype-db.json"
 grype_db_hash="$(read_optional_evidence_value "${scan_attestation}" GRYPE_DB_STATUS_SHA256)" || {
   echo "ERROR: duplicate GRYPE_DB_STATUS_SHA256 in scan evidence." >&2

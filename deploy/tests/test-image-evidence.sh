@@ -63,6 +63,13 @@ if [[ "${1:-}" == run ]]; then
     *" --pull=missing "*) if [[ "${MOCK_BASE_FAIL:-0}" == 1 ]]; then exit 65; fi ;;
     *" /bin/cat "*) printf 'Package\tVersion\nshiny\t1.0\n' ;;
     *" pip freeze --all "*) printf 'scanpy==1.0\n' ;;
+    *" --network none -i --entrypoint /opt/islet-explorer-py/bin/python "*)
+      if [[ "${MOCK_BROTLI_FAIL:-0}" == 1 ]]; then
+        printf '{"cve":"CVE-2026-111497","result":"fail","errors":["vendored Brotli"]}\n'
+        exit 1
+      fi
+      printf '{"cve":"CVE-2026-111497","result":"pass","errors":[]}\n'
+      ;;
     *) : ;;
   esac
   exit 0
@@ -179,6 +186,14 @@ grep -Fq -- '--add-cpes-if-none=false' "${mock_log}/grype.log" || fail "Grype CP
   fail "scan did not retain its original SBOM and correction record"
 grep -Eq '^RAW_SBOM_SHA256=[0-9a-f]{64}$' "${attestation}" || fail "raw SBOM hash was not recorded"
 grep -Eq '^SBOM_CORRECTIONS_SHA256=[0-9a-f]{64}$' "${attestation}" || fail "correction record hash was not recorded"
+grep -Eq '^BROTLI_REPORT_SHA256=[0-9a-f]{64}$' "${attestation}" || fail "Brotli report hash was not recorded"
+
+brotli_fail_dir="${work_dir}/scan-brotli-fail"
+expect_status 1 env PATH="${mock_bin}:${PATH}" MOCK_LOG_DIR="${mock_log}" \
+  MOCK_IMAGE_ID="${image_id}" MOCK_BROTLI_FAIL=1 \
+  "${repo_root}/deploy/scan-image.sh" "${image_id}" "${brotli_fail_dir}"
+[[ ! -e "${brotli_fail_dir}/${safe_name}.scan.txt" && -s "${brotli_fail_dir}/${safe_name}.brotli.json" ]] || \
+  fail "failed Brotli gate must retain its report without issuing an attestation"
 
 scan_fail_dir="${work_dir}/scan-fail"
 expect_status 2 env PATH="${mock_bin}:${PATH}" MOCK_LOG_DIR="${mock_log}" \

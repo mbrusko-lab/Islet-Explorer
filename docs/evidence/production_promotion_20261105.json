@@ -1,0 +1,182 @@
+{
+  "schema": "islet.production_promotion/1",
+  "status": "passed",
+  "recorded_at": "2026-11-05T22:53:04.578635+00:00",
+  "authorization": "Owner reviewed the development changes and instructed: looks good, send to production.",
+  "url": "https://islet-explorer.rc.ufl.edu/islet-explorer/",
+  "promotion": {
+    "method": "Activate the exact immutable descriptor accepted on development, without rebuilding or reassembling artifacts. The release ID retains its original split-dev prefix.",
+    "release": "split-dev-20261105-plot-spatial-v2",
+    "descriptor_sha256": "1085fa2365e2365383ece0d8ea38759fe674dd95851435fdb24a179f4e74bd85",
+    "app_bundle": "app-plot-spatial-v2-20261105",
+    "app_commit": "20baef5f4fceb193a46a8bff17fb426a263ef947",
+    "app_manifest_sha256": "1671df34cd7c96f10277969ace3a2d14d49e517756da79c2239d046f9040cef0",
+    "runtime_artifact": "split-runtime-20261105-v2",
+    "image": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+    "data_id": "split-dev-data-20261105",
+    "data_manifest_sha256": "e4b2dbd3bf709513bc6a1d5f8cfdb76ac856efacec25940e13c9975f03936b41",
+    "data_receipt_sha256": "60539b2cdc5cdc392d8e81203238e1d08e7604cf5b624a689021e998841b3923",
+    "source_development_receipt": "docs/evidence/plot_spatial_fixes_20261105.json",
+    "rebuilds": 0,
+    "data_transfers": 0,
+    "data_cache": "/local/maigan/releases/datasets/split-dev-data-20261105/data",
+    "activation_seconds": 89.80563792599423,
+    "activated_at": "2026-11-05T22:51:16Z",
+    "instance": "islet-explorer",
+    "port": "3838",
+    "memory": "9g",
+    "publish_address": "10.13.41.21",
+    "docroot": "/pubapps/maigan/islet-explorer/prod/html",
+    "container_id": "a107120905dae10c6774343ab9e3a6b1ec8d05e843bc55e4031f7e3f6dc3e482",
+    "health": "healthy",
+    "mounts": [
+      {
+        "Type": "bind",
+        "Source": "/pubapps/maigan/islet-explorer/apps/app-plot-spatial-v2-20261105/app",
+        "Destination": "/srv/islet-explorer/app",
+        "RW": false
+      },
+      {
+        "Type": "bind",
+        "Source": "/pubapps/maigan/islet-explorer/releases/pubapps-2026-11-dev-duckdb-v1/data/images",
+        "Destination": "/srv/islet-explorer/app/shiny_app/www/local_images",
+        "RW": false
+      },
+      {
+        "Type": "bind",
+        "Source": "/pubapps/maigan/islet-explorer/releases/pubapps-2026-11-dev-duckdb-v1/data",
+        "Destination": "/srv/islet-explorer/data",
+        "RW": false
+      },
+      {
+        "Type": "bind",
+        "Source": "/local/maigan/releases/datasets/split-dev-data-20261105/data/cells",
+        "Destination": "/srv/islet-explorer/data/cells",
+        "RW": false
+      },
+      {
+        "Type": "bind",
+        "Source": "/local/maigan/releases/datasets/split-dev-data-20261105/data/geometry",
+        "Destination": "/srv/islet-explorer/data/geometry",
+        "RW": false
+      },
+      {
+        "Type": "bind",
+        "Source": "/local/maigan/releases/datasets/split-dev-data-20261105/data/spatial",
+        "Destination": "/srv/islet-explorer/data/spatial",
+        "RW": false
+      },
+      {
+        "Type": "bind",
+        "Source": "/pubapps/maigan/islet-explorer/apps/app-plot-spatial-v2-20261105/scripts",
+        "Destination": "/srv/islet-explorer/scripts",
+        "RW": false
+      },
+      {
+        "Type": "bind",
+        "Source": "/pubapps/maigan/islet-explorer/runtime/tmp",
+        "Destination": "/tmp/islet-explorer",
+        "RW": true
+      },
+      {
+        "Type": "bind",
+        "Source": "/pubapps/maigan/islet-explorer/runtime/logs",
+        "Destination": "/var/log/shiny-server",
+        "RW": true
+      }
+    ]
+  },
+  "validation": {
+    "verified_descriptor_before_activation": true,
+    "prior_app_validation": {
+      "unit_expectations": 1152,
+      "r_sources_parsed": 36,
+      "receipt": "docs/evidence/plot_spatial_fixes_20261105.json",
+      "rerun_for_unchanged_artifacts": false
+    },
+    "public_browser": {
+      "passed": 49,
+      "failed": 0
+    },
+    "public_access": {
+      "checks": 15,
+      "passed": 15,
+      "failed": 0
+    },
+    "production_core_peri": {
+      "passed": 34,
+      "failed": 0,
+      "measures_per_card": 15,
+      "cards": 2,
+      "source_reference_sha256": "66e3dd3aa3010583ea1d21a796beb3b1e6a2793672157cc061cb7dca5d3ea328",
+      "point_coordinates_checked": 145260,
+      "csv_values_checked": 145410,
+      "missing_csv_x_checked": 150,
+      "mismatches": 0,
+      "absolute_tolerance": 1e-08
+    },
+    "production_spatial_labels": {
+      "passed": 10,
+      "failed": 0,
+      "viewports": [
+        1200,
+        1600
+      ],
+      "donor_labels": 20
+    },
+    "backend_range": {
+      "release": "split-dev-20261105-plot-spatial-v2",
+      "backend_url": "http://10.13.41.21:3838/islet-explorer/",
+      "container_id": "a107120905dae10c6774343ab9e3a6b1ec8d05e843bc55e4031f7e3f6dc3e482",
+      "image": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+      "state_sha256": "0353366b2ee6c93ef16939451be0f2b4054f3d4e8b980cfdddac835b964cf6fc",
+      "range_status": 206,
+      "content_range": "bytes 0-15/8206260333",
+      "range_bytes": 16,
+      "prefix_sha256": "040421fa94643690b006c39d7494dd8a6542fba88db3061584f9c22cf0acffab",
+      "app_manifest_sha256": "1671df34cd7c96f10277969ace3a2d14d49e517756da79c2239d046f9040cef0",
+      "app_directory": "/pubapps/maigan/islet-explorer/apps/app-plot-spatial-v2-20261105/app",
+      "data_directory": "/pubapps/maigan/islet-explorer/releases/pubapps-2026-11-dev-duckdb-v1/data",
+      "data_id": "split-dev-data-20261105",
+      "result": "pass"
+    },
+    "public_acceptance_seconds": 40.069,
+    "scope": "Inherited accepted app/runtime/data scientific evidence; repeated backend and authenticated production browser/access checks and every added Core+Peri measure/CSV plus Spatial label checks. No new full microscopy-content hash pass."
+  },
+  "preserved": {
+    "development_state_container_and_image_aliases": true,
+    "both_sites_access_files": true,
+    "production_network_settings": true
+  },
+  "rollback": {
+    "previous_production_release": "pubapps-2026-11-ui-corrections-22bb011",
+    "previous_image": "sha256:fd6c9a990028892d43f45af53756a81b6f6ac13acaf7e10a75f61c1725dd483b",
+    "previous_state_matches_preflight": true,
+    "backup_directory": "/pubapps/maigan/islet-explorer/incoming/production-promotion-20261105",
+    "prior_release_and_image_retained": true,
+    "rollback_performed": false
+  },
+  "evidence_sha256": {
+    "tmp/production-promotion-20261105/before.json": "623ef902afceb07edcb929df14bd789f79f6406fc0e63d07e554ea7c1fc8993d",
+    "tmp/production-promotion-20261105/after.json": "46abb1f666d82c74b0764dd1a5059acf50a84b8c71288b9ea88fa1dba17a90b5",
+    "tmp/production-promotion-20261105/final.json": "4d08c7eaa7f646b72cf80042ca1bead4174a88e6dcc62cffcffe20f02d60aff2",
+    "tmp/production-promotion-20261105/remote-preflight.py": "5efc4f4a85d691f87dfc2fe3b90d3ae17652dc60d3d9e7997612e39141d661fe",
+    "tmp/production-promotion-20261105/preflight.log": "7a54f60bee1b353b81064f122b0535502b4f7088aef9cfd11c01e90061ee53f7",
+    "tmp/production-promotion-20261105/remote-activation.py": "cd4ac2c98bc407227304c17db7eb6e0c37534dfa65fb5696fa763a4460b217f5",
+    "tmp/production-promotion-20261105/activation.json": "04576c3c2c4e9e07ae2623eb106ef8a2c3d479db7a2da49333f2009880647be4",
+    "tmp/production-promotion-20261105/activation.log": "5ef3867f442c3e7548d4fc7de8f74192b15eb77cd9403a5315e0bc983eccfd14",
+    "tmp/production-promotion-20261105/guard-production.py": "0b38dd99241a61b33fa3d78740eec58b9e8abe62c38281a29bb09fc34fc01f3b",
+    "tmp/production-promotion-20261105/accept-production.py": "fcd264ee84cad3cf07375bc7df0bea273a204c853ba05bbc2f70290ec7a76f46",
+    "tmp/production-promotion-20261105/remote-backend.py": "e561b5fb2003f1426756109e1a058f7a40d60a58fc0b9f01e05167ae7be1f30a",
+    "tmp/production-promotion-20261105/backend.log": "9cf8443cf9cabd4b34e0c40e5229e2ea9774a815970dee551c6218f6e7e15a4a",
+    "tmp/production-promotion-20261105/combined-measures.json": "78ec18eb7b8e56196e33d7074d04b31407064d4f172eb136924f8a6b20d0a9f9",
+    "tmp/production-promotion-20261105/spatial-labels.json": "81d0a423356fca33afedc35a75f195fe88b4dd2ba19522470f4f8f87640d479d",
+    "tmp/production-promotion-20261105/check-measure-points.mjs": "d0db053afafd4cb1a6e091ec0194951115a0b7edea89251bc0e2c7dbf7e89468",
+    "tmp/production-promotion-20261105/check-spatial-labels.mjs": "82a910433c9860279e07815f73e40944780f9d64b0264c2fa99a67f23b136621",
+    "tmp/production-promotion-20261105/public-acceptance/promoted/summary.json": "10f8712653d040a644a163c7d788e76d3006993a74a9ae13c62acb3abe0059f7",
+    "tmp/production-promotion-20261105/public-acceptance/promoted/public-browser.json": "b69c0ad815503d1caa37278161cacddd04f8948224252b423a41e30549279092",
+    "tmp/production-promotion-20261105/public-acceptance/promoted/public-access.json": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289",
+    "docs/evidence/plot_spatial_fixes_20261105.json": "aeed6aa26f47e44cdd9d2cf0fda09d5b52b0c83712af10b56738ee3381765cc6",
+    "docs/evidence/split_release_20261105.json": "3f15975a2bdff0018c6cccdab4f09015701055e0f31c458d0d82700d198b35a7"
+  }
+}

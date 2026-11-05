@@ -1,13 +1,22 @@
 # Islet Explorer on UFRC PubApps
 
-**Split-release workflow:** use the [independent app/runtime/data procedure](#independent-app-runtime-and-data-releases) for development migration and later app releases. Dated evidence identifies the descriptor actually running.
+**Split-release workflow:** use the [independent app/runtime/data procedure](#independent-app-runtime-and-data-releases) for app releases and promotion of reviewed development releases. Dated evidence identifies the descriptor actually running.
+
+**Current production release, 2026-11-05:** following the owner's instruction to
+send the reviewed changes to production, `islet-explorer` now selects the exact
+`split-dev-20261105-plot-spatial-v2` descriptor tested on development. The ID is
+retained deliberately: production and development serve the same immutable app,
+runtime, and data combination. No rebuild or data transfer was needed. The prior
+production release remains available for rollback; development and both sites'
+access settings are unchanged. See the
+[production promotion receipt](../docs/evidence/production_promotion_20261105.json).
 
 **Current development release, 2026-11-05:** `split-dev-20261105-plot-spatial-v2`
 serves app `20baef5` from bundle `app-plot-spatial-v2-20261105`. Both comparison
 cards now offer cell-count-weighted Core+Peri x measures and open with individual
 points visible. Spatial shows every donor label and readable composition row
 headings with adaptive percentage ticks. The existing runtime and data were
-reused; production and access settings are unchanged. See the
+reused; production and access settings were unchanged during that development update. See the
 [validation and deployment receipt](../docs/evidence/plot_spatial_fixes_20261105.json).
 
 **Recorded split migration, 2026-11-05:** `islet-explorer-dev` completed split
@@ -18,7 +27,7 @@ and both sites' access settings were unchanged. See the
 [observed development acceptance](#observed-development-acceptance-2026-11-05)
 and [dated receipt](../docs/evidence/split_release_20261105.json).
 
-**Recorded live status, 2026-11-04:** production `pubapps-2026-11-ui-corrections-22bb011`
+**Production status before promotion, 2026-11-04:** production `pubapps-2026-11-ui-corrections-22bb011`
 and the separate strict-DuckDB dev release `pubapps-2026-11-dev-duckdb-v1` were
 active and healthy. Production used image
 `sha256:fd6c9a990028892d43f45af53756a81b6f6ac13acaf7e10a75f61c1725dd483b`,
@@ -838,11 +847,11 @@ which is rendered twice) over their link, plus two one-time costs per R process
 
 ## Independent app, runtime, and data releases
 
-This is the **development-only migration and app-release procedure**. It
-describes commands and acceptance requirements; dated evidence records their
-actual completion. Keep production and both sites' authentication, network
-bindings, and proxy configuration unchanged. The earlier full-release
-instructions remain the legacy path and rollback reference.
+This procedure was first validated on development. App changes are tested there
+before promotion of the exact reviewed descriptor to production. The examples
+below target development unless explicitly labeled production. Keep both sites'
+authentication, network bindings, and proxy configuration unchanged. The earlier
+full-release instructions remain the legacy path and rollback reference.
 
 The ordinary app release packages all app code and assets, including cards,
 plots, controls, downloads, and client-side behavior. There is no palette or UI
@@ -1213,6 +1222,32 @@ active state, backend/public Range results, and elapsed release timings. A new
 local cache under `/local/maigan/releases/datasets/DATA_ID` is copied and checked
 once; later app deployments reuse it. Missing or mutated published caches fail
 instead of being repaired under a running service.
+
+### Promote a reviewed descriptor to production
+
+For an owner-requested production promotion, reuse the exact descriptor accepted
+on development. Verify its manifest, app/runtime/data identities, and recorded
+validation; do not rebuild the app or create a different combination. Preserve
+the existing production unit and deployment state before activation, and check
+that neither site's active state changed since preflight. Retain the former
+production image, data, and release for rollback.
+
+The November 5 promotion used the following existing production settings:
+
+```bash
+"$TOOLING/activate-release.sh" --project-root "$PROJECT_ROOT" --release "$RELEASE" \
+  --expected-descriptor "$DESCRIPTOR_SHA256" \
+  --instance islet-explorer --port 3838 --memory 9g --publish-address 10.13.41.21 \
+  --docroot "$PROJECT_ROOT/prod/html" --local-data /local/maigan/releases
+```
+
+Use the freshly observed settings for later promotions. Run backend verification
+and authenticated browser/access checks against the **production** endpoint and
+existing production credential file, plus checks for the changed features. Save
+the resulting active/previous state, actual container and mount identities,
+image Range results, and timings. Compare development and both authentication
+files with the preflight snapshot. The prior production release becomes
+`runtime/deployments/previous.state`; development is not restarted.
 
 ### Next app-only release and rollback
 

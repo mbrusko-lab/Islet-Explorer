@@ -48,7 +48,16 @@ async function heat() {
   assert(boxes.slice(1).every((b, i) => b.top >= boxes[i].bottom), 'Donor labels overlap');
   return { donors: result.donors.length, labels: result.labels.length };
 }
-async function composition() {
+async function composition(norm) {
+  // The dynamic plot container is rebound in a second Shiny flush. An idle
+  // document can briefly still contain the previous density plot or norm.
+  await page.waitForFunction(norm => {
+    const el = document.getElementById('spatial-immune_distance_kde');
+    const footer = el?.layout?.annotations?.find(a => a.text?.startsWith('Signed distance'))?.text || '';
+    return el?.data?.some(t => t.type === 'bar') &&
+      footer.endsWith(norm === 'prop' ? 'y = proportion of the cells at that distance' : 'y = cells');
+  }, {}, norm);
+  await idle('spatial-immune_distance_kde');
   const result = await page.$eval('#spatial-immune_distance_kde', el => {
     const rect = e => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
     const headings = Array.from(el.querySelectorAll('.annotation-text')).filter(e =>
@@ -100,7 +109,7 @@ try {
     await radio('spatial-dist_ptype', 'composition', 'spatial-immune_distance_kde');
     for (const norm of ['prop', 'count']) {
       await radio('spatial-dist_norm', norm, 'spatial-immune_distance_kde');
-      await check(`composition_${norm}_${width}`, composition);
+      await check(`composition_${norm}_${width}`, () => composition(norm));
       if (norm === 'prop') await shot(`composition-${width}`, 'spatial-immune_distance_kde');
     }
   }

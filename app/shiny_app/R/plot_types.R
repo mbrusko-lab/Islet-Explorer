@@ -407,7 +407,9 @@ plot_xy_figure <- function(rows, x, xlab, ylab, name, status_cols, color_by = "d
   if (!is.null(y_upper)) yaxis$range <- plot_axis_range(rows$value, y_upper * 1.02)
   xaxis <- list(title = list(text = xlab))
   if (!is.null(x_upper)) xaxis$range <- plot_axis_range(rows$x, x_upper * 1.02)
-  sub <- paste0(c(if (nzchar(sub)) sub, "diamonds are donor medians", plot_beyond_note(sum(beyond))), collapse = "; ")
+  points_note <- if (isTRUE(show_points)) "diamonds are donor medians" else
+    "individual points hidden; diamonds are donor medians"
+  sub <- paste0(c(if (nzchar(sub)) sub, points_note, plot_beyond_note(sum(beyond))), collapse = "; ")
   plot_type_layout(p, paste0(name, " against ", xlab), sub,
                    xaxis = xaxis, yaxis = yaxis, filename_root = "plot_against_measure")
 }

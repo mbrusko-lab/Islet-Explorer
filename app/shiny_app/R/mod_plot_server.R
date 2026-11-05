@@ -685,6 +685,17 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     output$left_title <- renderText(card_heading("left"))
     output$right_title <- renderText(card_heading("right"))
 
+    # A measure comparison opens on its actual object pairs. A point-hiding
+    # setting from a distribution plot otherwise leaves only donor medians,
+    # which can all be zero for sparse cell types despite nonzero object values.
+    # Reviewers can still hide the points explicitly after opening the comparison.
+    show_comparison_points <- function(type) {
+      if (identical(type, "xy") && !isTRUE(isolate(input$show_points)))
+        updateCheckboxInput(session, "show_points", value = TRUE)
+    }
+    observeEvent(input$left_type, show_comparison_points(input$left_type), ignoreInit = TRUE)
+    observeEvent(input$right_type, show_comparison_points(input$right_type), ignoreInit = TRUE)
+
     # A card's rows: flagged for outliers, binned by diameter, with link keys.
     card_rows <- function(card) {
       if (card == "left") {

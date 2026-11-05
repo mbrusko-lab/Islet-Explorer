@@ -27,6 +27,11 @@ node deploy/browser/check-measure-points.mjs \
   --output "$REVIEW_EVIDENCE/measure-points.json"
 ```
 
+With `--scope combined --reference <canonical-source.json>`, the same harness
+checks every offered Core+Peri x measure on both cards against independent
+cell-count-weighted source calculations and checks each CSV. Unavailable
+combined fractions must remain missing in the CSV; only finite pairs are drawn.
+
 ## Card controls review — November 3, 2026
 
 The focused card checks supplement `check-app.mjs --expanded true`. They require

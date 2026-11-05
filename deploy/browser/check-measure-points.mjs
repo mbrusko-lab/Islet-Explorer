@@ -103,7 +103,7 @@ try {
         if (lookup) assert(Math.abs(trace.x[i] - expectedX(trace.key[i], col)) < 1e-8, 'Source x differs');
       }
       assert(points > 0 && nonzero > 0, 'Sparse T-cell values must not collapse to zero');
-      let csv_rows;
+      let csv_rows, csv_missing_x;
       if (scope === 'combined') {
         assert(label.includes('core+peri %'), 'Combined region/units missing from label');
         const csv = await page.$eval(side === 'right' ? '#plot-dl_distribution_csv' : '#plot-dl_summary',
@@ -111,11 +111,19 @@ try {
             return response.text(); });
         assert(csv.includes(label), 'CSV must identify its combined x measure');
         const rows = csvRows(csv); csv_rows = rows.length;
-        assert.equal(csv_rows, points, 'CSV/object point counts differ');
-        for (const r of rows) assert(Math.abs(Number(r.x_value) - expectedX(r['Case ID'] + '|' + r.islet_key, col)) < 1e-8,
-          'Combined CSV value differs from independent source calculation');
+        const number = v => v === '' || v === 'NA' ? NaN : Number(v);
+        // CSVs retain rows with an unavailable x value; the scatter requires two finite coordinates.
+        assert.equal(rows.filter(r => Number.isFinite(number(r.x_value)) && Number.isFinite(number(r.value))).length,
+          points, 'Finite CSV/object point counts differ');
+        csv_missing_x = 0;
+        for (const r of rows) {
+          const expected = expectedX(r['Case ID'] + '|' + r.islet_key, col), actual = number(r.x_value);
+          if (Number.isFinite(expected)) assert(Math.abs(actual - expected) < 1e-8,
+            'Combined CSV value differs from independent source calculation');
+          else { assert(!Number.isFinite(actual), 'Missing combined fraction must remain unavailable'); csv_missing_x++; }
+        }
       }
-      report.checks.push({ name: `${side}_${col}`, passed: true, points, nonzero, csv_rows });
+      report.checks.push({ name: `${side}_${col}`, passed: true, points, nonzero, csv_rows, csv_missing_x });
     }
     // An explicit hide remains available after entering comparison mode.
     await page.$eval('#plot-show_points', el => el.click());

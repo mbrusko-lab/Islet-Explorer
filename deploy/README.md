@@ -2,9 +2,18 @@
 
 **Split-release workflow:** use the [independent app/runtime/data procedure](#independent-app-runtime-and-data-releases) for development migration and later app releases. Dated evidence identifies the descriptor actually running.
 
-**Recorded development status, 2026-11-05:** `islet-explorer-dev` completed split
+**Current development release, 2026-11-05:** `split-dev-20261105-plot-spatial-v2`
+serves app `20baef5` from bundle `app-plot-spatial-v2-20261105`. Both comparison
+cards now offer cell-count-weighted Core+Peri x measures and open with individual
+points visible. Spatial shows every donor label and readable composition row
+headings with adaptive percentage ticks. The existing runtime and data were
+reused; production and access settings are unchanged. See the
+[validation and deployment receipt](../docs/evidence/plot_spatial_fixes_20261105.json).
+
+**Recorded split migration, 2026-11-05:** `islet-explorer-dev` completed split
 migration, an app-only update using the same runtime/data, and both legacy and
-split rollback checks. It now selects `split-dev-20261105-v1` (`app-v5`). Production
+split rollback checks. Migration ended on `split-dev-20261105-v1` (`app-v5`), before
+the subsequent app updates recorded above. Production
 and both sites' access settings were unchanged. See the
 [observed development acceptance](#observed-development-acceptance-2026-11-05)
 and [dated receipt](../docs/evidence/split_release_20261105.json).

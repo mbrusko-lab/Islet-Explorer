@@ -777,7 +777,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         xy = {
           xs <- flat_choices(x_measure_choices())
           x_col <- card_choice(card, "x_measure", xs) %||% unname(xs[1])
-          plot_xy_figure(kept, plot_x_values(kept, prepared()$comp, x_col), names(xs)[match(x_col, xs)], ylab, name,
+          plot_xy_figure(kept, plot_x_values(kept, prepared()$comp, x_col, prepared()$combined_pairs),
+                         names(xs)[match(x_col, xs)], ylab, name,
                          status_cols, color_by, donor_id_palette(kept), log_y, input$pt_size %||% 3,
                          input$pt_alpha %||% 0.4, isTRUE(input$show_points), clip = axis_clip())
         },
@@ -840,7 +841,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         xy = {
           xs <- flat_choices(x_measure_choices())
           x_col <- card_choice(card, "x_measure", xs) %||% unname(xs[1])
-          kept$x_value <- plot_x_values(kept, prepared()$comp, x_col)
+          kept$x_value <- plot_x_values(kept, prepared()$comp, x_col, prepared()$combined_pairs)
           list(df = per_object(kept, "x_value"), lines = paste0("x_value: ", names(xs)[match(x_col, xs)],
                                                                  "; value: the y measure"))
         },

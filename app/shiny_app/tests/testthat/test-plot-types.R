@@ -92,6 +92,43 @@ test_that("x values are looked up per object and proportions given in %", {
   expect_equal(env$plot_x_values(rows, comp, "prop_Beta cell"), c(50, 25, NA))
 })
 
+test_that("core+peri x proportions pool counts and retain the available compartment", {
+  env <- .plot_types_env()
+  comp <- data.frame(`Case ID` = c(1, 1, 2, 2, 3, 3), islet_key = rep(c("Islet_1", "Islet_2"), 3),
+    total_cells_core = c(10, 10, 0, NA, 0, 10), total_cells_peri = c(90, 0, 20, 20, 0, NA),
+    `prop_CD8a Tcell` = c(0.2, 0.3, NA, NA, NA, 0.4),
+    peri_prop_CD8a_Tcell = c(0.1, NA, 0.25, 0.5, NA, NA), check.names = FALSE)
+  pairs <- data.frame(stem = "CD8a_Tcell", label = "CD8a Tcell",
+    core_col = "prop_CD8a Tcell", peri_col = "peri_prop_CD8a_Tcell")
+  rows <- comp[c(6:1, 1), c("Case ID", "islet_key")]
+  rows$`Case ID`[7] <- 99
+  expect_equal(env$plot_x_values(rows, comp, "combined_prop_CD8a_Tcell", pairs),
+               c(40, NA, 50, 25, 30, 11, NA))
+  # Unequal compartment sizes must not become an unweighted mean of 20% and 10%.
+  expect_equal(env$plot_x_values(comp, comp, "combined_prop_CD8a_Tcell", pairs)[1], 11)
+  expect_true(all(is.na(env$plot_x_values(rows, comp, "combined_prop_missing", pairs))))
+  expect_true(all(is.na(env$plot_x_values(rows, comp, "combined_prop_CD8a_Tcell"))))
+  comp$total_cells_peri <- NULL
+  expect_true(all(is.na(env$plot_x_values(rows, comp, "combined_prop_CD8a_Tcell", pairs))))
+})
+
+test_that("combined x choices use combined nonzero coverage and require cell totals", {
+  env <- .plot_types_env()
+  env$phenotype_text <- identity
+  sys.source(.find_source("R/plot_helpers.R"), envir = env)
+  comp <- data.frame(`prop_B cell` = c(0.2, rep(0, 149)),
+    peri_prop_B_cell = c(0, 0.1, rep(0, 148)), total_cells_core = 10, total_cells_peri = 90,
+    check.names = FALSE)
+  pairs <- data.frame(stem = "B_cell", label = "B cell", core_col = "prop_B cell", peri_col = "peri_prop_B_cell")
+  choices <- env$plot_x_measure_choices(names(comp), pairs, comp)
+  expect_null(choices[["Core proportion"]])
+  expect_null(choices[["Peri-islet proportion"]])
+  expect_equal(unname(choices[["Core+Peri proportion"]]), "combined_prop_B_cell")
+  expect_match(names(choices[["Core+Peri proportion"]]), "core\\+peri %")
+  comp$total_cells_core <- NULL
+  expect_null(env$plot_x_measure_choices(names(comp), pairs, comp)[["Core+Peri proportion"]])
+})
+
 test_that("donor composition pools cells over objects and closes each bar with No subtype", {
   env <- .plot_types_env()
   comp <- data.frame(`Case ID` = c(1, 1, 2), `Donor Status` = c("ND", "ND", "T1D"),

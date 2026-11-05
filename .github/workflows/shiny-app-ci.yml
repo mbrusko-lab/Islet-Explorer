@@ -116,6 +116,8 @@ jobs:
           for suite in app parity extraction; do
             Rscript scripts/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-ci-r" 2>&1 | tee "${RUNNER_TEMP}/islet-ci-r/${suite}-tests.log"
           done
+          Rscript deploy/tests/test-split-parity-identity.R 2>&1 | tee "${RUNNER_TEMP}/islet-ci-r/split-parity-identity.log"
+          Rscript deploy/tests/test-split-parity-boundaries.R 2>&1 | tee "${RUNNER_TEMP}/islet-ci-r/split-parity-boundaries.log"
 
       - name: Install data preparation test and pinned browser SAST tools
         run: |
@@ -261,7 +263,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for suite in image-evidence deployment-verifier deployment-recovery; do
+          for suite in image-evidence deployment-verifier deployment-recovery split-deployment; do
             bash "deploy/tests/test-${suite}.sh" 2>&1 | tee "${RUNNER_TEMP}/islet-ci-deploy/${suite}.log"
           done
 
@@ -284,7 +286,7 @@ jobs:
           import os
           from pathlib import Path
           import unittest
-          suite = unittest.TestSuite(unittest.defaultTestLoader.discover("deploy/tests", pattern=pattern) for pattern in ("test_reviewer_access.py", "test_sbom_correction.py"))
+          suite = unittest.TestSuite(unittest.defaultTestLoader.discover("deploy/tests", pattern=pattern) for pattern in ("test_reviewer_access.py", "test_sbom_correction.py", "test_release_artifacts.py", "test_prepare_local_data.py", "test_runtime_inputs.py"))
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           summary = {"tests": result.testsRun, "failed": len(result.failures), "errors": len(result.errors), "skipped": len(result.skipped)}
           path = Path(os.environ["RUNNER_TEMP"]) / "islet-ci-deploy/reviewer-access-tests.json"

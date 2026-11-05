@@ -1,0 +1,607 @@
+{
+  "schema": "islet.split_release_deployment/1",
+  "status": "passed_development_acceptance",
+  "recorded_at_utc": "2026-11-05T19:35:39.829936+00:00",
+  "scope": {
+    "instance": "islet-explorer-dev",
+    "url": "https://devislet-explorer.rc.ufl.edu/islet-explorer/",
+    "production_changes": false,
+    "access_setting_changes": false
+  },
+  "combination_sha256": "a12e346af038206799eda313177c831e701772651416c1a1310bcea4ce48b170",
+  "tooling": {
+    "commit": "9f682a71943b56f242f9ae372b391d0843ea0fa4",
+    "directory": "/pubapps/maigan/islet-explorer/tooling/split-9f682a7/deploy",
+    "archive_sha256": "9936889845e7830b2008844da755065b2022a694864f99891845f27d9758641b"
+  },
+  "runtime": {
+    "artifact": "split-runtime-20261105-v2",
+    "image_ref": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+    "build_commit": "663cc2adf4f5debf5e7d4e770c26430563172f5f",
+    "runtime_inputs_sha256": "6f1183acc45c571261aedcc124b4eaa82647cbbf764d4ac0cf7d4f1d4e1eab50",
+    "base_image": "docker.io/rocker/shiny@sha256:dd10b638e2e7e6b73cfbfef2bbed51d5a97b624f8122e9379f1c3395bf660ef8",
+    "initial_build": "passed",
+    "security_result": "pass-no-high-or-critical",
+    "high_or_critical_findings": 0,
+    "build_timing": "Not measured by the recorded build wrapper; no duration inferred from file timestamps."
+  },
+  "apps": {
+    "baseline": {
+      "id": "app-v5",
+      "commit": "b4867688c13a772a76527d8e547f1b0e11bdf4af",
+      "manifest_sha256": "203debc9d01784c6ad2ea55730e4a75ba71c6191fcf22bf2240fb4e68e392bc8"
+    },
+    "update": {
+      "id": "app-v6",
+      "commit": "2f123ec3e2cacf5d5e9c8d53499fa0e2cb92c783",
+      "manifest_sha256": "83e055af84c912cf3febf420b7e797989efe474c3458340cde9b75d705508af9",
+      "change": "One HTML head metadata component added to exercise full-app packaging; no scientific/data/dependency change."
+    }
+  },
+  "data": {
+    "artifact": "split-dev-data-20261105",
+    "source_release": "pubapps-2026-11-dev-duckdb-v1",
+    "producer_commit": "378843e06c0cd66d8dfff5e3b60664f8a45569ee",
+    "schema": "5",
+    "expected_images": 20,
+    "data_manifest_sha256": "e4b2dbd3bf709513bc6a1d5f8cfdb76ac856efacec25940e13c9975f03936b41",
+    "receipt_sha256": "60539b2cdc5cdc392d8e81203238e1d08e7604cf5b624a689021e998841b3923",
+    "source_manifest_sha256": "c0ce0656aea0f3e164019381f0a66480c02e054290d97b6584ff0980552b0bb6",
+    "initial_full_registration_seconds": 171,
+    "microscopy_hardlink_metadata_unchanged_during_staging": true
+  },
+  "validation": {
+    "python_tests": 72,
+    "target_vm_python_version": "3.9.25",
+    "target_vm_cache_tests": 9,
+    "identity_boundary_checks": 33,
+    "scientific_boundary_checks": 16,
+    "app_unit_checks_per_bundle": 1142,
+    "app_parse_files_per_bundle": 36,
+    "local_browser_checks_per_bundle": 49,
+    "local_app_runtime_mounts_readonly": true,
+    "scientific_checks": 32,
+    "scientific_status": "passed",
+    "scientific_timing": {
+      "started_at": "2026-11-05T13:28:29.793843-05:00",
+      "exit_observed_at": "2026-11-05T19:05:09.556835+00:00",
+      "elapsed_seconds": 2199.763,
+      "container_exit": 0,
+      "podman_wait_exit": 0,
+      "image": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+      "measurement": "Actual Podman container StartedAt through successful podman-wait exit observation; includes observation delay."
+    },
+    "prior_scientific_attempt": {
+      "status": "failed",
+      "passed_checks": 23,
+      "total_checks": 25,
+      "failed_checks": [
+        "summary_comp",
+        "summary_combined_pairs"
+      ],
+      "resolution": "Validator now compares immutable raw exports with the exact committed producer and separately compares transformed served summaries with the candidate app. Failed r2 evidence is retained; final r3 required all 32 checks to pass."
+    },
+    "bounded_vm_data_reuse": {
+      "elapsed_seconds": 4.388,
+      "inventory_entries": 4987,
+      "microscopy_content_reads": 0,
+      "scope": "Instrumented receipt/inventory reuse check only; viewer smoke tests intentionally request image ranges."
+    }
+  },
+  "vm_preparation": {
+    "runtime_loaded": true,
+    "services_and_access_unchanged_during_load": true,
+    "retired_unused_image": {
+      "image_ref": "sha256:89b3f84070b1edb89124347572ed43f278b5a8478e243053957037ccb1ceff8e",
+      "recovery_archive_verified": true,
+      "recovery_archive_sha256": "d68761c53f9b0d90678640e63b31cc3e6dac9d080b6c937f22a00f3859f85992",
+      "recovery_metadata_sha256": "aef2ca598ed612b745ea16759a2a9827c5c635adf59b3b1329a84be27233a8b1"
+    }
+  },
+  "retained_failed_activation": {
+    "stage": "initial-python-compat-failed",
+    "status": "failed_before_service_mutation",
+    "cause": "VM Python 3.9 lacks hashlib.file_digest; tooling now computes the same SHA-256 in chunks.",
+    "action_seconds": 17.495,
+    "services_and_access_unchanged": true,
+    "validated_app_runtime_data_unchanged": true,
+    "original_validation_configuration_sha256": "31e130a4671cfe101781b13ffd95c6d35466a301c2bb4833efedb05dfe7ed9e4",
+    "original_validation_sha256": "c93783276d1bf46305a066af48ace5278029c4adcc81464ce87feeaa801637fa"
+  },
+  "live_acceptance": {
+    "initial": {
+      "status": "passed",
+      "release": "split-dev-20261105-v1",
+      "descriptor_sha256": "b1d61234fbb9c6ad24f526a29b78619f6a2d9a92fcdf0aa4e917707c110e5a5e",
+      "image_ref": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+      "app_manifest_sha256": "203debc9d01784c6ad2ea55730e4a75ba71c6191fcf22bf2240fb4e68e392bc8",
+      "data_id": "split-dev-data-20261105",
+      "action_seconds": 63.05,
+      "action_with_guards_seconds": 63.657,
+      "backend_acceptance_seconds": 5.144,
+      "public_acceptance_seconds": 36.971,
+      "backend_range": {
+        "http_status": 206,
+        "bytes": 16
+      },
+      "public_access_checks": 15,
+      "public_browser_checks": 49,
+      "production_and_access_unchanged": true
+    },
+    "legacy-rollback": {
+      "status": "passed",
+      "release": "pubapps-2026-11-dev-duckdb-v1",
+      "descriptor_sha256": "",
+      "image_ref": "sha256:e704ac2a7f01c0fdec5905cc5b1dff43041d45fb0ba7ebfe3c821a13da4a9e9e",
+      "app_manifest_sha256": "",
+      "data_id": "pubapps-2026-11-dev-duckdb-v1",
+      "action_seconds": 252.491,
+      "action_with_guards_seconds": 253.116,
+      "backend_acceptance_seconds": 2.111,
+      "public_acceptance_seconds": 0.787,
+      "backend_range": {
+        "http_status": 206,
+        "bytes": 16
+      },
+      "public_access_checks": 15,
+      "public_browser_checks": 0,
+      "production_and_access_unchanged": true
+    },
+    "reactivate": {
+      "status": "passed",
+      "release": "split-dev-20261105-v1",
+      "descriptor_sha256": "b1d61234fbb9c6ad24f526a29b78619f6a2d9a92fcdf0aa4e917707c110e5a5e",
+      "image_ref": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+      "app_manifest_sha256": "203debc9d01784c6ad2ea55730e4a75ba71c6191fcf22bf2240fb4e68e392bc8",
+      "data_id": "split-dev-data-20261105",
+      "action_seconds": 90.002,
+      "action_with_guards_seconds": 90.617,
+      "backend_acceptance_seconds": 4.52,
+      "public_acceptance_seconds": 0.884,
+      "backend_range": {
+        "http_status": 206,
+        "bytes": 16
+      },
+      "public_access_checks": 15,
+      "public_browser_checks": 0,
+      "production_and_access_unchanged": true
+    },
+    "app-update": {
+      "status": "passed",
+      "release": "split-dev-20261105-v2",
+      "descriptor_sha256": "4ce81e0886b6451344fb2440692c4229cbe7c4056311954a16a1243974609b61",
+      "image_ref": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+      "app_manifest_sha256": "83e055af84c912cf3febf420b7e797989efe474c3458340cde9b75d705508af9",
+      "data_id": "split-dev-data-20261105",
+      "action_seconds": 52.705,
+      "action_with_guards_seconds": 53.343,
+      "backend_acceptance_seconds": 5.506,
+      "public_acceptance_seconds": 38.621,
+      "backend_range": {
+        "http_status": 206,
+        "bytes": 16
+      },
+      "public_access_checks": 15,
+      "public_browser_checks": 49,
+      "production_and_access_unchanged": true
+    },
+    "split-rollback": {
+      "status": "passed",
+      "release": "split-dev-20261105-v1",
+      "descriptor_sha256": "b1d61234fbb9c6ad24f526a29b78619f6a2d9a92fcdf0aa4e917707c110e5a5e",
+      "image_ref": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+      "app_manifest_sha256": "203debc9d01784c6ad2ea55730e4a75ba71c6191fcf22bf2240fb4e68e392bc8",
+      "data_id": "split-dev-data-20261105",
+      "action_seconds": 58.096,
+      "action_with_guards_seconds": 58.714,
+      "backend_acceptance_seconds": 5.1,
+      "public_acceptance_seconds": 26.821,
+      "backend_range": {
+        "http_status": 206,
+        "bytes": 16
+      },
+      "public_access_checks": 15,
+      "public_browser_checks": 49,
+      "production_and_access_unchanged": true
+    }
+  },
+  "retained_browser_retry": {
+    "retained_failed_stage": "split-rollback-hover-failed",
+    "failed_check": "plot_points_linked_on_hover",
+    "failed_run": {
+      "browser_passed": 48,
+      "browser_total": 49,
+      "access_passed": 15,
+      "marker_passed": true
+    },
+    "unchanged_harness_rerun": {
+      "stage": "split-rollback",
+      "browser_passed": 49,
+      "access_passed": 15,
+      "harness_sha256": "ccc3b02eed90295dde7a2d3c85b4a9154452c7cc2880b6b5eb8bf8198ad096e2"
+    },
+    "stronger_confirmation": {
+      "stage": "split-rollback-confirmation",
+      "browser_passed": 49,
+      "access_passed": 15,
+      "harness_sha256": "30ddfb3071171bd837d48a0dc84701a9dd5f2f94da922e10b51a44ac92b9011f",
+      "unhovered": {
+        "plot-plt": [
+          null,
+          null
+        ],
+        "plot-dist": [
+          null,
+          null
+        ]
+      },
+      "after_unhover": [
+        null,
+        null
+      ],
+      "all_highlights_cleared_after_each_direction": true,
+      "maximum_unhover_wait_milliseconds": 6000,
+      "elapsed_seconds": 24.968
+    },
+    "interpretation": "The retained failure sampled asynchronous highlight clearing after a fixed 300 ms. An unchanged rerun passed, then a bounded 6-second wait confirmed strict null highlights after each direction. This timing-sensitive harness gap does not establish an application defect; application/release/runtime/data content was unchanged."
+  },
+  "app_only_timing": {
+    "assemble_and_verify_seconds": 2.134,
+    "assembly_with_local_gates_and_evidence_staging_seconds": 5.069,
+    "activate_seconds": 52.705,
+    "backend_acceptance_seconds": 5.506,
+    "public_acceptance_seconds": 38.621,
+    "assemble_activate_backend_public_sum_seconds": 98.966,
+    "scope": "Sum of measured assembly/verification, activation, backend checks, and public checks. Excludes implementation, local test execution, packaging, upload, evidence staging, and operator gaps; not total first-migration time."
+  },
+  "app_only_reuse": {
+    "image_builds": 0,
+    "full_microscopy_hash_passes": 0,
+    "data_transfers": 0,
+    "basis": "Identical runtime image/data receipt and staged app-only assembly counters; full data reuse instrumentation opens no microscopy content. This is not a syscall trace of browser Range requests."
+  },
+  "final_active_combination": {
+    "release": "split-dev-20261105-v1",
+    "descriptor_sha256": "b1d61234fbb9c6ad24f526a29b78619f6a2d9a92fcdf0aa4e917707c110e5a5e",
+    "app": {
+      "id": "app-v5",
+      "commit": "b4867688c13a772a76527d8e547f1b0e11bdf4af",
+      "manifest_sha256": "203debc9d01784c6ad2ea55730e4a75ba71c6191fcf22bf2240fb4e68e392bc8"
+    },
+    "runtime": "split-runtime-20261105-v2",
+    "image_ref": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+    "data": "split-dev-data-20261105",
+    "data_manifest_sha256": "e4b2dbd3bf709513bc6a1d5f8cfdb76ac856efacec25940e13c9975f03936b41"
+  },
+  "production_unchanged_final": true,
+  "access_settings_unchanged_final": true,
+  "final_guard_recorded_at": "2026-11-05T19:34:34.819010+00:00",
+  "remaining_external_acceptance": [
+    "Designated clean off-campus and UFRC network/proxy access confirmation.",
+    "Reboot persistence acceptance remains untested; the VM also hosts production.",
+    "Durable protection of verified data from host-side mutation (snapshot, ACL, or owner policy) requires UFRC or owner confirmation. Read-only container mounts and receipt/stat checks are verified; they do not prove the host owner cannot modify data."
+  ],
+  "evidence": {
+    "deploy/browser/check-app.mjs": {
+      "sha256": "30ddfb3071171bd837d48a0dc84701a9dd5f2f94da922e10b51a44ac92b9011f"
+    },
+    "tmp/app-scope-equivalence-20261105/equivalence.json": {
+      "sha256": "81f2e3071fc787ee385351e7faaf775219923c995623703cee5891a6dad8b0bf"
+    },
+    "tmp/split-pubapps-20261105/after-final-acceptance.json": {
+      "sha256": "375b991066ef1717085d8c6f9a4763ece7813085d20017abbdf6b813d8f6c804"
+    },
+    "tmp/split-pubapps-20261105/app-only-v2-final-assembly-timing.json": {
+      "sha256": "70fe981f237384e86035a734e876e52f485c7a4e571706050b1a588dc1f47550"
+    },
+    "tmp/split-pubapps-20261105/backend-acceptance-final/app-update/result.json": {
+      "sha256": "12f444399799a428e64ae3ba18537957b028eeb1aba6c2ed1558abc09b7e7e10"
+    },
+    "tmp/split-pubapps-20261105/backend-acceptance-final/initial/result.json": {
+      "sha256": "922c6ee9fb50acc19abc8053b4e3b20792d81cfb43aefeaebbb49bd571e1bfec"
+    },
+    "tmp/split-pubapps-20261105/backend-acceptance-final/legacy-rollback/result.json": {
+      "sha256": "9bce5332c3a8c5b14b118c18e3b58fbeaf9d56b4af94e5429367d63ba287833c"
+    },
+    "tmp/split-pubapps-20261105/backend-acceptance-final/reactivate/result.json": {
+      "sha256": "7742f2021dac205543bf6754a4bb7db0082f50b37e7832e48ef092e80e43b004"
+    },
+    "tmp/split-pubapps-20261105/backend-acceptance-final/split-rollback/result.json": {
+      "sha256": "6a3b7505543c2b875e461d608cc2cf99bf61a6d686cfdf969180b27bdcd2a5d5"
+    },
+    "tmp/split-pubapps-20261105/browser-app-v5-final.json": {
+      "sha256": "775ffef16e5d8c5f157152fff4f5132ed7b635299c2fafa633b09f04e8b404bb"
+    },
+    "tmp/split-pubapps-20261105/browser-app-v6.json": {
+      "sha256": "fffebd217b7a0517ca4a1cac947e0d95312f6df04bef430a2a550609a8e163da"
+    },
+    "tmp/split-pubapps-20261105/candidate-v5-final-smoke.log": {
+      "sha256": "918f653c6e95cc4aeee96782a87d987203263e761d73d2f8e7962ff9388a433b"
+    },
+    "tmp/split-pubapps-20261105/candidate-v6-smoke.log": {
+      "sha256": "92c642a4af4f0c3bf71b639482926cccbc49d0123992e2c1dfd6e348cde28814"
+    },
+    "tmp/split-pubapps-20261105/container-app-v5-final.json": {
+      "sha256": "06bf24a73258ecc09195822f61447efdc9cd1f4c388bd2eee82513b742d9f6e5"
+    },
+    "tmp/split-pubapps-20261105/container-app-v6.json": {
+      "sha256": "3b7cd7f19ffea45e05e7bd0fdee37814c7e3cddca016873e4d8049cf7f904768"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/app-update/after.json": {
+      "sha256": "2164df23fb0b7ca9be6ad2dc58120f430775e899482a23f44f734e232f59c942"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/app-update/before.json": {
+      "sha256": "fd3b8fd6d3c0c6456ad6810acf864255978f6bea8597e35ad74b908b37871df1"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/app-update/result.json": {
+      "sha256": "fb58fcbd5db08db9bed8343af04f7d915788aa62b360184e5562ec278351dec2"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/initial-python-compat-failed/action.log": {
+      "sha256": "fc79f614fc28253600eeced6380c0da4879faf2a3a86797b429345266eeb8741"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/initial-python-compat-failed/after.json": {
+      "sha256": "1b9454c5720808c3527253abfa1a2d0708f2245a1dfe57f26ed57f728aa85f8a"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/initial-python-compat-failed/before.json": {
+      "sha256": "2121518445cbabf31b81ad6eaf5ae8dfad206e41b11e572b605d1e5b66c142b3"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/initial-python-compat-failed/result.json": {
+      "sha256": "b0835759c593bc459369faf3707eba1287cde23bb8cefd4afb90d21471c5e605"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/initial/after.json": {
+      "sha256": "1ca6a6d25bcb820184cc162b3f726d6ece0123aaf2738fb54de69d1361999cf5"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/initial/before.json": {
+      "sha256": "03389606690c7042ad7edb9bbd875e861cf9d07ddddd58488e70ef25040d44d1"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/initial/result.json": {
+      "sha256": "2e907fb3075ad5193acb1e84828024386f64b7b3a5851f40f8406843ecab747f"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/legacy-rollback/after.json": {
+      "sha256": "d6f20ffb02f792e4e382f6bc7bf9dd3ffd9a875f850c283540f9a5a9b7004ded"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/legacy-rollback/before.json": {
+      "sha256": "a884e5c0548925ccfb28af14d35fc9673c2bb3418936ffd1f140412161b4daad"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/legacy-rollback/result.json": {
+      "sha256": "0c56d44c351caae4468b269a6369a213c0deb24856d23b206653931f2c1e8ee9"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/reactivate/after.json": {
+      "sha256": "53356bc3f7f861a113a0e9931826362f83ce978347f0302b4d533198e74b5f70"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/reactivate/before.json": {
+      "sha256": "ee482ceac5990fd5ffdae0d462b47010977a9e8e5b08d9dc4cd2e6327258e207"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/reactivate/result.json": {
+      "sha256": "7a54b2b11bc6c356095f4bb5617306ee9733b8a27ae1f66ffed95e83078fa86e"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/split-rollback/after.json": {
+      "sha256": "2d34473db19c11461d0c91c90e875337ffaf65f8240d3fe08c5163b2703e9a9a"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/split-rollback/before.json": {
+      "sha256": "c0332aaec4946b522ec095c4dd123cf2ecc4038631bdec2bf279035da771635d"
+    },
+    "tmp/split-pubapps-20261105/dev-actions-final/split-rollback/result.json": {
+      "sha256": "742e19dde5e65d8ab28e3283c99f792a4f7f0853b3b30c67ecf0d3480e07b466"
+    },
+    "tmp/split-pubapps-20261105/final-combination-before-vm-python-compat.json": {
+      "sha256": "31e130a4671cfe101781b13ffd95c6d35466a301c2bb4833efedb05dfe7ed9e4"
+    },
+    "tmp/split-pubapps-20261105/final-combination.json": {
+      "sha256": "a12e346af038206799eda313177c831e701772651416c1a1310bcea4ce48b170"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/app-update/public-access.json": {
+      "sha256": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/app-update/public-browser.json": {
+      "sha256": "793525a5fc86a212c6ac581f14b7ce200d044b6a837e5f61a80604bf0f3873c9"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/app-update/summary.json": {
+      "sha256": "a2d90a80ca06c0f00abec93f9645c2053ac415f34f51dfc74d2166a9a81b65b0"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/initial/public-access.json": {
+      "sha256": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/initial/public-browser.json": {
+      "sha256": "0d1d471b7701ebe8665be02638514c1ea12d9533fa5eb71c85f9fdbd91fc0e8e"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/initial/summary.json": {
+      "sha256": "a7141ffbbbf1727c65db04dd824ae64a31bd0516781c400defb370cf1e209003"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/legacy-rollback/public-access.json": {
+      "sha256": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/legacy-rollback/summary.json": {
+      "sha256": "3d1852b2ca11ccd2c6ea94f147de678f29cf97ba2f4d358960fcd4dd04dabeca"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/reactivate/public-access.json": {
+      "sha256": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/reactivate/summary.json": {
+      "sha256": "c98a085e9b9acce2d21004c90eae4e76efbc995f4efef6dc2a1f49e728984a21"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/split-rollback-confirmation/public-access.json": {
+      "sha256": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/split-rollback-confirmation/public-browser.json": {
+      "sha256": "8bf790b714def7a2eada6bd766a884ef9c2d067a8633afe76f17ddd61e1e83fe"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/split-rollback-confirmation/summary.json": {
+      "sha256": "8d2cbf73331a405b69cd7c040a4c5b2c4b040e98dd1e13368d6d25f8c5f68fc8"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/split-rollback-hover-failed/public-browser.json": {
+      "sha256": "091ddc166b4d278e2a47eb990bf636f107ed6435af2ddc12e6da0229f30dca6a"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/split-rollback-hover-failed/summary.json": {
+      "sha256": "3531b2b07eb074935e2b40376179ea66a1da4f5f238ea471cfd935a5ccf54f23"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/split-rollback/public-access.json": {
+      "sha256": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/split-rollback/public-browser.json": {
+      "sha256": "a836da1a46d359d93d8ef00d4989f5b5f9979f38cd00fdc248e2241fd90e6921"
+    },
+    "tmp/split-pubapps-20261105/public-acceptance/split-rollback/summary.json": {
+      "sha256": "c06d0de936a3564ba9fb89f9cd9682556798d9b35f182c754f297454c241fbfe"
+    },
+    "tmp/split-pubapps-20261105/runtimes/runtime-v2/MANIFEST.sha256": {
+      "sha256": "494f3e122f381fb2eaf9122f15613891c90b093c19df29b845547ef5958efd42"
+    },
+    "tmp/split-pubapps-20261105/runtimes/runtime-v2/runtime.json": {
+      "sha256": "415761d0470b07f2c5335666a806ebb3a4f712ced5682e3a65fc6777438a8d82"
+    },
+    "tmp/split-pubapps-20261105/scientific/actual-parity-r3-command.json": {
+      "sha256": "547bc689b6cea0252717f2e6fe2e8b922445b5ac99cfdb37e12f4ee6b558e97c"
+    },
+    "tmp/split-pubapps-20261105/scientific/parity-r2.exit": {
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "tmp/split-pubapps-20261105/scientific/parity-r2.json": {
+      "sha256": "3f86b619f9a19130da5139a8708ff1978bf411293122175626ff6b304f5df6ba"
+    },
+    "tmp/split-pubapps-20261105/scientific/parity-r3-command.json": {
+      "sha256": "a9b3dbb583544022c0e82efa89779559e88f8121158fc85c3b19fdd1a80c4519"
+    },
+    "tmp/split-pubapps-20261105/scientific/parity-r3-timing.json": {
+      "sha256": "efaaf365cc73e79a60d71ee121670c5e614f3172acbcdf4e2149d0b1f428a3e3"
+    },
+    "tmp/split-pubapps-20261105/scientific/parity-r3.exit": {
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "tmp/split-pubapps-20261105/scientific/parity-r3.json": {
+      "sha256": "0f050fc0e53136d7c384231a75e3c309e251b13b1d22bf2e2a918f915c1b84a5"
+    },
+    "tmp/split-pubapps-20261105/scientific/parity-r3.log": {
+      "sha256": "788cce5f816ce6149207b91e1c4830d59e4708850cb25b1ae63cf5bcb7f1ba76"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/actual-parity-r3-command.json": {
+      "sha256": "547bc689b6cea0252717f2e6fe2e8b922445b5ac99cfdb37e12f4ee6b558e97c"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/app-v5-core-data.log": {
+      "sha256": "76b49c4f5be8f84ec6c206b8f11bf4b7717bab8eb2edc421d8197461b20f804a"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/app-v5-parse.log": {
+      "sha256": "3835b987664003afec12d9b7dd6af18287475d23a9496e19f0e9b4e2ebd6ca0d"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/app-v5-tests.log": {
+      "sha256": "38169932ab37d399b2e0c78bced060b9a3c3a528a63c559c70498b7efa96b807"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/browser-app-v5-final.json": {
+      "sha256": "775ffef16e5d8c5f157152fff4f5132ed7b635299c2fafa633b09f04e8b404bb"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/candidate-v5-final-smoke.log": {
+      "sha256": "918f653c6e95cc4aeee96782a87d987203263e761d73d2f8e7962ff9388a433b"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/container-app-v5-final.json": {
+      "sha256": "06bf24a73258ecc09195822f61447efdc9cd1f4c388bd2eee82513b742d9f6e5"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/parity-r3-command.json": {
+      "sha256": "a9b3dbb583544022c0e82efa89779559e88f8121158fc85c3b19fdd1a80c4519"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/parity-r3.exit": {
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/parity-r3.json": {
+      "sha256": "0f050fc0e53136d7c384231a75e3c309e251b13b1d22bf2e2a918f915c1b84a5"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/parity-r3.log": {
+      "sha256": "788cce5f816ce6149207b91e1c4830d59e4708850cb25b1ae63cf5bcb7f1ba76"
+    },
+    "tmp/split-pubapps-20261105/validation-final-split-dev-20261105-v1/validation.json": {
+      "sha256": "c93783276d1bf46305a066af48ace5278029c4adcc81464ce87feeaa801637fa"
+    },
+    "tmp/split-pubapps-20261105/vm-artifact-staging/final-staging-b486-after.json": {
+      "sha256": "f2c12d714f2f0be7008179eba5f74bf0273a990192832c6c15469b94926313c9"
+    },
+    "tmp/split-pubapps-20261105/vm-artifact-staging/final-staging-b486-before.json": {
+      "sha256": "f2c12d714f2f0be7008179eba5f74bf0273a990192832c6c15469b94926313c9"
+    },
+    "tmp/split-pubapps-20261105/vm-artifact-staging/tooling-9f682a7/after.json": {
+      "sha256": "0f0c2489e1b1eba925eab765a05a7b796636101337df663364a282e0832d3bad"
+    },
+    "tmp/split-pubapps-20261105/vm-artifact-staging/tooling-9f682a7/before.json": {
+      "sha256": "5fbd2641d8a431b52ec4f8c92adce38bb0b92201a9ac391bdae17a67dd9b6672"
+    },
+    "tmp/split-pubapps-20261105/vm-artifact-staging/tooling-9f682a7/existing-v1-after.json": {
+      "sha256": "1acb203bb5858fa9e705eedf3015d4b57701c42a76bd8a326e905c8bc18e0845"
+    },
+    "tmp/split-pubapps-20261105/vm-artifact-staging/tooling-9f682a7/existing-v1-before.json": {
+      "sha256": "1acb203bb5858fa9e705eedf3015d4b57701c42a76bd8a326e905c8bc18e0845"
+    },
+    "tmp/split-pubapps-20261105/vm-artifact-staging/tooling-9f682a7/python39-cache-tests.log": {
+      "sha256": "60c81a85c2ca445bbdb79961db9043b3736f87256246c67f701a9a5b7010c768"
+    },
+    "tmp/split-pubapps-20261105/vm-artifact-staging/tooling-9f682a7/receipt.json": {
+      "sha256": "43d8a3be0832bdec9ad4efae7d4b6dfce1ea107e703dc5a8ebf6feee045aadc6"
+    },
+    "tmp/split-pubapps-20261105/vm-data-registration/bounded-reuse-check.json": {
+      "sha256": "81519e19727235ae4d49980ddf338a0a54e9ee9054c31b541d74cfe6d828ce65"
+    },
+    "tmp/split-pubapps-20261105/vm-data-registration/dataset/data.json": {
+      "sha256": "60539b2cdc5cdc392d8e81203238e1d08e7604cf5b624a689021e998841b3923"
+    },
+    "tmp/split-pubapps-20261105/vm-data-registration/registration-result.env": {
+      "sha256": "f60aeebd56a2ef7a1b7ec491425085f63a64207d8ddea2adbf72456b2e6e779a"
+    },
+    "tmp/split-release-checks-20261105/deployment-recovery.log": {
+      "sha256": "d9b92e3d626ecc5dd9a5c4cc6d00a40957ed485d330abb2120f7e1550513b91d"
+    },
+    "tmp/split-release-checks-20261105/deployment-verifier.log": {
+      "sha256": "e966022485bf270b3b794771b17e5b3bb2c6c4ad8dde25610f31c0bda646db03"
+    },
+    "tmp/split-release-checks-20261105/image-evidence.log": {
+      "sha256": "fae4f88a6f0e873b11c605ce513b05b08377723237c84ebfa8dc78ea49b378a4"
+    },
+    "tmp/split-release-checks-20261105/parity-boundaries.log": {
+      "sha256": "acbd183d1598c75dbb67637b8500817fcd1e66e2d033276ab93be3240ffe505d"
+    },
+    "tmp/split-release-checks-20261105/parity-identity.log": {
+      "sha256": "45651ded598a4465a1040b50f29c367094ee26fd466c19c7b01a36e3d353691d"
+    },
+    "tmp/split-release-checks-20261105/python-final-vm-compat.log": {
+      "sha256": "5849c32f206140de5d6ebf90635934d9cd842ed0b50b042f57ef5b583556a33f"
+    },
+    "tmp/split-release-checks-20261105/shellcheck-final-base.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "tmp/split-release-checks-20261105/split-deployment.log": {
+      "sha256": "a1549e8bff7a6e701d7ff1b2120031bf9073fda491610b37da408e74fa3852f1"
+    },
+    "tmp/split-runtime-20261105/app-v5-checks/app-tests.log": {
+      "sha256": "38169932ab37d399b2e0c78bced060b9a3c3a528a63c559c70498b7efa96b807"
+    },
+    "tmp/split-runtime-20261105/app-v5-checks/core-data.log": {
+      "sha256": "76b49c4f5be8f84ec6c206b8f11bf4b7717bab8eb2edc421d8197461b20f804a"
+    },
+    "tmp/split-runtime-20261105/app-v5-checks/parse.log": {
+      "sha256": "3835b987664003afec12d9b7dd6af18287475d23a9496e19f0e9b4e2ebd6ca0d"
+    },
+    "tmp/split-runtime-20261105/app-v6-checks/app-tests.log": {
+      "sha256": "733bdde21f01db606e48c6c8cf43f0e539e2f728e01fcd791d338894db495741"
+    },
+    "tmp/split-runtime-20261105/app-v6-checks/core-data.log": {
+      "sha256": "76b49c4f5be8f84ec6c206b8f11bf4b7717bab8eb2edc421d8197461b20f804a"
+    },
+    "tmp/split-runtime-20261105/app-v6-checks/parse.log": {
+      "sha256": "3835b987664003afec12d9b7dd6af18287475d23a9496e19f0e9b4e2ebd6ca0d"
+    },
+    "tmp/split-runtime-20261105/before-dev-activation.json": {
+      "sha256": "a626026e26698ca715384cb1ebde99f9f6602cdb1fa268df05502ec225a30871"
+    },
+    "tmp/split-runtime-20261105/build.exit": {
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "tmp/split-runtime-20261105/build.log": {
+      "sha256": "6475ad4cf3c6b079f78525201e20a6b210b63c596219b108615627eb4292c641"
+    },
+    "tmp/split-runtime-20261105/scan/sha256_e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2.grype.json": {
+      "sha256": "7de3f458c2bb0a1ccd3d8033cc627f3a8b75094d7ecb3eea9a9d0ef526049958"
+    },
+    "tmp/split-runtime-20261105/scan/sha256_e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2.scan.txt": {
+      "sha256": "1578f779e87a844017cedc4d516fd09f16e6dc019718bc0062c1d551794bacec"
+    },
+    "tmp/split-runtime-20261105/vm-load-receipt.json": {
+      "sha256": "23cb7c5a966890997b77afc84492985772b831cda56f77d56e9ea3fa04a6d2e6"
+    }
+  }
+}

@@ -485,7 +485,7 @@ try {
           .filter(t => t.meta?.trajectory_role === 'islet').flatMap(t => t.key)));
         return [...sets[0]].find(k => sets[1].has(k)) || null;
       }, ids);
-      const result = { key, hovered: {} };
+      const result = { key, hovered: {}, unhovered: {} };
       // Returning to the tab redraws its plots: wait until Shiny has been idle for a second, so an unhover is not
       // sent to a widget that is about to be replaced.
       await page.waitForFunction(() => {
@@ -508,10 +508,19 @@ try {
           if (result.hovered[source].every(k => k === key)) break;
         }
         await page.evaluate(id => document.getElementById(id).emit('plotly_unhover', {}), source);
+        // Highlight removal runs on requestAnimationFrame. Wait for its actual
+        // rendered state before starting the opposite direction, using the
+        // same six-second bound as the hover retries above.
+        await page.waitForFunction(ids => ids.every(id => {
+          const graph = document.getElementById(id);
+          return graph && !graph.classList.contains('recalculating') &&
+            !graph.querySelector('.trajectory-link-highlight')?.getAttribute('data-linked-key');
+        }), { polling: 50, timeout: 6000 }, ids);
+        result.unhovered[source] = await rings();
       }
-      await new Promise(resolve => setTimeout(resolve, 300));
       result.after_unhover = await rings();
       result.passed = Boolean(key) && ids.every(source => result.hovered[source].every(k => k === key))
+        && ids.every(source => result.unhovered[source].every(k => k === null))
         && result.after_unhover.every(k => k === null);
       return result;
     });

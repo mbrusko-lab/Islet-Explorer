@@ -32,7 +32,8 @@ This module names compartments and lineages, never markers.
   and tagged endocrine_marker_positive (endocrine_outside_object outside the objects). Exocrine: an epithelial cell
   without another lineage; inside an endocrine object Excluded (exocrine_inside_islet_border). A lineage named by its broad marker (T, B, Myeloid)
   needs that marker positive; T subtypes by positivity, both positive -> the higher fold over level (owner), neither ->
-  the lineage label with t_subtype_status T_subtype_not_shown (interim, owner decision pending); B needs the registry's
+  not named by the lineage: the cell continues through the regular cascade as another population with subtype_status
+  T_dn_regular_workflow (owner 2026-11-06, superseding the 10-27 interim T_subtype_not_shown); B needs the registry's
   `requires` (CD45 positive, one hematopoietic lineage); Myeloid takes the profile label. A leukocyte without a named
   lineage is the pan label (Hematopoietic CD45+) when the pan marker is positive, else the pan-negative label
   (Hematopoietic CD45-; owner 2026-10-29). No cell is named by a marker (owner 2026-10-28: "Get
@@ -55,6 +56,23 @@ whose blood-vessel and lymphatic cells come from their objects) is reached only 
 structure call its markers place no cell (they still add depth where the registry has another compartment carry them);
 the overlap stays a feature (crossed_frac_*). A cell they would have placed is typed by its other evidence, else keeps
 its start class with status structure_marker_only; tag <compartment>_marker_outside_structure.
+2026-11-05 revision (owner: "stop defining in Other by CD31, B3TUBB, and GAP43"; "CD31 should not be used to identify
+hematopoietic cells"): CD31 carries no hematopoietic support (registry shared_by), a structure call's top-marker
+comparison skips defining siblings of its own structure-only compartment that name no structure themselves (GAP43 for
+the B3TUBB Nerve call), T and Macrophage naming require CD45 (registry `requires`, as B cells), and outside a component
+binding an endocrine-object cell the rules leave unnamed is exported as Unclassified (tag endocrine_object_unnamed),
+never under its object's name.
+2026-11-06 literature alignment (owner: "align the markers with the support in the scientific literature for their
+appropriate cell type for detecting and supporting"): a carried marker adds lineage depth only for its registry
+carrier_lineages (empty = every lineage of its shared compartments), the bound the canary nulls already used — HLA-DR
+and CD35 support B and Myeloid but not resting T, galectin-3 supports Myeloid and Exocrine only, PGP9.5 Neural and
+Endocrine. CD8a and CD4 were reviewed, not changed: T naming already runs through CD3e (named_by broad, requires CD45),
+so a CD3e- CD8a+ cell (an NK phenotype) is Hematopoietic CD45+, and CD4 detects no lineage and never names. The same
+direction ("produce the proper literature-supported cell types") splits the epithelial residual by CK19 — CK19+
+epithelium is Ductal cell, the CK19- residual Acinar cell (keratin 19 marks ductal/centroacinar cells only) — and
+names the canonical quiescent fibroblast/stellate pattern: a Tissue cell no compartment claimed, with VIM, CD34 or
+PDPN positive and every defining marker negative, is Fibroblast (labels kind 'pattern'; a defined combination rule,
+not top-marker naming; SMA detects only the activated/contractile mesenchymal subset).
 
 Writes typing/identity/<image>.parquet (one row per analysis-eligible cell) and <image>.json (counts).
 
@@ -349,9 +367,13 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
         rows = np.flatnonzero(compartment == c)
         if not lins or not len(rows):
             continue
-        extra = info['pan'] + info['carried']
+        # a carried marker supports only its carrier lineages (registry carrier_lineages; empty = every lineage of its
+        # shared compartments), the same bound the canary nulls use (literature alignment, owner 2026-11-06)
+        carrier_of = {m: set(RG.split(reg.table.loc[m, 'carrier_lineages'])) for m in info['carried']}
+        extra = {lin: info['pan'] + [m for m in info['carried'] if not carrier_of[m] or lin in carrier_of[m]]
+                 for lin in lins}
         det_cols = [[ix[m] for m in info['lineages'][lin]['specific']] for lin in lins]
-        cnt_cols = [[ix[m] for m in dict.fromkeys(info['lineages'][lin]['members'] + extra)] for lin in lins]
+        cnt_cols = [[ix[m] for m in dict.fromkeys(info['lineages'][lin]['members'] + extra[lin])] for lin in lins]
         lp = placed(P[rows], C[rows], F[rows], COV[rows], det_cols, cnt_cols, margin, min_depth, lead,
                     interior_valid[rows])
         lin_settled[rows] = lp['settled']
@@ -410,7 +432,20 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
         j = ix.get(r.named_by)
         if j is None:
             raise SystemExit(f'{tag}: structure marker {r.named_by} has no level')
-        hit = inside & (np.nan_to_num(frac) > majority) & P[:, j] & (top_any == j) & ~by_object & ~protected_endocrine
+        # The top-marker comparison asks whether a marker of ANOTHER identity outranks the object's marker. A defining
+        # sibling of the same structure-only compartment that names no structure itself argues for the same identity
+        # and does not count against the call (owner 2026-11-05: CD31/B3TUBB/GAP43 "get brought in after the
+        # centroid-in-annotations check"): GAP43 no longer denies a B3TUBB Nerve call.
+        named_markers = set(lab.loc[lab['kind'] == 'structure', 'named_by'])
+        sib = [ix[m] for m in plan['comp'].get(r.compartment, {}).get('defining', [])
+               if m in ix and m != r.named_by and m not in named_markers]
+        if sib:
+            Fr = Fpos.copy()
+            Fr[:, sib] = -np.inf
+            top_r = np.where(np.isfinite(Fr).any(axis=1), Fr.argmax(axis=1), -1)
+        else:
+            top_r = top_any
+        hit = inside & (np.nan_to_num(frac) > majority) & P[:, j] & (top_r == j) & ~by_object & ~protected_endocrine
         label[hit], named_by[hit] = r.label, r.named_by
         compartment[hit], lineage[hit] = r.compartment, r.lineage
         comp_basis[hit] = lin_basis[hit] = 'structure'
@@ -532,16 +567,22 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
                 sel = rows[any_pos & (win == s)]
                 label[sel] = label_row(plan, c, f'{lin}:{s}')['label']
                 named_by[sel] = markers[subs[s]]
+            # owner 2026-11-06 ("the process can be iterated with leftover DN cells going through the regular
+            # workflow as another population"): the neither-positive case is not named by the lineage — it stays
+            # un-done and continues through the regular cascade (the compartment's pan step and the rest), with
+            # subtype_status recording it. Supersedes the 10-27 interim T_subtype_not_shown.
             none_ = rows[~any_pos]
-            label[none_] = rule['label']
-            named_by[none_] = ';'.join(L_['broad'])
-            t_status[none_] = f'{lin}_subtype_not_shown'
+            t_status[none_] = f'{lin}_dn_regular_workflow'
+            for i in none_:
+                tags[i].append(f'{lin.lower()}_dn_regular_workflow')
             both = rows[P[np.ix_(rows, cols)].sum(axis=1) > 1]
             t_status[both] = 'both_subtype_markers_higher_named'
+            rows = rows[any_pos]
         elif srule == 'profile':
             head, tail = (RG.split(x.replace(',', ';')) for x in rule['profile'].split('|'))
             sign = lambda m: np.where(P[rows, ix[m]], f'{m}+', f'{m}-') if m in ix else np.full(len(rows), f'{m}?')
-            parts = [sign(m) for m in head] + [np.full(len(rows), f"{rule['label']}_")] + [sign(m) for m in tail]
+            mid = f"{rule['label']}_" if tail else rule['label']       # no trailing separator for a head-only profile
+            parts = [sign(m) for m in head] + [np.full(len(rows), mid)] + [sign(m) for m in tail]
             label[rows] = np.asarray([''.join(p) for p in zip(*parts)], dtype=object)
             named_by[rows] = ';'.join(head)
         else:
@@ -594,6 +635,16 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
             excl = np.isin(start[rows], RG.split(rule.get('excluded_in', '')))
             label[rows[~excl]] = rule['label']
             named_by[rows[~excl]] = 'compartment'
+            # a residual member with a subtype names its literature type: CK19+ epithelium is Ductal cell, the
+            # CK19- residual Acinar cell (owner 2026-11-06: produce the proper literature-supported cell types)
+            for m in info['residual_members']:
+                sub = next((s for lin2, s in reg.lineage_entries(m) if lin2 == info['residual'] and s), '')
+                r2 = label_row(plan, c, f"{info['residual']}:{sub}") if sub else {}
+                if r2:
+                    hit = rows[~excl]
+                    hit = hit[P[hit, ix[m]]]
+                    label[hit] = r2['label']
+                    named_by[hit] = m
             label[rows[excl]] = 'Excluded'
             reason[rows[excl]] = f"{info['residual'].lower()}_inside_islet_border"
             done[rows] = True
@@ -618,6 +669,33 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     status[left & structure_marker] = 'structure_marker_only'
     status[left & ~structure_marker & P.any(axis=1)] = 'shared_marker_only'
     status[left & ~P.any(axis=1)] = 'no_marker_above_background'
+    # Pattern cell types (labels kind 'pattern'; owner 2026-11-06, proper literature-supported cell types): a Tissue
+    # cell no compartment claimed, positive for one of the row's named_by markers with every defining marker negative.
+    # A defined combination rule from the labels table, not top-marker naming (current row: Fibroblast from
+    # VIM/CD34/PDPN — the canonical quiescent fibroblast/stellate pattern; SMA detects only the activated subset).
+    for pr in plan['labels'][plan['labels']['kind'] == 'pattern'].itertuples():
+        p_markers = [m for m in RG.split(pr.named_by) if m in ix]
+        if not p_markers:
+            continue
+        mes = left & (status == 'shared_marker_only') & (start == 'Tissue') \
+            & P[:, [ix[m] for m in p_markers]].any(axis=1)
+        rows_f = np.flatnonzero(mes)
+        label[rows_f] = pr.label
+        compartment[rows_f], lineage[rows_f] = pr.compartment, pr.lineage
+        status[rows_f] = ''
+        left[rows_f] = False
+        for i in rows_f:
+            named_by[i] = ';'.join(m for m in p_markers if P[i, ix[m]])
+            tags[i].append(f'{pr.lineage.lower()}_pattern')
+    # An endocrine-object cell the rules leave unnamed is exported as explicit Unclassified, never under its object's
+    # name (owner 2026-11-02: "If the typing is done properly, there should never be unnamed endocrine definitions";
+    # 2026-11-05 revision). Start class, status and tags keep the evidence. A component binding resolves these rows
+    # through its own contract instead.
+    if component is None:
+        unnamed_object = np.isin(label, ('Islet', 'EndocrineCluster', 'EndocrineSingle'))
+        label[unnamed_object] = 'Unclassified'
+        for i in np.flatnonzero(unnamed_object):
+            tags[i].append('endocrine_object_unnamed')
 
     # confirmation
     confirms = {m: RG.split(reg.table.loc[m, 'confirms']) for m in markers} if 'confirms' in reg.table.columns else {}
@@ -627,7 +705,13 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     for c in comps:
         info = plan['comp'][c]
         if info['residual']:
-            lab_lineage[(compartment == c) & (label == label_row(plan, c, info['residual'])['label'])] = info['residual']
+            res_labels = {label_row(plan, c, info['residual'])['label']}
+            for m in info['residual_members']:
+                sub = next((s for lin2, s in reg.lineage_entries(m) if lin2 == info['residual'] and s), '')
+                r2 = label_row(plan, c, f"{info['residual']}:{sub}") if sub else {}
+                if r2:
+                    res_labels.add(r2['label'])
+            lab_lineage[(compartment == c) & np.isin(label, list(res_labels))] = info['residual']
     placed_ok = np.isin(comp_status, PLACED) & (np.isin(lin_status, PLACED) | (lin_status == ''))
     for lin in sorted(set(lab_lineage) - {''}):
         cand = [m for m, ls in confirms.items() if lin in ls]
@@ -659,6 +743,19 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     for m in state:
         x = np.log1p(np.clip(np.nan_to_num(d[d.attrs['columns'][m]].to_numpy(float), nan=0.0), 0, None))
         out[f'{m}_pos'] = (x > lv.loc[m, 'level_log']).astype(np.int8)
+    # per-cell modifier permutation (owner 2026-11-06: use all markers for phenotyping or specifying state/process,
+    # consider all permutations, "especially consider important modifying markers such as hla-dr, cd44, gap43, and
+    # NaKATPase"): every state-role marker plus each typing marker the registry flags modifier=yes, in registry order
+    has_mod = 'modifier' in reg.table.columns
+    mods = [m for m in reg.table.index
+            if m in state or (has_mod and reg.table.loc[m, 'modifier'] == 'yes' and m in ix)]
+    if mods:
+        prof = None
+        for m in mods:
+            flag = out[f'{m}_pos'].to_numpy(bool) if m in state else P[:, ix[m]]
+            seg = np.where(flag, f'{m}+', f'{m}-').astype(object)
+            prof = seg if prof is None else prof + seg
+        out['modifier_profile'] = prof
     for j, m in enumerate(markers):
         out[f'pos__{m}'] = P[:, j].astype(np.int8)
         out[f'canary__{m}'] = C[:, j].astype(np.int8)

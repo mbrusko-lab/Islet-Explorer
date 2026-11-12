@@ -33,6 +33,7 @@ PROJECT = HERE.parent / 'qupath-review-20261027'
 QUPATH = '/home/smith6jt/QuPath/bin/QuPath'
 SUP = {'+': '⁺', '-': '⁻'}
 FIXED = {'Beta cell': 'Endocrine Beta', 'Alpha cell': 'Endocrine Alpha', 'Delta cell': 'Endocrine Delta',
+         'Acinar cell': 'Exocrine Acinar', 'Ductal cell': 'Exocrine Ductal',
          'CHGA+ hormone-negative': 'Endocrine CHGA⁺ hormone-negative', 'Endocrine': 'Endocrine',
          'CD8a Tcell': 'T Cell CD8a⁺', 'CD4 Tcell': 'T Cell CD4⁺', 'T cell': 'T Cell', 'B cell': 'B Cell',
          'Immune': 'Immune', 'CD45+': 'CD45⁺', 'Hematopoietic CD45+': 'Hematopoietic CD45⁺', 'Hematopoietic CD45-': 'Hematopoietic CD45⁻', 'CD45+ (top marker)': 'CD45⁺ (top marker)',
@@ -41,7 +42,8 @@ COLORS = {'T Cell CD8a⁺': '#E41A1C', 'T Cell CD4⁺': '#FF7F00', 'T Cell': '#F
           'Immune': '#1B9E77', 'CD45⁺': '#1B9E77', 'Hematopoietic CD45⁺': '#1B9E77',
           'Hematopoietic CD45⁻': '#74C476', 'Endocrine Beta': '#9ECAE1', 'Endocrine Alpha': '#A1D99B',
           'Endocrine Delta': '#BCBDDC', 'Endocrine CHGA⁺ hormone-negative': '#8D6E63', 'Endocrine': '#BDBDBD',
-          'Exocrine': '#E0E0E0', 'Excluded - cell QC': '#555555', 'Excluded - exocrine inside islet border': '#A0522D',
+          'Exocrine': '#E0E0E0', 'Exocrine Acinar': '#E0E0E0', 'Exocrine Ductal': '#C8A165', 'Fibroblast': '#8AA17C',
+          'Excluded - cell QC': '#555555', 'Excluded - exocrine inside islet border': '#A0522D',
           'Excluded - hormone under 2x runner-up': '#9932CC', 'Excluded - single without usable hormone': '#6A5ACD',
           'Excluded - ColIV top marker': '#8B7D6B', 'Excluded - lineage ambiguous': '#B8860B',
           'Excluded - doublet suspected': '#FF1493',
@@ -74,7 +76,7 @@ for _start in ('Tissue', 'Islet', 'EndocrineCluster', 'EndocrineSingle'):
         COLORS.setdefault(f'{_start} cell - {_st}', _col)
 # classes earlier typing imports added; a class of this kind that no cell carries now is taken off the project's list
 TYPING_CLASS = ('Macrophage ', 'Excluded - ', 'Conflict ', 'T Cell', 'B Cell', 'Endocrine ', 'Exocrine', 'Immune',
-                'Doublet suspected', 'Endothelial', 'Stromal', 'Neural', 'Hematopoietic')
+                'Doublet suspected', 'Endothelial', 'Stromal', 'Fibroblast', 'Neural', 'Hematopoietic')
 IDENTITY_META = ['start_class', 'compartment', 'compartment_status', 'lineage', 'lineage_status', 'subtype_status',
                  'status', 'named_by', 'tags', 'confirmed', 'confirming_markers', 'established_label']
 

@@ -46,6 +46,9 @@ def test_labels_file_names_registry_lineages_and_markers():
         if r.kind == 'structure':            # a structure object's cell type, named by the object's marker
             assert r.named_by in reg.typing_markers() and r.structure, r
             continue
+        if r.kind == 'pattern':              # a marker-pattern cell type (owner 2026-11-06): named_by lists its markers
+            assert r.named_by and all(m in reg.typing_markers() for m in RG.split(r.named_by)), r
+            continue
         assert r.lineage in lineages, r.lineage
         for m in RG.split(r.profile.replace('|', ';')):
             assert m in reg.table.index, m
@@ -99,23 +102,23 @@ def test_interior_tie_boundary_and_required_evidence(lead, brighter, has_interio
 LEVEL_RAW, CANARY_RAW, HIGH = 100.0, 1000.0, 2000.0
 CELLS = [  # (expected label, start class, {marker: raw value}, established endocrine call); every other marker 0
     ('CD8a Tcell', None, {'CD3e': HIGH, 'CD45': HIGH, 'CD8a': HIGH}, None),
-    ('CD4 Tcell', None, {'CD3e': HIGH, 'CD45': HIGH, 'CD8a': HIGH, 'CD4': 2 * HIGH}, None),   # both: the higher
-    ('T cell', None, {'CD3e': HIGH, 'CD45': HIGH}, None),                                     # neither: interim status
+    ('CD4 Tcell', None, {'CD3e': HIGH, 'CD45': HIGH, 'CD8a': HIGH, 'CD4': 2 * HIGH}, None),   # both: the higher (10-27; restored 11-06)
+    ('Hematopoietic CD45+', None, {'CD3e': HIGH, 'CD45': HIGH}, None),                        # DN: regular workflow (11-06)
     ('Hematopoietic CD45-', None, {'CD20': HIGH}, None),                                      # CD20 alone: never a B cell
     ('B cell', None, {'CD20': HIGH, 'CD45': HIGH}, None),
     ('CD68+CD163-Macrophage_LGALS3-CD4-', None, {'CD68': HIGH, 'CD45': HIGH}, None),
     ('Hematopoietic CD45+', None, {'CD45': HIGH}, None),
     ('Conflict T/Myeloid', None, {'CD163': HIGH, 'CD8a': 2 * HIGH}, None),                   # no CD8a+CD163+ cell type
-    ('Exocrine', None, {'ECAD': HIGH, 'panCK': HIGH}, None),
-    ('Exocrine', 'Islet', {'ECAD': HIGH}, None),                                              # exocrine inside the border (10-29)
+    ('Acinar cell', None, {'ECAD': HIGH, 'panCK': HIGH}, None),                               # CK19- epithelial residual (11-06)
+    ('Acinar cell', 'Islet', {'ECAD': HIGH}, None),                                           # exocrine inside the border (10-29)
     ('Beta cell', 'Islet', {'INS': HIGH, 'ECAD': HIGH}, None),                                # hormone, whole cell
     ('Beta cell', 'Islet', {'INS': HIGH, 'GCG': 0.8 * HIGH}, None),                           # the highest scaled hormone
     ('CHGA+ hormone-negative', 'EndocrineCluster', {'CHGA': HIGH}, None),
-    ('EndocrineSingle', 'EndocrineSingle', {'CD31': HIGH}, None),                             # the object names the cell
+    ('Unclassified', 'EndocrineSingle', {'CD31': HIGH}, None),                                # unnamed in its object: explicit Unclassified (2026-11-05)
     ('Alpha cell', 'EndocrineSingle', {'GCG': HIGH, 'CD31': HIGH}, None),                     # a verified single stays
-    ('Exocrine', None, {'INS': HIGH, 'ECAD': HIGH}, None),                                    # no endocrine outside objects
+    ('Acinar cell', None, {'INS': HIGH, 'ECAD': HIGH}, None),                                 # no endocrine outside objects
     ('Beta cell', 'Islet', {'INS': HIGH}, None),                                              # hormone in an islet
-    ('T cell', 'Islet', {'CD3e': HIGH, 'CD45': HIGH}, ('Immune', '')),                        # a T cell inside an islet
+    ('Hematopoietic CD45+', 'Islet', {'CD3e': HIGH, 'CD45': HIGH}, ('Immune', '')),           # DN in an islet: regular workflow
     ('Tissue', None, {}, None),                                                               # no marker above background
     ('Tissue', None, {'ColIV': 1e6}, None),                                                   # ColIV is never read
     ('Tissue', None, {'CD31': HIGH}, None),                                                   # no vessel: CD31 names nothing (10-30)
@@ -123,9 +126,9 @@ CELLS = [  # (expected label, start class, {marker: raw value}, established endo
     ('Endothelium Blood Vessel', None, {'CD31': 2 * HIGH, 'SMA': HIGH}, None),                # in a vessel object
     ('Stromal', None, {'CD31': HIGH, 'SMA': 2 * HIGH}, None),                                 # CD31 not on top: passes through
     ('Tissue', None, {'CD31': HIGH}, None),                                                   # under half its area inside
-    ('Islet', 'Islet', {'INS': HIGH, 'GCG': HIGH}, None),                                     # exact tie: no subtype
+    ('Unclassified', 'Islet', {'INS': HIGH, 'GCG': HIGH}, None),                              # exact tie: no subtype, explicit Unclassified (2026-11-05)
     ('CD8a Tcell', None, {'CD3e': HIGH, 'CD45': HIGH, 'CD8a': HIGH, 'CD163': HIGH}, None),     # T leads Myeloid by one
-    ('T cell', None, {'CD3e': 2 * HIGH, 'CD45': HIGH, 'CD163': HIGH}, None),                  # tie: brighter, covers more
+    ('Hematopoietic CD45+', None, {'CD3e': 2 * HIGH, 'CD45': HIGH, 'CD163': HIGH}, None),     # tie won, DN: regular workflow
     ('Conflict T/Myeloid', None, {'CD3e': 2 * HIGH, 'CD45': HIGH, 'CD163': HIGH}, None),      # tie: brighter, covers less
     ('Hematopoietic CD45-', None, {'CD4': HIGH, 'CD8a': HIGH}, None),                         # no lineage, CD45 negative
 ]
@@ -196,7 +199,8 @@ def test_identity_rules(synthetic_run):
     got = out['label'].tolist()
     want = [c[0] for c in CELLS]
     assert got == want, [(i, g, w) for i, (g, w) in enumerate(zip(got, want)) if g != w]
-    assert out.iloc[2]['subtype_status'] == 'T_subtype_not_shown'
+    # owner 2026-11-06: a DN T-lineage cell is not named T cell; it takes the regular cascade (pan label)
+    assert out.iloc[2]['label'] == 'Hematopoietic CD45+' and out.iloc[2]['subtype_status'] == 'T_dn_regular_workflow'
     assert out.iloc[11]['named_by'] == 'INS' and out.iloc[25]['status'] == 'tied_highest_hormones'
     assert out.iloc[13]['status'] == 'no_endocrine_marker_above_level'
     assert out.iloc[10]['named_by'] == 'INS' and out.iloc[14]['named_by'] == 'GCG'

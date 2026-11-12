@@ -29,8 +29,8 @@
   "display_equality_checker": {
    "path": "/data/panc_CODEX/Islet-Explorer/output/typing_resume_20261029/verify_display_source_pixels.py",
    "old_sha256": "a1f22da81ce8b82429c489e57371e985d89b57c895921a386fa947f4778db1b7",
-   "new_sha256": "17bea0a5328374182d2da88358d981c9c612705169ceac221ef26ef73f16ca1d",
-   "reason": "2026-11-12: gained the recorded-transition equivalence branch for its certificate bindings; pixel reading and every bound metadata value are unchanged"
+   "new_sha256": "35400a1941d2c6ac26f0f8ee8d9193bed4b6e817bbd8adee5cc5e65376c2c5c2",
+   "reason": "2026-11-12: gained the recorded-transition equivalence branch for its certificate bindings and the dated display metadata-transition attestation; pixel reading and every bound metadata value are unchanged"
   }
  }
 }

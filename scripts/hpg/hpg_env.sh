@@ -10,11 +10,13 @@ export SITE_ROOT=$SITE/root                    # bound as $WS_ROOT, one mount (a
 export SITE_QPI=$SITE/qpi                      # bound read-only as $WS_QPI (source TIFFs, pixel classifiers)
 export WS_ROOT=/data/panc_CODEX/Islet-Explorer
 export WS_QPI=/data/QuPath_Projects/QuPath_project_IsletExplorer
-export SITE_TRANSFER=$WS_ROOT/output/hpg_transfer_20261031       # capture and seal, as seen inside the container
+export SITE_TRANSFER=$WS_ROOT/output/hpg_transfer_20261112       # capture and seal, as seen inside the container
 export CODEX_SITE_SEAL=$SITE_TRANSFER/hpg_site_seal.json
-# The seal of 2026-11-01 (job 48766607: 21,421 files and 57 symlinks verified against capture/workstation_identities.json
-# 434295bf...). run_in_site.sh refuses to run with the hook if this is empty; a reseal pins its own sha256 here.
-export CODEX_SITE_SEAL_SHA256=${CODEX_SITE_SEAL_SHA256:-54cad8c3c38e80eaf2405c3df34e4fac3168901b9fe892959691e56955f52ef0}
+# The seal of 2026-11-12 (job 51071583: 21,366 files and 57 symlinks verified against capture2/workstation_identities.json
+# 8e344ebe..., the pruned derivation recorded in prune_record.json beside it; the 2026-11-01 seal 54cad8c3... is retired
+# with its transfer directory kept). run_in_site.sh refuses to run with the hook if this is empty; a reseal pins its own
+# sha256 here.
+export CODEX_SITE_SEAL_SHA256=${CODEX_SITE_SEAL_SHA256:-680ffa139eec4349d33b946c6551e339d1f1c10f62049d3ecf5b26ce28279d48}
 # QuPath 0.7's OpenCV natives need GLIBCXX_3.4.30; RHEL 9 stops at 3.4.29. One symlink, as in IO60's hpg_env.sh:
 # $SITE/lib_stdcxx/libstdc++.so.6 -> /blue/maigan/smith6jt/miniforge3/lib/libstdc++.so.6.0.34
 export SITE_LIBSTDCXX=$SITE/lib_stdcxx

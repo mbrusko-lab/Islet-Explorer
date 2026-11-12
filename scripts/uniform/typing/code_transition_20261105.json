@@ -1,0 +1,28 @@
+{
+ "schema": "uniform.typing_code_transition/1",
+ "recorded_at_utc": "2026-11-12T23:12:24.184849+00:00",
+ "reason": "2026-11-05/06 typing revision and 2026-11-06 geometry QC (owner rulings; commits 9590b60 and 31e0312; Phase C and the exclusion confirmed by the owner 2026-11-12). ready_inputs fingerprints these three modules, so input snapshots recorded before the revision differ from current ones by exactly these signatures; data inputs are unaffected.",
+ "modules": {
+  "redsea_code": {
+   "path": "/data/panc_CODEX/Islet-Explorer/scripts/uniform/typing/redsea_cells.py",
+   "old_sha256": "af1ae8577a19c9189e5672a997e6e8c84ad919bd4abb80670c8607d4e187eeef",
+   "new_sha256": "342d1938a563f7adb8daa4dd8be3c532255b01e9deea603662e6a9572c9138fb",
+   "old_size": 27200,
+   "new_size": 28375
+  },
+  "typing_code": {
+   "path": "/data/panc_CODEX/Islet-Explorer/scripts/uniform/typing/codex_typing.py",
+   "old_sha256": "737eeaa1ad6eadf1ae194d27acb5fa285acbf925c6ad7b360f4ff747acd8c07f",
+   "new_sha256": "5c223685b5feeab7db41a1fc2589f04455852633f739e11e241bfa48d6f9e6c8",
+   "old_size": 33030,
+   "new_size": 33684
+  },
+  "refresh_code": {
+   "path": "/data/panc_CODEX/Islet-Explorer/scripts/uniform/typing/refresh_ready_cells.py",
+   "old_sha256": "3986d2dd024e83c1d774e2d3c01b597eb05cbbc652b5a7113aedcb2fe6d10517",
+   "new_sha256": "6603bacf30f5f05006250ac3acdea3a32c36da37a1f5cbf6ebcb9f73b80b22b8",
+   "old_size": 16921,
+   "new_size": 17082
+  }
+ }
+}

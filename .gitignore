@@ -84,6 +84,8 @@ literature/*
 .RData
 .Rhistory
 app/shiny_app/.Renviron
+# Workstation-specific Shiny library paths.
+/app/shiny_app/.Rprofile
 .Renviron
 .Rproj.user/
 .env
@@ -144,6 +146,7 @@ node_modules/
 
 # IDE and local configs
 .vscode/
+/.claude/settings.local.json
 .DS_Store
 .~lock.*#
 

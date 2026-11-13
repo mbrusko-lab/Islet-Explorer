@@ -1,5 +1,11 @@
 # CLAUDE.md - Islet Explorer
 
+> **2026-11-05 owner direction - figure sequence:** A dataset overview must precede hypothesis figures. Show the complete current cohort and cell-type proportions by donor and disease state. Hypothesis figures should progress through actual image examples, visible measurement foundations (including surrounding tissue), and the existing statistical comparisons. Continue presenting measurements and statistics without biological interpretation; do not create Prism exports until a result is approved.
+
+> **2026-11-05 owner direction - analysis and exports:** Repeat the current H1 analysis with physical Islets and EndocrineClusters analyzed separately, using the existing accepted measurements and established methods. Show plots and statistics without biological interpretation. Do not create or update GraphPad Prism exports for each analysis iteration. Wait for the owner's approval of the result before making Prism exports. This supersedes the earlier automatic Prism-export instruction for ongoing analyses.
+
+> **2026-11-05 owner approval - islets without beta cells:** After splitting physical islets by whether they contain at least one accepted beta cell, compare both the core/(core + peri) immune-cell fraction and core immune-cell density across ND, Aab+, and T1D in the beta-cell-absent subset. This replaces the unestimable beta-density association only for this follow-up. Continue showing measurements, plots, and statistics without biological interpretation; Prism exports still require an approved result.
+
 **Current release, 2026-11-04:** production serves
 `pubapps-2026-11-ui-refresh-1659c9d` at
 [the authenticated production URL](https://islet-explorer.rc.ufl.edu/islet-explorer/).

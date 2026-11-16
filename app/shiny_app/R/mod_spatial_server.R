@@ -1648,12 +1648,12 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
     GRADIENT_MIN_CELLS <- 20
     # The immune phenotypes in their groups (owner, 2026-10-27), each group's aggregate first where it has two or
     # more phenotypes. Unresolved lineage/subtype cells are in the Unclassified family. The macrophages are one label on the
-    # frozen root and twelve marker-profile labels from v14.
+    # frozen root and Gal3-positive/negative profiles on typed roots.
     # The macrophages merged for the checked markers (owner, 2026-10-27).
     gradient_phenotypes <- reactive({
       root <- root_phenotype_labels()
       listed <- c("CD8a Tcell", "CD4 Tcell", "B cell",
-                  unique(macrophage_collapse(if (length(root)) intersect(MACROPHAGE_LABELS, root) else character(0),
+                  unique(macrophage_collapse(if (length(root)) grep(MACROPHAGE_LABEL_PATTERN, root, value = TRUE) else character(0),
                                              macrophage_markers())))
       if (!any(is_macrophage_label(listed))) listed <- c(listed, "Macrophage")
       if (root_cd45_is_rule_label()) listed <- c(listed, CD45_RULE_LABEL)     # the CD45 rule's class (v16)

@@ -568,7 +568,7 @@ server <- function(input, output, session) {
                ignoreNULL = FALSE, ignoreInit = TRUE)
   # How macrophages are split (owner, 2026-10-27): the markers checked in any macrophage marker checkbox group
   # (Plot and Trajectory Data controls, every grouped phenotype list's Macrophage heading); one app-wide setting.
-  macrophage_markers <- reactiveVal(character(0))
+  macrophage_markers <- reactiveVal("LGALS3")
   prepared <- reactive(collapse_prepared_macrophages(
     filter_prepared_by_object_class(.shared_prepared_data, object_classes()), macrophage_markers()))
   # The Trajectory tab fits every object with ten or more core cells whatever its class, so it reads the

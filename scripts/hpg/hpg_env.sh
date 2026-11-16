@@ -10,16 +10,17 @@ export SITE_ROOT=$SITE/root                    # bound as $WS_ROOT, one mount (a
 export SITE_QPI=$SITE/qpi                      # bound read-only as $WS_QPI (source TIFFs, pixel classifiers)
 export WS_ROOT=/data/panc_CODEX/Islet-Explorer
 export WS_QPI=/data/QuPath_Projects/QuPath_project_IsletExplorer
-export SITE_TRANSFER=$WS_ROOT/output/hpg_transfer_20261112       # capture and seal, as seen inside the container
+export SITE_TRANSFER=$WS_ROOT/output/hpg_transfer_20261116       # capture and seal, as seen inside the container
 export CODEX_SITE_SEAL=$SITE_TRANSFER/hpg_site_seal.json
-# The seal of 2026-11-12 (job 51071583: 21,366 files and 57 symlinks verified against capture2/workstation_identities.json
-# 8e344ebe..., the pruned derivation recorded in prune_record.json beside it; the 2026-11-01 seal 54cad8c3... is retired
-# with its transfer directory kept). run_in_site.sh refuses to run with the hook if this is empty; a reseal pins its own
-# sha256 here.
-# Amended 2026-11-13: an out-of-band sync at 15:55 EST replaced 11 scripts/ files on the site; each was restored in
-# place to its exact sealed content (sha256-verified) and its new HPG stat identity recorded in the seal's amendments
-# record (prior seal 680ffa13... preserved beside it as hpg_site_seal.json.pre-amend-680ffa139eec).
-export CODEX_SITE_SEAL_SHA256=${CODEX_SITE_SEAL_SHA256:-baaf3c724481cbd8ac79a232fb1bb2462ce64eefd660719806e1119e94af23a1}
+# The seal of 2026-11-16 (job 51634279: 21,643 files and 57 symlinks verified against capture/workstation_identities.json
+# f646e272..., the v22 Gal3-revision delivery over the 2026-11-12 list; the amended 2026-11-12 seal baaf3c72... is
+# retired with its transfer directory kept). run_in_site.sh refuses to run with the hook if this is empty; a reseal pins
+# its own sha256 here.
+# The first 2026-11-16 verify (job 51633408) found 183 further files the 2026-11-13 out-of-band sync had replaced with
+# older copies (the v19-qc-work structures/typing outputs, the original project.qpproj, one pyc, one lock); each was
+# restored in place to its sealed workstation content, with the divergent site copies preserved under
+# $SITE/incident_20261116_v19_divergence/. See output/hpg_transfer_20261116/README.md.
+export CODEX_SITE_SEAL_SHA256=${CODEX_SITE_SEAL_SHA256:-ed615a43df330c5455f39b05e136e27dc787b8411717a3598e531d60d27f95da}
 # QuPath 0.7's OpenCV natives need GLIBCXX_3.4.30; RHEL 9 stops at 3.4.29. One symlink, as in IO60's hpg_env.sh:
 # $SITE/lib_stdcxx/libstdc++.so.6 -> /blue/maigan/smith6jt/miniforge3/lib/libstdc++.so.6.0.34
 export SITE_LIBSTDCXX=$SITE/lib_stdcxx

@@ -203,7 +203,8 @@ try {
     assert(state.every(x => x.checked));
     assert.deepEqual(state.filter(x => x.value.startsWith('Macrophage')).map(x => x.value).sort(),
       ['Macrophage_LGALS3+', 'Macrophage_LGALS3-']);
-    assert.equal(state.filter(x => x.value.startsWith('Unclassified ')).length, 4);
+    assert(state.some(x => x.value === 'CD4 Tcell'));
+    assert(!state.some(x => x.value.startsWith('Unclassified ')), 'Unclassified cells are excluded from the selector');
     assert(!state.some(x => /^(Conflict(?:\s|_|$)|All unclassified cells$|All macrophages$|No subtype$)/i.test(x.value)));
     await dataPanel(false); return state;
   });

@@ -177,7 +177,7 @@ def main():
       '<h3>T1D primary islet associations</h3><p>One-sample t-tests and signed-rank tests compare T1D donor coefficients with zero. They are distinct from the disease comparisons above.</p>',table(tt),
       '<p>H5 is a disease comparison of measured composition/β-cell presence, not a T1D slope test. H9 compares Aab+ with T1D. H10 has too few uncensored T1D outcomes for a separate fitted T1D clinical model; all six T1D measurements/predictions remain explicitly shown below. The unchanged H6 and H8 statistics remain in their figure legends and linked audit reports.</p>']
     notes={
-      'H1':'The β-positive primary and subtype regressions keep the same objects and numerical measurements. The all-β-status adjusted companion gains two β-absent islets. β-absent core density now includes all 397 core-complete islets, versus 353 previously; the core fraction uses the 20-µm neighborhood it actually needs. Zero immune counts are included in density. Unchanged β-positive subtype figures remain available in the linked prior report.',
+      'H1':'The β-positive broad-immune primary regression uses the same objects and measurements. The all-β-status adjusted companion gains two β-absent islets. β-absent core density includes all 397 core-complete islets, versus 353 previously. Core fraction uses the 20-µm neighborhood. Density includes zero immune counts. The linked historical reports use the subtype definitions recorded at the time of each run.',
       'H2':'The unused 100-µm acquisition/outer-field requirements are removed. The approved immune-exposed target, actual core/peri areas, and measured ColIV coverage remain. The corrected donor coefficients also feed H9 and H10.',
       'H3':'Vessel-adjacent contrasts now use core support and their measured near/reference areas. They do not need an unrelated complete peri or 100-µm field. The 10-µm contrast remains primary; 5- and 20-µm contrasts remain companions. Lymphatic measurements are reported separately.',
       'H4':'The unused 100-µm acquisition requirement is removed. Core+20-µm support and a positive LGALS3 source denominator remain required. The recovered 6563 islet contains β cells, so that donor is no longer a constant-zero response in these corrected models.',
@@ -210,7 +210,7 @@ def main():
       'h7_h8/audit/h8_tiles_and_target_counts.csv':'H8 retained zero tiles and target counts',
       'h9_h10/statistics/h10_all_six_T1D_before_after.csv':'All six T1D clinical records and prediction changes',
       '../h6_edge_corrected_20261106/index.html':'Previously completed H6 correction',
-      '../residual_influence_20261106/index.html':'Previous complete analyses and unchanged subtype plots'}
+      '../residual_influence_20261106/index.html':'Previous complete analyses and historical subtype plots'}
     for p,label in links.items():
         assert (OUT/p).is_file(),p
         parts.append(f'<li><a href="{p}">{label}</a></li>')

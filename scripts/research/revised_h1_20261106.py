@@ -15,6 +15,7 @@ from statsmodels.stats.multitest import multipletests
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+from macrophage_subtype_measurements import pool_subtype_objects
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT/'output/revised_hypotheses_20261106/h1'
@@ -106,12 +107,12 @@ def compare(values, meta):
     return rows,means
 
 
-def adjust(tests):
+def adjust(tests, subtype_count=0):
     tests['adjustment_family']='';tests['p_adjusted']=np.nan;tests['planned_slots']=0
     for (sid,var,kind),idx in tests.groupby(['subtype_scope','variant','test']).groups.items():
         if kind not in ['Welch ANOVA','Welch t-test','One-sample t-test']:continue
         multiplier={'Welch ANOVA':1,'Welch t-test':3,'One-sample t-test':3}[kind]
-        slots=(2 if sid=='Broad immune' else 18)*multiplier
+        slots=(2 if sid=='Broad immune' else subtype_count)*multiplier
         p=tests.loc[idx,'p_value'].to_numpy();assert len(p)<=slots
         q=multipletests(np.r_[p,np.ones(slots-len(p))],method='fdr_bh')[1][:len(p)]
         tests.loc[idx,'p_adjusted']=q
@@ -272,8 +273,8 @@ def figures(raw,co,tests,labels):
         save(fig,'h1_'+family+'_adjusted','Immune-subtype localization and β-cell density — islets',common+
              'Each subtype uses its own accepted core, peri and outer-field counts in β-containing physical Islets. Objects with no nearby cells of that subtype have undefined localization and do not enter its fit. '
              'Only subtypes and disease groups with a calculated comparison are plotted. Zero-variance field covariates are omitted and recorded. '
-             'Secondary adjustment retains 18 subtype overall, 54 pairwise, and 54 within-state planned slots, separately. '
-             'All macrophages overlap the twelve mutually exclusive profiles; the broad immune union is not included in these secondary families. '+' '.join(legend),'Islet')
+             'Secondary adjustment includes all planned subtypes and their three disease pairs and within-state tests, separately. '
+             'All macrophages includes both Gal3 phenotypes. The broad immune union has its own comparison family. '+' '.join(legend),'Islet')
 
 
 def main():
@@ -281,7 +282,7 @@ def main():
     spec=json.loads((OUT.parent/'analysis_revision_specification.json').read_text())['H1']
     (OUT/'analysis_specification_before_fit.json').write_text(json.dumps(spec,indent=2)+'\n')
     raw=pd.read_csv(BASE,dtype={'case_id':str})
-    sub=pd.read_csv(SUB,dtype={'case_id':str});labels=pd.read_csv(MAP)
+    sub,labels=pool_subtype_objects(pd.read_csv(SUB,dtype={'case_id':str}),pd.read_csv(MAP))
     assert len(raw)==3639 and raw.islet_id.is_unique and raw.case_id.nunique()==20
     broad=sub[sub.subtype_id.eq('all_immune')].set_index('islet_id').sort_index()
     original=raw[raw.object_class.eq('Islet')].set_index('islet_id').sort_index()
@@ -305,7 +306,7 @@ def main():
     keys=['hypothesis','object_class','subtype_id','subtype_scope','variant']
     for k,q in co[co.estimable].groupby(keys):
         r,m=compare(q,dict(zip(keys,k)));alltests+=r;allmeans+=m
-    tests=adjust(pd.DataFrame(alltests))
+    tests=adjust(pd.DataFrame(alltests),int(labels.subtype_id.ne('all_immune').sum()))
     tests['endpoint']='Localization–β-density slope'
     foundations=foundation(raw)
     pd.concat([tests,foundations],ignore_index=True).to_csv(OUT/'statistics/tests.csv',index=False)

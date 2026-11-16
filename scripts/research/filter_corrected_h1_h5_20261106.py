@@ -10,6 +10,8 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import revised_h1_20261106 as h1
+from macrophage_subtype_measurements import current_subtypes
+from h1_immune_subtype_inputs_20261105 import mappings as source_subtype_mapping
 import residual_h1_h5_20261106 as residual
 import remaining_h5_20261105 as h5
 from residual_influence_common_20261106 import donor_tests,planned_bh
@@ -78,8 +80,7 @@ def audit_h1_regressions(d):
     old=pd.read_parquet(ROOT/'output/revised_hypotheses_20261106/h1/data/broad_immune_objects.parquet');old.case_id=old.case_id.astype(str)
     assert set(old.islet_id).issubset(set(raw.islet_id))
     assert set(old.loc[old.n_beta_core.gt(0),'islet_id'])==set(raw.loc[raw.n_beta_core.gt(0),'islet_id'])
-    # All subtype primary and unadjusted models remain on exactly the same beta-positive objects.
-    oldsub=pd.read_parquet(ROOT/'output/revised_hypotheses_20261106/h1/data/model_inputs.parquet')
+    # The eligibility check here compares broad-immune beta-positive objects.
     original_beta=old[old.n_beta_core.gt(0)].set_index('islet_id')
     new_beta=raw[raw.n_beta_core.gt(0)].set_index('islet_id')
     cols=['n_beta_core','beta_density_mm2','n_immune_core','n_immune_peri','n_immune_nearby','immune_localization_fraction','immune_density_field20_100_mm2']
@@ -101,7 +102,7 @@ def audit_h1_regressions(d):
     pd.DataFrame(gm).to_csv(dest/'statistics/group_means.csv',index=False)
     labels=pd.read_csv(ROOT/'output/revised_hypotheses_20261106/h1/data/subtype_mapping.csv')
     h1.MANIFEST=[];h1.figures(raw,co,tt,labels)
-    # Only the broad plots are rendered: unchanged subtype plots are linked to their existing report.
+    # The linked historical report records the subtype taxonomy used for that run.
     MANIFEST.extend([dict(f,main='associations' in Path(f['path']).name) for f in h1.MANIFEST])
     residual.SRC=dest;residual.OUT=dest/'diagnostics';residual.MANIFEST=[]
     for sub in ['data','statistics','figures','audit']:(residual.OUT/sub).mkdir(parents=True,exist_ok=True)
@@ -117,14 +118,14 @@ def audit_h1_regressions(d):
     assert np.allclose(primary.p_value_previous,primary.p_value_corrected,atol=1e-12)
     added=raw[~raw.islet_id.isin(old.islet_id)]
     added.to_csv(dest/'audit/added_all_beta_objects.csv',index=False)
-    return {'old_objects':len(old),'corrected_objects':len(raw),'added_objects':len(added),'primary_beta_positive_objects_unchanged':True,'subtype_primary_and_unadjusted_models_unchanged':True,'diagnostics':diag}
+    return {'old_objects':len(old),'corrected_objects':len(raw),'added_objects':len(added),'primary_beta_positive_objects_unchanged':True,'diagnostics':diag}
 
 def absence(d):
     dest=OUT/'beta_absent'
     for x in ['data','statistics','audit']:(dest/x).mkdir(parents=True,exist_ok=True)
-    mapping=pd.read_csv(ROOT/'output/h1_immune_subtypes_20261105/data/subtype_mapping.csv')
     f=pd.read_csv(APP/'barlow_islet_features.csv',dtype={'case_id':str})
     labels=json.loads((APP/'uniform_release.json').read_text())['label_groups']['immune']
+    mapping,_=current_subtypes(pd.DataFrame(source_subtype_mapping(labels)))
     q=d[d.object_class.eq('Islet') & d.core_complete & d.n_beta_core.eq(0)].copy()
     q=q.merge(f[['islet_id']+[p+x for x in labels for p in ['n_core_','n_peri_']]],on='islet_id',validate='one_to_one')
     # All included counts are already in the app; sum reconciliation proves no ignored cell-edge subtraction.
@@ -145,11 +146,12 @@ def absence(d):
             for (case,group),b in z.groupby(['case_id','donor_status']):vals.append({**meta,'endpoint':ep,'case_id':case,'donor_status':group,'n_objects':len(b),'value':b[ep].mean(),'beta_subset':'beta_absent'})
             for row in z[['islet_id','case_id',ep]].to_dict('records'):objects.append({**meta,'endpoint':ep,**row})
     v=pd.DataFrame(vals);v.to_csv(dest/'data/donor_values.csv',index=False);pd.DataFrame(objects).to_csv(dest/'data/measurement_object_membership.csv',index=False)
-    def adjust(t):
+    leaf_count=int(mapping.mutually_exclusive_leaf.sum())
+    def adjust(t, planned_leaf_count=leaf_count):
         t['p_adjusted']=np.nan
         leaf=t.subtype_family.isin(['nonmacrophage','macrophage_profile'])
         for (ep,test),ix in t[leaf].groupby(['endpoint','test']).groups.items():
-            n=51 if t.loc[ix,'kind'].iloc[0]=='pair' else 17;t.loc[ix,'p_adjusted']=planned_bh(t.loc[ix,'p_value'],n);t.loc[ix,'planned_slots']=n
+            n=planned_leaf_count*(3 if t.loc[ix,'kind'].iloc[0]=='pair' else 1);t.loc[ix,'p_adjusted']=planned_bh(t.loc[ix,'p_value'],n);t.loc[ix,'planned_slots']=n
         for key,ix in t[~leaf].groupby(['endpoint','test','subtype_id']).groups.items():
             n=3 if t.loc[ix,'kind'].iloc[0]=='pair' else 1;t.loc[ix,'p_adjusted']=planned_bh(t.loc[ix,'p_value'],n);t.loc[ix,'planned_slots']=n
         return t
@@ -164,7 +166,8 @@ def absence(d):
     before.to_csv(dest/'statistics/before_after.csv',index=False)
     # Reproduce prior mean comparisons with the same helpers before accepting the new inputs.
     ov=pd.read_csv(ROOT/'output/h1_immune_subtypes_simple_20261105/statistics/donor_values.csv');ov=ov[ov.endpoint.isin(['immune_density_core_mm2','immune_localization_fraction']) & ov.available].copy()
-    ot=compare(ov,keys,adjust);ot['comparison_key']=norm(ot.comparison)
+    historical_leaf_count=int(ov.loc[ov.subtype_family.isin(['nonmacrophage','macrophage_profile']), 'subtype_id'].nunique())
+    ot=compare(ov,keys,lambda tests:adjust(tests,historical_leaf_count));ot['comparison_key']=norm(ot.comparison)
     check=old.merge(ot,on=['subtype_id','endpoint','test','comparison_key'],suffixes=('_source','_reproduced'),validate='one_to_one',how='outer',indicator=True)
     assert check._merge.eq('both').all(),check.loc[check._merge.ne('both'),['subtype_id','endpoint','test','comparison_key','_merge']]
     assert np.allclose(check.p_value_source,check.p_value_reproduced,atol=1e-10)
@@ -185,7 +188,7 @@ def absence(d):
                 lines.append(names[sid]+': '+legend_stats(tt))
             for ax in list(axes.flat)[len(chosen):]:ax.set_visible(False)
             title=('Core immune density' if ep=='immune_density_core_mm2' else 'Core immune fraction')+' in islets without β cells'
-            legend=('Each point is a donor arithmetic mean; black marks are equal-donor means and 95% t confidence intervals. Core density includes every core-complete β-absent islet, including zero immune counts. Fraction requires a complete 20-µm neighborhood with the common one-pixel-area allowance and a nonzero count of that subtype in core+peri. Neither measurement requires a 100-µm field. Core fractions are displayed in percent; tests use their unchanged fractional values. Asterisks show pairwise Welch-test BH p<.05/.01/.001. Seventeen mutually exclusive subtypes retain 17 omnibus and 51 pairwise BH slots per endpoint/test; the broad and pooled-macrophage aggregates have separate three-pair families. Only calculable comparisons appear. '+' '.join(lines))
+            legend=(f'Each point is a donor arithmetic mean; black marks are equal-donor means and 95% t confidence intervals. Core density includes every core-complete β-absent islet, including zero immune counts. Fraction requires a complete 20-µm neighborhood with the common one-pixel-area allowance and a nonzero count of that subtype in core+peri. Neither measurement requires a 100-µm field. Core fractions are displayed in percent; tests use their unchanged fractional values. Asterisks show pairwise Welch-test BH p<.05/.01/.001. The {leaf_count} mutually exclusive subtypes have {leaf_count} omnibus and {3*leaf_count} pairwise BH slots per endpoint/test. The broad and pooled-macrophage aggregates have separate three-pair families. Only calculable comparisons appear. '+' '.join(lines))
             save(fig,f'beta_absent_{family}_{ep}',title,legend,'H1',family=='reference')
     return {'core_beta_absent_islets':len(q),'previous_test_rows_reproduced':len(check),'new_tests':len(t),'max_prior_p_error':float(abs(check.p_value_source-check.p_value_reproduced).max())}
 
@@ -247,7 +250,7 @@ def main():
     spec={'scope':'H1 and H5 using saved data only','H1_primary':'Retain actual 100-µm field needed by adjusted regression, core+20 support, nonzero core+peri immune denominator and requested beta-positive subset; replace 1000µm² field minimum with any positive measured area (zero current exclusions). Same-cohort unadjusted fit retains identical objects for controlled adjustment comparison.',
       'H1_all_beta':'Same necessary field requirements with pixel-area support tolerance; two newly accepted objects have zero beta cells.',
       'H1_beta_absent':'Core immune density requires core only, includes zero counts; immune fractions require core+20 only and nonzero subtype denominator. Remove irrelevant field100/area/exposure restriction from core-density summaries.',
-      'H1_subtypes':'Existing beta-positive subtype regressions retain exact cohort and measurements; carry forward unchanged. Beta-absent subtype counts are read from existing app core/peri counts and reconciled to corrected broad counts.',
+      'H1_subtypes':'Prior beta-positive subtype reports document the taxonomy of their run. Current subtype analyses pool macrophage counts by Gal3 before computing each fraction or density. Beta-absent core and peri counts come from the app.',
       'H5_quantity':'All core-complete physical islets and clusters; remove paired-peri availability requirement by recovering five existing full-census clusters. No new cells/geometry.',
       'H5_states':'Retain actual saved embedding availability and core+20 requirement because saved representation uses core/peri; use pixel-area tolerance. No embedding refit.',
       'methods':'Existing Welch/ordinary/rank/HC3 methods and prespecified correction families; no biological interpretation or significance-selected eligibility.',

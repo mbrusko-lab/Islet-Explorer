@@ -26,13 +26,13 @@ def save(fig,stem,title,legend,h='H1'):
     p.with_name(stem+'_legend.txt').write_text(legend+'\n')
     MANIFEST.append(dict(hypothesis=h,path=str(p),svg=str(p.with_suffix('.svg')),title=title,legend=legend))
 
-def adjust(t,omission=False):
+def adjust(t,subtype_count,omission=False):
     t=t.copy();t['p_adjusted']=np.nan
     extra=['omitted_case_id'] if omission else []
     for keys,idx in t.groupby(['hypothesis','scope','variant','test',*extra],dropna=False).groups.items():
         h,scope,var,test=keys[:4]
         mult=1 if test in ['Welch ANOVA','Kruskal-Wallis'] else 3
-        slots=(2 if scope in ['Broad immune','H5 primary'] else 18)*mult
+        slots=(2 if scope in ['Broad immune','H5 primary'] else subtype_count)*mult
         t.loc[idx,'p_adjusted']=planned_bh(t.loc[idx,'p_value'],slots)
         t.loc[idx,'planned_slots']=slots
         t.loc[idx,'adjustment_family']=f'{h}; {scope}; {var}; {test}; {slots} planned comparisons'+('; one omitted donor '+str(keys[4]) if omission else '')
@@ -41,6 +41,11 @@ def adjust(t,omission=False):
 def h1(extended):
     data=pd.read_parquet(SRC/'data/model_inputs.parquet')
     co=pd.read_csv(SRC/'statistics/donor_coefficients.csv',dtype={'case_id':str})
+    # Count prespecified endpoints from the mapping, including unestimable fits.
+    subtype_count=0
+    if co.subtype_scope.eq('Immune subtypes').any():
+        mapping=pd.read_csv(SRC/'data/subtype_mapping.csv')
+        subtype_count=int(mapping.subtype_id.ne('all_immune').sum())
     co=co[co.estimable].copy();co['fit_id']=co.object_class+'|'+co.subtype_id+'|'+co.variant+'|'+co.case_id
     lookup=co.set_index('fit_id');summaries=[];obs=[];deletions=[];coefficients=[]
     for fit_id,a in data.groupby('fit_id',sort=False):
@@ -64,7 +69,7 @@ def h1(extended):
         meta=dict(hypothesis='H1',object_class=cl,subtype_id=sid,variant=var,scope=d.subtype_scope.iloc[0])
         tests.append(donor_tests(d,meta));dist.append(donor_distribution_checks(d,meta))
         omit.append(donor_deletion_tests(d,meta))
-    tests=adjust(pd.concat(tests,ignore_index=True));dist=pd.concat(dist,ignore_index=True)
+    tests=adjust(pd.concat(tests,ignore_index=True),subtype_count);dist=pd.concat(dist,ignore_index=True)
     # Omission families include unchanged endpoints too. Recreate all family
     # comparisons under each omitted donor, even when that donor did not enter
     # a particular original endpoint, rather than shrinking the family.
@@ -74,7 +79,7 @@ def h1(extended):
             meta=dict(hypothesis='H1',object_class=cl,subtype_id=sid,variant=var,scope=d.subtype_scope.iloc[0],omitted_case_id=case,
                       omitted_group=co.loc[co.case_id.eq(case),'donor_status'].iloc[0],omission_affected_endpoint=bool(d.case_id.eq(case).any()))
             omission.append(donor_tests(d[d.case_id.ne(case)],meta))
-    omission=adjust(pd.concat(omission,ignore_index=True),True)
+    omission=adjust(pd.concat(omission,ignore_index=True),subtype_count,omission=True)
     tests.to_csv(OUT/'statistics/h1_tests.csv',index=False);dist.to_csv(OUT/'statistics/h1_donor_distributions.csv',index=False)
     omission.to_csv(OUT/'statistics/h1_donor_omission_tests.csv',index=False)
     make_h1_plots(sums,observations,co,tests,extended)

@@ -25,9 +25,8 @@ OLD_AUDIT = ROOT / 'output/app_hypotheses_20261104/shared/donor_source_audit.csv
 OUT = ROOT / 'output/h1_immune_subtypes_20261105'
 DATA = OUT / 'data'
 LABELS = json.loads((APP / 'uniform_release.json').read_text())['label_groups']['immune']
-assert len(LABELS) == 17 and len(set(LABELS)) == 17
+assert len(set(LABELS)) == len(LABELS)
 MAC_INDEX = [i for i, label in enumerate(LABELS) if 'Macrophage' in label]
-assert len(MAC_INDEX) == 12
 
 
 def sha(path):
@@ -35,7 +34,8 @@ def sha(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def mappings():
+def mappings(labels=LABELS):
+    mac_indices = [i for i, label in enumerate(labels) if 'Macrophage' in label]
     fixed = {
         'Hematopoietic CD45+': ('hematopoietic_cd45_unsubtyped', 'Hematopoietic CD45+'),
         'T cell': ('t_cell_unsubtyped', 'T cell (unsubtyped)'),
@@ -44,27 +44,39 @@ def mappings():
         'B cell': ('b_cell', 'B cell'),
     }
     records = [dict(subtype_id='all_immune', subtype_label='All immune cells',
-                    subtype_family='reference', raw_labels=json.dumps(LABELS),
+                    subtype_family='reference', raw_labels=json.dumps(labels),
                     plot_order=0, mutually_exclusive_leaf=False),
-               dict(subtype_id='macrophage_all', subtype_label='Macrophage (all 12 profiles)',
+               dict(subtype_id='macrophage_all', subtype_label=f'Macrophage (all {len(mac_indices)} profiles)',
                     subtype_family='macrophage_aggregate',
-                    raw_labels=json.dumps([LABELS[i] for i in MAC_INDEX]),
+                    raw_labels=json.dumps([labels[i] for i in mac_indices]),
                     plot_order=6, mutually_exclusive_leaf=False)]
     plot_order = {'CD4 Tcell': 1, 'CD8a Tcell': 2, 'B cell': 3,
                   'T cell': 4, 'Hematopoietic CD45+': 5}
-    for i, label in enumerate(LABELS):
+    for i, label in enumerate(labels):
         if label in fixed:
             key, pretty = fixed[label]
             family = 'nonmacrophage'
             order = plot_order[label]
-        else:
-            statuses = re.fullmatch(r'CD68([+-])CD163([+-])Macrophage_LGALS3([+-])CD4([+-])', label)
-            assert statuses, label
-            tokens = ['pos' if value == '+' else 'neg' for value in statuses.groups()]
-            key = 'mac_' + '_'.join(name + value for name, value in zip(['cd68', 'cd163', 'lgals3', 'cd4'], tokens))
-            pretty = ' '.join(name + value for name, value in zip(['CD68', 'CD163', 'LGALS3', 'CD4'], statuses.groups()))
+        elif label in ('Macrophage_LGALS3+', 'Macrophage_LGALS3-', 'Macrophage_Gal3+', 'Macrophage_Gal3-'):
+            positive = label.endswith('+')
+            # Keep source counts separate when a release contains both spellings.
+            # current_subtypes pools the counts under the canonical LGALS3 key.
+            marker = label.split('_')[-1][:-1].lower()
+            key = f'mac_{marker}{"pos" if positive else "neg"}'
+            pretty = 'Macrophage Gal3⁺' if positive else 'Macrophage Gal3⁻'
             family = 'macrophage_profile'
-            order = 7 + MAC_INDEX.index(i)
+            order = 7 + mac_indices.index(i)
+        else:
+            # Reproduce the source release's individual counts. Current H1 readers
+            # combine the archived rows before deriving Gal3 fractions or densities.
+            statuses = re.fullmatch(r'CD68([+-])CD163([+-])Macrophage_LGALS3([+-])(?:CD4([+-]))?', label)
+            assert statuses, label
+            signs = [value for value in statuses.groups() if value is not None]
+            tokens = ['pos' if value == '+' else 'neg' for value in signs]
+            key = 'mac_' + '_'.join(name + value for name, value in zip(['cd68', 'cd163', 'lgals3', 'cd4'], tokens))
+            pretty = ' '.join(name + value for name, value in zip(['CD68', 'CD163', 'LGALS3', 'CD4'], signs))
+            family = 'macrophage_profile'
+            order = 7 + mac_indices.index(i)
         records.append(dict(subtype_id=key, subtype_label=pretty, subtype_family=family,
                             raw_labels=json.dumps([label]), plot_order=order,
                             mutually_exclusive_leaf=True))
@@ -116,13 +128,13 @@ def donor(case):
         assert np.allclose(areas, source_areas, atol=1e-5, rtol=1e-10), base['islet_id']
         max_area_error = max(max_area_error, float(np.max(np.abs(areas-source_areas))))
         ids = [ci, pi, fi]
-        leaf_counts = np.column_stack([np.bincount(codes[ix][codes[ix] >= 0], minlength=17) for ix in ids])
+        leaf_counts = np.column_stack([np.bincount(codes[ix][codes[ix] >= 0], minlength=len(LABELS)) for ix in ids])
         total_counts = leaf_counts.sum(axis=0)
         assert np.array_equal(total_counts, [base[c] for c in COUNT_COLUMNS]), base['islet_id']
         assert len(ci) == base['n_cells_core'] and len(pi) == base['n_cells_peri']
         assert int(cells.iloc[ci].phenotype.eq('Beta cell').sum()) == base['n_beta_core']
         all_counts = np.vstack([total_counts, leaf_counts[MAC_INDEX].sum(axis=0), leaf_counts])
-        assert all_counts.shape == (19, 3)
+        assert all_counts.shape == (len(MAPPING), 3)
         common = base.copy()
         # Unmeasured 100-250 um total-immune values remain explicitly labelled
         # total_ rather than looking like subtype-specific observations.
@@ -178,7 +190,7 @@ def main():
     with ProcessPoolExecutor(max_workers=3) as pool:
         audits = list(pool.map(donor, cases))
     data = pd.concat([pd.read_parquet(DATA / 'per_donor' / f'{case}.parquet') for case in cases], ignore_index=True)
-    assert len(data) == 1219*19 and not data.duplicated(['islet_id', 'subtype_id']).any()
+    assert len(data) == len(source)*len(MAPPING) and not data.duplicated(['islet_id', 'subtype_id']).any()
     ref = data[data.subtype_id.eq('all_immune')].set_index('islet_id').loc[source.islet_id]
     reference_errors = {}
     for col in REPLACED:
@@ -206,7 +218,7 @@ def main():
         n_subtype_surrounding=('n_immune_field20_100', 'sum'),
         immune_fraction_donor_mean=('immune_localization_fraction', 'mean'),
         core_density_donor_mean=('immune_density_core_mm2', 'mean')).reset_index()
-    # Complete the 20-donor × 2 beta-state × 19-type inventory, leaving missing
+    # Complete the donor × beta-state × subtype inventory, leaving missing
     # donor/beta combinations missing rather than assigning zero measurements.
     cohort = source[['case_id', 'donor_status']].drop_duplicates()
     types = pd.DataFrame(MAPPING)[['subtype_id', 'subtype_label', 'subtype_family']]
@@ -243,7 +255,7 @@ def main():
     validation = dict(status='passed', source_cohort=str(BASE), source_cohort_sha256=sha(BASE),
                       app_root=str(APP), uniform_release_sha256=sha(APP / 'uniform_release.json'),
                       source_cohort_islets=1219, source_donors=20, beta_positive_islets=866, beta_absent_islets=353,
-                      subtype_count=19, mutually_exclusive_leaf_subtypes=17, macrophage_profiles=12,
+                      subtype_count=len(MAPPING), mutually_exclusive_leaf_subtypes=len(LABELS), macrophage_profiles=len(MAC_INDEX),
                       measurement_rows=len(data), regional_rows=len(regions),
                       all_immune_reference_max_errors=reference_errors,
                       leaf_counts_sum_to_all_immune=True, macrophage_profiles_sum_to_aggregate=True,

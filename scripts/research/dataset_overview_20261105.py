@@ -59,7 +59,7 @@ load_assignment <- function(path, name) {
 }
 globals <- file.path(root,"app/shiny_app/R/00_globals.R")
 for (nm in c("MACROPHAGE_LABELS","MACROPHAGE_LABEL_PATTERN","MACROPHAGE_MARKERS",
-             "MACROPHAGE_KEY_PATTERN","macrophage_signs","macrophage_collapse",
+             "MACROPHAGE_KEY_PATTERN","is_macrophage_label","macrophage_profile","macrophage_collapse",
              "UNCLASSIFIED_KEYS","UNCLASSIFIED_PARENT","UNCLASSIFIED_RAW_TO_KEY",
              "unclassified_collapse","phenotype_collapse")) load_assignment(globals,nm)
 palette_path <- file.path(root,"app/shiny_app/R/drilldown_helpers.R")
@@ -260,8 +260,8 @@ def render(summary,donor,composition,disease,palette):
             'arithmetic mean of its donor proportions, with equal weights for 7 ND, 7 Aab+ and 6 T1D '
             'donors; it is not a pooled-cell proportion. Panels B and C use the same category order '
             'and colors, with seven broad display categories. Endocrine combines the four accepted '
-            'endocrine labels. Immune combines the 17 accepted immune labels, including unsubtyped '
-            'CD45+ and T cells and all 12 macrophage phenotypes. Endothelial combines blood-vessel '
+            'endocrine labels. Immune combines the accepted immune labels, including unsubtyped '
+            'CD45+ cells, T and B cells, and Gal3-positive and Gal3-negative macrophages. Endothelial combines blood-vessel '
             'and lymphatic endothelial cells. Exocrine, Stromal and Neural retain their source '
             'identities. Unclassified combines remaining unresolved or ambiguous identities, including '
             'Hematopoietic CD45−, Tissue, Unclassified, suspected doublets and all 9,213 conflicting '

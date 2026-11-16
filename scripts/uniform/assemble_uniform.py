@@ -278,6 +278,13 @@ def endocrine_object_metadata(run: Path, report_path: Path | None, rows: list[di
 
 
 # ------------------------------------------------------------------------------------------- the label
+def read_app_identity(run: Path, tag: str, columns: list[str] | None = None) -> pd.DataFrame:
+    """Read the saved assignments using current macrophage subclass names."""
+    frame = pd.read_parquet(run / 'typing' / 'identity' / f'{tag}.parquet', columns=columns)
+    frame['label'] = frame['label'].astype(object).replace(CT.LEGACY_MACROPHAGE_LABELS)
+    return frame
+
+
 def endocrine_group(lab: pd.DataFrame, labels: list[str], comp: dict, schema: str | None) -> list[str]:
     """Use the explicit four-name contract for resolved components; preserve historical grouping otherwise."""
     if schema == RESOLVED_COMPONENT_SCHEMA:
@@ -297,8 +304,7 @@ def label_groups(run: Path, rows: list[dict]) -> dict:
     lab = ID.labels_table(reg)
     total, comp = pd.Series(dtype=float), {}
     for r in rows:
-        d = pd.read_parquet(run / 'typing' / 'identity' / f"{r['image_name']}.parquet",
-                            columns=['label', 'compartment', 'lineage', 'named_by', 'status'])
+        d = read_app_identity(run, r['image_name'], columns=['label', 'compartment', 'lineage', 'named_by', 'status'])
         d = d[d['label'] != 'Excluded']
         total = total.add(d['label'].value_counts(), fill_value=0)
         named = (d['status'] == '') & (d['named_by'] != '') & ~d['label'].str.startswith(('Conflict ', 'Doublet'))
@@ -353,7 +359,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     LABELS, ENDOCRINE, IMMUNE, MACROPHAGES = groups['labels'], groups['endocrine'], groups['immune'], groups['macrophages']
     frequencies = groups['frequencies']
     reg = RG.load()
-    ident = pd.read_parquet(typ / 'identity' / f'{tag}.parquet')
+    ident = read_app_identity(run, tag)
     context = pd.read_parquet(typ / 'context' / f'{tag}.parquet', columns=['object_id', 'qc_analysis_eligible', 'islet_num'])
     lv = pd.read_csv(typ / 'levels.csv')
     lv = lv[lv['image'] == tag].set_index('marker')

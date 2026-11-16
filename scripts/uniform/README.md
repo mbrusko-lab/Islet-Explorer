@@ -1,5 +1,11 @@
 # CODEX uniform segmentation and islets
 
+The November 13 rule identifies macrophages by CD68 or CD163 positivity,
+including double-positive cells, within the established immune lineage gates.
+It assigns two types by LGALS3 positivity, Macrophage Gal3⁺ and Macrophage
+Gal3⁻. Historical macrophage labels pool by the same LGALS3 sign.
+See the [typing rulings](../../docs/typing_rulings_ledger.md).
+
 **Current selected-component v2 release:** production `pubapps-2026-11-components-v1`
 is live and verified as of 2026-11-03 02:42 UTC (November 2 local), with all
 15 authenticated-access and 49 browser checks passing. The separate strict-DuckDB

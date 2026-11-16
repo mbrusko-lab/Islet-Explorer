@@ -604,11 +604,23 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
             rows = rows[any_pos]
         elif srule == 'profile':
             head, tail = (RG.split(x.replace(',', ';')) for x in rule['profile'].split('|'))
-            sign = lambda m: np.where(P[rows, ix[m]], f'{m}+', f'{m}-') if m in ix else np.full(len(rows), f'{m}?')
-            mid = f"{rule['label']}_" if tail else rule['label']       # no trailing separator for a head-only profile
-            parts = [sign(m) for m in head] + [np.full(len(rows), mid)] + [sign(m) for m in tail]
-            label[rows] = np.asarray([''.join(p) for p in zip(*parts)], dtype=object)
-            named_by[rows] = ';'.join(head)
+            # A missing profile reading leaves the accepted broad identity intact.
+            label[rows] = rule['label']
+            measured = rows
+            for marker in head + tail:
+                if marker not in ix:
+                    measured = rows[:0]
+                    break
+                raw = d[d.attrs['columns'][marker]].to_numpy(float)
+                measured = measured[np.isfinite(raw[measured])]
+            if len(measured):
+                def sign(m):
+                    return np.where(P[measured, ix[m]], f'{m}+', f'{m}-')
+
+                mid = f"{rule['label']}_" if tail else rule['label']
+                parts = [sign(m) for m in head] + [np.full(len(measured), mid)] + [sign(m) for m in tail]
+                label[measured] = [''.join(p) for p in zip(*parts)]
+            named_by[rows] = ';'.join(L_['broad'])
         else:
             label[rows] = rule['label']
             named_by[rows] = ';'.join(L_['broad'])

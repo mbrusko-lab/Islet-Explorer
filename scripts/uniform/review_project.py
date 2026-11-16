@@ -11,7 +11,6 @@ logs and the completion manifest live in a separate fresh directory.
 from __future__ import annotations
 
 import argparse
-import colorsys
 import csv
 import json
 import os
@@ -25,6 +24,8 @@ from pathlib import Path
 
 import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'typing'))
+import codex_typing as CT
 import structure_generation as SG
 
 REPO = Path(__file__).resolve().parents[2]
@@ -33,12 +34,14 @@ PROJECT = HERE.parent / 'qupath-review-20261027'
 QUPATH = '/home/smith6jt/QuPath/bin/QuPath'
 SUP = {'+': '⁺', '-': '⁻'}
 FIXED = {'Beta cell': 'Endocrine Beta', 'Alpha cell': 'Endocrine Alpha', 'Delta cell': 'Endocrine Delta',
+         'Macrophage_LGALS3+': 'Macrophage Gal3⁺', 'Macrophage_LGALS3-': 'Macrophage Gal3⁻',
          'Acinar cell': 'Exocrine Acinar', 'Ductal cell': 'Exocrine Ductal',
          'CHGA+ hormone-negative': 'Endocrine CHGA⁺ hormone-negative', 'Endocrine': 'Endocrine',
          'CD8a Tcell': 'T Cell CD8a⁺', 'CD4 Tcell': 'T Cell CD4⁺', 'T cell': 'T Cell', 'B cell': 'B Cell',
          'Immune': 'Immune', 'CD45+': 'CD45⁺', 'Hematopoietic CD45+': 'Hematopoietic CD45⁺', 'Hematopoietic CD45-': 'Hematopoietic CD45⁻', 'CD45+ (top marker)': 'CD45⁺ (top marker)',
          'Exocrine': 'Exocrine'}
 COLORS = {'T Cell CD8a⁺': '#E41A1C', 'T Cell CD4⁺': '#FF7F00', 'T Cell': '#F781BF', 'B Cell': '#FFFF33',
+          'Macrophage Gal3⁺': '#0085FF', 'Macrophage Gal3⁻': '#76A7D1',
           'Immune': '#1B9E77', 'CD45⁺': '#1B9E77', 'Hematopoietic CD45⁺': '#1B9E77',
           'Hematopoietic CD45⁻': '#74C476', 'Endocrine Beta': '#9ECAE1', 'Endocrine Alpha': '#A1D99B',
           'Endocrine Delta': '#BCBDDC', 'Endocrine CHGA⁺ hormone-negative': '#8D6E63', 'Endocrine': '#BDBDBD',
@@ -116,6 +119,7 @@ COLS = ['object_id', 'phenotype', 'phenotype_label', 'cell_class', 'refined_clas
 
 
 def display(label: str) -> str:
+    label = CT.LEGACY_MACROPHAGE_LABELS.get(label, label)
     if label in FIXED:
         return FIXED[label]
     if 'Macrophage_' in label:
@@ -133,12 +137,6 @@ def color(name: str) -> str:
         return '#B8860B'
     if name == 'Doublet suspected':
         return '#FF1493'
-    if name.startswith('Macrophage '):                       # as import_review.groovy colors them
-        p, m = SUP['+'], SUP['-']
-        hue = 0.58 if f'CD68{p}CD163{p}' in name else (0.50 if f'CD68{p}' in name else 0.75)
-        k = (f'LGALS3{m}' in name) + (f'CD4{m}' in name)
-        r, g, b = colorsys.hsv_to_rgb(hue, 1 - 0.3 * k, 1 - 0.15 * k)
-        return '#%02X%02X%02X' % (round(r * 255), round(g * 255), round(b * 255))
     return '#808080'
 
 

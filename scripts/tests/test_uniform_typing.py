@@ -108,7 +108,7 @@ CELLS = [  # (expected label, start class, {marker: raw value}, established endo
     ('Hematopoietic CD45+', None, {'CD3e': HIGH, 'CD45': HIGH}, None),                        # DN: regular workflow (11-06)
     ('Hematopoietic CD45-', None, {'CD20': HIGH}, None),                                      # CD20 alone: never a B cell
     ('B cell', None, {'CD20': HIGH, 'CD45': HIGH}, None),
-    ('CD68+CD163-Macrophage_LGALS3-CD4-', None, {'CD68': HIGH, 'CD45': HIGH}, None),
+    ('Macrophage_LGALS3-', None, {'CD68': HIGH, 'CD45': HIGH}, None),
     ('Hematopoietic CD45+', None, {'CD45': HIGH}, None),
     ('Conflict T/Myeloid', None, {'CD163': HIGH, 'CD8a': 2 * HIGH}, None),                   # no CD8a+CD163+ cell type
     ('Acinar cell', None, {'ECAD': HIGH, 'panCK': HIGH}, None),                               # CK19- epithelial residual (11-06)
@@ -133,6 +133,14 @@ CELLS = [  # (expected label, start class, {marker: raw value}, established endo
     ('Hematopoietic CD45+', None, {'CD3e': 2 * HIGH, 'CD45': HIGH, 'CD163': HIGH}, None),     # tie won, DN: regular workflow
     ('Conflict T/Myeloid', None, {'CD3e': 2 * HIGH, 'CD45': HIGH, 'CD163': HIGH}, None),      # tie: brighter, covers less
     ('Hematopoietic CD45-', None, {'CD4': HIGH, 'CD8a': HIGH}, None),                         # no lineage, CD45 negative
+    ('Macrophage_LGALS3-', None, {'CD68': HIGH, 'CD45': HIGH, 'CD4': HIGH}, None),
+    ('Macrophage_LGALS3+', None, {'CD163': HIGH, 'CD45': HIGH, 'LGALS3': HIGH}, None),
+    ('Macrophage_LGALS3+', None, {'CD163': HIGH, 'CD45': HIGH, 'LGALS3': HIGH, 'CD4': HIGH}, None),
+    ('Macrophage_LGALS3+', None, {'CD68': HIGH, 'CD163': HIGH, 'CD45': HIGH, 'LGALS3': HIGH}, None),
+    ('Macrophage_LGALS3-', None, {'CD68': HIGH, 'CD163': HIGH, 'CD45': HIGH}, None),
+    ('Hematopoietic CD45-', None, {'CD68': HIGH, 'LGALS3': HIGH}, None),
+    ('Hematopoietic CD45+', None, {'CD45': HIGH, 'LGALS3': HIGH}, None),
+    ('Hematopoietic CD45+', None, {'CD4': HIGH, 'CD45': HIGH}, None),
 ]
 # area coverage (area_coverage.py): a positive marker covers 0.8 of the cell unless given here; index -> {marker: coverage}
 COVERAGE = {27: {'CD3e': 0.9, 'CD163': 0.2}, 28: {'CD3e': 0.2, 'CD163': 0.9}}
@@ -257,6 +265,7 @@ def test_identity_rules(synthetic_run):
     # owner 2026-11-06: a DN T-lineage cell is not named T cell; it takes the regular cascade (pan label)
     assert out.iloc[2]['label'] == 'Hematopoietic CD45+' and out.iloc[2]['subtype_status'] == 'T_dn_regular_workflow'
     assert out.iloc[11]['named_by'] == 'INS' and out.iloc[25]['status'] == 'tied_highest_hormones'
+    assert out.iloc[5]['named_by'] == 'CD68;CD163'
     assert out.iloc[13]['status'] == 'no_endocrine_marker_above_level'
     assert out.iloc[10]['named_by'] == 'INS' and out.iloc[14]['named_by'] == 'GCG'
     assert 'endocrine_outside_object' in out.iloc[15]['tags']
@@ -266,6 +275,18 @@ def test_identity_rules(synthetic_run):
     assert out.iloc[3]['status'] == 'no_lineage_named' and out.iloc[21]['status'] == 'shared_marker_only'
     assert out.iloc[22]['named_by'] == 'CD31' and 'passed_through_Blood_vessel' in out.iloc[23]['tags']
     assert not any(str(x)[-1:] in '+-' and ' ' not in str(x) and 'Macrophage_' not in str(x) for x in got)
+
+
+def test_macrophage_with_missing_gal3_retains_broad_identity(synthetic_run):
+    run, tag = synthetic_run
+    path = run / 'typing' / 'redsea' / f'{tag}.parquet'
+    cells = pd.read_parquet(path)
+    cells.loc[5, 'Cell__LGALS3'] = np.nan
+    cells.to_parquet(path)
+    result, _ = ID.classify_image(run, tag)
+    assert result.iloc[5].label == 'Macrophage'
+    assert result.iloc[5].lineage == 'Myeloid'
+    assert result.iloc[5].named_by == 'CD68;CD163'
 
 
 @pytest.mark.parametrize('damage', ['missing_column', 'missing_id', 'extra_id', 'duplicate_id'])

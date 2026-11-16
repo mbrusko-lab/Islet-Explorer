@@ -16,7 +16,10 @@ export CODEX_SITE_SEAL=$SITE_TRANSFER/hpg_site_seal.json
 # 8e344ebe..., the pruned derivation recorded in prune_record.json beside it; the 2026-11-01 seal 54cad8c3... is retired
 # with its transfer directory kept). run_in_site.sh refuses to run with the hook if this is empty; a reseal pins its own
 # sha256 here.
-export CODEX_SITE_SEAL_SHA256=${CODEX_SITE_SEAL_SHA256:-680ffa139eec4349d33b946c6551e339d1f1c10f62049d3ecf5b26ce28279d48}
+# Amended 2026-11-13: an out-of-band sync at 15:55 EST replaced 11 scripts/ files on the site; each was restored in
+# place to its exact sealed content (sha256-verified) and its new HPG stat identity recorded in the seal's amendments
+# record (prior seal 680ffa13... preserved beside it as hpg_site_seal.json.pre-amend-680ffa139eec).
+export CODEX_SITE_SEAL_SHA256=${CODEX_SITE_SEAL_SHA256:-baaf3c724481cbd8ac79a232fb1bb2462ce64eefd660719806e1119e94af23a1}
 # QuPath 0.7's OpenCV natives need GLIBCXX_3.4.30; RHEL 9 stops at 3.4.29. One symlink, as in IO60's hpg_env.sh:
 # $SITE/lib_stdcxx/libstdc++.so.6 -> /blue/maigan/smith6jt/miniforge3/lib/libstdc++.so.6.0.34
 export SITE_LIBSTDCXX=$SITE/lib_stdcxx

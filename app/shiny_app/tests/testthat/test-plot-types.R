@@ -4,7 +4,7 @@
   env <- new.env(parent = globalenv())
   defs <- c("PHENOTYPE_RETIRED", "phenotype_is_kept", "phenotype_keep", "phenotype_retired",
             "phenotype_is_conflict", "phenotype_partition_labels", "PHENOTYPE_GROUP_AGGREGATES",
-            "is_phenotype_aggregate", "MACROPHAGE_LABEL_PATTERN", "MACROPHAGE_KEY_PATTERN", "is_macrophage_label",
+            "is_phenotype_aggregate", "macrophage_profile", "MACROPHAGE_LABEL_PATTERN", "MACROPHAGE_KEY_PATTERN", "is_macrophage_label",
             "UNCLASSIFIED_KEYS", "UNCLASSIFIED_PARENT", "UNCLASSIFIED_RAW_TO_KEY", "unclassified_collapse",
             "phenotype_is_unclassified", "phenotype_selectable")
   for (expr in parse(.find_source("R/00_globals.R"))) {
@@ -22,7 +22,7 @@
 
 .composition_palette_env <- function() {
   env <- .plot_types_env()
-  globals <- c("MACROPHAGE_LABELS", "MACROPHAGE_MARKERS", "macrophage_signs", "macrophage_collapse",
+  globals <- c("MACROPHAGE_LABELS", "MACROPHAGE_LEGACY_LABELS", "MACROPHAGE_MARKERS", "macrophage_collapse",
                "TOP_MARKER_BASE", "TOP_MARKER_LABELS", "CD45_RULE_LABEL", "CD45_TOP_MARKER_LABEL")
   for (expr in parse(.find_source("R/00_globals.R"))) {
     if (is.call(expr) && identical(expr[[1]], as.name("<-")) && is.symbol(expr[[2]]) &&
@@ -31,7 +31,7 @@
   env$root_has_top_marker_labels <- function() FALSE
   env$root_cd45_is_rule_label <- function() FALSE
   palette_defs <- c("PHENOTYPE_COLORS", "PHENOTYPE_COLORS_HIGH_CONTRAST", "PHENOTYPE_COLORS_COLORBLIND",
-                    "PHENOTYPE_COLORS_MAX_DISTINCT", "macrophage_family", "macrophage_key_colors",
+                    "PHENOTYPE_COLORS_MAX_DISTINCT",
                     "with_macrophage_family", "top_marker_family", "with_top_marker_family",
                     "with_unclassified_family", "PHENOTYPE_PALETTES")
   for (expr in parse(.find_source("R/drilldown_helpers.R"))) {
@@ -154,7 +154,7 @@ test_that("donor composition pools cells over objects and closes each bar with N
 test_that("donor categories count leaves once and never turn hidden QC cells into No subtype", {
   env <- .plot_types_env()
   labels <- c("Beta cell", "T cell", "CD4 Tcell", "Hematopoietic CD45+", "Hematopoietic CD45-",
-              "Macrophage CD68+CD163-", "Macrophage CD68-CD163+", "Macrophage", "Conflict B/T", "All T cells")
+              "Macrophage_LGALS3+", "Macrophage_LGALS3-", "Macrophage", "Conflict B/T", "All T cells")
   core <- c(30, 10, 20, 5, 5, 10, 10, 20, 10, 30)
   peri <- c(20, 20, 20, 30, 20, 20, 20, 40, 50, 40)
   comp <- data.frame(`Case ID` = "1", `Donor Status` = "ND", total_cells_core = 100,
@@ -279,8 +279,8 @@ test_that("deployed phenotypes have distinct stable colors across palettes and m
              "B cell", unname(env$UNCLASSIFIED_KEYS), "Endothelium Blood Vessel", "Endothelium Lymphatic",
              "Exocrine", "Neural", "Stromal")
   for (palette in env$PHENOTYPE_PALETTES) {
-    for (mask in 0:15) {
-      markers <- env$MACROPHAGE_MARKERS[as.logical(intToBits(mask)[1:4])]
+    for (mask in 0:1) {
+      markers <- env$MACROPHAGE_MARKERS[as.logical(mask)]
       labels <- c(fixed, unique(env$macrophage_collapse(env$MACROPHAGE_LABELS, markers)))
       colors <- env$phenotype_palette_for(labels, palette)
       expect_false(anyNA(palette[labels]))

@@ -10,7 +10,7 @@ const PHENOTYPE_DISPLAY = {'Beta cell': 'Endocrine Beta', 'Alpha cell': 'Endocri
   'T cell': 'T Cell', 'B cell': 'B Cell', 'CD8 T cell': 'T Cell CD8+', 'CD4 T cell': 'T Cell CD4+',
   'All endocrine cells': 'Endocrine (all)', 'All T cells': 'T Cell (all)', 'All macrophages': 'Macrophage (all)'};
 const phenotypeText = label => (PHENOTYPE_DISPLAY[label] ?? label)
-  .replace(/^(CD68[+-]CD163[+-])Macrophage_(LGALS3[+-]CD4[+-])$/, 'Macrophage $1$2')
+  .replace(/^(?:CD68[+-]CD163[+-])?Macrophage_LGALS3([+-])(?:CD4[+-])?$/, 'Macrophage Gal3$1')
   .replace(/\+/g, '⁺').replace(/([A-Za-z0-9])-(?=$|[ A-Z])/g, '$1⁻');
 const args=process.argv.slice(2), value=key=>args.includes(key)?args[args.indexOf(key)+1]:undefined;
 const url=value('--url'),root=value('--data-root'),output=value('--output'),synthetic=args.includes('--synthetic');
@@ -89,7 +89,7 @@ try{
   const donors=await page.$eval('#traj-traj_donor',el=>Object.keys(el.selectize.options));
   assert.equal(donors.length,22);assert(donors.includes('78'));
   const choices=await page.$eval('#traj-traj_ratio_type',el=>Object.keys(el.selectize.options));
-  assert.deepEqual(new Set(choices),new Set([...names(catalog.base_types),...names(catalog.states||[])]));
+  assert.deepEqual(new Set(choices),new Set([...names(catalog.base_types),...names(catalog.states||[])].map(name=>name.replace(/^CD68[+-]CD163[+-]Macrophage_(LGALS3[+-])(?:CD4[+-])?$/, 'Macrophage_$1'))));
   const labels=await page.$eval('#traj-traj_ratio_type',el=>Object.values(el.selectize.options).map(option=>option.label));
   // Options are labeled with the identities' display names (phenotypeText()), not group headings.
   assert.deepEqual(new Set(labels),new Set(choices.map(phenotypeText)),'Display names of the catalog identities, not group headings, must label selectable identities');

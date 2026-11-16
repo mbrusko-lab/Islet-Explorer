@@ -16,10 +16,10 @@
                             "Macrophage" = 1, "CD8a Tcell" = 1, "T cell" = 1,
                             "Immune" = 1, "Acinar" = 1)
   .load_defs("R/00_globals.R", c("UNCLASSIFIED_KEYS", "UNCLASSIFIED_PARENT", "UNCLASSIFIED_RAW_TO_KEY", "unclassified_collapse",
-                                 "PHENOTYPE_DISPLAY_NAMES", "phenotype_text", "MACROPHAGE_LABEL_PATTERN",
+                                 "PHENOTYPE_DISPLAY_NAMES", "phenotype_text", "is_macrophage_label", "MACROPHAGE_KEY_PATTERN", "macrophage_profile", "MACROPHAGE_LABEL_PATTERN",
                                  "PHENOTYPE_RETIRED", "phenotype_keep", "phenotype_retired",
                                  "phenotype_is_kept", "phenotype_is_conflict", "phenotype_filter_conflict_columns",
-                                 "phenotype_filter_rows", "phenotype_marker_definitions", "write_islet_csv"), env)
+                                 "phenotype_filter_rows", "phenotype_marker_definitions", "macrophage_rule_rows", "MACROPHAGE_LABELS", "write_islet_csv"), env)
   .load_defs("R/spatial_helpers.R", "canonical_phenotype_order", env)
 }
 

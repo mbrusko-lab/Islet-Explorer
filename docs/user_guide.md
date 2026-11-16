@@ -153,7 +153,8 @@ Structure area measurements and structure-qualified cell counts are separate end
 `data/phenotype_rules.csv` retains the older 19-rule hierarchy and its residual categories
 for compatibility with historical data. Its 15-marker list, ECAD+/APCs/Structural/Unknown
 buckets and marker-only Endothelial route must not be used to explain the final v20
-workflow. Current macrophage profiles encode CD68/CD163/LGALS3/CD4 states; conflicts and
+workflow. Macrophages express CD68, CD163, or both. LGALS3 determines the
+Gal3-positive and Gal3-negative macrophage types. Conflicts and
 unresolved start classes remain visible as recorded data rather than being renamed.
 
 ---
@@ -285,9 +286,10 @@ to 100%. Details and methods are in the card's **?** help.
 
 ### Macrophage Selection
 
-The **Macrophage** checkbox is followed by **Separate by:** and four marker boxes:
-CD68, CD163, LGALS3 and CD4. No marker selected gives one macrophage category.
-Selecting markers shows the corresponding disjoint positive/negative profiles.
+The **Gal3** checkbox beneath **Macrophage** shows two types by default,
+**Macrophage Gal3⁺** and **Macrophage Gal3⁻**. Both include macrophages
+positive for CD68, CD163, or both. Clear **Gal3** to show all macrophages
+together. CD4 is used for T-cell subtyping.
 The Macrophage checkbox selects or clears those children together; it is not an
 extra category in the plot. Individual profiles remain selectable. Marker choices
 stay synchronized across tabs. Single-measure dropdowns show the same **Separate

@@ -32,22 +32,19 @@ for (name in names(faces)) {
       baseline_top_px = tops[3:4], nonempty = TRUE, distinct = TRUE, raised = TRUE)
   }
   grDevices::cairo_pdf(file.path(out, paste0("cairo-", name, ".pdf")), width = 5, height = 1.5)
-  grid::grid.text("CD68\u207ACD163\u207BLGALS3\u207ACD4\u207B",
+  grid::grid.text("Macrophage Gal3\u207A",
                   gp = grid::gpar(fontfamily = "sans", fontface = face, fontsize = 20))
   grDevices::dev.off()
 }
 
-# All twelve actual macrophage profile combinations must stay distinct as pixels.
-profiles <- expand.grid(pair = c("CD68+CD163+", "CD68+CD163-", "CD68-CD163+"),
-                        lgals3 = c("LGALS3+", "LGALS3-"), cd4 = c("CD4+", "CD4-"))
-labels <- paste0("Macrophage ", profiles$pair, profiles$lgals3, profiles$cd4)
-labels <- chartr("+-", "\u207A\u207B", labels)
+# Gal3-positive and Gal3-negative labels must stay distinct as pixels.
+labels <- c("Macrophage Gal3\u207A", "Macrophage Gal3\u207B")
 profile_checks <- list()
 for (device in c("ragg", "cairo")) {
   maps <- lapply(labels, function(label)
     render(label, 1L, device, file.path(scratch, "profile.png"), width = 1000L))
   hashes <- vapply(maps, digest::digest, character(1), algo = "sha256")
-  stopifnot(length(unique(hashes)) == 12L)
+  stopifnot(length(unique(hashes)) == 2L)
   file <- file.path(out, paste0("profiles-", device, ".png"))
   if (device == "ragg") ragg::agg_png(file, 1000, 560, background = "white", res = 96) else
     grDevices::png(file, 1000, 560, bg = "white", res = 96, type = "cairo")
@@ -63,4 +60,4 @@ jsonlite::write_json(list(schema = "islet.raster_font_validation/1", result = "p
   default_sans = systemfonts::match_fonts("sans")$path,
   faces_and_devices = checks, macrophage_profiles = profile_checks),
   file.path(out, "validation.json"), pretty = TRUE, auto_unbox = TRUE)
-cat("Raster font checks passed: four faces, ragg/Cairo PNG, twelve distinct profiles.\n")
+cat("Raster font checks passed: four faces, ragg/Cairo PNG, two distinct macrophage types.\n")

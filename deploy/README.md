@@ -2,22 +2,19 @@
 
 **Split-release workflow:** use the [independent app/runtime/data procedure](#independent-app-runtime-and-data-releases) for app releases and promotion of reviewed development releases. Dated evidence identifies the descriptor actually running.
 
-**Current production release, 2026-11-05:** following the owner's instruction to
-send the reviewed changes to production, `islet-explorer` now selects the exact
-`split-dev-20261105-plot-spatial-v2` descriptor tested on development. The ID is
-retained deliberately: production and development serve the same immutable app,
-runtime, and data combination. No rebuild or data transfer was needed. The prior
-production release remains available for rollback; development and both sites'
-access settings are unchanged. See the
-[production promotion receipt](../docs/evidence/production_promotion_20261105.json).
+**Production and development, November 16, 2026.** Both sites use
+`split-macrophage-gal3-20261116-9591704a`, built from app commit `9591704`,
+with the 20-donor dataset `split-dev-data-20261105` and runtime
+`split-runtime-20261105-v2`. The app groups accepted CD68⁺ or CD163⁺ macrophages
+by Gal3 status. Clearing **Gal3** pools the two groups. The production checks
+compare the counts displayed for each donor with the corresponding individual
+cell records. [Production promotion receipt](../docs/evidence/production_promotion_20261116.json)
 
-**Current development release, 2026-11-05:** `split-dev-20261105-plot-spatial-v2`
-serves app `20baef5` from bundle `app-plot-spatial-v2-20261105`. Both comparison
-cards now offer cell-count-weighted Core+Peri x measures and open with individual
-points visible. Spatial shows every donor label and readable composition row
-headings with adaptive percentage ticks. The existing runtime and data were
-reused; production and access settings were unchanged during that development update. See the
-[validation and deployment receipt](../docs/evidence/plot_spatial_fixes_20261105.json).
+**Previous production release, November 5, 2026.** The rollback descriptor
+`split-dev-20261105-plot-spatial-v2` serves app `20baef5`. This release added
+cell-count-weighted Core+Peri x measures and revised the Spatial donor labels.
+[Development validation](../docs/evidence/plot_spatial_fixes_20261105.json) ·
+[Production promotion](../docs/evidence/production_promotion_20261105.json)
 
 **Recorded split migration, 2026-11-05:** `islet-explorer-dev` completed split
 migration, an app-only update using the same runtime/data, and both legacy and

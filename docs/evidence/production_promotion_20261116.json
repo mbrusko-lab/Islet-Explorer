@@ -1,0 +1,210 @@
+{
+  "schema": "islet.production_promotion/1",
+  "status": "passed",
+  "recorded_at": "2026-11-16T17:04:05.335547+00:00",
+  "url": "https://islet-explorer.rc.ufl.edu/islet-explorer/",
+  "app": "app-macrophage-gal3-20261116-9591704a",
+  "release": "split-macrophage-gal3-20261116-9591704a",
+  "revision": "9591704a00c6c972a57297d38d63b369ac672372",
+  "runtime": "split-runtime-20261105-v2",
+  "image": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+  "data": "split-dev-data-20261105",
+  "data_manifest_sha256": "e4b2dbd3bf709513bc6a1d5f8cfdb76ac856efacec25940e13c9975f03936b41",
+  "data_receipt_sha256": "60539b2cdc5cdc392d8e81203238e1d08e7604cf5b624a689021e998841b3923",
+  "app_manifest_sha256": "2d98feb18069d2c67a30dfe1402f52bf53a9dd3984deac1548d6af9349956af6",
+  "base_release": "split-dev-20261105-plot-spatial-v2",
+  "descriptor_sha256": "1b08e6a1b752331e36d7cf24642003c319761b893900f4689d9f142dc1da1922",
+  "change_kind": "science",
+  "scientific_validation": {
+    "status": "passed",
+    "verified_at_utc": "2026-11-16T16:55:28Z",
+    "revision": "9591704a00c6c972a57297d38d63b369ac672372",
+    "app_manifest_sha256": "2d98feb18069d2c67a30dfe1402f52bf53a9dd3984deac1548d6af9349956af6",
+    "data_id": "split-dev-data-20261105",
+    "data_manifest_sha256": "e4b2dbd3bf709513bc6a1d5f8cfdb76ac856efacec25940e13c9975f03936b41",
+    "data_receipt_sha256": "60539b2cdc5cdc392d8e81203238e1d08e7604cf5b624a689021e998841b3923",
+    "verified_data_files": {
+      "comp": {
+        "path": "summary/islets.parquet",
+        "sha256": "cc1737e9d0801dfea08935885be8ad314415522ee356878205d58cddbf34008b"
+      },
+      "cell_distance": {
+        "path": "spatial/cell_distance.parquet",
+        "sha256": "c64c6af5f6fe0e2ac7ef4aeba84beff6bfc7171e64bb00fa18841626a7114feb"
+      },
+      "barlow_islet_features": {
+        "path": "barlow_islet_features.csv",
+        "sha256": "028be2e12d2e31bfc07eb0e47c34b65f90678aadb6286eb3c992070e55a58b79"
+      },
+      "uniform_release": {
+        "path": "uniform_release.json",
+        "sha256": "7ff7c4d92cffa393b16f3118ef04855e959bda14d3862aecce0da95344e91082"
+      }
+    },
+    "total_donors": 20,
+    "cell_counts": {
+      "accepted_cells": 3199606,
+      "accepted_macrophages": 190096,
+      "cd4_t_cells": 7131,
+      "gal3_positive": 37410,
+      "gal3_negative": 152686,
+      "missing_or_other_gal3_label": 0,
+      "missing_or_nonbinary_marker_flag": 0,
+      "neither_cd68_nor_cd163_positive": 0,
+      "historical_anchor_label_mismatch": 0,
+      "gal3_label_flag_mismatch": 0
+    },
+    "object_measurements": {
+      "rows": 4853,
+      "fields": [
+        "core proportion",
+        "peri proportion",
+        "peri count"
+      ],
+      "groups": [
+        "Gal3-positive",
+        "Gal3-negative",
+        "pooled macrophages"
+      ],
+      "mismatches": 0
+    },
+    "trajectory_measurements": {
+      "rows": 4848,
+      "regions": [
+        "core",
+        "peri",
+        "combined core and peri"
+      ],
+      "groups": [
+        "Gal3-positive",
+        "Gal3-negative",
+        "all macrophages"
+      ],
+      "mismatches": 0,
+      "measure": "log1p(raw group count / max(core endocrine cell count, 1))"
+    },
+    "raw_marker_check_sha256": "3e40297b5e79781a8c64b86f65d10d66d2ee6bef5aa68800a5facad83d05ade8",
+    "script_sha256": "0ca2b0c43672c62b2859a244c6de177b0e22a8bc52f567b1eea6f6c61c91d9d6"
+  },
+  "development": {
+    "passed": true,
+    "container_id": "8f91ce9c3a326571843650a9a1f50c6ea7ee26e93b4eb76bd097c18a97d8677d",
+    "container_health": "healthy",
+    "browser_checks": 49,
+    "access_checks": 15,
+    "gal3_report": "dev-gal3.json",
+    "rollback_release": "split-dev-20261105-plot-spatial-v2"
+  },
+  "production": {
+    "passed": true,
+    "container_id": "b1e42236d78bcfb7240ad3ee352f128282e2697379c8043d71422a11e96c6515",
+    "container_health": "healthy",
+    "browser_checks": 49,
+    "access_checks": 15,
+    "gal3_report": "prod-gal3.json",
+    "rollback_release": "split-dev-20261105-plot-spatial-v2"
+  },
+  "production_gal3": {
+    "url": "https://islet-explorer.rc.ufl.edu/islet-explorer/",
+    "manifest_sha256": "e4b2dbd3bf709513bc6a1d5f8cfdb76ac856efacec25940e13c9975f03936b41",
+    "status": "passed",
+    "checks": [
+      {
+        "region": "core",
+        "split": true,
+        "compared_counts": 40,
+        "passed": true
+      },
+      {
+        "region": "core",
+        "split": false,
+        "compared_counts": 20,
+        "passed": true
+      },
+      {
+        "region": "core",
+        "split": true,
+        "compared_counts": 40,
+        "passed": true
+      },
+      {
+        "region": "peri",
+        "split": true,
+        "compared_counts": 40,
+        "passed": true
+      },
+      {
+        "region": "peri",
+        "split": false,
+        "compared_counts": 20,
+        "passed": true
+      },
+      {
+        "region": "peri",
+        "split": true,
+        "compared_counts": 40,
+        "passed": true
+      },
+      {
+        "region": "both",
+        "split": true,
+        "compared_counts": 40,
+        "passed": true
+      },
+      {
+        "region": "both",
+        "split": false,
+        "compared_counts": 20,
+        "passed": true
+      },
+      {
+        "region": "both",
+        "split": true,
+        "compared_counts": 40,
+        "passed": true
+      }
+    ]
+  },
+  "app_tests": "[ FAIL 0 | WARN 0 | SKIP 0 | PASS 901 ]",
+  "backend_range": {
+    "release": "split-macrophage-gal3-20261116-9591704a",
+    "backend_url": "http://10.13.41.21:3838/islet-explorer/",
+    "container_id": "b1e42236d78bcfb7240ad3ee352f128282e2697379c8043d71422a11e96c6515",
+    "image": "sha256:e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2",
+    "state_sha256": "c1d40cc4c08097475cb8d1c2e880e64ddc46e51e9c55539b576db3c840d43ec4",
+    "range_status": 206,
+    "content_range": "bytes 0-15/8206260333",
+    "range_bytes": 16,
+    "prefix_sha256": "040421fa94643690b006c39d7494dd8a6542fba88db3061584f9c22cf0acffab",
+    "app_manifest_sha256": "2d98feb18069d2c67a30dfe1402f52bf53a9dd3984deac1548d6af9349956af6",
+    "app_directory": "/pubapps/maigan/islet-explorer/apps/app-macrophage-gal3-20261116-9591704a/app",
+    "data_directory": "/pubapps/maigan/islet-explorer/releases/pubapps-2026-11-dev-duckdb-v1/data",
+    "data_id": "split-dev-data-20261105",
+    "result": "pass"
+  },
+  "evidence_sha256": {
+    "tmp/macrophage-promotion-20261116/app-tests.log": "c989772d8417f5a166c9a55278965fb802592cb8f55e772ef05d5d1f75c32069",
+    "tmp/macrophage-promotion-20261116/parse.log": "3835b987664003afec12d9b7dd6af18287475d23a9496e19f0e9b4e2ebd6ca0d",
+    "tmp/macrophage-promotion-20261116/candidate-smoke.log": "502bd7eecc7980c1409bd74fdf1c2aad92d9c6445243b7c5781faf4e09d8aa74",
+    "tmp/macrophage-promotion-20261116/candidate-identity.json": "dee7690453e08cf41e9c5b80a9e54cdb53f39c1e9536d1169d392c8d35823497",
+    "tmp/macrophage-promotion-20261116/candidate-mounts.json": "1f81443a7b2d7c74a65737197074c43c8e06e98fa2aee47fccbdbc44edf37c90",
+    "tmp/macrophage-promotion-20261116/scientific-validation.json": "71e17c6bda7f62dc8e99e58a347437a39204336d3836c2eceda165369d3bedb2",
+    "tmp/macrophage-promotion-20261116/candidate-browser.json": "e6d0840606a84009d38f6ed2fa46f94eab5f66677c77789fc0b9333d848b9ca5",
+    "tmp/macrophage-promotion-20261116/candidate-gal3.json": "13989d7b0b0ff6dd8beb300e3a20bebf5a0e4cea34c1d05eaa454664d2f5132c",
+    "tmp/macrophage-promotion-20261116/descriptor.json": "1b08e6a1b752331e36d7cf24642003c319761b893900f4689d9f142dc1da1922",
+    "tmp/macrophage-promotion-20261116/validation.json": "26cdd66b504a1f8b6bd6b6169fe2c78fd51fc05c163dde2432f8fecae89239cc",
+    "tmp/macrophage-promotion-20261116/before.json": "4a6d5b231973af2fbefcfe0a72953536fe1b7fa196eeaf381b237e6eb995ab22",
+    "tmp/macrophage-promotion-20261116/post-dev.json": "5256b4c93c1eea4b01a34398885e388d2e13d9275c0c82ab0c46ad8845e06680",
+    "tmp/macrophage-promotion-20261116/post-prod.json": "80f6da9b5c1c432d7d988d88523ac679b3848964c87d2e116bcc5a2efc5eeef4",
+    "tmp/macrophage-promotion-20261116/dev-acceptance.json": "48f812671f98dbbc62dabe11722d10394487b7a9a01a38abd395bdee79f1c18e",
+    "tmp/macrophage-promotion-20261116/prod-acceptance.json": "5a2061bad1ad25265050885667a1a3520f2e5ee123eda7ce0970c6c7a03017cd",
+    "tmp/macrophage-promotion-20261116/dev-backend.log": "704c8bfc99b7dc0a46e0bab4b7cb85a7bc91c2f34378ca9f3964b8e1d96c2e66",
+    "tmp/macrophage-promotion-20261116/prod-backend.log": "965947d1b8e6d7c3286dd3efe7715ed975478bdf5e7ee5b42a72e5ccec843783",
+    "tmp/macrophage-promotion-20261116/dev-access.json": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289",
+    "tmp/macrophage-promotion-20261116/prod-access.json": "47ed1da6d6a67db1881af360b9b5925f62d5b92ceb28d8099fcf67f9fe849289",
+    "tmp/macrophage-promotion-20261116/dev-browser.json": "fa847858fa13fbe7f7b944cb1bf39353fa4c51b6484cb1b2e67c3462700f8111",
+    "tmp/macrophage-promotion-20261116/prod-browser.json": "b872841b39717f518d771a130cec5951fe6b5aecc82a11373e5d9097c28b8a96",
+    "tmp/macrophage-promotion-20261116/prod-gal3.json": "73eb6540ce27c8659eb3f7e8b1f347c72916d95c981b2b781be03514b541130a",
+    "tmp/macrophage-promotion-20261116/dev-gal3.json": "fa3410e98b7481376bb8052837136556e2004df1783e87db2ab4533524017e15"
+  }
+}

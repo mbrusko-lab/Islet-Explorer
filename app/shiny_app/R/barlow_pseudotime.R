@@ -41,12 +41,72 @@
 
 barlow_features_path <- function() data_path("barlow_islet_features.csv")
 
+# ---------------------------------------------------------------------------
+# Graph inputs: the current typing format (owner, 2026-11-18)
+# ---------------------------------------------------------------------------
+# "The trajectory/pseudotime needs to be updated to the current typing format.
+#  There should not be peri-islet features for the endocrine classes, core
+#  exocrine, or 12 macrophage subtypes. Also the qc classes should not be
+#  entered into the pseudotime pipeline."
+#
+#   endocrine classes   core only
+#   exocrine classes    peri-islet band only
+#   macrophages         the two Gal3 subclasses (macrophage_profile()); the twelve
+#                       marker-profile labels of an older root are summed by Gal3 sign
+#   QC classes          never: Conflict, Doublet suspected, Tissue, Unclassified and
+#                       the unresolved lineage residuals (names(UNCLASSIFIED_RAW_TO_KEY))
+#   every other named class   core and peri-islet band
+#
+# python/paga_pseudotime.py applies the same rules for the scanpy path; a pipeline
+# test compares its label sets with the ones used here.
+TRAJECTORY_INPUT_POLICY <- "current-typing/2026-11-18"
+TRAJECTORY_ENDOCRINE_CLASSES <- c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative")
+# The uniform roots' Exocrine, its Acinar / Ductal split in the November revision, the frozen typing's Ductal.
+TRAJECTORY_EXOCRINE_CLASSES <- c("Exocrine", "Acinar cell", "Ductal cell", "Ductal")
+
+#' The current-format class of a data label: a macrophage label becomes its Gal3 subclass.
+trajectory_class <- function(labels) macrophage_profile(as.character(labels))
+
+#' Whether a class counted in a region ("core" or "peri") is a graph input.
+trajectory_feature_allowed <- function(region, labels) {
+  cls <- trajectory_class(labels)
+  qc <- phenotype_is_conflict(cls) | cls %in% names(UNCLASSIFIED_RAW_TO_KEY)
+  !qc & !(cls %in% PHENOTYPE_RETIRED) &
+    (!(cls %in% TRAJECTORY_ENDOCRINE_CLASSES) | region == "core") &
+    (!(cls %in% TRAJECTORY_EXOCRINE_CLASSES) | region == "peri")
+}
+
+#' The stored core_/peri_ ratio columns that feed the graph, in file order. Twelve-label macrophage columns
+#' are returned as stored; barlow_trajectory_inputs() sums them by Gal3 sign.
 barlow_trajectory_features <- function(columns) {
   features <- grep("^(core|peri)_", columns, value = TRUE)
-  labels <- sub("^(core|peri)_", "", features)
-  # Display consolidation must not add unresolved residuals to the fitted graph.
-  computational_retired <- c(PHENOTYPE_RETIRED, "T cell", "Hematopoietic CD45+", "Hematopoietic CD45-")
-  features[labels %in% phenotype_keep(labels) & !(labels %in% computational_retired)]
+  features[trajectory_feature_allowed(sub("_.*$", "", features), sub("^(core|peri)_", "", features))]
+}
+
+#' The graph-input matrix of a feature table, one named column per class and region.
+#'
+#' A class with one stored column is used as stored, so its values and the stored endocrine denominator are
+#' unchanged. A class with several source labels (the pooled macrophages) is log1p(summed count / endocrine
+#' cells) from the n_core_ / n_peri_ counts: the log of a sum is not the sum of the logs.
+barlow_trajectory_inputs <- function(d) {
+  columns <- barlow_trajectory_features(names(d))
+  name <- paste0(sub("_.*$", "", columns), "_", trajectory_class(sub("^(core|peri)_", "", columns)))
+  features <- unique(name)
+  num <- function(k) suppressWarnings(as.numeric(d[[k]]))
+  values <- lapply(features, function(f) {
+    src <- columns[name == f]
+    if (identical(src, f)) return(num(f))
+    counts <- paste0("n_", src)
+    missing <- setdiff(c(counts, "n_endocrine_core"), names(d))
+    if (length(missing)) {
+      stop(f, " pools ", length(src), " source labels and needs their counts; missing ",
+           paste(missing, collapse = ", "))
+    }
+    log1p(Reduce(`+`, lapply(counts, num)) / pmax(num("n_endocrine_core"), 1))
+  })
+  M <- if (length(values)) do.call(cbind, values) else matrix(numeric(0), nrow = nrow(d), ncol = 0)
+  colnames(M) <- features
+  M
 }
 
 barlow_available <- function() {
@@ -87,11 +147,21 @@ compute_barlow_pseudotime <- function(min_cells = 1, max_cells = NA, object_clas
   # A diffusion map on a handful of points is meaningless; fail closed.
   if (nrow(sub) < 50) return(NULL)
 
-  # Use the same retained phenotype set as Scanpy and the app selectors.
-  # Stored ratios keep their original endocrine denominator, including the
-  # residual Endocrine category; only graph input columns are excluded here.
-  feat <- barlow_trajectory_features(names(sub))
-  M <- as.matrix(sub[, feat, with = FALSE])
+  # The same graph inputs as the scanpy path (current typing format, above). Stored ratios keep their
+  # endocrine denominator; only the choice and pooling of input columns is made here.
+  M <- tryCatch(barlow_trajectory_inputs(sub), error = function(e) NULL)
+  if (is.null(M)) {
+    islet_log_event("barlow_pseudotime_failed")
+    return(NULL)
+  }
+  # An object with no cell of any input class has no make-up to place; it gets no pseudotime.
+  placed <- rowSums(M != 0, na.rm = TRUE) > 0
+  n_without_inputs <- sum(!placed)
+  if (n_without_inputs) {
+    sub <- sub[placed, , drop = FALSE]
+    M <- M[placed, , drop = FALSE]
+    if (nrow(sub) < 50) return(NULL)
+  }
   keep_col <- apply(M, 2, function(v) is.finite(stats::sd(v)) && stats::sd(v) > 0)
   M <- M[, keep_col, drop = FALSE]
   if (ncol(M) < 3) return(NULL)
@@ -159,6 +229,10 @@ compute_barlow_pseudotime <- function(min_cells = 1, max_cells = NA, object_clas
     islet_log_event("barlow_pseudotime_failed")
     NULL
   })
+  if (!is.null(res)) {
+    attr(res, "features") <- colnames(M)
+    attr(res, "n_without_inputs") <- n_without_inputs
+  }
 
   .barlow_cache[[key]] <- res
   res

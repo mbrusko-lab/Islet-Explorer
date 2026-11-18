@@ -312,7 +312,10 @@ The word *density* is reused in several places with different denominators. Each
 Visualizes one composition-derived diffusion-pseudotime ordering. For the fitted cohort
 of endocrine objects with at least ten core cells, the app uses log-normalized core plus 20 µm peri-islet cell-type
 composition, a cosine 15-nearest-neighbor graph, and the ND islet nearest the ND centroid
-as the root. The implementation uses scanpy DPT; destiny is the explicit axis fallback when
+as the root. Since 2026-11-18 the composition inputs follow the current typing format: the
+endocrine classes are counted in the core only, exocrine cells in the peri-islet band only,
+macrophages enter as Gal3⁺ and Gal3⁻, and Conflict, Doublet suspected, Tissue, Unclassified
+and unresolved-lineage cells are not inputs. The implementation uses scanpy DPT; destiny is the explicit axis fallback when
 scanpy is unavailable. PAGA/ForceAtlas2 supplies the separate two-dimensional graph card.
 
 ### Layout

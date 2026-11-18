@@ -68,7 +68,28 @@ traj_pseudotime_column <- function(obs, cell_range = c(TRAJ_MIN_CELLS, Inf)) {
   out <- bp$pseudotime[match(ids, bp$islet_id)]
   attr(out, "engine") <- engine
   attr(out, "n_islets") <- sum(is.finite(out))
+  attr(out, "features") <- attr(bp, "features")
+  attr(out, "n_without_inputs") <- attr(bp, "n_without_inputs")
   out
+}
+
+#' One provenance line naming the graph inputs a pseudotime was fitted on, by region, in display names.
+#' `features` are the fitted input names ("core_Beta cell", "peri_Exocrine", ...) the engine reports.
+trajectory_inputs_text <- function(features) {
+  features <- as.character(features %||% character(0))
+  features <- features[!is.na(features) & grepl("^(core|peri)_", features)]
+  if (!length(features)) return("Trajectory inputs: not reported by the pseudotime engine")
+  region <- sub("_.*$", "", features)
+  label <- phenotype_text(sub("^(core|peri)_", "", features))
+  part <- function(key, title) {
+    if (!any(region == key)) return(NULL)
+    sprintf("%s (%d): %s", title, sum(region == key), paste(label[region == key], collapse = ", "))
+  }
+  paste0("Trajectory inputs: log1p(cells / endocrine cells) per class | ",
+         paste(c(part("core", "core"), part("peri", "20 µm peri-islet band")), collapse = " | "),
+         " | endocrine classes in the core only, exocrine in the peri-islet band only,",
+         " macrophages by Gal3; Conflict, Doublet suspected, Tissue, Unclassified and",
+         " unresolved-lineage cells are not inputs")
 }
 
 apply_pt_scale <- function(df, pt_scale) {
@@ -270,6 +291,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         traj_pseudotime_column(obs, rng))
       pseudotime_engine <- attr(pt, "engine") %||% "unavailable"
       pseudotime_n <- as.integer(attr(pt, "n_islets") %||% 0L)
+      pseudotime_features <- attr(pt, "features")
+      pseudotime_without_inputs <- as.integer(attr(pt, "n_without_inputs") %||% 0L)
       obs$pseudotime <- as.numeric(pt)
 
       # Stable rank axis, computed ONCE over the full selected cell-range cohort.
@@ -295,7 +318,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       list(obs = obs, obsm = tr$obsm, uns = tr$uns, var_names = tr$var_names,
            adata = ad, pseudotime_engine = pseudotime_engine,
-           pseudotime_n = pseudotime_n, cell_range = rng)
+           pseudotime_n = pseudotime_n, pseudotime_features = pseudotime_features,
+           pseudotime_without_inputs = pseudotime_without_inputs, cell_range = rng)
     })
 
     selected_measure_label <- reactive({
@@ -318,8 +342,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       n <- if (is.null(tr) || !is.null(tr$error)) 0L else tr$pseudotime_n %||% 0L
       list(
         method = sprintf("Pseudotime method: %s", engine),
-        features = paste("Trajectory features: listed core/peri phenotype ratios;",
-                         "general classes excluded; stored endocrine denominator preserved"),
+        features = trajectory_inputs_text(
+          if (is.null(tr) || !is.null(tr$error)) NULL else tr$pseudotime_features),
         scale = sprintf("Pseudotime scale: %s",
                         if (identical(input$pt_scale %||% "rank", "raw"))
                           "raw diffusion pseudotime" else "rank-normalized within fitted cohort"),
@@ -642,12 +666,17 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
           sprintf("Trajectory load error: %s%s", tr$error, install_hint)))
       }
       nfit <- tr$pseudotime_n %||% 0L
+      nfeat <- length(tr$pseudotime_features %||% character(0))
+      nwithout <- tr$pseudotime_without_inputs %||% 0L
       src <- if (!is.null(traj_path) && file.exists(traj_path)) traj_path else cur
 
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
         title = paste("Source:", basename(src)),
-        sprintf("Endocrine objects: %s total | %s fitted (%d or more core cells, any class)",
-          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","), TRAJ_MIN_CELLS)
+        sprintf("Endocrine objects: %s total | %s fitted (%d or more core cells, any class)%s%s",
+          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","), TRAJ_MIN_CELLS,
+          if (nfeat > 0) sprintf(" | %d composition inputs", nfeat) else "",
+          if (nwithout > 0) sprintf(" | %s with no cell of an input class, not fitted",
+                                    format(nwithout, big.mark = ",")) else "")
       )
     })
 
@@ -1426,7 +1455,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                 "fa_1", "fa_2", "pseudotime")]
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — PAGA force-directed layout",
-          "Features: core + 20um peri cell-type counts / endocrine cells, log1p",
+          trajectory_inputs_text(attr(d, "features")),
           sprintf("Neighbors: cosine, %d NN | Leiden resolution %g | layout %s",
                   15L, 1.0, attr(d, "layout_key") %||% "(n/a)"),
           "Root: ND islet nearest the ND centroid in diffusion space",

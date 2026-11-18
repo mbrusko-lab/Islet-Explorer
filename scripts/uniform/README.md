@@ -642,7 +642,10 @@ $PY scripts/uniform/assemble_uniform.py --run $OUT --donor-source data/developme
 
 The app reads `object_class` through an app-wide "Endocrine objects" selector (Islet / Cluster). The
 Trajectory tab does not use it: it fits every object with ten or more core cells (`total_cells_core` in
-`barlow_islet_features.csv`), whatever its class.
+`barlow_islet_features.csv`), whatever its class. `barlow_islet_features.csv` carries every label's ratio and count
+in both regions; which of them feed the pseudotime graph is decided when the app fits it (owner, 2026-11-18: the
+endocrine classes in the core only, exocrine in the peri-islet band only, macrophages by Gal3, no QC class;
+`app/shiny_app/docs/trajectory.md`, "Current graph inputs").
 
 ### Production release (data schema 5), 2026-10-22
 

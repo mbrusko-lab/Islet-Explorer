@@ -1,5 +1,73 @@
 # Trajectory / Pseudotime — Accuracy Reference
 
+## Current graph inputs — November 18, 2026
+
+Owner, 2026-11-18: "the trajectory/pseudotime needs to be updated to the current
+typing format. There should not be peri-islet features for the endocrine classes,
+core exocrine, or 12 macrophage subtypes. Also the qc classes should not be
+entered into the pseudotime pipeline."
+
+Each graph input is `log1p(cells of a class in a region / max(core endocrine cells, 1))`.
+Which class enters in which region is one rule, applied by both engines
+(`python/paga_pseudotime.py::trajectory_inputs()` for scanpy,
+`R/barlow_pseudotime.R::barlow_trajectory_inputs()` for the destiny fallback):
+
+| Class | Core | 20 µm peri-islet band |
+|---|---|---|
+| Endocrine Beta, Alpha, Delta, CHGA⁺ hormone-negative | input | not an input |
+| Exocrine (`Exocrine`; `Acinar cell` / `Ductal cell` on a root that splits it; the frozen typing's `Ductal`) | not an input | input |
+| Macrophage Gal3⁺, Macrophage Gal3⁻ | input | input |
+| T Cell CD8a⁺, T Cell CD4⁺, B Cell, Stromal (and Fibroblast), blood-vessel endothelium, Neural, lymphatic endothelium | input | input |
+| QC classes: every `Conflict …` label, `Doublet suspected`, `Tissue`, `Unclassified`, and the unresolved `Hematopoietic CD45+`, `Hematopoietic CD45-`, `T cell` | not an input | not an input |
+| Retired frozen-typing labels (`PHENOTYPE_RETIRED`) | not an input | not an input |
+
+The feature table (`barlow_islet_features.csv`) is not changed: it still carries
+every label's ratio and count, and the rule is applied when the graph is built, so
+it holds for immutable releases too. A root that still stores the twelve
+marker-profile macrophage labels gets its Gal3⁺ and Gal3⁻ inputs from the summed
+counts of the six labels of each Gal3 sign, `log1p(sum / endocrine cells)`; a class
+with a single stored column uses the stored ratio unchanged. An object with no cell
+of any input class would have no direction for the cosine metric; it gets no
+pseudotime and the status line reports the number (none on the accepted data). The
+fitted inputs are returned by the engine and written into the CSV provenance lines
+(`trajectory_inputs_text()`), no longer a fixed sentence.
+
+Unchanged: the ten-core-cell cohort (cells of every class still count toward the
+ten), the endocrine denominator, the 15-neighbor cosine graph, the ND-centroid root
+in diffusion components 1–3, the beta-ratio orientation convention, the PAGA
+layout's use of the same graph, and the Y-axis ratio selector (any selectable class
+in core, peri-islet band or both).
+
+Measured on the accepted public-app data
+(`uniform-20donor-20261102-component-app-v2`, 1,398 objects with ten or more core
+cells), before → after:
+
+| | 53 stored inputs | Current typing format |
+|---|---:|---:|
+| Graph inputs | 53 | 23 (13 core, 10 peri-islet band) |
+| Fitted objects / distinct profiles | 1,398 / 1,398 | 1,398 / 1,398 |
+| Root | `112_Islet_46` | `112_Islet_46` |
+| Direction flipped by the beta-ratio convention | no | no |
+| Spearman, pseudotime vs core beta-cell ratio | −0.575 | −0.570 |
+
+Spearman correlation of the two pseudotimes over the same objects: 0.935
+(ND 0.834, Aab+ 0.940, T1D 0.802); absolute change in rank-normalized pseudotime:
+median 0.049, 90th percentile 0.175, maximum 0.474. The stored columns left out
+are 40 QC-class columns (20 labels, both regions), four peri-islet endocrine
+columns and core Exocrine; 24 twelve-label macrophage columns become four inputs.
+The scanpy and destiny matrices agree to 5e-15 on this root, and the two engines'
+pseudotimes correlate at 0.980. Of the 1,398 fitted objects, 44 (30 islets, 14
+clusters) have fewer than ten core cells once QC-class cells are set aside; they
+remain fitted, and are listed in the research output. These are descriptive
+object-level measurements. Script and outputs:
+`scripts/research/trajectory_current_typing_20261118.py`,
+`output/trajectory_current_typing_20261118/`. Regression tests:
+`scripts/tests/test_live_trajectory_features.py` (including a Python-versus-R
+matrix comparison) and `tests/testthat/test-trajectory-helpers.R`.
+
+The "Retired-feature correction (2026-10-14)" below describes the selector this
+replaces (every retained phenotype in both regions).
+
 ## Current PAGA Presentation — November 3, 2026
 
 The local successor displays one fitted PAGA graph in two side-by-side panels,

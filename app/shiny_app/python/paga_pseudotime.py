@@ -18,6 +18,11 @@ the layout algorithm spreads islets apart by construction: measured on the same
 occupancy grid, 8.1% overplotted vs 84-96% for the scatter, densest pixel 3
 islets vs 125-129.
 
+The graph inputs are log1p(cells / endocrine cells) per class and region in the
+current typing format (owner, 2026-11-18; "Graph inputs" below): the endocrine
+classes in the core, exocrine in the peri-islet band, macrophages by Gal3, and
+no QC class.
+
 Called from R via reticulate (app/shiny_app/R/paga_layout.R). Kept as a real
 module rather than inline R strings so it can be run and tested standalone:
 
@@ -36,14 +41,50 @@ METRIC = "cosine"
 LEIDEN_RESOLUTION = 1.0
 N_DIFFMAP_COMPS = 10
 
-# Match PHENOTYPE_RETIRED in R/00_globals.R (covered by a regression test).
-# These labels are not comparable trajectory features across the original
-# and added donors. In particular, Acinar/ECAD+/Structural are absent by
-# construction in the additions, while Unknown absorbs unresolved cells.
-RETIRED_PHENOTYPES = frozenset({
-    "Endocrine", "Acinar", "Endothelial", "T cell", "Immune", "Unknown",
-    "ECAD+", "Structural", "APCs", "Hematopoietic CD45+", "Hematopoietic CD45-",
+# ---------------------------------------------------------------------------
+# Graph inputs: the current typing format (owner, 2026-11-18)
+# ---------------------------------------------------------------------------
+# "The trajectory/pseudotime needs to be updated to the current typing format.
+#  There should not be peri-islet features for the endocrine classes, core
+#  exocrine, or 12 macrophage subtypes. Also the qc classes should not be
+#  entered into the pseudotime pipeline."
+#
+#   endocrine classes   core only
+#   exocrine classes    peri-islet band only
+#   macrophages         the two Gal3 subclasses; the twelve marker-profile labels
+#                       of an older root are summed by their Gal3 sign
+#   QC classes          never: Conflict, Doublet suspected, Tissue, Unclassified
+#                       and the unresolved lineage residuals
+#   every other named class   core and peri-islet band
+#
+# R/barlow_pseudotime.R applies the same rules for the destiny fallback; the
+# label sets below are compared with the R source by a regression test.
+TRAJECTORY_INPUT_POLICY = "current-typing/2026-11-18"
+
+# Counted in the core only (uniform_release.json label_groups.endocrine).
+ENDOCRINE_CLASSES = frozenset({
+    "Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative",
 })
+# Counted in the peri-islet band only: the uniform roots' Exocrine, its Acinar /
+# Ductal split in the November revision, and the frozen typing's Ductal.
+EXOCRINE_CLASSES = frozenset({"Exocrine", "Acinar cell", "Ductal cell", "Ductal"})
+# names(UNCLASSIFIED_RAW_TO_KEY) in R/00_globals.R: the app's Unclassified family.
+QC_CLASSES = frozenset({
+    "Tissue", "Unclassified", "Doublet suspected",
+    "Hematopoietic CD45+", "Hematopoietic CD45-", "T cell",
+})
+# PHENOTYPE_RETIRED in R/00_globals.R. These frozen-typing labels are not
+# comparable trajectory features across the original and added donors.
+RETIRED_PHENOTYPES = frozenset({
+    "Endocrine", "Acinar", "Endothelial", "Immune", "Unknown",
+    "ECAD+", "Structural", "APCs",
+})
+MACROPHAGE_LABELS = ("Macrophage_LGALS3+", "Macrophage_LGALS3-")
+# MACROPHAGE_LABEL_PATTERN in R/00_globals.R: the two current labels and the
+# three- or four-marker labels of immutable older releases.
+MACROPHAGE_LABEL_PATTERN = (r"^(Macrophage_Gal3[+-]|(CD68[+]CD163[+-]|CD68-CD163[+])?"
+                            r"Macrophage_LGALS3[+-](CD4[+-])?)$")
+_CONFLICT_PATTERN = re.compile(r"^Conflict($|[\s_])", re.IGNORECASE)
 
 _FEATURES_CSV = None
 _FEATURES = None
@@ -51,11 +92,72 @@ _FIT_CACHE = OrderedDict()
 _FIT_CACHE_LIMIT = 2
 
 
+def trajectory_class(label):
+    """The current-format class of a data label: a macrophage label becomes its Gal3 subclass."""
+    label = str(label)
+    if re.match(MACROPHAGE_LABEL_PATTERN, label):
+        return "Macrophage_LGALS3" + re.search(r"(?:LGALS3|Gal3)([+-])", label).group(1)
+    return label
+
+
+def is_qc_class(label):
+    """Conflict, Doublet suspected, Tissue, Unclassified and the unresolved lineage residuals."""
+    label = str(label).strip()
+    return label in QC_CLASSES or bool(_CONFLICT_PATTERN.match(label))
+
+
+def trajectory_feature_allowed(region, label):
+    """Whether a class counted in a region ("core" or "peri") is a graph input."""
+    cls = trajectory_class(label)
+    if is_qc_class(cls) or cls in RETIRED_PHENOTYPES:
+        return False
+    if cls in ENDOCRINE_CLASSES:
+        return region == "core"
+    if cls in EXOCRINE_CLASSES:
+        return region == "peri"
+    return True
+
+
 def composition_features(columns):
-    """Use retained core/peri ratios, preserving the stored endocrine denominator."""
+    """The stored core_/peri_ ratio columns that feed the graph, in file order.
+
+    Twelve-label macrophage columns are returned as stored; trajectory_inputs()
+    sums them by Gal3 sign.
+    """
     return [c for c in columns if c.startswith(("core_", "peri_"))
-            and c.split("_", 1)[1] not in RETIRED_PHENOTYPES
-            and not re.match(r"^Conflict($|[\s_])", c.split("_", 1)[1].strip(), re.IGNORECASE)]
+            and trajectory_feature_allowed(*c.split("_", 1))]
+
+
+def trajectory_inputs(frame):
+    """The graph-input names and matrix for a feature table.
+
+    A class with one stored column is used as stored, so its values and the
+    stored endocrine denominator are unchanged. A class with several source
+    labels (the pooled macrophages) is log1p(summed count / endocrine cells) from
+    the n_core_ / n_peri_ counts: the log of a sum is not the sum of the logs.
+    """
+    members = OrderedDict()
+    for column in composition_features(frame.columns):
+        region, label = column.split("_", 1)
+        members.setdefault(f"{region}_{trajectory_class(label)}", []).append(column)
+    names, values = [], []
+    for name, columns in members.items():
+        if columns == [name]:
+            value = frame[name].to_numpy(dtype=float)
+        else:
+            counts = ["n_" + c for c in columns]
+            missing = [c for c in counts + ["n_endocrine_core"] if c not in frame.columns]
+            if missing:
+                raise ValueError(f"{name} pools {len(columns)} source labels and needs their "
+                                 f"counts; missing {missing}")
+            total = frame[counts].to_numpy(dtype=float).sum(axis=1)
+            endocrine = np.maximum(frame["n_endocrine_core"].to_numpy(dtype=float), 1.0)
+            value = np.log1p(total / endocrine)
+        names.append(name)
+        values.append(value)
+    if not names:
+        return names, np.empty((len(frame), 0))
+    return names, np.column_stack(values)
 
 
 def _features_path():
@@ -132,8 +234,18 @@ def _context(min_cells, max_cells, object_classes=None):
                          f"[{mc}, {xc if xc is not None else 'inf'}]; "
                          "a diffusion map needs more"}
 
-    feat = composition_features(sub.columns)
-    X = sub[feat].to_numpy(dtype=float)
+    try:
+        feat, X = trajectory_inputs(sub)
+    except ValueError as e:
+        return {"error": str(e)}
+    # An object with no cell of any input class has no make-up to place and no direction for the cosine
+    # metric. Like an object outside the cell range it gets no pseudotime; the number is reported.
+    placed = (X != 0).any(axis=1)
+    n_without_inputs = int((~placed).sum())
+    if n_without_inputs:
+        sub, X = sub[placed].reset_index(drop=True), X[placed]
+        if len(sub) < 50:
+            return {"error": f"only {len(sub)} objects in the cell range have a cell of an input class"}
     # Constant columns carry no information and make the cosine metric unstable.
     keep = X.std(axis=0) > 0
     X = X[:, keep]
@@ -161,6 +273,7 @@ def _context(min_cells, max_cells, object_classes=None):
     sc.pp.neighbors(A, n_neighbors=min(N_NEIGHBORS, len(U) - 1), metric=METRIC, use_rep="X")
     ctx = {"sc": sc, "A": A, "sub": sub, "inv": inv, "mc": mc, "xc": xc,
            "features": [c for c, used in zip(feat, keep) if used],
+           "n_without_inputs": n_without_inputs,
            "root": None, "pt": None, "layout": None}
     _FIT_CACHE[key] = ctx
     while len(_FIT_CACHE) > _FIT_CACHE_LIMIT:
@@ -207,7 +320,10 @@ def compute_pseudotime(min_cells=1, max_cells=None, object_classes=None):
         return pt
     sub = ctx["sub"]
     return {"islet_id": sub["islet_id"].astype(str).tolist(),
-            "pseudotime": pt.astype(float).tolist()}
+            "pseudotime": pt.astype(float).tolist(),
+            "features": list(ctx["features"]),
+            "input_policy": TRAJECTORY_INPUT_POLICY,
+            "n_without_inputs": int(ctx["n_without_inputs"])}
 
 
 def compute(min_cells=1, max_cells=None, object_classes=None):
@@ -256,6 +372,9 @@ def compute(min_cells=1, max_cells=None, object_classes=None):
         "root_index": root,
         "root_donor": str(A.obs["case_id"].iloc[root]),
         "flipped": bool(flipped),
+        "features": list(ctx["features"]),
+        "input_policy": TRAJECTORY_INPUT_POLICY,
+        "n_without_inputs": int(ctx["n_without_inputs"]),
     }
 
 

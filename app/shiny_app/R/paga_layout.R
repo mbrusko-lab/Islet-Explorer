@@ -77,6 +77,9 @@ compute_scanpy_pseudotime <- function(min_cells = 1, max_cells = NA, object_clas
   out <- data.frame(islet_id = as.character(res$islet_id),
                     pseudotime = as.numeric(res$pseudotime),
                     stringsAsFactors = FALSE)
+  # The graph inputs actually fitted, for the provenance lines of the exports.
+  attr(out, "features") <- as.character(unlist(res$features))
+  attr(out, "n_without_inputs") <- as.integer(res$n_without_inputs %||% 0L)
   .scanpy_pt_cache[[key]] <- list(failed = FALSE, data = out)
   out
 }
@@ -121,6 +124,7 @@ compute_paga_layout <- function(min_cells = 1, max_cells = NA, object_classes = 
   attr(df, "n_clusters") <- as.integer(res$n_clusters)
   attr(df, "layout_key") <- as.character(res$layout_key)
   attr(df, "root_donor") <- as.character(res$root_donor)
+  attr(df, "features")   <- as.character(unlist(res$features))
   attr(df, "min_cells")  <- mc
   attr(df, "max_cells")  <- xc
   .paga_cache[[key]] <- df

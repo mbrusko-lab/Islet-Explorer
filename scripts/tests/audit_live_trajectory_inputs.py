@@ -30,8 +30,13 @@ def audit(data_root):
         spec.loader.exec_module(module)
         module._FEATURES_CSV = str(data_root / "barlow_islet_features.csv")
         if policy == "all_categories_before":
-            # Reproduce the old feature selector; all other fitting steps match.
-            module.composition_features = lambda cols: [c for c in cols if c.startswith(("core_", "peri_"))]
+            # Reproduce the first selector, every stored ratio column as stored; all other fitting
+            # steps match. The second policy is the module's current input rule (since 2026-11-18 the
+            # current typing format: region rules, macrophages by Gal3, no QC class).
+            def every_stored_ratio(frame):
+                columns = [c for c in frame.columns if c.startswith(("core_", "peri_"))]
+                return columns, frame[columns].to_numpy(dtype=float)
+            module.trajectory_inputs = every_stored_ratio
         for lo, hi in ((10, 1902), (25, 1902), (25, 200)):
             fit = module.compute_pseudotime(lo, hi)
             if "error" in fit:

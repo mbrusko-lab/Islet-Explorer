@@ -168,13 +168,17 @@ def label_row(plan: dict, compartment: str, lineage: str) -> dict:
 
 # -- canary status (Xenium cell 22) --------------------------------------------------------------------------------------
 def group_status(detected: np.ndarray, depth: np.ndarray, score: np.ndarray, margin: float, min_depth: float,
-                 bright: np.ndarray, cover: np.ndarray, lead: float = 0.0,
+                 bright: np.ndarray, cover: np.ndarray,
                  interior_valid: np.ndarray | None = None):
-    """Per row: status, top group, runner-up group, their depths, the number of groups detected, and whether a tie in
-    depth was settled. Two groups of equal depth (at least min_depth): the group whose detecting markers are brighter
-    (median normalized interior signal) and win at least `lead` more of the cell's interior pixels is resolved.
-    Otherwise the cell stays lineage_ambiguous (owner 2026-10-29: "both are
-    brighter and cover more cell area"; later the same day "Interior coverage, clear lead", CANARY_TIE_INTERIOR_LEAD)."""
+    """Per row: status, top group, runner-up group, their depths, the number of groups detected, whether a tie in
+    depth was settled, and the evidence basis that settled it. Groups are ranked by depth then summed fold; three or
+    more detected groups reduce to the top two of that ranking (owner 2026-11-18: 'Doublet suspected' is retired,
+    "replace it with the top two classes and assign one of the conflicting calls"). Two groups of equal top depth are
+    assigned to one side by what a look at the image shows: the side whose exclusive detecting markers win more of the
+    cell's interior pixels; at an exact pixel tie the brighter median; with no interior evidence the fold ranking.
+    Only an exact tie through every basis stays lineage_ambiguous (owner 2026-11-18: "nearly all the 'conflict'
+    classes can easily be determined one or the other with a simple look"; supersedes the 2026-10-29
+    both-brighter-and-clear-coverage-lead rule, CANARY_TIE_INTERIOR_LEAD, which group ties no longer read)."""
     n = len(detected)
     rows = np.arange(n)
     ng = detected.sum(axis=1)
@@ -185,35 +189,49 @@ def group_status(detected: np.ndarray, depth: np.ndarray, score: np.ndarray, mar
     runner = comp2.argmax(axis=1)
     td = np.where(ng > 0, depth[rows, top], 0)
     rd = np.where(ng > 1, depth[rows, runner], 0)
-    tie = (ng == 2) & (td == rd) & (td >= min_depth)
-    if interior_valid is not None:
-        tie &= interior_valid
+    tie = (ng >= 2) & (td == rd)
     b_top, b_run, c_top, c_run = bright[rows, top], bright[rows, runner], cover[rows, top], cover[rows, runner]
-    # A subtraction such as 0.35 - 0.20 can round just below an exact 0.15 lead.
-    keep = tie & (b_top > b_run) & (c_top - c_run + 1e-12 >= lead) & (c_top > c_run)
-    swap = tie & (b_run > b_top) & (c_run - c_top + 1e-12 >= lead) & (c_run > c_top)
+    measured = tie & np.isfinite(c_top) & np.isfinite(c_run)
+    if interior_valid is not None:
+        measured &= interior_valid
+    keep = measured & ((c_top > c_run) | ((c_top == c_run) & (b_top > b_run)))
+    swap = measured & ((c_run > c_top) | ((c_top == c_run) & (b_run > b_top)))
+    basis = np.full(n, '', dtype=object)
+    basis[measured & (keep | swap) & (c_top != c_run)] = 'interior_pixels'
+    basis[measured & (keep | swap) & (c_top == c_run)] = 'interior_brightness'
+    # interior evidence absent or exactly tied: the fold ranking that ordered the pair assigns;
+    # an exact ranking tie stays a conflict
+    fold = tie & ~(keep | swap) & (comp[rows, top] > comp[rows, runner])
+    keep |= fold
+    basis[fold] = 'fold_ranking'
     top, runner = np.where(swap, runner, top), np.where(swap, top, runner)
     settled = keep | swap
-    status = np.select([ng == 0, ng == 1, ng >= 3, ((td - rd >= margin) & (td >= min_depth)) | settled],
-                       ['none', 'single', 'doublet_suspected', 'resolved'], 'lineage_ambiguous').astype(object)
-    return status, top, np.where(ng > 1, runner, -1), td, rd, ng, settled
+    status = np.select([ng == 0, ng == 1, ((td - rd >= margin) & (td >= min_depth)) | settled],
+                       ['none', 'single', 'resolved'], 'lineage_ambiguous').astype(object)
+    return status, top, np.where(ng > 1, runner, -1), td, rd, ng, settled, basis
 
 
-def placed(P, C, F, detect, count, margin, min_depth, lead, pixels, source_rows, stage):
-    """Use canary depth first, plain detection as fallback, and spatial evidence for eligible equal depths."""
+def placed(P, C, F, detect, count, margin, min_depth, pixels, source_rows, stage):
+    """Use canary depth first, plain detection as fallback, and spatial evidence for equal top-two depths."""
     def assess(active, allowed, basis):
         detected = np.column_stack([active[:, d].any(axis=1) for d in detect])
         depth = np.column_stack([active[:, c].sum(axis=1) for c in count]) * detected
         score = np.column_stack([np.where(active[:, c], F[:, c], 0.).sum(axis=1) for c in count]) * detected
-        top_depth = depth.max(axis=1)
-        eligible = (allowed & (detected.sum(axis=1) == 2) & (top_depth >= min_depth)
-                    & ((depth == top_depth[:, None]).sum(axis=1) == 2))
+        rows_ = np.arange(len(detected))
+        comp = np.where(detected, depth * 1000.0 + score, -np.inf)
+        tp = comp.argmax(axis=1)
+        comp2 = comp.copy()
+        comp2[rows_, tp] = -np.inf
+        rn = comp2.argmax(axis=1)
+        # every equal-depth top-two pair is measured, whatever the depth and however many groups detected
+        # (owner 2026-11-18; the 2026-10-29 rule measured only exactly-two-group ties of depth >= min_depth)
+        eligible = allowed & (detected.sum(axis=1) >= 2) & (depth[rows_, tp] == depth[rows_, rn])
         bright = np.full(score.shape, np.nan)
         cover = np.full(score.shape, np.nan)
         requests = []
         pair = {}
         for i in np.flatnonzero(eligible):
-            a, b = np.flatnonzero(detected[i])
+            a, b = tp[i], rn[i]
             row = source_rows[i]
             pair[row] = (i, a, b)
             requests.append((row, [m for m in detect[a] if active[i, m]],
@@ -222,17 +240,18 @@ def placed(P, C, F, detect, count, margin, min_depth, lead, pixels, source_rows,
             i, a, b = pair[row]
             bright[i, [a, b]] = ma, mb
             cover[i, [a, b]] = na / n, nb / n
-        return group_status(detected, depth, score, margin, min_depth, bright, cover, lead)
+        return group_status(detected, depth, score, margin, min_depth, bright, cover)
 
-    status, top, runner, td, rd, ng, settled = assess(C, np.ones(len(C), bool), 'canary')
-    statusp, topp, _, _, _, ngp, settledp = assess(P, ng == 0, 'plain')
+    status, top, runner, td, rd, ng, settled, sbasis = assess(C, np.ones(len(C), bool), 'canary')
+    statusp, topp, _, _, _, ngp, settledp, sbasisp = assess(P, ng == 0, 'plain')
     group = np.where(ng > 0, top, np.where(ngp > 0, topp, -1))
     basis = np.where(ng > 0, 'canary', np.where(ngp > 0, 'plain', '')).astype(object)
     # a cell placed below the canary level keeps its plain-level conflict visible (review 2026-10-28)
     status = np.where(ng > 0, status, np.where(ngp > 1, 'below_canary_' + statusp.astype(str), 'none')).astype(object)
     return {'group': group, 'basis': basis, 'status': status, 'n': ng, 'n_plain': ngp, 'depth': td,
             'runner': runner, 'runner_depth': rd, 'n_detected_at_basis': np.where(ng > 0, ng, ngp),
-            'settled': np.where(ng > 0, settled, settledp)}
+            'settled': np.where(ng > 0, settled, settledp),
+            'settled_basis': np.where(ng > 0, sbasis, sbasisp).astype(object)}
 
 
 # -- one image -------------------------------------------------------------------------------------------------------------
@@ -374,7 +393,7 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     # a structure-defined compartment is reached only through the structure step: its markers detect nothing here
     detect = [[] if plan['comp'][c]['structure_only'] else [ix[m] for m in plan['comp'][c]['defining']] for c in comps]
     count = [[ix[m] for m in plan['comp'][c]['defining'] + plan['comp'][c]['carried']] for c in comps]
-    cp = placed(P, C, F, detect, count, margin, min_depth, lead, pixels, np.arange(n), 'compartment')
+    cp = placed(P, C, F, detect, count, margin, min_depth, pixels, np.arange(n), 'compartment')
     compartment = np.where(cp['group'] >= 0, np.asarray(comps, dtype=object)[np.maximum(cp['group'], 0)], '')
     comp_status = cp['status'].astype(object)
 
@@ -385,6 +404,7 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     lin_runner = np.full(n, '', dtype=object)
     lin_detected = np.zeros(n, int)
     lin_settled = np.zeros(n, bool)
+    lin_settled_basis = np.full(n, '', dtype=object)
     for c in comps:
         info = plan['comp'][c]
         lins = list(info['lineages'])
@@ -398,8 +418,9 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
                  for lin in lins}
         det_cols = [[ix[m] for m in info['lineages'][lin]['specific']] for lin in lins]
         cnt_cols = [[ix[m] for m in dict.fromkeys(info['lineages'][lin]['members'] + extra[lin])] for lin in lins]
-        lp = placed(P[rows], C[rows], F[rows], det_cols, cnt_cols, margin, min_depth, lead, pixels, rows, 'lineage')
+        lp = placed(P[rows], C[rows], F[rows], det_cols, cnt_cols, margin, min_depth, pixels, rows, 'lineage')
         lin_settled[rows] = lp['settled']
+        lin_settled_basis[rows] = lp['settled_basis']
         has = lp['group'] >= 0
         lineage[rows[has]] = np.asarray(lins, dtype=object)[lp['group'][has]]
         lin_basis[rows] = lp['basis']
@@ -413,9 +434,14 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     named_by = np.full(n, '', dtype=object)
     tags = [[] for _ in range(n)]
     for i in np.flatnonzero(cp['settled']):
-        tags[i].append('compartment_tie_brightness_coverage')
+        tags[i].append('compartment_tie_' + str(cp['settled_basis'][i]))
     for i in np.flatnonzero(lin_settled):
-        tags[i].append('lineage_tie_brightness_coverage')
+        tags[i].append('lineage_tie_' + str(lin_settled_basis[i]))
+    # three or more detected groups reduce to the ranking's top two (owner 2026-11-18); the reduction is tagged
+    for i in np.flatnonzero(cp['n_detected_at_basis'] >= 3):
+        tags[i].append(f"compartment_top_two_of_{cp['n_detected_at_basis'][i]}")
+    for i in np.flatnonzero(lin_detected >= 3):
+        tags[i].append(f'lineage_top_two_of_{lin_detected[i]}')
     t_status = np.full(n, '', dtype=object)
     status = np.full(n, '', dtype=object)
     done = np.zeros(n, bool)
@@ -488,18 +514,17 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
             struct_cols += cols_c
             for i in np.flatnonzero(P[:, cols_c].any(axis=1) & ~(structure_hit & (compartment == c))):
                 tags[i].append(f'{c.lower()}_marker_outside_structure')
-    # A canary-level conflict between mutually exclusive compartments, or lineages of one compartment, that the margin
-    # does not resolve names no cell type (owner 2026-10-28: "there is no such thing as a CD8+CD163+ cell"): the cell
-    # is kept with the conflict as its class, never named as either side. Below the canary level a second group is not
-    # a credible conflict (status below_canary_*). Cells their object places (clusters, singles) are left as placed.
+    # A canary-level conflict the evidence cannot order — an exact tie through depth, interior pixels, brightness and
+    # fold ranking — names no cell type (owner 2026-10-28: "there is no such thing as a CD8+CD163+ cell"); nearly all
+    # ties are assigned to one side by group_status (owner 2026-11-18), so this is the measured residue. Below the
+    # canary level a second group is not a credible conflict (status below_canary_*). Cells their object places
+    # (clusters, singles) are left as placed.
     comp_runner = np.where(cp['runner'] >= 0, np.asarray(comps, dtype=object)[np.maximum(cp['runner'], 0)], '')
-    unresolved = ('lineage_ambiguous', 'doublet_suspected')
-    clash = ~by_object & ~done & np.isin(comp_status, unresolved)
-    clash_lin = ~by_object & ~done & ~clash & np.isin(lin_status, unresolved)
-    for mask, top_, run_, st in ((clash, compartment, comp_runner, comp_status), (clash_lin, lineage, lin_runner, lin_status)):
+    clash = ~by_object & ~done & (comp_status == 'lineage_ambiguous')
+    clash_lin = ~by_object & ~done & ~clash & (lin_status == 'lineage_ambiguous')
+    for mask, top_, run_ in ((clash, compartment, comp_runner), (clash_lin, lineage, lin_runner)):
         rows = np.flatnonzero(mask)
-        label[rows] = np.where(st[rows] == 'doublet_suspected', 'Doublet suspected',
-                               'Conflict ' + top_[rows].astype(str) + '/' + run_[rows].astype(str))
+        label[rows] = 'Conflict ' + top_[rows].astype(str) + '/' + run_[rows].astype(str)
         named_by[rows] = 'canary'
         done[rows] = True
     for r in lab[lab['named_by'] == 'established'].itertuples():

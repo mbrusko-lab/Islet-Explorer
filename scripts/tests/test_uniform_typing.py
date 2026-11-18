@@ -75,29 +75,52 @@ def test_no_module_of_the_chain_names_a_marker():
         assert not found, f'{f} names markers in code: {found}'
 
 
-# -- the canary status (Xenium notebook 02 cell 22, margin between groups) ------------------------------------------------
+# -- the canary status (Xenium notebook 02 cell 22, margin between groups; tie assignment owner 2026-11-18) ----------------
 def test_group_status():
     det = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 0], [1, 1, 1], [1, 1, 0], [1, 1, 0], [1, 1, 0]], bool)
     depth = np.array([[0, 0, 0], [2, 0, 0], [3, 1, 0], [2, 2, 0], [3, 1, 1], [2, 2, 0], [2, 2, 0], [1, 1, 0]])
-    # equal depth: the group both brighter and covering more of the cell is placed (owner 2026-10-29)
+    # equal depth: more exclusive interior pixels assign the side; pixels beat brightness; depth-1 ties are assigned too
     bright = np.array([[0, 0, 0]] * 5 + [[1, 2, 0], [2, 1, 0], [1, 2, 0]], float)
     cover = np.array([[0, 0, 0]] * 5 + [[.2, .9, 0], [.2, .9, 0], [.2, .9, 0]], float)
-    status, top, runner, td, rd, ng, settled = ID.group_status(det, depth, np.zeros(det.shape), 1, 2, bright, cover, 0.15)
-    assert list(status) == ['none', 'single', 'resolved', 'lineage_ambiguous', 'doublet_suspected', 'resolved',
-                            'lineage_ambiguous', 'lineage_ambiguous']   # brighter and covers more / split / under depth 2
+    status, top, runner, td, rd, ng, settled, basis = ID.group_status(det, depth, np.zeros(det.shape), 1, 2,
+                                                                      bright, cover)
+    # r3: measured but every basis exactly tied -> the one remaining conflict; r4: three groups reduce to the top two
+    # and the depth margin resolves; r6: pixels (side 1) beat brightness (side 0); r7: a depth-1 tie is assigned
+    assert list(status) == ['none', 'single', 'resolved', 'lineage_ambiguous', 'resolved', 'resolved',
+                            'resolved', 'resolved']
     assert list(ng) == [0, 1, 2, 2, 3, 2, 2, 2] and top[2] == 0 and runner[2] == 1
-    assert top[5] == 1 and runner[5] == 0 and list(settled) == [False] * 5 + [True, False, False]
+    assert top[4] == 0 and runner[4] in (1, 2)
+    assert top[5] == 1 and top[6] == 1 and top[7] == 1
+    assert list(settled) == [False] * 5 + [True, True, True]
+    assert list(basis[5:]) == ['interior_pixels'] * 3 and basis[3] == ''
 
 
-@pytest.mark.parametrize('lead,brighter,has_interior,expected', [
-    (0.149999, True, True, False), (0.15, True, True, True), (0.150001, True, True, True),
-    (0.20, False, True, False), (0.20, True, False, False)])
-def test_interior_tie_boundary_and_required_evidence(lead, brighter, has_interior, expected):
-    bright = np.array([[2., 1.]]) if brighter else np.array([[1., 2.]])
-    result = ID.group_status(np.ones((1, 2), bool), np.full((1, 2), 2), np.zeros((1, 2)), 1, 2,
-                             bright, np.array([[0.20 + lead, 0.20]]), 0.15, np.array([has_interior]))
-    assert bool(result[-1][0]) is expected
-    assert result[0][0] == ('resolved' if expected else 'lineage_ambiguous')
+@pytest.mark.parametrize('cover_pair,bright_pair,score_pair,expected_top,expected_basis', [
+    ((0.21, 0.20), (1., 2.), (0., 0.), 0, 'interior_pixels'),      # pixels beat brightness, no minimum lead
+    ((0.20, 0.21), (2., 1.), (0., 0.), 1, 'interior_pixels'),
+    ((0.20, 0.20), (1., 2.), (0., 0.), 1, 'interior_brightness'),  # exact pixel tie: the brighter median
+    ((0.20, 0.20), (2., 2.), (3., 1.), 0, 'fold_ranking'),         # both tied: the fold ranking assigns
+    ((np.nan, np.nan), (np.nan, np.nan), (3., 1.), 0, 'fold_ranking'),  # no interior evidence at all
+])
+def test_interior_tie_assignment(cover_pair, bright_pair, score_pair, expected_top, expected_basis):
+    status, top, runner, *_, settled, basis = ID.group_status(
+        np.ones((1, 2), bool), np.full((1, 2), 2), np.array([list(score_pair)]), 1, 2,
+        np.array([list(bright_pair)]), np.array([list(cover_pair)]))
+    assert status[0] == 'resolved' and bool(settled[0]) and top[0] == expected_top and basis[0] == expected_basis
+
+
+def test_interior_tie_exact_tie_stays_conflict():
+    status, top, runner, *_, settled, basis = ID.group_status(
+        np.ones((1, 2), bool), np.full((1, 2), 2), np.zeros((1, 2)), 1, 2,
+        np.array([[1., 1.]]), np.array([[0.2, 0.2]]))
+    assert status[0] == 'lineage_ambiguous' and not settled[0] and basis[0] == ''
+
+
+def test_interior_invalid_falls_back_to_fold():
+    status, top, *_ , settled, basis = ID.group_status(
+        np.ones((1, 2), bool), np.full((1, 2), 2), np.array([[1., 3.]]), 1, 2,
+        np.array([[2., 1.]]), np.array([[0.9, 0.2]]), np.array([False]))
+    assert status[0] == 'resolved' and top[0] == 1 and basis[0] == 'fold_ranking'
 
 
 # -- identity on a synthetic image --------------------------------------------------------------------------------------
@@ -110,7 +133,7 @@ CELLS = [  # (expected label, start class, {marker: raw value}, established endo
     ('B cell', None, {'CD20': HIGH, 'CD45': HIGH}, None),
     ('Macrophage_LGALS3-', None, {'CD68': HIGH, 'CD45': HIGH}, None),
     ('Hematopoietic CD45+', None, {'CD45': HIGH}, None),
-    ('Conflict T/Myeloid', None, {'CD163': HIGH, 'CD8a': 2 * HIGH}, None),                   # no CD8a+CD163+ cell type
+    ('Hematopoietic CD45-', None, {'CD163': HIGH, 'CD8a': 2 * HIGH}, None),                  # tie assigned to T by interior pixels (11-18); T without CD45 is not named
     ('Acinar cell', None, {'ECAD': HIGH, 'panCK': HIGH}, None),                               # CK19- epithelial residual (11-06)
     ('Acinar cell', 'Islet', {'ECAD': HIGH}, None),                                           # exocrine inside the border (10-29)
     ('Beta cell', 'Islet', {'INS': HIGH, 'ECAD': HIGH}, None),                                # hormone, whole cell
@@ -131,7 +154,7 @@ CELLS = [  # (expected label, start class, {marker: raw value}, established endo
     ('Unclassified', 'Islet', {'INS': HIGH, 'GCG': HIGH}, None),                              # exact tie: no subtype, explicit Unclassified (2026-11-05)
     ('CD8a Tcell', None, {'CD3e': HIGH, 'CD45': HIGH, 'CD8a': HIGH, 'CD163': HIGH}, None),     # T leads Myeloid by one
     ('Hematopoietic CD45+', None, {'CD3e': 2 * HIGH, 'CD45': HIGH, 'CD163': HIGH}, None),     # tie won, DN: regular workflow
-    ('Conflict T/Myeloid', None, {'CD3e': 2 * HIGH, 'CD45': HIGH, 'CD163': HIGH}, None),      # tie: brighter, covers less
+    ('Hematopoietic CD45+', None, {'CD3e': 2 * HIGH, 'CD45': HIGH, 'CD163': HIGH}, None),     # tie assigned to T by median brightness at a 0-0 interior-pixel tie (11-18); DN T takes the pan label
     ('Hematopoietic CD45-', None, {'CD4': HIGH, 'CD8a': HIGH}, None),                         # no lineage, CD45 negative
     ('Macrophage_LGALS3-', None, {'CD68': HIGH, 'CD45': HIGH, 'CD4': HIGH}, None),
     ('Macrophage_LGALS3+', None, {'CD163': HIGH, 'CD45': HIGH, 'LGALS3': HIGH}, None),
@@ -330,18 +353,23 @@ def test_identity_rejects_missing_or_stale_coverage(synthetic_run, source):
         ID.classify_image(run, tag)
 
 
-def test_no_interior_is_explicit_and_cannot_settle_identity_tie(synthetic_run):
+def test_no_interior_is_explicit_and_falls_back_to_fold(synthetic_run):
     run, tag = synthetic_run
     path = run / 'typing' / 'coverage' / f'{tag}.parquet'
     frame = pd.read_parquet(path)
     before, _ = ID.classify_image(run, tag)
-    resolved = before['tags'].str.contains('tie_brightness_coverage')
+    resolved = before['tags'].str.contains('tie_interior_')
     assert resolved.any()
     frame.loc[resolved, AC.INTERIOR_COUNT] = 0
     frame.loc[resolved, frame.columns.str.startswith(AC.INTERIOR_PREFIX)] = np.nan
     AC.write_coverage(run, tag, frame)
     after, audit = ID.classify_image(run, tag)
-    assert not after.loc[resolved, 'tags'].str.contains('tie_brightness_coverage').any()
+    # without interior pixels a tie is still assigned by the fold ranking; an exact fold tie (cell 30: CD68 and
+    # CD4 both at HIGH) is the one case left as a conflict, and the absence stays audited
+    assert not after.loc[resolved, 'tags'].str.contains('tie_interior_').any()
+    fold = after.loc[resolved, 'tags'].str.contains('tie_fold_ranking')
+    conflict = after.loc[resolved, 'label'].str.startswith('Conflict ')
+    assert (fold | conflict).all() and fold.sum() == 3 and conflict.sum() == 1
     assert (after.loc[resolved, AC.INTERIOR_COUNT] == 0).all()
     assert audit['cells_without_interior'] == int(resolved.sum())
 

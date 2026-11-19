@@ -1,5 +1,7 @@
 # Held-out structure overlap on released CODEX pseudotime
 
+Historical 23-feature analysis. The current calculation and results are documented in [the 14-feature release](trajectory_pooled14_20261119.md).
+
 The versioned cell-table release is `data/development/component-v2-cell-overlap-20261119/`. It supplements the November 2 component-v2 data with three per-cell fractions in 20 UUID-indexed Parquet tables, 20 donor CSVs and 4,848 object CSVs. The release manifest records donor row counts, source hashes, and parent and augmented Parquet hashes. Each donor's archived context file matches its component-selection checksum. Each retained UUID has three finite values between zero and one. CSV exports lack UUIDs, so each row was linked back to its donor's UUID table using the exact centroid pair, phenotype and Ki67 status, verified unique within donor. Every original CSV field is preserved. The public Shiny installation uses its previously registered data bundle.
 
 The analysis reuses the released 23-feature DPT ordering of 1,398 endocrine objects from 20 donors with at least 10 core cells. Endocrine cell classes enter only from the core, exocrine only from peri, and the remaining retained classes from both regions. No overlap fraction enters DPT. Structural cell classifications do use related geometry, so shared information is possible.

@@ -1,5 +1,7 @@
 # Trajectory feature-policy synchronization — 2026-11-19
 
+Historical 23-feature analysis. The current calculation and results are documented in [the 14-feature release](trajectory_pooled14_20261119.md).
+
 The CODEX trajectory input policy was committed as `7dc50a13f487d668e58e5884b668b8805dd5e2d8`: core endocrine classes, peri-islet exocrine classes, measured macrophage profiles pooled by Gal3 sign, other named classes by region, and no QC or unresolved classes. Both Scanpy and destiny use the same selection rule. Its eight Python regression tests and 68 R expectations passed on November 19.
 
 The separate multi-platform Senior repository has corresponding feature-selection changes in commits `1c14ed8`, `81f61bf`, `a12baac`, and `f940cf6` on `fix/portability-blockers-20261102`. Its composition producer retains its own additive log-ratio transformation, Euclidean metric, cohort, root, distinct core/core-plus-peri modes, and validation gates; this does not make it numerically identical to CODEX. Senior's marker-supported coarse `Immune` category is retained when it is the only immune representation; it is not equivalent to the retired CODEX immune residual. A table with both the coarse parent and potentially overlapping named subtypes is refused until their relationship is resolved. The ND-reference feature selector also excludes QC-like categories and unpooled legacy macrophage profiles. See Senior's `docs/TRAJECTORY_FEATURE_POLICY_2026-11-19.md`. Twenty targeted Senior tests passed.

@@ -87,6 +87,7 @@ MARKERS = ['CD31', 'CD8a', 'CD3e', 'SMA', 'CD4', 'CD34', 'HLADR', 'PDPN', 'panCK
 ENDOCRINE_STARTS = ('EndocrineCluster', 'EndocrineSingle')     # an unnamed cell of an object that is its endocrine cells
 NAMED_ENDOCRINE = ('Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative')
 RESOLVED_COMPONENT_SCHEMA = 'uniform.component_selection/2'
+OVERLAP_COLUMNS = ['crossed_frac_nerve', 'crossed_frac_lymphatic', 'crossed_frac_vessel']
 IDENTITY_COLUMNS = ['object_id', 'label', 'excluded_reason', 'compartment', 'lineage', 'status', 'named_by', 'tags']
 # Registry state flags (currently Ki67_pos) are cell attributes, not additional
 # phenotype labels or columns of the 31-marker embedding input.
@@ -360,7 +361,8 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     frequencies = groups['frequencies']
     reg = RG.load()
     ident = read_app_identity(run, tag)
-    context = pd.read_parquet(typ / 'context' / f'{tag}.parquet', columns=['object_id', 'qc_analysis_eligible', 'islet_num'])
+    context_fields = ['object_id', 'qc_analysis_eligible', 'islet_num'] + OVERLAP_COLUMNS
+    context = pd.read_parquet(typ / 'context' / f'{tag}.parquet', columns=context_fields)
     lv = pd.read_csv(typ / 'levels.csv')
     lv = lv[lv['image'] == tag].set_index('marker')
     shown = pd.read_csv(typ / 'display_levels.csv')
@@ -371,7 +373,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     census = {'image': tag, 'case_id': cid, 'objects_detected': int(len(context)),
               'not_analysis_eligible': int((~context['qc_analysis_eligible']).sum())}
 
-    cells = ident[IDENTITY_COLUMNS].merge(context[['object_id', 'islet_num']], on='object_id', how='left',
+    cells = ident[IDENTITY_COLUMNS].merge(context[['object_id', 'islet_num'] + OVERLAP_COLUMNS], on='object_id', how='left',
                                           validate='one_to_one')
     cells['phenotype'] = cells['label']
     census['excluded'] = int((cells['phenotype'] == 'Excluded').sum())
@@ -381,6 +383,9 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     census['excluded_reasons'] = {str(k): int(v) for k, v in
                                   cells.loc[cells.phenotype == 'Excluded', 'excluded_reason'].value_counts().items()}
     cells = cells[cells['phenotype'] != 'Excluded'].reset_index(drop=True)
+    overlap = cells[OVERLAP_COLUMNS].to_numpy(dtype=float)
+    if not (np.isfinite(overlap) & (overlap >= 0) & (overlap <= 1)).all():
+        raise ValueError(f'{tag}: missing or invalid structure overlap for a released cell')
     cells = cells.merge(raw.rename(columns={'Object ID': 'object_id'}), on='object_id', how='left', validate='one_to_one')
     # D4/D5: each marker on its measurement, above / scaled to the image's own level (display-only level for the
     # markers the typing does not read); the scale's top is the 99.9th percentile over the image's analysed cells
@@ -585,7 +590,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
                           'cell_region': np.r_[np.repeat('core', len(c)), np.repeat('peri', len(p))],
                           'Cell Area': cells['Cell: Area µm^2'].to_numpy()[ids],
                           'Nucleus Area': cells['Nucleus: Area µm^2'].to_numpy()[ids],
-                          **{flag: cells[flag].to_numpy()[ids] for flag in state_fields}})
+                          **{field: cells[field].to_numpy()[ids] for field in state_fields + OVERLAP_COLUMNS}})
         d = pd.concat([d, pd.DataFrame(X[ids], columns=MARKERS)], axis=1)
         d.to_csv(cell_dir / f'{identity}.csv', index=False)
 
@@ -604,7 +609,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
 
     tissue_tab = pd.DataFrame({'X_centroid': xy_um[:, 0], 'Y_centroid': xy_um[:, 1], 'phenotype': labels,
                                'cell_region': display_region, 'islet_name': display_name,
-                               **{flag: cells[flag].to_numpy() for flag in state_fields}})
+                               **{field: cells[field].to_numpy() for field in state_fields + OVERLAP_COLUMNS}})
     tissue_tab.to_csv(out / 'donors' / f'{cid}.csv', index=False)
     distance = pd.DataFrame({'case_id': int(cid), 'donor_status': meta['Donor Status'], 'cell_region': display_region,
                              'phenotype': labels, 'signed_dist': signed.astype(np.float32),
@@ -622,7 +627,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     membership = pd.DataFrame({'object_id': cells['object_id'], 'case_id': cid, 'phenotype': labels,
                                **{c: cells[c].to_numpy() for c in IDENTITY_COLUMNS[3:]}, 'cell_region': display_region,
                                'islet_name': display_name, 'x_um': xy_um[:, 0], 'y_um': xy_um[:, 1],
-                               **{flag: cells[flag].to_numpy() for flag in state_fields}})
+                               **{field: cells[field].to_numpy() for field in state_fields + OVERLAP_COLUMNS}})
     membership.to_parquet(out / 'cell_types' / f'{cid}.parquet', index=False)
     in_single = cells['islet_num'].astype(str).str.startswith('Single_').to_numpy()
     census.update(objects=len(objs), objects_paired=len(obs), tissue_area_mm2=tissue.area * PX ** 2 / 1e6,

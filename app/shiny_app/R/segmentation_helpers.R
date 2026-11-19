@@ -745,7 +745,8 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
   if (has_cells) {
     marker_cols <- setdiff(colnames(cells),
                            c("X_centroid", "Y_centroid", "phenotype", "cell_region",
-                             "Cell.Area", "Cell Area", "Nucleus.Area", "Nucleus Area"))
+                             "Cell.Area", "Cell Area", "Nucleus.Area", "Nucleus Area",
+                             "crossed_frac_nerve", "crossed_frac_lymphatic", "crossed_frac_vessel"))
     if (length(marker_cols) > 0) {
       marker_choices <- c(marker_choices, setNames(marker_cols, marker_cols))
     }

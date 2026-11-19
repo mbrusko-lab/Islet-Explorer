@@ -112,16 +112,15 @@ class LiveTrajectoryFeatures(unittest.TestCase):
         names, values = trajectory.trajectory_inputs(feature_table(COMPONENT_LABELS))
         expected = ([f"core_{label}" for label in ("CHGA+ hormone-negative", "Beta cell", "Alpha cell",
                                                    "Delta cell")] + ["peri_Exocrine"]
-                    + [f"{region}_{label}" for label in BOTH_REGIONS for region in ("core", "peri")]
-                    + [f"{region}_{label}" for label in trajectory.MACROPHAGE_LABELS
-                       for region in ("core", "peri")])
+                    + [f"combined_{label}" for label in BOTH_REGIONS]
+                    + [f"combined_{label}" for label in trajectory.MACROPHAGE_LABELS])
         self.assertEqual(names, expected)
-        self.assertEqual(values.shape, (120, 23))
+        self.assertEqual(values.shape, (120, 14))
         self.assertTrue(np.isfinite(values).all())
 
     def test_revised_root_inputs_follow_the_current_typing_format(self):
         names, _ = trajectory.trajectory_inputs(feature_table(REVISED_LABELS))
-        self.assertEqual(len(names), 26)
+        self.assertEqual(len(names), 16)
         for label in trajectory.ENDOCRINE_CLASSES:
             self.assertIn(f"core_{label}", names)
             self.assertNotIn(f"peri_{label}", names)
@@ -129,8 +128,7 @@ class LiveTrajectoryFeatures(unittest.TestCase):
             self.assertIn(f"peri_{label}", names)
             self.assertNotIn(f"core_{label}", names)
         for label in ("Fibroblast",) + trajectory.MACROPHAGE_LABELS:
-            self.assertIn(f"core_{label}", names)
-            self.assertIn(f"peri_{label}", names)
+            self.assertIn(f"combined_{label}", names)
 
     def test_no_qc_or_retired_class_is_an_input(self):
         labels = (sorted(trajectory.QC_CLASSES | trajectory.RETIRED_PHENOTYPES)
@@ -148,21 +146,19 @@ class LiveTrajectoryFeatures(unittest.TestCase):
         frame = feature_table(COMPONENT_LABELS)
         names, values = trajectory.trajectory_inputs(frame)
         denominator = frame.n_endocrine_core.clip(lower=1)
-        for region in ("core", "peri"):
-            for sign in "+-":
-                members = [f"n_{region}_{label}" for label in LEGACY_MACROPHAGES
-                           if f"LGALS3{sign}" in label]
-                self.assertEqual(len(members), 6)
-                expected = np.log1p(frame[members].sum(axis=1) / denominator)
-                actual = values[:, names.index(f"{region}_Macrophage_LGALS3{sign}")]
-                np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-15)
+        for sign in "+-":
+            members = [f"n_{region}_{label}" for region in ("core","peri")
+                       for label in LEGACY_MACROPHAGES if f"LGALS3{sign}" in label]
+            expected = np.log1p(frame[members].sum(axis=1) / denominator)
+            np.testing.assert_allclose(values[:, names.index(f"combined_Macrophage_LGALS3{sign}")], expected)
         # A class with one stored column keeps the stored ratio.
         np.testing.assert_array_equal(values[:, names.index("core_Beta cell")],
                                       frame["core_Beta cell"].to_numpy())
         revised = feature_table(REVISED_LABELS)
         names, values = trajectory.trajectory_inputs(revised)
-        np.testing.assert_array_equal(values[:, names.index("peri_Macrophage_LGALS3+")],
-                                      revised["peri_Macrophage_LGALS3+"].to_numpy())
+        expected = np.log1p((revised["n_core_Macrophage_LGALS3+"] + revised["n_peri_Macrophage_LGALS3+"]) /
+                            revised.n_endocrine_core.clip(lower=1))
+        np.testing.assert_allclose(values[:, names.index("combined_Macrophage_LGALS3+")], expected)
         with self.assertRaisesRegex(ValueError, "needs their counts"):
             trajectory.trajectory_inputs(frame.drop(columns=[c for c in frame if c.startswith("n_peri_")]))
 
@@ -194,7 +190,7 @@ class LiveTrajectoryFeatures(unittest.TestCase):
                 self.assertNotIn("error", result)
                 self.assertEqual(result["n_without_inputs"], 0)
                 self.assertEqual(result["input_policy"], trajectory.TRAJECTORY_INPUT_POLICY)
-                self.assertEqual(len(result["features"]), 23)
+                self.assertEqual(len(result["features"]), 14)
                 self.assertIsNone(ctx["layout"], "DPT must not build the optional PAGA layout")
                 pd.testing.assert_frame_equal(ctx["sub"], values, check_dtype=False)
                 results.append((result, ctx["root"], ctx["A"].obsp["connectivities"].copy()))

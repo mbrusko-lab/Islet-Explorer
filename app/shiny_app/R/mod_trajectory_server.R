@@ -77,16 +77,16 @@ traj_pseudotime_column <- function(obs, cell_range = c(TRAJ_MIN_CELLS, Inf)) {
 #' `features` are the fitted input names ("core_Beta cell", "peri_Exocrine", ...) the engine reports.
 trajectory_inputs_text <- function(features) {
   features <- as.character(features %||% character(0))
-  features <- features[!is.na(features) & grepl("^(core|peri)_", features)]
+  features <- features[!is.na(features) & grepl("^(core|peri|combined)_", features)]
   if (!length(features)) return("Trajectory inputs: not reported by the pseudotime engine")
   region <- sub("_.*$", "", features)
-  label <- phenotype_text(sub("^(core|peri)_", "", features))
+  label <- phenotype_text(sub("^(core|peri|combined)_", "", features))
   part <- function(key, title) {
     if (!any(region == key)) return(NULL)
     sprintf("%s (%d): %s", title, sum(region == key), paste(label[region == key], collapse = ", "))
   }
   paste0("Trajectory inputs: log1p(cells / endocrine cells) per class | ",
-         paste(c(part("core", "core"), part("peri", "20 µm peri-islet band")), collapse = " | "),
+         paste(c(part("core", "core"), part("peri", "20 µm peri-islet band"), part("combined", "core + peri")), collapse = " | "),
          " | endocrine classes in the core only, exocrine in the peri-islet band only,",
          " macrophages by Gal3; Conflict, Doublet suspected, Tissue, Unclassified and",
          " unresolved-lineage cells are not inputs")

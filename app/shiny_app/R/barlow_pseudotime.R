@@ -59,7 +59,7 @@ barlow_features_path <- function() data_path("barlow_islet_features.csv")
 #
 # python/paga_pseudotime.py applies the same rules for the scanpy path; a pipeline
 # test compares its label sets with the ones used here.
-TRAJECTORY_INPUT_POLICY <- "current-typing/2026-11-18"
+TRAJECTORY_INPUT_POLICY <- "region-pooled/2026-11-19"
 TRAJECTORY_ENDOCRINE_CLASSES <- c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative")
 # The uniform roots' Exocrine, its Acinar / Ductal split in the November revision, the frozen typing's Ductal.
 TRAJECTORY_EXOCRINE_CLASSES <- c("Exocrine", "Acinar cell", "Ductal cell", "Ductal")
@@ -90,12 +90,19 @@ barlow_trajectory_features <- function(columns) {
 #' cells) from the n_core_ / n_peri_ counts: the log of a sum is not the sum of the logs.
 barlow_trajectory_inputs <- function(d) {
   columns <- barlow_trajectory_features(names(d))
-  name <- paste0(sub("_.*$", "", columns), "_", trajectory_class(sub("^(core|peri)_", "", columns)))
+  cls <- trajectory_class(sub("^(core|peri)_", "", columns))
+  region <- sub("_.*$", "", columns)
+  region[!cls %in% c(TRAJECTORY_ENDOCRINE_CLASSES, TRAJECTORY_EXOCRINE_CLASSES)] <- "combined"
+  name <- paste0(region, "_", cls)
   features <- unique(name)
   num <- function(k) suppressWarnings(as.numeric(d[[k]]))
   values <- lapply(features, function(f) {
     src <- columns[name == f]
     if (identical(src, f)) return(num(f))
+    if (startsWith(f, "combined_")) {
+      labels <- unique(sub("^(core|peri)_", "", src))
+      src <- c(paste0("core_", labels), paste0("peri_", labels))
+    }
     counts <- paste0("n_", src)
     missing <- setdiff(c(counts, "n_endocrine_core"), names(d))
     if (length(missing)) {

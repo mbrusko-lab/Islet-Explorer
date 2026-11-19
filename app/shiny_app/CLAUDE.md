@@ -149,7 +149,7 @@ user-set `cell_range` slider and Recalculate button were removed 2026-10-17; the
 Single selector does not apply to this tab and is hidden on it. Fitted on all classes the axis barely tracked
 the beta-cell ratio (ρ −0.20 vs −0.70 at the cutoff). The graph inputs follow the current typing format (owner, 2026-11-18): the endocrine classes in the core only,
 exocrine in the peri-islet band only, macrophages as Gal3⁺ / Gal3⁻ (an older root's twelve labels are summed by
-Gal3 sign), every other named class in both regions, and no QC class (Conflict, Doublet suspected, Tissue,
+Gal3 sign), every other named class pooled across both regions before normalization, and no QC class (Conflict, Doublet suspected, Tissue,
 Unclassified, the unresolved CD45 and T cell residuals). One rule in both engines: `trajectory_inputs()` in
 `python/paga_pseudotime.py` and `barlow_trajectory_inputs()` in `R/barlow_pseudotime.R`; change them together
 (`scripts/tests/test_live_trajectory_features.py` compares them). See `docs/trajectory.md`, "Current graph inputs".

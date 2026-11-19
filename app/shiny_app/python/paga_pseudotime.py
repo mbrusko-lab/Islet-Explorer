@@ -59,7 +59,7 @@ N_DIFFMAP_COMPS = 10
 #
 # R/barlow_pseudotime.R applies the same rules for the destiny fallback; the
 # label sets below are compared with the R source by a regression test.
-TRAJECTORY_INPUT_POLICY = "current-typing/2026-11-18"
+TRAJECTORY_INPUT_POLICY = "region-pooled/2026-11-19"
 
 # Counted in the core only (uniform_release.json label_groups.endocrine).
 ENDOCRINE_CLASSES = frozenset({
@@ -139,12 +139,18 @@ def trajectory_inputs(frame):
     members = OrderedDict()
     for column in composition_features(frame.columns):
         region, label = column.split("_", 1)
-        members.setdefault(f"{region}_{trajectory_class(label)}", []).append(column)
+        cls = trajectory_class(label)
+        if cls not in ENDOCRINE_CLASSES and cls not in EXOCRINE_CLASSES:
+            region = "combined"
+        members.setdefault(f"{region}_{cls}", []).append(column)
     names, values = [], []
     for name, columns in members.items():
         if columns == [name]:
             value = frame[name].to_numpy(dtype=float)
         else:
+            if name.startswith("combined_"):
+                labels = list(dict.fromkeys(c.split("_", 1)[1] for c in columns))
+                columns = [f"{region}_{label}" for label in labels for region in ("core", "peri")]
             counts = ["n_" + c for c in columns]
             missing = [c for c in counts + ["n_endocrine_core"] if c not in frame.columns]
             if missing:

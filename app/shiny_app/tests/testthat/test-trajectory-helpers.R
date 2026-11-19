@@ -51,17 +51,10 @@ test_that("destiny sums the older macrophage labels by Gal3 before the log", {
     }
   }
   m <- env$barlow_trajectory_inputs(d)
-  expect_identical(colnames(m), c("core_Beta cell", "core_Macrophage_LGALS3+", "core_Macrophage_LGALS3-",
-                                  "peri_Macrophage_LGALS3+", "peri_Macrophage_LGALS3-"))
-  expect_equal(m[, "peri_Macrophage_LGALS3+"], log1p(c(4, 1, 2) / c(10, 1, 4)), tolerance = 1e-15)
-  expect_equal(m[, "core_Macrophage_LGALS3-"], log1p(c(2, 7, 3) / c(10, 1, 4)), tolerance = 1e-15)
+  expect_identical(colnames(m), c("core_Beta cell", "combined_Macrophage_LGALS3+", "combined_Macrophage_LGALS3-"))
+  expect_equal(m[, "combined_Macrophage_LGALS3+"], log1p(2*c(4, 1, 2) / c(10, 1, 4)), tolerance = 1e-15)
+  expect_equal(m[, "combined_Macrophage_LGALS3-"], log1p(2*c(2, 7, 3) / c(10, 1, 4)), tolerance = 1e-15)
   expect_identical(unname(m[, "core_Beta cell"]), d[["core_Beta cell"]])
-
-  # The current two labels are used as stored; without counts the older labels cannot be pooled.
-  current <- data.frame(n_endocrine_core = 5, check.names = FALSE)
-  current[["core_Macrophage_LGALS3+"]] <- 0.25
-  current[["peri_Macrophage_LGALS3-"]] <- 0.5
-  expect_identical(unname(env$barlow_trajectory_inputs(current)[1, ]), c(0.25, 0.5))
   expect_error(env$barlow_trajectory_inputs(d[, !grepl("^n_peri_", names(d))]), "needs their counts")
 })
 

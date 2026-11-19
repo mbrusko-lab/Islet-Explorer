@@ -125,7 +125,7 @@ trajectory_ui <- function(id) {
                    " Diffusion pseudotime (scanpy DPT) on each object's cell make-up, after Barlow et al. 2024:",
                    " log(1 + cells / endocrine cells) for each cell class. The endocrine classes are counted in the",
                    " core only and exocrine cells in the 20 \u00b5m peri-islet band only; macrophages enter as Gal3\u207a",
-                   " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes in both regions.",
+                   " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across core and peri before normalization.",
                    " Conflict, Doublet suspected, Tissue, Unclassified and unresolved-lineage cells are not inputs.",
                    " Inputs that do not vary are dropped. Objects are linked to their 15 nearest neighbors by cosine",
                    " distance. The root is the ND",

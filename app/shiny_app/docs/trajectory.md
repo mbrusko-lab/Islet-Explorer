@@ -1,3 +1,9 @@
+# Current 14-feature trajectory
+
+The accepted CODEX release uses four core endocrine classes, peri-islet Exocrine, and nine other classes each represented once by its summed core and peri raw counts. Macrophage source classes are pooled by Gal3 sign across both regions. Each count is normalized as log1p(count / max(core endocrine cells, 1)). The six structure overlap outcomes are held out. Different typing schemas retain their measured classes.
+
+## Historical region-separated analysis (superseded)
+
 # Trajectory / Pseudotime — Accuracy Reference
 
 ## Current graph inputs — November 18, 2026

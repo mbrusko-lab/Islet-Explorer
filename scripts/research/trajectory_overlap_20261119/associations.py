@@ -7,10 +7,10 @@ import matplotlib.pyplot as plt
 from scipy.stats import binomtest, false_discovery_control, spearmanr
 
 root=Path(__file__).resolve().parents[3]
-out=root/'output/trajectory_overlap_20261119'
+out=root/'output/trajectory14_20261119'
 out.mkdir(parents=True, exist_ok=True)
 release=root/'data/development/component-v2-cell-overlap-20261119'
-ref=out.parent/'trajectory_current_typing_20261118'
+ref=out
 coords=pd.read_csv(ref/'diffusion_coordinates.csv')
 old=pd.read_csv(out.parent/'trajectory_heldout_20261119/objects.csv')
 markers=old.loc[:,'CD31':].columns.tolist()
@@ -20,7 +20,7 @@ frame=coords[['islet_id','pseudotime_oriented','total_cells_peri']].merge(old.dr
 assert len(frame)==1398 and len(fields)==6 and len(markers)==31
 assert (frame.total_cells_core==frame.n_core).all() and (frame.total_cells_peri==frame.n_peri_new).all()
 metadata=json.loads((ref/'provenance.json').read_text())
-assert len(metadata['features'])==23 and not any('crossed_frac' in c for c in metadata['features'])
+assert len(metadata['features'])==14 and not any('crossed_frac' in c for c in metadata['features'])
 frame.to_csv(out/'analyzed_objects.csv',index=False)
 rows=[]
 for cohort, sub in [('all',frame),('beta_present',frame[frame['n_core_Beta cell']>0])]:

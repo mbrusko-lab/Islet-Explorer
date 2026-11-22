@@ -291,7 +291,7 @@ def established(path: Path, tag: str, object_id: pd.Series, reg: RG.Registry, pl
 
 
 def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
-                   _component_natural: bool = False) -> tuple[pd.DataFrame, dict]:
+                   _component_natural: bool = False, review_revision: bool = False) -> tuple[pd.DataFrame, dict]:
     import structure_update as SU
     reg = RG.load()
     markers = used_markers(run, reg)
@@ -319,6 +319,8 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     # Component reconciliation is an explicit, independently validated scope.
     # It cannot also claim the unchanged-calibration structure-only contract.
     baseline = SU.baseline_identity(run, tag, d['object_id']) if component is None else None
+    if review_revision and (component is not None or baseline is not None):
+        raise ValueError('Review revision conflicts with a frozen component or structure-only identity binding')
     endocrine_labels = set(plan['labels'].loc[
         plan['labels']['lineage'].str.match(r'^Endocrine(?::|$)'), 'label'])
     protected_endocrine = (baseline['label'].isin(endocrine_labels).to_numpy()
@@ -837,6 +839,12 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     if component is not None and not _component_natural:
         out, component_report = CS.apply(run, tag, natural, SC, ix, component,
                                          resolved=out, resolution_target=resolution_target)
+    review_counts = None
+    if review_revision:
+        from review_revision import apply_decisions, reconsider_native
+        decisions = reconsider_native(out, cov, d)
+        out = apply_decisions(out, decisions)
+        review_counts = decisions.disposition.value_counts().to_dict()
     audit = {'image': tag, 'cells': n, 'markers': markers,
              'readings': {m: {'positivity': str(lv.loc[m, 'measurement']),
                               **({'differentiation': str(ld.loc[m, 'measurement'])} if m in diff else {})}
@@ -850,13 +858,15 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
              'no_marker_above_background': int((out.status == 'no_marker_above_background').sum()),
              'excluded': {str(k): int(v) for k, v in out.loc[out['label'] == 'Excluded', 'excluded_reason']
                           .value_counts().items()}}
+    if review_counts is not None:
+        audit['review_revision'] = review_counts
     if component_report is not None:
         audit['component_selection'] = component_report
     return out, audit
 
 
-def process(run: Path, tag: str, dest: Path, endocrine_from: str = ESTABLISHED) -> dict:
-    out, audit = classify_image(run, tag, endocrine_from)
+def process(run: Path, tag: str, dest: Path, endocrine_from: str = ESTABLISHED, review_revision: bool = False) -> dict:
+    out, audit = classify_image(run, tag, endocrine_from, review_revision=review_revision)
     out.to_parquet(dest / f'{tag}.parquet', index=False)
     (dest / f'{tag}.json').write_text(json.dumps(audit, indent=1))
     print(f"{tag}: {len(out)} cells, no marker above background {audit['no_marker_above_background']}", flush=True)
@@ -874,10 +884,14 @@ def main() -> int:
     ap.add_argument('--endocrine-from', default=ESTABLISHED, help='the established endocrine typing, under $RUN')
     ap.add_argument('--structure-audit', type=Path, default=None,
                     help='fresh audit directory outside input runs; required automatically for bound structure updates')
+    ap.add_argument('--review-revision', action='store_true',
+                    help='apply the November 20 cluster and fallback rules into a fresh review destination')
     a = ap.parse_args()
     run = a.run.resolve()
     tags = a.images or [r['image_name'] for r in RG.csv.DictReader(RG.COHORT.open())]
     dest = (a.dest or run / 'typing' / 'identity').resolve()
+    if a.review_revision and (dest == run / 'typing' / 'identity' or dest.exists()):
+        ap.error('--review-revision requires a fresh --dest outside the source identity directory')
     binding = SU.validate_calibration(run)
     component = CS.validate(run)
     if component is not None:
@@ -903,7 +917,8 @@ def main() -> int:
             ap.error('Use a fresh structure audit directory outside both input roots')
     dest.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(min(a.workers, len(tags))) as ex:
-        audits = list(ex.map(process, [run] * len(tags), tags, [dest] * len(tags), [a.endocrine_from] * len(tags)))
+        audits = list(ex.map(process, [run] * len(tags), tags, [dest] * len(tags), [a.endocrine_from] * len(tags),
+                             [a.review_revision] * len(tags)))
     (dest / 'summary.json').write_text(json.dumps(audits, indent=1))
     if component is not None:
         CS.write_audit(run, [audit['component_selection'] for audit in audits])

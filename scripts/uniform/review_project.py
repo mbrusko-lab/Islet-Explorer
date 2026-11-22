@@ -40,7 +40,8 @@ FIXED = {'Beta cell': 'Endocrine Beta', 'Alpha cell': 'Endocrine Alpha', 'Delta 
          'CD8a Tcell': 'T Cell CD8a⁺', 'CD4 Tcell': 'T Cell CD4⁺', 'T cell': 'T Cell', 'B cell': 'B Cell',
          'Immune': 'Immune', 'CD45+': 'CD45⁺', 'Hematopoietic CD45+': 'Hematopoietic CD45⁺', 'Hematopoietic CD45-': 'Hematopoietic CD45⁻', 'CD45+ (top marker)': 'CD45⁺ (top marker)',
          'Exocrine': 'Exocrine'}
-COLORS = {'T Cell CD8a⁺': '#E41A1C', 'T Cell CD4⁺': '#FF7F00', 'T Cell': '#F781BF', 'B Cell': '#FFFF33',
+COLORS = {'Panel undected': '#3A3A3A', 'Conflicting markers - excluded': '#B8860B',
+          'T Cell CD8a⁺': '#E41A1C', 'T Cell CD4⁺': '#FF7F00', 'T Cell': '#F781BF', 'B Cell': '#FFFF33',
           'Macrophage Gal3⁺': '#0085FF', 'Macrophage Gal3⁻': '#76A7D1',
           'Immune': '#1B9E77', 'CD45⁺': '#1B9E77', 'Hematopoietic CD45⁺': '#1B9E77',
           'Hematopoietic CD45⁻': '#74C476', 'Endocrine Beta': '#9ECAE1', 'Endocrine Alpha': '#A1D99B',
@@ -108,7 +109,8 @@ def identity_tables(run: Path, t: str) -> tuple[pd.DataFrame, pd.DataFrame]:
                       pd.DataFrame({'object_id': qc['object_id'], 'class': 'Excluded - cell QC',
                                     'reason': qc['qc_reasons'].astype(str).str.replace(',', ';')})])
     return out, excl
-EXCLUDED = {'exocrine_inside_islet_border': 'Excluded - exocrine inside islet border',
+EXCLUDED = {'conflicting_markers': 'Conflicting markers - excluded',
+            'exocrine_inside_islet_border': 'Excluded - exocrine inside islet border',
             'hormone_unresolved_margin': 'Excluded - hormone under 2x runner-up',
             'endocrine_single_hormone_margin_below_2x': 'Excluded - hormone under 2x runner-up',
             'endocrine_single_no_usable_hormone': 'Excluded - single without usable hormone',

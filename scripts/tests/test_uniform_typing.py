@@ -425,3 +425,16 @@ def test_blinded_review_hides_calls_and_keeps_separate_key(accuracy_tiles, tmp_p
     assert key.loc[0, 'label'] == 'secret-value'
     assert all('secret-value' not in label and 'call:' not in label for label in text)
     assert (tmp_path / 'blinded' / 'review_01.png').exists()
+
+
+def test_review_revision_matches_frozen_replay(synthetic_run):
+    from review_revision import apply_decisions, reconsider
+    run, tag = synthetic_run
+    prior, _ = ID.classify_image(run, tag)
+    candidate, audit = ID.classify_image(run, tag, review_revision=True)
+    coverage = pd.read_parquet(run / 'typing' / 'coverage' / f'{tag}.parquet')
+    context = pd.read_parquet(run / 'typing' / 'context' / f'{tag}.parquet')
+    raw = pd.read_parquet(run / 'typing' / 'redsea' / f'{tag}.parquet').set_index('object_id')
+    decisions = reconsider(prior, coverage, context, np.isfinite(raw.Cell__LGALS3))
+    pd.testing.assert_frame_equal(candidate, apply_decisions(prior, decisions))
+    assert decisions.disposition.value_counts().to_dict() == audit['review_revision']

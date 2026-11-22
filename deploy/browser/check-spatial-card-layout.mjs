@@ -303,7 +303,7 @@ try {
           return tokens;
         }) };
     });
-    assert(detail.label === 'Separate by:' && detail.markerCount === 1 && detail.below && detail.display === 'grid');
+    assert(detail.label === 'Macrophage filtering' && detail.markerCount === 1 && detail.below && detail.display === 'grid');
     assert.deepEqual(detail.markerTokens.map(token => token.text).sort(), ['Gal3⁺', 'Gal3⁻'].sort());
     assert(detail.markerTokens.every(token => token.lineBoxes === 1), 'A marker token split across lines');
     await screenshot(`distance-composition-controls-${width}`); return { width, ...detail };

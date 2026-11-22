@@ -274,13 +274,14 @@ try {
       !state.selected.includes('Macrophage') && !state.selected.includes('All unclassified cells') &&
       !state.selected.some(label => /^Conflict(?:\s|_|$)/i.test(label)), choiceCount, ...state };
   });
-  await check('macrophage_marker_boxes_are_below_master_with_separate_by_label', async () => {
+  await check('gal3_filter_is_labelled_for_macrophages_below_master', async () => {
     return page.$eval(macGroup, group => {
       const parent = group.querySelector('.pheno-group-toggle').closest('.checkbox').getBoundingClientRect();
       const markers = [...group.querySelectorAll('input[name="plot-mac_markers_include"]')];
       const label = group.querySelector('.pheno-mac-markers .control-label');
       const bounds = markers.map(box => box.closest('label').getBoundingClientRect());
-      return { passed: markers.map(box => box.value).join(',') === 'LGALS3' && label?.textContent.trim() === 'Separate by:' &&
+      return { passed: markers.map(box => box.value).join(',') === 'LGALS3' && markers[0].closest('label').textContent.trim() === 'Split by Gal3 status' &&
+        label?.textContent.trim() === 'Macrophage filtering' &&
         bounds.every(box => box.top >= parent.bottom - 1) && label.getBoundingClientRect().top >= parent.bottom - 1,
       markerCount: markers.length, label: label?.textContent.trim(),
       parentBottom: parent.bottom, markerTops: bounds.map(box => box.top) };

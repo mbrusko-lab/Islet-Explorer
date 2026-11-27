@@ -110,6 +110,8 @@ load_case_geojson <- function(case_id, centroid_x_um = NULL,
     dsn <- if (grepl("\\.gz$", json_path)) {
       paste0("/vsigzip/", normalizePath(json_path, mustWork = TRUE))
     } else json_path
+    # Reviewed whole-section ColIV polygons can exceed GDAL's default feature size limit.
+    withr::local_envvar(c(OGR_GEOJSON_MAX_OBJ_SIZE = "0"))
     gj <- sf::st_read(dsn, quiet = TRUE, promote_to_multi = FALSE)
     # Remove geographic CRS - these are actually image pixel/micron coordinates, not geographic
     # The GeoJSON export from QuPath uses pixel coordinates but sf assigns WGS84 by default

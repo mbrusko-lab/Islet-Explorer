@@ -172,8 +172,10 @@ viewer_server <- function(id, forced_image, current_tab) {
         channels <- c("CD31 stain", "CD34 stain", "CD31 mask", "CD34 mask", "CD31 only", "CD34 only", "Shared")
         indices <- switch(view, cd31 = 3L, cd34 = 4L, comparison = 5:7)
         colours <- c("#FFFFFF", "#FFFFFF", "#00A5FF", "#FF5F14", "#00A5FF", "#FF5F14", "#FFFFFF")
-        cfg <- list(channelNames = as.list(channels), primaryChannels = lapply(indices, function(i)
-          list(index = i - 1L, name = channels[i], color = colours[i], visible = TRUE)))
+        # Avivator fills remaining channel slots automatically. Give every channel an explicit visibility.
+        order <- c(indices, setdiff(seq_along(channels), indices))
+        cfg <- list(channelNames = as.list(channels), primaryChannels = lapply(order, function(i)
+          list(index = i - 1L, name = channels[i], color = colours[i], visible = i %in% indices)))
         ch_b64 <- base64enc::base64encode(charToRaw(jsonlite::toJSON(cfg, auto_unbox = TRUE)))
       }
       if (!is.null(ch_b64) && nzchar(ch_b64)) {

@@ -670,6 +670,8 @@ build_release <- function(options) {
     target <- file.path(staging, rel)
     if (identical(rel, "donor_metadata.csv")) {
       utils::write.csv(trajectory_donor_metadata(src), target, row.names = FALSE, na = "")
+    } else if (rel %in% c("barlow_islet_features.csv", "islet_spatial_lookup.csv")) {
+      if (!package_reviewed_table(src, rel, target)) copy_one(src, target, mode)
     } else if (identical(rel, "adata_ins_root.h5ad")) {
       python <- reticulate::py_config()$python
       script <- file.path(repo_root, "scripts/uniform/package_trajectory_h5ad.py")

@@ -286,7 +286,7 @@ load_islet_spatial_lookup <- function() {
       return(NULL)
     }
 
-    df
+    project_reviewed_table(df, "islet_spatial_lookup.csv")
   }, error = function(e) {
     islet_log_event("islet_spatial_lookup_load_failed")
     NULL

@@ -89,6 +89,7 @@ parity_compare_frames <- function(expected, actual, keys, tolerance = 1e-12) {
 # table rather than only its aggregate queries.
 parity_cell_state_values <- function(frame, fields) {
   if (!all(fields %in% names(frame))) parity_fail("cell_state_field_missing")
+  if (!nrow(frame)) return(invisible(TRUE))
   for (field in fields) {
     value <- frame[[field]]
     if (!is.numeric(value) || anyNA(value) || any(!value %in% c(0, 1))) {
@@ -329,7 +330,11 @@ parity_producer_prepared <- function(repo, commit, source_root) {
   on.exit(env$islet_disconnect_backend(), add = TRUE, after = FALSE)
   master <- env$load_master_h5ad(env$h5ad_path)
   if (is.null(master)) parity_fail("producer_h5ad_preparation_failed")
-  list(prepared = env$prep_data(master), producer_commit = commit,
+  prepared <- env$prep_data(master)
+  # Mirror the producer's population rule when it generated filtered summaries.
+  if (exists("reviewed_object_class", envir = env, inherits = FALSE))
+    prepared <- env$filter_prepared_by_object_class(prepared, c("Islet", "EndocrineCluster"))
+  list(prepared = prepared, producer_commit = commit,
        producer_factory_sha256 = parity_hash(verifier))
 }
 
@@ -499,6 +504,9 @@ parity_run <- function(options, repo) {
         projected <- tempfile(fileext = ".csv")
         utils::write.csv(source_env$trajectory_donor_metadata(expected), projected, row.names = FALSE, na = "")
         expected <- projected
+      } else if (name %in% c("barlow_islet_features.csv", "islet_spatial_lookup.csv")) {
+        projected <- tempfile(fileext = ".csv")
+        if (source_env$package_reviewed_table(expected, name, projected)) expected <- projected
       } else if (identical(name, "adata_ins_root.h5ad")) {
         projected <- tempfile(fileext = ".h5ad")
         script <- file.path(repo, "scripts/uniform/package_trajectory_h5ad.py")

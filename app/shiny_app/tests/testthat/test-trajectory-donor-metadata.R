@@ -41,3 +41,12 @@ test_that("legacy lab availability and censoring are independent", {
   expect_equal(reviewed_object_class(c("42_Single_2", "Cluster_3", "Islet_2", "unknown")),
                c("EndocrineSingle", "EndocrineCluster", "Islet", NA_character_))
 })
+
+test_that("legacy object CSV projections preserve measurements and reviewed populations", {
+  x <- data.frame(islet_id = c("17_Cluster_1", "17_Single_4", "17_Islet_2"),
+                  core_Beta = c(1, 0, 2), GADA = TRUE, donation_note = "remove")
+  out <- project_reviewed_table(x, "barlow_islet_features.csv")
+  expect_equal(out$object_class, c("EndocrineCluster", "Islet"))
+  expect_equal(out$core_Beta, c(1, 2))
+  expect_false(any(c("GADA", "donation_note") %in% names(out)))
+})

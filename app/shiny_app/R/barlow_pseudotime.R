@@ -139,6 +139,7 @@ barlow_features <- function() {
   if (!is.null(.barlow_cache$features)) return(.barlow_cache$features)
   if (!barlow_available()) return(NULL)
   f <- tryCatch(data.table::fread(barlow_features_path()), error = function(e) NULL)
+  f <- project_reviewed_table(f, "barlow_islet_features.csv")
   .barlow_cache$features <- f
   f
 }

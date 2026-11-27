@@ -20,27 +20,6 @@ load_master <- function(path = master_path) {
   )
 }
 
-# OPTIMIZATION: Consolidate donor metadata extraction
-get_donor_metadata <- function(master) {
-  # Priority order: composition > targets > markers
-  for (sheet in c("comp", "targets", "markers")) {
-    df <- master[[sheet]]
-    if (!is.null(df) && nrow(df) > 0) {
-      required_cols <- c("Case ID", "Donor Status")
-
-      # Determine which AAb columns exist
-      aab_candidates <- c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA", "AAb_mIAA")
-      aab_cols <- intersect(aab_candidates, names(df))
-
-      if (all(required_cols %in% names(df))) {
-        return(df %>%
-          dplyr::select(dplyr::all_of(c(required_cols, aab_cols))) %>%
-          dplyr::distinct())
-      }
-    }
-  }
-  NULL
-}
 
 #' The core+peri phenotype pair table of `comp` (see prep_data()); rebuilt when the macrophage columns are merged
 #' (collapse_prepared_macrophages()).
@@ -80,13 +59,6 @@ collapse_prepared_macrophages <- function(pd, markers = character(0)) {
 }
 
 prep_data <- function(master) {
-  # Determine which autoantibody columns are available
-  aab_cols_targets <- intersect(c("AAb_GADA","AAb_IA2A","AAb_ZnT8A","AAb_IAA","AAb_mIAA"), colnames(master$targets))
-  aab_cols_markers <- intersect(c("AAb_GADA","AAb_IA2A","AAb_ZnT8A","AAb_IAA","AAb_mIAA"), colnames(master$markers))
-  aab_cols_comp    <- intersect(c("AAb_GADA","AAb_IA2A","AAb_ZnT8A","AAb_IAA","AAb_mIAA"), colnames(master$comp))
-  aab_cols_all     <- unique(c(aab_cols_targets, aab_cols_markers, aab_cols_comp))
-  # Use new consolidated function
-  donors_meta <- get_donor_metadata(master)
   # Islet size proxy per islet corefor diameter
   targets <- master$targets %>% add_islet_key() %>% dplyr::filter(!is.na(islet_key))
   core_area <- targets %>%
@@ -109,7 +81,7 @@ prep_data <- function(master) {
 
   # Targets: keep all region types and later filter by user selection
   targets_all <- targets %>%
-    dplyr::select(dplyr::all_of(c("Case ID", "Donor Status")), dplyr::all_of(aab_cols_targets), islet_key, type, class, area_um2, region_um2, area_density, count) %>%
+    dplyr::select(dplyr::all_of(c("Case ID", "Donor Status")), islet_key, type, class, area_um2, region_um2, area_density, count) %>%
     dplyr::mutate(
       type = dplyr::case_when(
         tolower(type) %in% c("islet_core", "core") ~ "islet_core",
@@ -120,6 +92,23 @@ prep_data <- function(master) {
       # Density is already in um2, no conversion needed
     ) %>%
     { safe_left_join(., size_area, by = c("Case ID", "Donor Status", "islet_key"), context = "targets_all:size_area") }
+
+  vascular_path <- data_path("vascular_region_metrics.csv")
+  if (file.exists(vascular_path)) {
+    vascular <- utils::read.csv(vascular_path, stringsAsFactors = FALSE)
+    donor_keys <- unique(targets_all[, c("Case ID", "Donor Status")])
+    donor <- match(trajectory_case_id(vascular$case_id), trajectory_case_id(donor_keys$`Case ID`))
+    if (anyNA(donor) || anyDuplicated(vascular[c("case_id", "islet_key", "type")]))
+      stop("Unmatched donor or duplicate region in vascular_region_metrics.csv")
+    regions <- data.frame(`Case ID` = donor_keys$`Case ID`[donor], `Donor Status` = donor_keys$`Donor Status`[donor],
+                          islet_key = vascular$islet_key, type = vascular$type, class = "CD34 candidate",
+                          area_um2 = vascular$cd34_candidate_um2, region_um2 = vascular$region_um2,
+                          area_density = vascular$cd34_candidate_density, count = vascular$cd34_candidate_count,
+                          check.names = FALSE)
+    regions <- safe_left_join(regions, size_area, by = c("Case ID", "Donor Status", "islet_key"),
+                              context = "CD34 candidate:size_area")
+    targets_all <- dplyr::bind_rows(targets_all, regions)
+  }
 
   # Synthesize missing union rows for counts by summing core + band (do NOT fabricate union area)
   if (nrow(targets_all) > 0) {
@@ -155,16 +144,11 @@ prep_data <- function(master) {
       targets_all <- dplyr::bind_rows(targets_all, synth)
     }
   }
-  # Ensure AAb flags are present for all rows, including synthetic ones
-  if (!is.null(donors_meta)) {
-    targets_all <- targets_all %>% dplyr::select(-dplyr::any_of(aab_cols_all)) %>%
-      { safe_left_join(., donors_meta, by = c("Case ID","Donor Status"), context = "targets_all:donors_meta") }
-  }
 
   # Markers with fraction positive / mean intensity (include LGALS3 sheet)
   markers <- master$markers %>% add_islet_key() %>% dplyr::filter(!is.na(islet_key))
   markers_all <- markers %>%
-    dplyr::select(dplyr::all_of(c("Case ID", "Donor Status")), dplyr::all_of(aab_cols_markers), islet_key, region_type, marker, n_cells, pos_count, pos_frac) %>%
+    dplyr::select(dplyr::all_of(c("Case ID", "Donor Status")), islet_key, region_type, marker, n_cells, pos_count, pos_frac) %>%
     dplyr::mutate(
       region_type = dplyr::case_when(
         tolower(region_type) %in% c("islet_core", "core") ~ "islet_core",
@@ -177,15 +161,10 @@ prep_data <- function(master) {
   if (!is.null(master$lgals3) && nrow(master$lgals3) > 0) {
     g3 <- master$lgals3 %>% add_islet_key() %>% dplyr::filter(!is.na(islet_key)) %>%
       mutate(marker = as.character(marker)) %>%
-      dplyr::select(dplyr::all_of(c("Case ID", "Donor Status")), dplyr::all_of(intersect(colnames(master$lgals3), c("AAb_GADA","AAb_IA2A","AAb_ZnT8A","AAb_IAA","AAb_mIAA"))), islet_key, region_type, marker, n_cells, pos_count, pos_frac)
+      dplyr::select(dplyr::all_of(c("Case ID", "Donor Status")), islet_key, region_type, marker, n_cells, pos_count, pos_frac)
     if (!is.null(g3) && nrow(g3) > 0) {
       markers_all <- bind_rows(markers_all, g3)
     }
-  }
-  # Ensure AAb flags are present for all rows, including synthetic ones (markers)
-  if (!is.null(donors_meta)) {
-    markers_all <- markers_all %>% dplyr::select(-dplyr::any_of(aab_cols_all)) %>%
-      { safe_left_join(., donors_meta, by = c("Case ID","Donor Status"), context = "markers_all:donors_meta") }
   }
   markers_all <- markers_all %>% { safe_left_join(., size_area, by = c("Case ID", "Donor Status", "islet_key"), context = "markers_all:size_area") }
 
@@ -260,12 +239,9 @@ prep_data <- function(master) {
 
   # Composition by islet
   comp <- master$comp %>% add_islet_key() %>% dplyr::filter(!is.na(islet_key))
-  comp <- comp %>% dplyr::select(dplyr::all_of(c("Case ID", "Donor Status")), dplyr::all_of(aab_cols_comp), islet_key, cells_total, Ins_single, Glu_single, Stt_single,
+  comp <- comp %>% dplyr::select(dplyr::all_of(c("Case ID", "Donor Status")), islet_key, cells_total, Ins_single, Glu_single, Stt_single,
                           Multi_Pos, Triple_Neg, Ins_any, Glu_any, Stt_any, dplyr::any_of("object_class"))
-  # Endocrine object class (uniform root: Islet / EndocrineCluster; Singles are not rows since 2026-10-18). A
-  # root without it holds
-  # islets only. Carried onto the region tables so one app-wide selection filters every table.
-  if (!"object_class" %in% names(comp)) comp$object_class <- "Islet"
+  comp$object_class <- reviewed_object_class(comp$islet_key, comp$object_class)
   object_class_of <- dplyr::distinct(comp[, c("Case ID", "islet_key", "object_class")])
   for (tbl in c("targets_all", "markers_all")) {
     d <- get(tbl)
@@ -331,42 +307,12 @@ prep_data <- function(master) {
     message("[prep-data] Merged donor demographics (age, gender)")
   }
 
-  # ---- nPOD clinical metadata (disease duration, BMI, HbA1c, C-peptide, AAb) ----
-  # Built by scripts/build_donor_metadata.py from the nPOD "All-Download" export,
-  # which is deliberately NOT in git (741 donors of free-text clinical narrative;
-  # `*.xlsx` is gitignored). Only the derived 15-row CSV is committed.
-  #
-  # `age` comes from the H5AD and this join adds `age_years_npod` alongside it. On the frozen 15-donor data
-  # donor 112's H5AD age (3.00) disagrees with nPOD (3.72); from the uniform v10 root (owner, 2026-10-22) the
-  # H5AD age is nPOD's, so the two agree. Every other column of the file joins as is (v10 adds height, weight,
-  # BMI percentile, glucose, ICU stay, transit time, pancreas weight, RIN, race/ethnicity, recovery type,
-  # cause of death, ABO group).
-  #
-  # Absent file is a normal state (Excel fallback path, fresh checkout before the
-  # script is run) — skip quietly, every consumer already guards on the columns.
   donor_meta_path <- data_path("donor_metadata.csv")
   if (file.exists(donor_meta_path)) {
-    donor_meta <- tryCatch({
-      dm <- utils::read.csv(donor_meta_path, stringsAsFactors = FALSE,
-                            check.names = FALSE)
-      dm$`Case ID` <- suppressWarnings(as.integer(dm$case_id))
-      # `sex`/`donor_type` duplicate columns the app already carries under other
-      # names (gender / Donor Status).
-      dm[, setdiff(colnames(dm), c("case_id", "sex", "donor_type")), drop = FALSE]
-    }, error = function(e) {
-      message("event=donor_metadata_load_failed"); NULL
-    })
-    if (!is.null(donor_meta) && nrow(donor_meta) > 0) {
-      # Drop any column the target frame ALREADY has, keeping the existing one.
-      #
-      # dplyr suffixes name collisions .x/.y rather than erroring, and every
-      # downstream lookup in this app is by exact name — so a collision does not
-      # fail loudly, it silently disables a feature. The AAb flags are the live
-      # example: the H5AD already supplies AAb_GADA/IA2A/ZnT8A/mIAA, the nPOD
-      # sheet supplies the same four, and joining both renamed all of them to
-      # .x/.y. That turned the Plot sidebar's AAb filter into a no-op, because
-      # it resolves columns via intersect(flags, colnames(df)) and matched none.
-      # `n_aab` survives here because it is genuinely new.
+    donor_meta <- trajectory_donor_metadata(donor_meta_path)
+    donor_meta$`Case ID` <- as.integer(donor_meta$case_id)
+    donor_meta <- donor_meta[, setdiff(names(donor_meta), c("case_id", "donor_status")), drop = FALSE]
+    if (nrow(donor_meta)) {
       drop_dupes <- function(df, target) {
         dupes <- setdiff(intersect(colnames(df), colnames(target)), "Case ID")
         if (length(dupes)) {
@@ -617,6 +563,18 @@ load_prepared_release <- function(root = data_root) {
            ", read ", nrow(out[[name]]), call. = FALSE)
     }
   }
+  # Historical releases serialized the full donor sheet into these summaries.
+  measurement_fields <- c("Case ID", "Donor Status", "islet_key", "object_class", "cells_total",
+                          "islet_diam_um", "core_region_um2", "peri_region_um2", "type", "class",
+                          "area_um2", "region_um2", "area_density", "count", "marker", "region_type",
+                          "n_cells", "mean", "SD", "k", "threshold", "pos_count", "pos_frac", "pos_pct")
+  for (name in intersect(c("comp", "targets_all", "markers_all", "core_area"), names(out))) {
+    df <- out[[name]]
+    metric <- grepl("^(Ins_|Glu_|Stt_|Multi_Pos$|Triple_Neg$|prop_|peri_(prop|count)_|immune_|enrich_z_|min_dist_|cd8_|tcell_|total_cells|leiden_|dpt_pseudotime)", names(df))
+    df <- df[, metric | names(df) %in% c(measurement_fields, DONOR_SCHEMA$field), drop = FALSE]
+    if ("HbA1c_percent" %in% names(df)) df$HbA1c_percent[df$HbA1c_percent <= 0] <- NA_real_
+    out[[name]] <- df
+  }
   # A schema-5 release carries the H5AD's embedding records (the Spatial tab's method text reads them, as
   # prep_data() supplies them in development); a schema-1 release has none.
   embedding <- islet_read_embedding_metadata(manifest, root)
@@ -671,6 +629,7 @@ load_shared_prepared_data <- function(root = data_root) {
       try(audit_na(prepared[[name]], name), silent = TRUE)
     }
   }
+  prepared <- filter_prepared_by_object_class(prepared, c("Islet", "EndocrineCluster"))
   .islet_backend[[cache_key]] <- prepared
   prepared
 }
@@ -680,9 +639,10 @@ load_shared_prepared_data <- function(root = data_root) {
 #' `classes` NULL keeps everything; an empty selection keeps nothing.
 filter_prepared_by_object_class <- function(prepared, classes) {
   if (is.null(prepared) || is.null(classes)) return(prepared)
-  for (tbl in c("comp", "targets_all", "markers_all")) {
+  for (tbl in c("comp", "targets_all", "markers_all", "core_area")) {
     d <- prepared[[tbl]]
-    if (!is.null(d) && "object_class" %in% names(d)) {
+    if (!is.null(d) && "islet_key" %in% names(d)) {
+      d$object_class <- reviewed_object_class(d$islet_key, d$object_class)
       prepared[[tbl]] <- d[d$object_class %in% classes, , drop = FALSE]
     }
   }

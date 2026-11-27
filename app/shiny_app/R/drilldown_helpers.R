@@ -251,9 +251,7 @@ load_islet_cells <- function(imageid, islet_key) {
   }
 
   cells <- tryCatch({
-    df <- read.csv(csv_path, stringsAsFactors = FALSE)
-    if (nrow(df) == 0) return(NULL)
-    df
+    read.csv(csv_path, stringsAsFactors = FALSE)
   }, error = function(e) {
     islet_log_event("drilldown_cells_load_failed")
     NULL
@@ -275,12 +273,14 @@ load_islet_cells <- function(imageid, islet_key) {
 render_islet_drilldown_plot <- function(info, cells, color_by = "phenotype", show_peri = TRUE,
                                         show_peri_boundary = TRUE, show_structures = TRUE,
                                         palette = PHENOTYPE_COLORS) {
-  if (is.null(info) || is.null(cells) || nrow(cells) == 0) return(NULL)
+  if (is.null(info) || is.null(cells)) return(NULL)
 
   # Build base plot: GeoJSON boundaries (islet core always drawn)
   base_plot <- build_segmentation_base_plot(info, show_peri_boundary = show_peri_boundary,
                                              show_structures = show_structures)
   if (is.null(base_plot)) base_plot <- ggplot2::ggplot() + ggplot2::theme_void()
+
+  if (!nrow(cells)) return(base_plot)
 
   # Filter cells by region
   if (!show_peri && "cell_region" %in% colnames(cells)) {

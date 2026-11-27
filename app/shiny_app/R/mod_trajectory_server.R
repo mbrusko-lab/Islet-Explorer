@@ -228,7 +228,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     traj_load_attempted <- reactiveVal(FALSE)
     # The fixed cohort includes eligible objects from both physical classes.
     applied_cell_range <- function() c(TRAJ_MIN_CELLS, Inf)
-    cohort_label <- function() sprintf("objects with %d or more total core cells", TRAJ_MIN_CELLS)
+    cohort_label <- function() "reviewed islets and clusters"
 
     # ---------- Lazy H5AD loader ----------
     observe({
@@ -267,6 +267,14 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       # Extract obs, obsm, uns
       obs  <- tryCatch(ad$obs,  error = function(e) NULL)
+      if (!is.null(obs)) {
+        cls <- reviewed_object_class(obs$combined_islet_id %||% obs$base_islet_id, obs$object_class)
+        keep <- which(cls %in% c("Islet", "EndocrineCluster"))
+        if (length(keep) != nrow(obs)) {
+          ad <- ad[keep, ]
+          obs <- ad$obs
+        }
+      }
       obsm <- tryCatch(ad$obsm, error = function(e) NULL)
       uns  <- tryCatch(ad$uns,  error = function(e) NULL)
       var_names <- tryCatch(rownames(ad$var), error = function(e) NULL)
@@ -573,7 +581,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     })
 
     # ---------- Main data pipeline ----------
-    traj_data_clean <- reactive({
+    traj_measurements <- reactive({
       ms <- traj_validate()
       if (is.null(ms)) return(NULL)
 
@@ -650,11 +658,6 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         stringsAsFactors = FALSE
       )
 
-      # Guard: fill missing total_cells with 1 (safe default weight)
-      if (any(is.na(result_df$total_cells))) {
-        result_df$total_cells[is.na(result_df$total_cells)] <- 1L
-      }
-
       # Add UMAP coordinates
       if (!is.null(umap_coords) && nrow(umap_coords) == nrow(result_df)) {
         result_df$umap_1 <- as.numeric(umap_coords[, 1])
@@ -700,8 +703,15 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         result_df$islet_diam_um <- NA_real_
       }
 
-      # Add spatial coordinates from segmentation data
-      # Filter valid rows
+      cls <- reviewed_object_class(result_df$islet_key, obs_df$object_class)
+      result_df$object_class <- cls
+      result_df[cls %in% c("Islet", "EndocrineCluster"), , drop = FALSE]
+    })
+
+    traj_data_clean <- reactive({
+      result_df <- traj_measurements()
+      if (is.null(result_df)) return(NULL)
+      # Only rows with both a coordinate and a measurement can appear on the plot.
       valid_idx <- which(
         is.finite(result_df$pt) &
         !is.na(result_df$value) &
@@ -714,16 +724,6 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       }
 
       result_df <- result_df[valid_idx, , drop = FALSE]
-
-      # Enforce the same cell-count cohort used to fit the trajectory. This is
-      # intentionally redundant with the NA pseudotime mask and prevents a key
-      # mismatch from leaking an out-of-range islet into the plot.
-      cr <- applied_cell_range()
-      if ("cells_core" %in% colnames(result_df)) {
-        tc <- suppressWarnings(as.integer(result_df$cells_core))
-        result_df <- result_df[is.finite(tc) & tc >= cr[1] & tc <= cr[2], , drop = FALSE]
-        if (nrow(result_df) == 0) return(NULL)
-      }
 
       # Pseudotime axis scale.
       #
@@ -775,10 +775,10 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
         title = paste("Source:", basename(src)),
-        sprintf("Endocrine objects: %s total | %s fitted (%d or more total core cells, any class)%s%s",
-          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","), TRAJ_MIN_CELLS,
+        sprintf("Endocrine objects: %s total | %s fitted%s%s",
+          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","),
           if (nfeat > 0) sprintf(" | %d composition inputs", nfeat) else "",
-          if (nwithout > 0) sprintf(" | %s with no cell of an input class, not fitted",
+          if (nwithout > 0) sprintf(" | %s without defined trajectory inputs",
                                     format(nwithout, big.mark = ",")) else "")
       )
     })
@@ -1019,12 +1019,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       df <- traj_data_clean()
       if (is.null(df)) return("")
       n <- sum(is.finite(df$umap_1) & is.finite(df$umap_2))
-      cutoff <- prepared()$composition_embedding$min_core_cells
-      paste0(sprintf("Saved UMAP coordinates for %s of %s displayed trajectory objects.",
-                     format(n, big.mark = ","), format(nrow(df), big.mark = ",")),
-             if (length(cutoff) == 1L && is.finite(as.numeric(cutoff)))
-               sprintf(" The composition UMAP requires at least %d total core cells and a defined endocrine composition.",
-                       as.integer(cutoff)))
+      sprintf("Saved UMAP coordinates for %s of %s displayed trajectory objects.",
+              format(n, big.mark = ","), format(nrow(df), big.mark = ","))
     })
 
     # ---------- UMAP: Donor Status ----------
@@ -1430,19 +1426,29 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
     # UMAP coordinates + donor status + the selected feature, i.e. everything
     # the two UMAP panels encode.
+    trajectory_coverage <- function(ids, coordinates) {
+      features <- barlow_features()
+      endocrine <- features$n_endocrine_core[match(ids, features$islet_id)]
+      status <- ifelse(is.finite(coordinates), "placed", "graph inputs or coordinate unavailable")
+      if (length(endocrine)) status[!is.finite(coordinates) & !is.na(endocrine) & endocrine == 0] <- "no core endocrine cells"
+      status
+    }
+
     output$dl_umap_csv <- downloadHandler(
       filename = function() paste0("trajectory_umap_",
                                    format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
       content = function(file) {
-        td <- tryCatch(traj_data_clean(), error = function(e) NULL)
+        td <- tryCatch(traj_measurements(), error = function(e) NULL)
         out <- NULL
         if (!is.null(td) && is.data.frame(td) && nrow(td) > 0) {
           want <- c("case_id", "islet_key", "combined_islet_id", "donor_status",
-                    "umap_1", "umap_2", "pt", "pt_rank",
+                    "object_class", "umap_1", "umap_2", "pt", "pt_rank",
                     "feature_name", "value", "cells_core", "total_cells", "islet_diam_um")
           keep <- intersect(want, colnames(td))
           if (length(keep) > 0) {
             out <- td[, keep, drop = FALSE]
+            out$trajectory_result <- trajectory_coverage(out$combined_islet_id, out$pt)
+            out$composition_result <- trajectory_coverage(out$combined_islet_id, out$umap_1)
             out <- trajectory_join_donor_metadata(out, donor_metadata())
             # `pt` / `value` are opaque outside the app.
             names(out)[names(out) == "pt"]    <- "pseudotime"
@@ -1453,7 +1459,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         pr <- trajectory_provenance()
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — UMAP coordinates and per-islet trajectory values",
-          "Rows include the displayed pseudotime objects. Blank UMAP coordinates indicate no saved position.",
+          "All reviewed islets and clusters are included. The result columns explain missing coordinates.",
           pr$method,
           pr$features,
           pr$scale,
@@ -1629,6 +1635,20 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                      "age_guided_pseudotime", "layout_age_weight", "age_guidance_method",
                      unname(TRAJ_DONOR_FIELDS), "C_peptide_censored")
         out <- if (is.null(d)) data.frame() else d[, intersect(columns, names(d)), drop = FALSE]
+        master <- prepared()$comp
+        ids <- paste(trajectory_case_id(master$`Case ID`), master$islet_key, sep = "_")
+        if (anyDuplicated(ids)) stop("Duplicate reviewed object in PAGA export")
+        if (!is.null(d)) {
+          out <- out[match(ids, out$islet_id), , drop = FALSE]
+          out$islet_id <- ids
+          out$case_id <- trajectory_case_id(master$`Case ID`)
+          out$donor_status <- master$`Donor Status`
+          out$object_class <- master$object_class
+          out$total_cells_core <- master$total_cells_core
+          out$trajectory_result <- trajectory_coverage(ids, out$fa_1)
+          out <- out[, setdiff(names(out), c(TRAJ_DONOR_FIELDS, "C_peptide_censored")), drop = FALSE]
+          out <- trajectory_join_donor_metadata(out, donor_metadata())
+        }
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — PAGA force-directed layout",
           trajectory_inputs_text(attr(d, "features")),

@@ -13,18 +13,9 @@
 # root lacks.
 SPATIAL_UMAP_COLOR_CHOICES <- list(
   "Clusters" = c("Leiden cluster" = "leiden"),
-  "Disease state" = c("Donor status" = "donor_status", "Autoantibodies (number positive)" = "n_aab"),
-  "Donor" = c("Donor" = "donor", "Age (years)" = "age", "Age group" = "age_group", "Sex" = "gender",
-              "Race/ethnicity" = "race_ethnicity", "Height (cm)" = "height_cm", "Weight (kg)" = "weight_kg",
-              "BMI" = "BMI", "BMI percentile" = "BMI_percentile"),
-  "Clinical" = c("HbA1c (%)" = "HbA1c_percent", "C-peptide (ng/mL)" = "C_peptide_ng_mL",
-                 "T1D duration (years)" = "t1d_duration_years", "Admission glucose (mg/dL)" = "admission_glucose_mg_dL",
-                 "Peak glucose (mg/dL)" = "peak_glucose_mg_dL"),
-  # From the nPOD export (owner, 2026-10-22; v10 donor_metadata.csv).
-  "Donation and tissue" = c("Cause of death" = "cause_of_death", "Recovery type" = "recovery_type",
-                            "ICU stay (days)" = "ICU_days", "Organ transit time (min)" = "transit_time_min",
-                            "Pancreas weight (g)" = "pancreas_weight_g", "RNA integrity (RIN)" = "RIN",
-                            "Blood group (ABO)" = "ABO_group"),
+  "Disease state" = donor_choices("cohort"),
+  "Donor" = c("Donor" = "donor", donor_choices(c("numeric", "category"))),
+  "Clinical" = donor_choices("lab"),
   "Object" = c("Band immune proportion" = "immune_frac_peri", "Core immune proportion" = "immune_frac_core",
                "Diameter (\u00b5m)" = "islet_diam_um", "Core cells" = "total_cells_core")
 )
@@ -110,14 +101,10 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       # more core cells (scripts/uniform/composition_embedding.py); older roots serve the protein embedding.
       comp_method <- prepared()$composition_embedding
       if (!is.null(comp_method)) {
-        return(sprintf(paste0(
-          "Built from each object's endocrine composition: the Endocrine Beta, Alpha, Delta and CHGA⁺ hormone-negative",
-          " proportions of its core endocrine cells, for the %s objects with %s or more core cells. UMAP and Leiden",
-          " use one neighbor graph. No donor correction: the proportions are counted within each object, so staining",
-          " differences between donors do not enter them. Smaller objects have too few cells to place, so they",
-          " have no UMAP point or cluster and are drawn gray, as tissue, when the tissue scatter is colored by",
-          " cluster."),
-          format(as.integer(comp_method$objects), big.mark = ","), as.integer(comp_method$min_core_cells)))
+        comp <- prepared()$comp
+        usable <- sum(is.finite(comp$leiden_umap_1) & is.finite(comp$leiden_umap_2))
+        return(sprintf("Core endocrine composition places %s of %s selected objects on the UMAP and Leiden graph.",
+                       format(usable, big.mark = ","), format(nrow(comp), big.mark = ",")))
       }
       method <- prepared()$protein_embedding
       if (is.null(method)) return("")
@@ -688,12 +675,6 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           ids <- ids[order(match(ids$status, c("ND", "Aab+", "T1D")), suppressWarnings(as.numeric(ids$id))), ]
           discrete(donor, ids$label, setNames(rep_len(leiden_palette, nrow(ids)), ids$label), "Donor")
         },
-        n_aab = {
-          n <- suppressWarnings(as.integer(round(as.numeric(comp$n_aab))))
-          lv <- as.character(sort(unique(n[!is.na(n)])))
-          discrete(as.character(n), lv, setNames(viridisLite::viridis(length(lv), begin = 0.15, end = 0.95), lv),
-                   "Autoantibodies")
-        },
         age_group = {
           g <- as.character(comp$age_group)
           lv <- intersect(c("<13", ">=13"), g)
@@ -701,7 +682,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           discrete(g, lv, setNames(rep_len(c("#E69F00", "#56B4E9", "#009E73", "#CC79A7"), length(lv)), lv),
                    "Age group")
         },
-        race_ethnicity = , recovery_type = , cause_of_death = , ABO_group = {
+        race_ethnicity = {
           g <- as.character(comp[[key]])
           g[!nzchar(g)] <- NA
           lv <- sort(unique(g[!is.na(g)]))
@@ -724,10 +705,8 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
         islet_diam_um = continuous(comp$islet_diam_um, "Diameter (\u00b5m)", "Diameter<br>(\u00b5m)"),
         age = continuous(comp$age, label, "Age<br>(years)"),
         BMI = continuous(comp$BMI, label, "BMI"),
-        C_peptide_ng_mL = continuous(comp$C_peptide_ng_mL, label, "C-peptide<br>(ng/mL)"),
-        # ND and Aab+ donors have no diabetes, hence no duration (gray).
-        t1d_duration_years = continuous(comp$t1d_duration_years, label, "T1D duration<br>(years)",
-                                        missing_text = ifelse(status == "T1D", "not recorded", "no T1D")),
+        C_peptide_ng_mL = continuous(plot_clinical_values(comp, key), label, "C-peptide<br>(ng/mL)",
+                                     missing_text = trajectory_donor_display(comp, key)),
         continuous(comp[[key]], label, sub(" (", "<br>(", label, fixed = TRUE))
       )
     }

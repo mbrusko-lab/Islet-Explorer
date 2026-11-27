@@ -210,7 +210,7 @@ parity_runtime <- function(repo, root) {
     parity_fail("runtime_policy_missing")
   }
   # The app files after the definitions: drilldown_helpers.R uses some of them while it loads.
-  for (file in c("00_audit.R", "utils_safe_join.R", "01_runtime_data_backend.R",
+  for (file in c("00_audit.R", "00_donor_fields.R", "trajectory_donor_metadata.R", "utils_safe_join.R", "01_runtime_data_backend.R",
                   "data_loading.R", "drilldown_helpers.R")) {
     sys.source(file.path(repo, "app", "shiny_app", "R", file), envir = env)
   }

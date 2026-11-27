@@ -279,7 +279,7 @@ release_passthrough_files <- function(schema, source_root) {
   list(required = c("adata_ins_root.h5ad", "barlow_islet_features.csv", "islet_spatial_lookup.csv",
                     "donor_metadata.csv", "uniform_release.json", "endocrine_objects_by_donor.csv",
                     "protein_phenotype_rules.csv"),
-       optional = c("phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
+       optional = c("mask_review.json", "vascular_region_metrics.csv", "vascular_comparison.csv", "phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
                     "endocrine_object_audit.json"))
 }
 
@@ -555,6 +555,8 @@ build_release <- function(options) {
   })
   source(file.path(repo_root, "app", "shiny_app", "R", "utils_safe_join.R"), local = globalenv())
   source(file.path(repo_root, "app", "shiny_app", "R", "01_runtime_data_backend.R"), local = globalenv())
+  for (script in c("00_donor_fields.R", "trajectory_donor_metadata.R"))
+    source(file.path(repo_root, "app/shiny_app/R", script), local = globalenv())
   source(file.path(repo_root, "app", "shiny_app", "R", "data_loading.R"), local = globalenv())
   # prep_data() adds the phenotype group aggregates ("All endocrine cells", "All T cells", "All macrophages"; app
   # commit 82ce23e), whose root-aware helpers live in 00_globals.R. Evaluate exactly those definitions, as
@@ -577,7 +579,7 @@ build_release <- function(options) {
   validate_release_label_groups(source_root, phenotype_aggregate_members)
   master <- load_master_h5ad(h5ad_path)
   if (is.null(master)) stop("Canonical H5AD could not be reconstructed", call. = FALSE)
-  prepared <- prep_data(master)
+  prepared <- filter_prepared_by_object_class(prep_data(master), c("Islet", "EndocrineCluster"))
 
   con <- DBI::dbConnect(duckdb::duckdb(), dbdir = ":memory:", bigint = "numeric",
                         config = list(threads = "2", preserve_insertion_order = "false"))
@@ -666,9 +668,19 @@ build_release <- function(options) {
     src <- file.path(source_root, rel)
     if (!file.exists(src)) stop("Required runtime file is missing: ", src, call. = FALSE)
     target <- file.path(staging, rel)
-    copy_one(src, target, mode)
+    if (identical(rel, "donor_metadata.csv")) {
+      utils::write.csv(trajectory_donor_metadata(src), target, row.names = FALSE, na = "")
+    } else if (identical(rel, "adata_ins_root.h5ad")) {
+      python <- reticulate::py_config()$python
+      script <- file.path(repo_root, "scripts/uniform/package_trajectory_h5ad.py")
+      if (system2(python, shQuote(c(script, src, target))) != 0L) stop("Trajectory H5AD projection failed")
+    } else copy_one(src, target, mode)
     key <- sub("[.][^.]+$", "", basename(rel))
     artifacts[[key]] <- file_artifact(target, staging)
+  }
+  if (dir.exists(file.path(source_root, "vascular_cell_distances"))) {
+    copy_tree(file.path(source_root, "vascular_cell_distances"), file.path(staging, "vascular_cell_distances"), mode)
+    artifacts$vascular_cell_distances <- tree_artifact(file.path(staging, "vascular_cell_distances"), staging)
   }
   copy_tree(file.path(source_root, "cells"), file.path(staging, "cells"), mode)
   artifacts$cells <- tree_artifact(file.path(staging, "cells"), staging)

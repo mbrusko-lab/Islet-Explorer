@@ -336,13 +336,14 @@ def apply_donor_metadata(donors: pd.DataFrame, md: pd.DataFrame) -> pd.DataFrame
         raise ValueError('donor metadata does not cover exactly the cohort')
     for i, cid in zip(donors.index, ids):
         m, d = md.loc[cid], donors.loc[i]
-        mine = (str(d.donor_status), str(d.gender)[0].upper(),
-                *(bool(float(d[k])) for k in ('GADA', 'IA2A', 'ZnT8A', 'mIAA')))
-        theirs = (status[m.donor_type], str(m.sex)[0].upper(),
-                  *(str(m['AAb_' + k]).lower() == 'true' for k in ('GADA', 'IA2A', 'ZnT8A', 'mIAA')))
+        ab = [k for k in ('GADA', 'IA2A', 'ZnT8A', 'mIAA') if k in donors and 'AAb_' + k in md]
+        mine = (str(d.donor_status), str(d.gender)[0].upper(), *(bool(float(d[k])) for k in ab))
+        cohort = status[m.donor_type] if 'donor_type' in md else m.donor_status
+        sex = m.sex if 'sex' in md else m.gender
+        theirs = (cohort, str(sex)[0].upper(), *(str(m['AAb_' + k]).lower() == 'true' for k in ab))
         if mine != theirs:
             raise ValueError(f'donor {cid}: donor source {mine} disagrees with donor metadata {theirs}')
-    donors['age'] = [float(md.loc[cid, 'age_years_npod']) for cid in ids]
+    donors['age'] = [float(md.loc[cid, 'age_years_npod' if 'age_years_npod' in md else 'age']) for cid in ids]
     return donors
 
 
@@ -758,8 +759,10 @@ def main() -> int:
         # This runs before creating either output root; a newly augmented nucleus invalidates an old mask.
         structure_metrics.validate_manifest(a.run, [r['image_name'] for r in rows])
     assert_no_excluded([r['case_id'] for r in rows], 'Cohort manifest')
-    donors = ad.read_h5ad(a.donor_source / 'islet_explorer.h5ad', backed='r').obs.drop_duplicates('imageid')[
-        ['imageid', 'age', 'gender', 'donor_status', 'GADA', 'ZnT8A', 'IA2A', 'mIAA']].copy()
+    donor_source = ad.read_h5ad(a.donor_source / 'islet_explorer.h5ad', backed='r')
+    fields = ['imageid', 'age', 'gender', 'donor_status', 'GADA', 'ZnT8A', 'IA2A', 'mIAA']
+    donors = donor_source.obs.drop_duplicates('imageid')[[k for k in fields if k in donor_source.obs]].copy()
+    donor_source.file.close()
     if set(donors.imageid.astype(int)) != {int(r['case_id']) for r in rows}:
         raise ValueError('donor source does not cover exactly the cohort')
     md_path = a.donor_metadata or a.donor_source / 'donor_metadata.csv'
@@ -850,7 +853,8 @@ def main() -> int:
         by_donor[k + '_per_mm2'] = by_donor[k] / by_donor['tissue_area_mm2']
     by_donor.to_csv(out / 'endocrine_objects_by_donor.csv', index=False)
     schema = pd.read_csv(REPO / 'app/shiny_app/donor_fields.csv')
-    md = md.loc[:, schema.source[schema.source.isin(md.columns)]].copy()
+    columns = [row.source if row.source in md else row.field for row in schema.itertuples()]
+    md = md.loc[:, [column for column in columns if column in md]].copy()
     if 'HbA1c_percent' in md:
         md['HbA1c_percent'] = md.HbA1c_percent.replace(0, np.nan)
     md.to_csv(out / 'donor_metadata.csv', index=False)

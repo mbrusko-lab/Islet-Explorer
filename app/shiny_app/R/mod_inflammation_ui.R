@@ -56,22 +56,13 @@ inflammation_ui <- function(id) {
         "toward islets?” — not per-islet ones. They read the tissue-wide single-cell ",
         "table (~2.65 M cells), not the islet-level frame the Statistics tab uses, so ",
         "the Plot sidebar's filters do not apply here."),
-      p(style = "margin: 0; font-size: 13px; line-height: 1.5; color: #333;",
-        tags$strong("Cohort scope."), " All five T1D donors in this cohort are ",
-        tags$strong("recent-onset"), " (disease duration < 1 year). There are no ",
-        "long-duration donors, so nothing here speaks to established disease.")
+      p("C-peptide upper limits retain the assay qualifier.")
     ),
-
-    # ===== SECTION 1: Donor cohort =====
-    section_heading("1", "Donor Cohort",
-                    "Clinical metadata for all 15 donors, from the nPOD record.",
-                    tip = paste0("Age, sex, BMI, HbA1c, C-peptide, autoantibody profile and ",
-                                 "T1D duration. Duration is a descriptor only — it has too ",
-                                 "little variance in this cohort to model.")),
+    section_heading("1", "Donor Cohort", "Demographics and available laboratory measurements from the nPOD record."),
     fluidRow(
       column(12,
         div(class = "card", style = "padding: 15px; margin-bottom: 15px; overflow-x: auto;",
-          uiOutput(ns("cohort_note")),
+          textOutput(ns("cohort_note")),
           tableOutput(ns("cohort_table")),
           downloadButton(ns("dl_cohort"), "Download cohort CSV")
         )

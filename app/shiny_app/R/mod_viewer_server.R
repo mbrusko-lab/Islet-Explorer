@@ -35,6 +35,7 @@ viewer_server <- function(id, forced_image, current_tab) {
       }
       # Never offer an excluded donor's image, whichever folder supplies it.
       donor <- sub("^.*_([0-9]+)\\.ome\\.tiff?$", "\\1", imgs, ignore.case = TRUE)
+      imgs <- imgs[!startsWith(imgs, "vascular_")]
       imgs[!islet_canonical_donor_id(donor) %in% ISLET_EXCLUDED_DONORS]
     })
 
@@ -49,6 +50,51 @@ viewer_server <- function(id, forced_image, current_tab) {
       if (length(ai) > 0) return(ai[[1]])
       NULL
     })
+
+    vascular_image <- reactive({
+      donor_image <- selected_basename_r()
+      if (is.null(donor_image) || is.null(local_images_root)) return(NULL)
+      name <- paste0("vascular_", donor_image)
+      if (file.exists(file.path(local_images_root, name))) name else NULL
+    })
+    output$vascular_controls <- renderUI({
+      req(vascular_image())
+      tagList(
+        radioButtons(ns("vascular_layer"), "Vascular review", inline = TRUE,
+          choices = c("Original channels" = "raw", "CD31 mask" = "cd31", "CD34 candidate" = "cd34",
+                      "Shared and stain-specific" = "comparison"), selected = "raw"),
+        tags$p("Comparison colors show CD31 only in blue, CD34 only in orange and shared pixels in white."),
+        downloadButton(ns("dl_vascular"), "Download donor vascular measurements"),
+        if (file.exists(data_path("vascular_region_metrics.csv")))
+          downloadButton(ns("dl_vascular_regions"), "Download regional CD34 candidate measurements"),
+        if (dir.exists(data_path("vascular_cell_distances")))
+          downloadButton(ns("dl_vascular_distances"), "Download cell distances to CD34 candidate"))
+    })
+    output$dl_vascular_distances <- downloadHandler(
+      filename = function() sub("[.]ome[.]tiff?$", "_cd34_cell_distances.csv", selected_basename_r()),
+      content = function(file) {
+        tag <- sub("[.]ome[.]tiff?$", "", selected_basename_r())
+        path <- data_path("vascular_cell_distances", paste0(tag, ".parquet"))
+        con <- DBI::dbConnect(duckdb::duckdb())
+        on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+        distances <- DBI::dbGetQuery(con, "SELECT * FROM read_parquet(?)", params = list(path))
+        utils::write.csv(distances, file, row.names = FALSE)
+      })
+    output$dl_vascular_regions <- downloadHandler(
+      filename = function() sub("[.]ome[.]tiff?$", "_vascular_regions.csv", selected_basename_r()),
+      content = function(file) {
+        donor <- sub("^.*_([0-9]+)[.]ome[.]tiff?$", "\\1", selected_basename_r())
+        rows <- utils::read.csv(data_path("vascular_region_metrics.csv"))
+        utils::write.csv(rows[rows$case_id == as.integer(donor), , drop = FALSE], file, row.names = FALSE)
+      })
+
+    output$dl_vascular <- downloadHandler(
+      filename = function() sub("[.]ome[.]tiff?$", "_vascular.csv", selected_basename_r()),
+      content = function(file) {
+        tag <- sub("[.]ome[.]tiff?$", "", selected_basename_r())
+        rows <- utils::read.csv(data_path("vascular_comparison.csv"))
+        utils::write.csv(rows[rows$image == tag, , drop = FALSE], file, row.names = FALSE)
+      })
 
     # Coarse "is there something to show" flag. Computed reactively, then
     # mirrored into a reactiveVal so it only invalidates dependents when the
@@ -77,6 +123,9 @@ viewer_server <- function(id, forced_image, current_tab) {
 
       sel_basename <- selected_basename_r()
 
+      view <- input$vascular_layer %||% "raw"
+      vascular <- view %in% c("cd31", "cd34", "comparison") && !is.null(vascular_image())
+      if (vascular) sel_basename <- vascular_image()
       rel_url <- NULL
       if (!is.null(sel_basename) && nzchar(sel_basename)) {
         www_candidate <- file.path("www", "local_images", sel_basename)
@@ -119,6 +168,14 @@ viewer_server <- function(id, forced_image, current_tab) {
       info$image_url <- resolved_app_url %||% sel_url
 
       ch_b64 <- tryCatch(build_channel_config_b64(channel_names_vec), error = function(e) NULL)
+      if (vascular) {
+        channels <- c("CD31 stain", "CD34 stain", "CD31 mask", "CD34 mask", "CD31 only", "CD34 only", "Shared")
+        indices <- switch(view, cd31 = 3L, cd34 = 4L, comparison = 5:7)
+        colours <- c("#FFFFFF", "#FFFFFF", "#00A5FF", "#FF5F14", "#00A5FF", "#FF5F14", "#FFFFFF")
+        cfg <- list(channelNames = as.list(channels), primaryChannels = lapply(indices, function(i)
+          list(index = i - 1L, name = channels[i], color = colours[i], visible = TRUE)))
+        ch_b64 <- base64enc::base64encode(charToRaw(jsonlite::toJSON(cfg, auto_unbox = TRUE)))
+      }
       if (!is.null(ch_b64) && nzchar(ch_b64)) {
         params[["channel_config"]] <- utils::URLencode(ch_b64, reserved = TRUE)
       }
@@ -158,7 +215,8 @@ viewer_server <- function(id, forced_image, current_tab) {
           fluidRow(
             column(12,
               selectInput(ns("selected_image"), "Select Image:",
-                          choices = available_images, selected = current_selection, width = "100%")
+                          choices = available_images, selected = current_selection, width = "100%"),
+              uiOutput(ns("vascular_controls"))
             )
           )
         } else {

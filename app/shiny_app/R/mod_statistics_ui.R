@@ -59,7 +59,7 @@ statistics_ui <- function(id) {
       p(style = "margin: 0 0 6px 0; font-size: 13px; line-height: 1.5; color: #333;",
         tags$strong("What you get."), " One headline result (mixed-effects p + ICC) and an ",
         "effect-size forest plot up front. Secondary tests, size-stratified per-bin patterns, ",
-        "trapezoidal AUC, and confounder checks (age, sex, AAb count, covariate-adjusted model) ",
+        "trapezoidal AUC, and confounder checks (age, sex, covariate-adjusted model) ",
         "follow as clearly-labeled ", tags$em("exploratory"), " material."),
       p(style = "margin: 0; font-size: 13px; line-height: 1.5; color: #333;",
         tags$strong("How to use it."), " Pick a feature in the sidebar (shared with the Plot tab), ",
@@ -132,15 +132,6 @@ statistics_ui <- function(id) {
                   "Filters value == 0 before all tests. ",
                   "Useful for zero-inflated features. ",
                   "AUC is recomputed on the same subset, so it moves too.")
-              ),
-              column(3,
-                numericInput(ns("stats_min_cells"), "Min cells/islet",
-                             value = 1, min = 1, max = 200, step = 1),
-                tags$small(style = "color: #888; display: block; margin-top: -6px; line-height: 1.3;",
-                  "Drops islets with fewer than this many core+peri cells. ",
-                  "Applies in every mode, including Microenvironment. If the cell ",
-                  "counts are unavailable the overview banner says so rather than ",
-                  "ignoring the value silently.")
               ),
               column(3,
                 sliderInput(ns("stats_diam_range"), "Diameter range (µm)",
@@ -277,8 +268,8 @@ statistics_ui <- function(id) {
 
     # ===== SECTION 4: Confounders & Demographics =====
     section_heading("4", "Confounders & Demographics",
-                    "Do demographics explain the effect? Age, sex, autoantibody count, and a covariate-adjusted donor-level model.",
-                    tip = paste0("Demographic confounders (age, sex, AAb count) and a covariate-adjusted ",
+                    "Do demographics explain the effect? Age, sex, and a covariate-adjusted donor-level model.",
+                    tip = paste0("Demographic confounders (age, sex) and a covariate-adjusted ",
                                  "donor-level linear model. Sex-stratified pairwise tests are BH-corrected ",
                                  "across the 6 contrasts (3 pairs x 2 sexes). Exploratory.")),
 

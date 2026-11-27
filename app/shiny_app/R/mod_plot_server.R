@@ -228,20 +228,6 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       }
     })
 
-    output$aab_warning <- renderUI({
-      df <- raw_df_base()
-      if (!is.null(df) && nrow(df) > 0) {
-        aabp_donors <- df %>% dplyr::filter(donor_status == "Aab+")
-        if (nrow(aabp_donors) == 0 && "Aab+" %in% validated_groups()) {
-          div(style = "color: var(--islet-danger-fg); font-weight: bold; margin-bottom: 10px;",
-              "\u26a0 No matching donors.")
-        } else {
-          NULL
-        }
-      } else {
-        NULL
-      }
-    })
 
     # ---- Age & Sex filter UIs (visible only when demographics available) ----
     # (data column is `gender`; user-facing label is "Sex")
@@ -303,31 +289,6 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         out <- out[as.character(out$gender) %in% input$gender_filter, , drop = FALSE]
       }
 
-      # Apply AAb filters (only within Aab+ donor group)
-      flags <- input$aab_flags
-      all_aab_cols <- c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA", "AAb_mIAA")
-      # The IAA box stands for both insulin-autoantibody columns (owner, 2026-10-26: one IAA group).
-      if (!is.null(flags) && "AAb_IAA" %in% flags) flags <- union(flags, "AAb_mIAA")
-
-      others <- out %>% dplyr::filter(donor_status != "Aab+")
-      aabp   <- out %>% dplyr::filter(donor_status == "Aab+")
-
-      if (nrow(aabp) > 0) {
-        if (is.null(flags) || length(flags) == 0) {
-          aabp <- aabp[0, , drop = FALSE]
-        } else {
-          unchecked <- setdiff(all_aab_cols, flags)
-          unchecked_avail <- intersect(unchecked, colnames(aabp))
-          if (length(unchecked_avail) > 0) {
-            exclude_mat <- as.data.frame(aabp[, unchecked_avail, drop = FALSE])
-            for (cc in colnames(exclude_mat)) exclude_mat[[cc]] <- as.logical(exclude_mat[[cc]])
-            has_unchecked <- rowSums(exclude_mat, na.rm = TRUE) > 0
-            aabp <- aabp[!has_unchecked, , drop = FALSE]
-          }
-        }
-      }
-
-      out <- dplyr::bind_rows(others, aabp)
       out
     }
 
@@ -419,10 +380,10 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
             suppressWarnings(as.numeric(df$cells_total))
           }
           if (metric == "Counts") {
-            df <- df %>% dplyr::mutate(value = round(raw_val * peri_total))
+            df <- df %>% dplyr::mutate(value = round(ifelse(peri_total == 0, 0, raw_val * peri_total)))
           } else if (metric == "Density") {
             df <- df %>% dplyr::mutate(value = ifelse(is.finite(peri_area_um2) & peri_area_um2 > 0,
-              raw_val * peri_total / peri_area_um2 * 1e6, NA_real_))
+              ifelse(peri_total == 0, 0, raw_val * peri_total) / peri_area_um2 * 1e6, NA_real_))
           } else {
             df <- df %>% dplyr::mutate(value = raw_val * 100.0)
           }
@@ -430,10 +391,10 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           raw_val <- suppressWarnings(as.numeric(df[[w]]))
           core_total <- suppressWarnings(as.numeric(df$total_cells_core))
           if (metric == "Counts") {
-            df <- df %>% dplyr::mutate(value = round(raw_val * core_total))
+            df <- df %>% dplyr::mutate(value = round(ifelse(core_total == 0, 0, raw_val * core_total)))
           } else if (metric == "Density") {
             df <- df %>% dplyr::mutate(value = ifelse(is.finite(core_area_um2) & core_area_um2 > 0,
-              raw_val * core_total / core_area_um2 * 1e6, NA_real_))
+              ifelse(core_total == 0, 0, raw_val * core_total) / core_area_um2 * 1e6, NA_real_))
           } else {
             df <- df %>% dplyr::mutate(value = raw_val * 100.0)
           }
@@ -789,9 +750,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
             plot_clinical_figure(kept, plot_clinical_values(kept, c_col), names(cl)[match(c_col, cl)], ylab, name,
                                  status_cols, color_by, donor_id_palette(kept), log_y, input$pt_size %||% 3,
                                  input$pt_alpha %||% 0.4, isTRUE(input$show_points), clip = axis_clip(),
-                                 # ND and Aab+ donors have no diabetes, so no duration: not a missing value.
-                                 missing_label = if (identical(c_col, "t1d_duration_years")) "without T1D" else
-                                   "without a recorded value")
+                                 missing_label = "without a recorded value")
         },
         density = plot_density_figure(kept, ylab, name, status_cols, log_y, isTRUE(input$log_scale_x),
                                       clip = axis_clip())
@@ -849,7 +808,12 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           cl <- clinical_choices()
           c_col <- card_choice(card, "clinical", cl) %||% unname(cl[1])
           kept$clinical <- plot_clinical_values(kept, c_col)
-          list(df = donor_median_table(kept, extra = "clinical"), lines = paste0(
+          exported <- donor_median_table(kept, extra = "clinical")
+          if (identical(c_col, "C_peptide_ng_mL") && nrow(exported)) {
+            shown <- trajectory_donor_display(kept, c_col)
+            exported$clinical <- shown[match(exported$case_id, as.character(kept$`Case ID`))]
+          }
+          list(df = exported, lines = paste0(
             "One row per donor: median and quartiles of the measure over its objects; clinical: ",
             names(cl)[match(c_col, cl)], " (NA: not recorded; HbA1c 0 is treated as not recorded)"))
         },
@@ -1120,18 +1084,6 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       desc <- c(desc, paste("Metric:", validated_metric()))
 
       desc <- c(desc, paste("Donor Groups:", paste(validated_groups(), collapse = ", ")))
-
-      if (length(input$aab_flags) > 0) {
-        all_aab <- c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA")
-        excluded <- setdiff(all_aab, input$aab_flags)
-        if (length(excluded) > 0) {
-          excluded[excluded == "AAb_IAA"] <- "AAb_IAA (IAA or mIAA)"
-          aab_desc <- paste("AAb Filter: Excluding donors with", paste(excluded, collapse = ", "))
-          desc <- c(desc, aab_desc)
-        } else {
-          desc <- c(desc, "AAb Filter: All Aab+ donors included")
-        }
-      }
 
       # Demographic + size filters. These CHANGE WHICH ISLETS ARE IN THE FILE,
       # so omitting them made two CSVs with different row sets look identical in

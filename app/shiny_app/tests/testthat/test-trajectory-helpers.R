@@ -16,14 +16,14 @@ trajectory_input_env <- function() {
   env
 }
 
-test_that("the default trajectory includes four-core-cell objects in DPT and PAGA", {
+test_that("the default trajectory includes one-core-cell objects in DPT and PAGA", {
   env <- trajectory_input_env()
   sys.source(.find_source("R/paga_layout.R"), envir = env)
   sys.source(.find_source("R/mod_trajectory_server.R"), envir = env)
-  expect_identical(env$TRAJ_MIN_CELLS, 4L)
+  expect_identical(env$TRAJ_MIN_CELLS, 0L)
   cohort <- data.frame(
     islet_id = c("112_Cluster_1", "112_Cluster_2", "112_Islet_3", "112_Islet_4"),
-    total_cells_core = c(3L, 4L, 9L, 10L), pseudotime = c(.7, 0, .5, 1),
+    total_cells_core = c(1L, 4L, 9L, 10L), pseudotime = c(.7, 0, .5, 1),
     stringsAsFactors = FALSE)
   # A bridge stub supplies fitted IDs and lets the assertions detect a different
   # cutoff in any R entry point. The real engine's feature/eligibility tests run in Python.
@@ -37,11 +37,11 @@ test_that("the default trajectory includes four-core-cell objects in DPT and PAG
   env$.paga_module <- function() list(compute_pseudotime = result, compute = result)
   shuffled <- cohort[c(4, 2, 1, 3), , drop = FALSE]
   obs <- data.frame(combined_islet_id = shuffled$islet_id)
-  expect_identical(as.numeric(env$traj_pseudotime_column(obs)), c(1, 0, NA_real_, .5))
-  expect_identical(env$compute_scanpy_pseudotime()$islet_id, cohort$islet_id[-1])
+  expect_identical(as.numeric(env$traj_pseudotime_column(obs)), c(1, 0, .7, .5))
+  expect_identical(env$compute_scanpy_pseudotime()$islet_id, cohort$islet_id)
   paga <- env$paga_result()
-  expect_identical(paga$islet_id, cohort$islet_id[-1])
-  expect_identical(paga$total_cells_core, c(4L, 9L, 10L))
+  expect_identical(paga$islet_id, cohort$islet_id)
+  expect_identical(paga$total_cells_core, cohort$total_cells_core)
   expect_equal(paga$pseudotime, env$compute_scanpy_pseudotime()$pseudotime)
   expect_identical(env$paga_result(age_weight = .5)$islet_id, paga$islet_id)
   expect_identical(env$compute_scanpy_pseudotime(10L)$islet_id, "112_Islet_4")
@@ -110,8 +110,8 @@ test_that("destiny sums the older macrophage labels by Gal3 before the log", {
   expect_error(env$barlow_trajectory_inputs(d), "Missing phenotype-specific")
   m <- env$barlow_phenotype_inputs(d)
   expect_identical(colnames(m), c("core_Beta cell", "combined_Macrophage_LGALS3+", "combined_Macrophage_LGALS3-"))
-  expect_equal(m[, "combined_Macrophage_LGALS3+"], log1p(2*c(4, 1, 2) / c(10, 1, 4)), tolerance = 1e-15)
-  expect_equal(m[, "combined_Macrophage_LGALS3-"], log1p(2*c(2, 7, 3) / c(10, 1, 4)), tolerance = 1e-15)
+  expect_equal(m[, "combined_Macrophage_LGALS3+"], log1p(2*c(4, 1, 2) / c(10, NA_real_, 4)), tolerance = 1e-15)
+  expect_equal(m[, "combined_Macrophage_LGALS3-"], log1p(2*c(2, 7, 3) / c(10, NA_real_, 4)), tolerance = 1e-15)
   expect_identical(unname(m[, "core_Beta cell"]), d[["core_Beta cell"]])
   expect_error(env$barlow_trajectory_inputs(d[, !grepl("^n_peri_", names(d))]), "needs their counts")
 })
@@ -245,7 +245,7 @@ test_that("PAGA clinical overlays preserve the fit and distinguish censored or m
   expect_equal(result$data$.colour, c(NA_real_, 2, 4, NA_real_))
   expect_match(result$data$.hover[1], "&lt;0.02", fixed = TRUE)
   expect_identical(paga_display_data(d, "AAb_GADA", clinical_fields = TRAJ_DONOR_FIELDS)$data$.colour,
-                   c("Negative","Positive","Unavailable","Positive"))
+                   d$pseudotime)
 })
 
 test_that("the PAGA weight blends cached endpoints with shared viewport and baseline DPT", {

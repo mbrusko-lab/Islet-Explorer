@@ -1,22 +1,3 @@
-# Only curated donor fields already displayed by the Spatial or Inflammation tab.
-# The trajectory graph uses none of these columns. Donor ID and disease status
-# have their own existing selectors.
-TRAJ_DONOR_FIELDS <- c(
-  "Age (years)" = "age", "Age group" = "age_group", "Sex" = "gender",
-  "Race/ethnicity" = "race_ethnicity", "Height (cm)" = "height_cm",
-  "Weight (kg)" = "weight_kg", "BMI" = "BMI", "BMI percentile" = "BMI_percentile",
-  "HbA1c (%)" = "HbA1c_percent", "C-peptide (ng/mL)" = "C_peptide_ng_mL",
-  "T1D duration (years)" = "t1d_duration_years",
-  "Admission glucose (mg/dL)" = "admission_glucose_mg_dL",
-  "Peak glucose (mg/dL)" = "peak_glucose_mg_dL",
-  "Autoantibodies (number positive)" = "n_aab", "GADA" = "AAb_GADA",
-  "IA-2A" = "AAb_IA2A", "mIAA" = "AAb_mIAA", "ZnT8A" = "AAb_ZnT8A",
-  "Cause of death" = "cause_of_death", "Recovery type" = "recovery_type",
-  "ICU stay (days)" = "ICU_days", "Organ transit time (min)" = "transit_time_min",
-  "Pancreas weight (g)" = "pancreas_weight_g", "RNA integrity (RIN)" = "RIN",
-  "Blood group (ABO)" = "ABO_group"
-)
-
 trajectory_case_id <- function(x) {
   x <- trimws(as.character(x))
   x[is.na(x) | !grepl("^[0-9]+$", x)] <- NA_character_
@@ -40,16 +21,22 @@ trajectory_donor_metadata <- function(path = data_path("donor_metadata.csv")) {
     statuses <- c("No Diabetes" = "ND", "Autoantibody Positive" = "Aab+", "Type 1 Diabetes" = "T1D")
     d$donor_status <- unname(statuses[d$donor_type])
   }
-  flags <- c(grep("^AAb_", TRAJ_DONOR_FIELDS, value = TRUE), "C_peptide_censored")
+  flags <- "C_peptide_censored"
+  if ("C_peptide_ng_mL" %in% names(d)) {
+    raw <- trimws(as.character(d$C_peptide_ng_mL))
+    upper <- !is.na(raw) & startsWith(raw, "<")
+    if (!flags %in% names(d)) d[[flags]] <- FALSE
+    d[[flags]][upper] <- TRUE
+    d$C_peptide_ng_mL <- sub("^<\\s*", "", raw)
+  }
   for (field in intersect(flags, names(d))) {
     d[[field]] <- unname(c("TRUE" = TRUE, "FALSE" = FALSE, "1" = TRUE, "0" = FALSE)[
       toupper(as.character(d[[field]]))])
   }
-  categories <- c("age_group", "gender", "race_ethnicity", "cause_of_death", "recovery_type", "ABO_group")
+  categories <- donor_choices("category")
   numeric_fields <- setdiff(unname(TRAJ_DONOR_FIELDS), c(categories, flags))
   for (field in intersect(numeric_fields, names(d))) d[[field]] <- suppressWarnings(as.numeric(d[[field]]))
-  # Older exports encode unmeasured HbA1c as zero. Zero duration and zero
-  # antibodies are valid values and are preserved.
+  # Older exports encode unmeasured HbA1c as zero.
   if ("HbA1c_percent" %in% names(d)) {
     hb <- suppressWarnings(as.numeric(d$HbA1c_percent))
     hb[!is.finite(hb) | hb <= 0] <- NA_real_
@@ -76,9 +63,6 @@ trajectory_donor_display <- function(df, field) {
       !field %in% names(df)) return(rep("Unavailable", nrow(df)))
   v <- df[[field]]
   label <- as.character(v)
-  if (startsWith(field, "AAb_")) {
-    label <- ifelse(v %in% TRUE, "Positive", "Negative")
-  }
   if (identical(field, "C_peptide_ng_mL") && "C_peptide_censored" %in% names(df)) {
     flagged <- df$C_peptide_censored %in% TRUE
     label[flagged] <- paste0("<", label[flagged])
@@ -86,8 +70,5 @@ trajectory_donor_display <- function(df, field) {
   missing <- is.na(v) | !nzchar(trimws(as.character(v)))
   if (is.numeric(v)) missing <- missing | !is.finite(v)
   label[missing] <- "Unavailable"
-  if (identical(field, "t1d_duration_years") && "donor_status" %in% names(df)) {
-    label[missing & df$donor_status %in% c("ND", "Aab+")] <- "Not applicable"
-  }
   label
 }

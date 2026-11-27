@@ -110,7 +110,7 @@ barlow_phenotype_inputs <- function(d) {
       stop(f, " pools ", length(src), " source labels and needs their counts; missing ",
            paste(missing, collapse = ", "))
     }
-    log1p(Reduce(`+`, lapply(counts, num)) / pmax(num("n_endocrine_core"), 1))
+    log1p(Reduce(`+`, lapply(counts, num)) / dplyr::na_if(num("n_endocrine_core"), 0))
   })
   M <- if (length(values)) do.call(cbind, values) else matrix(numeric(0), nrow = nrow(d), ncol = 0)
   colnames(M) <- features
@@ -126,7 +126,7 @@ barlow_trajectory_inputs <- function(d) {
   raw <- do.call(cbind, lapply(columns, function(k) as.numeric(d[[k]])))
   if (any(!is.finite(raw) | raw < 0)) stop("Invalid phenotype-specific passthrough totals")
   colnames(raw) <- keys
-  cbind(counts, log1p(raw / pmax(as.numeric(d[["n_endocrine_core"]]), 1)))
+  cbind(counts, log1p(raw / dplyr::na_if(as.numeric(d[["n_endocrine_core"]]), 0)))
 }
 
 barlow_available <- function() {
@@ -199,7 +199,7 @@ barlow_peripheral_root <- function(dm, eigenvalues, back, sub) {
 #' Refit the destiny fallback for the selected range and cache the object-level DPT.
 compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, object_classes = NULL) {
   mc <- suppressWarnings(as.numeric(min_cells))
-  if (!is.finite(mc) || mc < 1) mc <- 1
+  if (!is.finite(mc) || mc < 0) mc <- 0
   xc <- suppressWarnings(as.numeric(max_cells))
   key <- paste0("pt_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
   if (!is.null(.barlow_cache[[key]])) return(.barlow_cache[[key]])
@@ -208,9 +208,8 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
   if (is.null(d) || !nrow(d)) return(NULL)
   keep <- d$total_cells_core >= mc
   if (is.finite(xc)) keep <- keep & d$total_cells_core <= xc
-  if (!is.null(object_classes) && "object_class" %in% names(d)) {
-    keep <- keep & d$object_class %in% object_classes
-  }
+  classes <- reviewed_object_class(d$islet_id, d$object_class)
+  keep <- keep & classes %in% (object_classes %||% c("Islet", "EndocrineCluster"))
   sub <- d[keep, , drop = FALSE]
   # A diffusion map on a handful of points is meaningless; fail closed.
   if (nrow(sub) < 50) return(NULL)
@@ -223,7 +222,7 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
     return(NULL)
   }
   # An object with no cell of any input class has no make-up to place; it gets no pseudotime.
-  placed <- rowSums(M != 0, na.rm = TRUE) > 0
+  placed <- rowSums(!is.finite(M)) == 0 & rowSums(M != 0, na.rm = TRUE) > 0
   n_without_inputs <- sum(!placed)
   if (n_without_inputs) {
     sub <- sub[placed, , drop = FALSE]
@@ -357,7 +356,7 @@ barlow_ratio_values <- function(type, region = "both") {
   n <- switch(region, core = n_core, peri = n_peri, n_core + n_peri)
   # Denominator is the islet's own endocrine count, floored at 1 -- the same
   # denominator the PAGA features use, so the axis and the embedding agree.
-  denom <- pmax(suppressWarnings(as.numeric(d$n_endocrine_core)), 1)
+  denom <- dplyr::na_if(as.numeric(d$n_endocrine_core), 0)
   data.frame(islet_id = as.character(d$islet_id),
              value = log1p(n / denom),
              stringsAsFactors = FALSE)
@@ -369,9 +368,9 @@ traj_ratio_zero_fraction <- function(type, region = "both", min_cells = TRAJ_MIN
   if (is.null(v)) return(NA_real_)
   d <- barlow_features()
   n <- suppressWarnings(as.numeric(d$total_cells_core))
-  keep <- n >= max(1, min_cells)
+  keep <- n >= max(0, min_cells)
   if (is.finite(max_cells)) keep <- keep & n <= max_cells
   x <- v$value[keep]
   if (!length(x)) return(NA_real_)
-  mean(x == 0)
+  mean(x == 0, na.rm = TRUE)
 }

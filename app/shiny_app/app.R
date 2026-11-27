@@ -819,7 +819,7 @@ server <- function(input, output, session) {
       cells <- cells[cells$cell_region == "core", , drop = FALSE]
     }
     if ("cell_region" %in% colnames(cells)) {
-      counts <- as.data.frame(table(Region = cells$cell_region), stringsAsFactors = FALSE)
+      counts <- as.data.frame(table(Region = factor(cells$cell_region, levels = if (show_peri) c("core", "peri") else "core")), stringsAsFactors = FALSE)
       colnames(counts) <- c("Region", "Cells")
       counts$Region <- ifelse(counts$Region == "core", "Core", "Peri-islet")
       rbind(counts, data.frame(Region = "Total", Cells = sum(counts$Cells)))

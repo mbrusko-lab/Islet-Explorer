@@ -258,9 +258,9 @@ SHOW_STATISTICS_TAB <- identical(Sys.getenv("SHOW_STATISTICS_TAB", "0"), "1")
 # (rho -0.70 to -0.73 above 25 cells/islet, against -0.57 for the scVI variants)
 # and the least compressed axis. See app/shiny_app/docs/trajectory.md.
 #
-# Total measured core cells of any phenotype define trajectory size eligibility for both
-# Islets and EndocrineClusters. Core endocrine count is the feature denominator.
-TRAJ_MIN_CELLS <- 4L
+# Include every reviewed islet and cluster when requesting a fit.
+# The core endocrine count is the input denominator.
+TRAJ_MIN_CELLS <- 0L
 
 
 # AI chat card: OFF, so it is both disabled and hidden. Gating rather than
@@ -2156,10 +2156,7 @@ object_classes_help <- function() {
   if (!is_uniform_root()) return(NULL)
   shiny::tags$p(shiny::tags$strong("Endocrine objects."),
     " The selector in the Data controls of the Plot and Spatial tabs (the two are kept in step) chooses the ",
-    "classes analyzed. An Islet has two or more whole cells and is at least ",
-    "35 µm across (the mean of its largest and smallest caliper diameter); a Cluster has two or more cells ",
-    "and is smaller. Rows and plots use only the selected classes. The Trajectory tab instead fits every object ",
-    sprintf("with %d or more total core cells, whatever its class. ", TRAJ_MIN_CELLS),
+    "reviewed islets and clusters. The Trajectory fit uses objects with defined input measurements. ",
     "A Single (one endocrine cell outside any islet or cluster) ",
     "is not an analysis object: it has no core or peri-islet band, and its cell is an ordinary tissue cell, which ",
     "may fall in a neighboring object's band. Singles are only counted (the Plot tab's Endocrine objects per ",

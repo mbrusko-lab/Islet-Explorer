@@ -54,7 +54,7 @@ paga_available <- function() {
 #' layout is computed separately only when the user requests that card.
 compute_scanpy_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, object_classes = NULL) {
   mc <- suppressWarnings(as.numeric(min_cells))
-  if (!is.finite(mc) || mc < 1) mc <- 1
+  if (!is.finite(mc) || mc < 0) mc <- 0
   xc <- suppressWarnings(as.numeric(max_cells))
   key <- paste0("dpt_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
   cached <- .scanpy_pt_cache[[key]]
@@ -131,7 +131,7 @@ paga_interpolate_layout <- function(base, end, w) {
 
 compute_paga_layout <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, object_classes = NULL) {
   mc <- suppressWarnings(as.numeric(min_cells))
-  if (!is.finite(mc) || mc < 1) mc <- 1
+  if (!is.finite(mc) || mc < 0) mc <- 0
   xc <- suppressWarnings(as.numeric(max_cells))
   key <- paste0("paga_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
   if (!is.null(.paga_cache[[key]])) return(.paga_cache[[key]])

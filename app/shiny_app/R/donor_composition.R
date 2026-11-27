@@ -5,7 +5,7 @@
 # without a resolved lineage/subtype count in the total and form an Unclassified subclass, so
 # each bar sums to 100 % of the cells shown. Hidden QC-conflict cells are excluded from the displayed partition,
 # but remain in the original total_cells denominator. It follows the Data controls' object classes, donor status,
-# autoantibody, age, sex and
+# age, sex and
 # diameter filters; zero and outlier exclusions are per measure and do not apply.
 
 DONOR_COMPOSITION_REGIONS <- c("Core" = "core", "Peri-islet band" = "peri", "Core + peri-islet" = "both")
@@ -189,7 +189,7 @@ donor_composition_card_ui <- function(ns) {
                " cells in the band start unchecked because they otherwise obscure the other populations. Changing",
                " the region restores its default. All selects every retained category; None clears the selection.",
                " Phenotype Colors controls the palette and stays synchronized with Spatial and the cell viewer."),
-        tags$p(tags$strong("Filters."), " The Data controls' endocrine objects, donor status, autoantibody, age, sex",
+        tags$p(tags$strong("Filters."), " The Data controls' endocrine objects, donor status, age, sex",
                " and diameter filters apply. The Data layer, the measure, zero and outlier exclusions do not: they",
                " concern one measure, and this card shows every phenotype."),
         tags$p("The CSV contains the plotted, included categories. cells and total_cells retain the original",

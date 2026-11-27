@@ -144,31 +144,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
       # what was actually tested. Summarizing post-filter makes the reported
       # count refer to the analyzed set. See `outlier_summary` below.
 
-      # ---- Min-cells filter (like spatial tab) ----
-      # `%||%` only catches NULL; clearing the numericInput sends NA, and
-      # `if (NA > 1 && TRUE)` aborts the whole eventReactive with "missing value
-      # where TRUE/FALSE needed", blanking every card on the tab. Coerce to a
-      # usable number first.
-      min_cells <- {
-        v <- suppressWarnings(as.numeric(input$stats_min_cells %||% 1))
-        if (length(v) == 1 && is.finite(v) && v >= 1) v else 1
-      }
-      # `total_cells_*` are joined onto BOTH comp and targets_all by prep_data(),
-      # so this filter now applies in Microenvironment mode too. The guard stays
-      # for the Excel fallback path, where the neighborhood sheet is absent —
-      # but it is no longer silent: see `min_cells_applied` below.
-      min_cells_applied <- !(min_cells > 1) ||
-        all(c("total_cells_core", "total_cells_peri") %in% colnames(rdf))
-      if (min_cells > 1 &&
-          "total_cells_core" %in% colnames(rdf) &&
-          "total_cells_peri" %in% colnames(rdf)) {
-        tc_core <- suppressWarnings(as.numeric(rdf$total_cells_core))
-        tc_peri <- suppressWarnings(as.numeric(rdf$total_cells_peri))
-        tc_core <- ifelse(is.finite(tc_core), tc_core, 0)
-        tc_peri <- ifelse(is.finite(tc_peri), tc_peri, 0)
-        rdf <- rdf[is.finite(tc_core + tc_peri) & (tc_core + tc_peri) >= min_cells, , drop = FALSE]
-      }
-
       # ---- Diameter range filter (from Stats inline controls) ----
       # NOTE: this is `stats_diam_range`, NOT the Plot sidebar's `diam_range`.
       # Recorded on the result list so the CSV header can cite the range that
@@ -189,8 +164,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
       # filter that actually emptied the frame, and so summarize_outlier_filter()
       # is never handed a zero-row data frame.
       if (nrow(rdf) == 0) {
-        bits <- c(if (min_cells > 1) sprintf("min cells/islet = %g", min_cells),
-                  if (!is.null(diam_range_used))
+        bits <- c(if (!is.null(diam_range_used))
                     sprintf("diameter %g-%g um", diam_range_used[1], diam_range_used[2]))
         return(empty(paste0("no islets passed the Advanced / sensitivity filters",
                             if (length(bits)) paste0(" (", paste(bits, collapse = "; "), ")"),
@@ -677,79 +651,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
         }
       }
 
-      # ---- Autoantibody analysis (Aab+ islets only) ----
-      aab_cols <- c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA", "AAb_mIAA")
-      aab_avail <- intersect(aab_cols, colnames(rdf))
-      aab_summary <- NULL
-      aab_donor_summary <- NULL
-      aab_kw <- NULL
-
-      if (length(aab_avail) > 0) {
-        aab_sub <- rdf[rdf$donor_status == "Aab+", , drop = FALSE]
-        if (nrow(aab_sub) > 0) {
-          # Count AAbs per islet (same for all islets from same donor).
-          # `sapply` returns a plain vector when only one AAb column survives the
-          # intersect above, which rowSums() cannot take — force a matrix.
-          # IAA and micro-IAA are one assay (owner, 2026-10-26): a donor positive on either counts once.
-          aab_count_cols <- aab_avail
-          if (all(c("AAb_IAA", "AAb_mIAA") %in% aab_avail)) {
-            aab_sub$AAb_IAA <- as.logical(aab_sub$AAb_IAA) | as.logical(aab_sub$AAb_mIAA)
-            aab_count_cols <- setdiff(aab_avail, "AAb_mIAA")
-          }
-          aab_sub$n_aab <- rowSums(
-            matrix(unlist(lapply(aab_count_cols, function(col) as.numeric(as.logical(aab_sub[[col]])))),
-                   nrow = nrow(aab_sub), ncol = length(aab_count_cols)),
-            na.rm = TRUE)
-          aab_summary <- aab_sub
-
-          # ---- AAb-count test, at the DONOR level ----
-          # The AAb count is a donor attribute: every islet from a donor carries
-          # the same value. Testing it across islets is pure pseudoreplication —
-          # on this cohort that produced KW p = 1.6e-15 from 1,666 islets that
-          # come from just 5 donors split 1 / 3 / 1 across the count groups,
-          # while the donor-level test gives p = 0.67. Aggregate first, and carry
-          # the per-group donor counts so the plot can state how thin this is.
-          aab_kw <- tryCatch({
-            grp_of <- function(n) ifelse(n >= 3, "3+", as.character(n))
-            ddf_aab <- aab_sub %>%
-              dplyr::mutate(.aab_group = grp_of(n_aab)) %>%
-              dplyr::group_by(`Case ID`, .aab_group) %>%
-              dplyr::summarise(value = mean(value, na.rm = TRUE), .groups = "drop")
-            n_donor_per_group <- table(ddf_aab$.aab_group)
-            p_val <- if (length(n_donor_per_group) >= 2) {
-              kt <- kruskal.test(value ~ factor(.aab_group), data = ddf_aab)
-              unname(kt$p.value)
-            } else NA_real_
-            list(p_value = p_val,
-                 n_donors = nrow(ddf_aab),
-                 n_islets = nrow(aab_sub),
-                 donors_per_group = n_donor_per_group,
-                 # Any group carried by a single donor makes the comparison a
-                 # between-donor difference of one, not a group effect.
-                 underpowered = any(n_donor_per_group < 2))
-          }, error = function(e) NULL)
-
-          # Per-donor AAb profile table
-          aab_donor_rows <- lapply(unique(aab_sub$`Case ID`), function(cid) {
-            dsub <- aab_sub[aab_sub$`Case ID` == cid, , drop = FALSE]
-            row <- data.frame(
-              `Case ID` = cid,
-              n_islets = nrow(dsub),
-              mean_value = mean(dsub$value, na.rm = TRUE),
-              n_aab = dsub$n_aab[1],
-              check.names = FALSE, stringsAsFactors = FALSE
-            )
-            # Add individual AAb flags
-            for (ac in aab_avail) {
-              short_name <- sub("^AAb_", "", ac)
-              row[[short_name]] <- if (as.logical(dsub[[ac]][1])) "+" else "-"
-            }
-            row
-          })
-          aab_donor_summary <- do.call(rbind, aab_donor_rows)
-        }
-      }
-
       # ---- AUC: trapezoidal integration of the binned mean, per donor group ----
       #
       # Computed from THIS tab's filtered frame (`rdf_binned`, fixed
@@ -813,9 +714,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
         age_model_p      = age_model_p,
         gender_strat     = gender_strat,
         norm_result      = norm_result,
-        aab_summary      = aab_summary,
-        aab_donor_summary = aab_donor_summary,
-        aab_kw           = aab_kw,
         rdf              = rdf,
         outlier_summary  = outlier_summary_pre,
         exclude_zero     = exclude_zero,
@@ -824,8 +722,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
         # that actually produced this run. The UI promises "every setting is
         # recorded in the downloaded CSV header" (mod_statistics_ui.R) — these
         # two were the ones it silently omitted.
-        min_cells        = min_cells,
-        min_cells_applied = min_cells_applied,
         diam_range       = diam_range_used,
         # df method actually used for the mixed-effects pairwise contrasts
         lmer_pairwise_df_method = lmer_pairwise_df_method,
@@ -870,16 +766,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
                           if (st$zero_dropped == 1) "" else "s"))
       } else NULL
 
-      # Warn when a min-cells value was typed but could not be honored (Excel
-      # fallback path, where the per-islet cell counts are unavailable). Silently
-      # ignoring it is what made the Microenvironment min-cells bug invisible.
-      min_cells_warn <- if (!isTRUE(st$min_cells_applied)) {
-        tags$span(style = paste0("background: #fdecea; color: #8a1c12; padding: 4px 10px; ",
-                                 "border: 1px solid #f5b7b1; border-radius: 4px;"),
-                  sprintf("Min cells/islet = %g NOT applied — per-islet cell counts unavailable for this data source",
-                          st$min_cells))
-      } else NULL
-
       # Filters set on the Plot sidebar run upstream of this tab and its controls
       # are hidden here, so name them rather than letting them act invisibly.
       inherited <- st$plot_subset_desc
@@ -903,8 +789,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
                            " islets, ", st$n_donors, " donors")),
           tags$span(style = "color: #888; font-size: 12px;",
                     "Primary result is shown in Section 2 below."),
-          zero_badge,
-          min_cells_warn
+          zero_badge
         ),
         inherited_block
       )
@@ -1624,22 +1509,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
       }
       if (is.null(st$demo_summary)) return(NULL)
 
-      # Build AAb section conditionally
-      aab_section <- NULL
-      if (!is.null(st$aab_summary) && nrow(st$aab_summary) > 0) {
-        aab_section <- div(style = "margin-top: 18px;",
-          h6("Autoantibody Profile (Aab+ only)", style = "color: #555; margin-bottom: 10px;"),
-          fluidRow(
-            column(6,
-              tableOutput(ns("aab_donor_table"))
-            ),
-            column(6,
-              plotlyOutput(ns("aab_plot"), height = "380px")
-            )
-          )
-        )
-      }
-
       div(class = "card", style = "padding: 15px; margin-bottom: 15px; overflow: visible;",
         h5("Demographics Analysis"),
         div(style = "margin-bottom: 18px;",
@@ -1658,7 +1527,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
             )
           )
         ),
-        aab_section,
         div(style = "margin-top: 18px;",
           uiOutput(ns("covariate_results"))
         )
@@ -1792,88 +1660,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
                yaxis = list(title = list(font = fonts$axis_title),
                             tickfont = fonts$axis_tick, automargin = TRUE)) %>%
         plotly_islet_config("statistics_sex_box")
-    })
-
-    output$aab_donor_table <- renderTable({
-      st <- stats_run()
-      if (is.null(st) || is.null(st$aab_donor_summary)) return(NULL)
-      ads <- st$aab_donor_summary
-      # Reorder: Case ID, individual AAbs, n_aab, n_islets, mean_value
-      aab_short <- sub("^AAb_", "", intersect(c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA", "AAb_mIAA"),
-                                               colnames(st$rdf)))
-      base_cols <- c("Case ID", aab_short, "n_aab", "n_islets")
-      base_cols <- intersect(base_cols, colnames(ads))
-      display <- ads[, base_cols, drop = FALSE]
-      display$`Mean Value` <- sprintf("%.3f", ads$mean_value)
-      colnames(display)[colnames(display) == "n_aab"] <- "Total AAb"
-      colnames(display)[colnames(display) == "n_islets"] <- "N Islets"
-      display
-    }, striped = TRUE, bordered = TRUE, spacing = "s")
-
-    output$aab_plot <- renderPlotly({
-      st <- stats_run()
-      if (is.null(st) || is.null(st$aab_summary) || nrow(st$aab_summary) == 0) return(NULL)
-
-      aab_df <- st$aab_summary
-      aab_df <- aab_df[is.finite(aab_df$value), , drop = FALSE]
-      if (nrow(aab_df) == 0) return(NULL)
-
-      # Group by AAb count (1, 2, 3+)
-      aab_df$aab_group <- ifelse(aab_df$n_aab >= 3, "3+", as.character(aab_df$n_aab))
-      aab_df$aab_group <- factor(aab_df$aab_group, levels = c("0", "1", "2", "3+"))
-      # Drop levels with no data
-      aab_df$aab_group <- droplevels(aab_df$aab_group)
-
-      if (length(levels(aab_df$aab_group)) < 2) {
-        # Only one AAb count level — not informative
-        return(NULL)
-      }
-
-      # Kruskal-Wallis on DONOR means (computed in stats_run as st$aab_kw).
-      # This box plot shows the islet-level spread — but the AAb count is a donor
-      # attribute, so a test across islets is pseudoreplicated: on this cohort it
-      # returned p = 1.6e-15 from 1,666 islets belonging to 5 donors, where the
-      # donor-level test gives p = 0.67. The subtitle now states both the level
-      # the test was run at and how many donors sit behind each box.
-      kw <- st$aab_kw
-      p_label <- if (!is.null(kw) && is.finite(kw$p_value)) {
-        sprintf("Kruskal-Wallis on donor means: p = %s.", format_p_value(kw$p_value))
-      } else "Donor-level test not computable (fewer than 2 AAb-count groups)."
-      donors_label <- if (!is.null(kw) && length(kw$donors_per_group)) {
-        paste0(" Donors per group: ",
-               paste(sprintf("%s=%d", names(kw$donors_per_group),
-                             as.integer(kw$donors_per_group)), collapse = ", "), ".")
-      } else ""
-      power_label <- if (!is.null(kw) && isTRUE(kw$underpowered)) {
-        " At least one group is a single donor — treat as descriptive only."
-      } else ""
-
-      aab_sub <- paste0("Boxes show ", nrow(aab_df), " islets from ",
-                        length(unique(aab_df$`Case ID`)), " Aab+ donors. ",
-                        p_label, donors_label, power_label)
-
-      g <- ggplot(aab_df, aes(x = aab_group, y = value, fill = aab_group)) +
-        geom_boxplot(alpha = 0.7, outlier.size = 0.8) +
-        scale_fill_brewer(palette = "Set2") +
-        labs(x = "Number of Autoantibodies", y = st$feature_name,
-             title = "Feature by AAb Count (Aab+ islets)",
-             subtitle = aab_sub) +
-        theme_islet() +
-        theme(legend.position = "none")
-
-      fonts <- plotly_islet_fonts()
-      ggplotly(g, tooltip = c("y")) %>%
-        layout(font = fonts$global,
-               # ggplotly drops labs(subtitle=) — re-attach the N + KW p-value.
-               title = list(text = plotly_title_with_sub("Feature by AAb Count (Aab+ islets)",
-                                                         aab_sub),
-                            font = fonts$title),
-               margin = list(t = 80),
-               xaxis = list(title = list(font = fonts$axis_title),
-                            tickfont = fonts$axis_tick, automargin = TRUE),
-               yaxis = list(title = list(font = fonts$axis_title),
-                            tickfont = fonts$axis_tick, automargin = TRUE)) %>%
-        plotly_islet_config("statistics_aab_plot")
     })
 
     output$covariate_results <- renderUI({
@@ -2216,11 +2002,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
               "A linear model on donor means adjusting for age and sex tests whether donor_status retains significance."
             } else {
               ""
-            },
-            if (!is.null(st$aab_summary)) {
-              paste0(" Autoantibody analysis shows the islet-level feature distribution by AAb count (number of positive AAbs) for Aab+ donors only; the accompanying Kruskal-Wallis p is computed on DONOR means, because AAb count is a donor attribute and testing it across islets is pseudoreplication.")
-            } else {
-              ""
             }
           )
         },
@@ -2286,11 +2067,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
                                    "; N dropped = ", st$zero_dropped,
                                    ". (This tab owns its own zero filter; the Plot",
                                    " sidebar's checkbox does not affect these results.)"))
-          lines <- c(lines, paste0("# [Statistics tab] Min cells per islet (core+peri): ",
-                                   st$min_cells %||% 1,
-                                   if (!isTRUE(st$min_cells_applied))
-                                     "  *** NOT APPLIED: per-islet cell counts unavailable for this data source ***"
-                                   else ""))
           lines <- c(lines, paste0("# [Statistics tab] Diameter range: ",
                                    if (is.null(st$diam_range)) "no filter"
                                    else paste0(st$diam_range[1], " - ", st$diam_range[2],
@@ -2502,28 +2278,6 @@ statistics_server <- function(id, raw_df, get_selection_description,
                         row.names = FALSE, quote = TRUE)
           }
 
-          if (!is.null(st$aab_donor_summary)) {
-            cat("\n# Autoantibody Profile (Aab+ donors)\n", file = file, append = TRUE)
-            write.table(st$aab_donor_summary, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
-          }
-
-          # AAb-count test — donor-level, matching the on-screen subtitle. The
-          # plot showed a p-value that was never exported, so the figure could
-          # not be reproduced from the CSV.
-          kw <- st$aab_kw
-          if (!is.null(kw)) {
-            cat("\n# AAb Count Test (Kruskal-Wallis on DONOR means; the box plot shows islets)\n",
-                file = file, append = TRUE)
-            write.table(
-              data.frame(p_value = kw$p_value, n_donors = kw$n_donors,
-                         n_islets = kw$n_islets,
-                         donors_per_group = paste(sprintf("%s=%d", names(kw$donors_per_group),
-                                                          as.integer(kw$donors_per_group)),
-                                                  collapse = "; "),
-                         underpowered = kw$underpowered,
-                         stringsAsFactors = FALSE),
-              file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
-          }
         } else {
           writeLines(c(lines, "# No results computed"), file)
         }

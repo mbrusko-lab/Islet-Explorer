@@ -79,10 +79,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       pd <- prepared()
       shiny::validate(shiny::need(!is.null(pd$comp) && nrow(pd$comp) > 0, "No donor data loaded."))
       cn <- colnames(pd$comp)
-      want <- c("Case ID", "Donor Status", "age", "age_years_npod", "age_group",
-                "t1d_duration_years", "gender", "BMI", "HbA1c_percent",
-                "C_peptide_ng_mL", "C_peptide_censored", "n_aab",
-                "AAb_GADA", "AAb_IA2A", "AAb_mIAA", "AAb_ZnT8A")
+      want <- c("Case ID", "Donor Status", TRAJ_DONOR_FIELDS, "C_peptide_censored")
       have <- intersect(want, cn)
       d <- unique(pd$comp[, have, drop = FALSE])
       d <- d[!duplicated(d$`Case ID`), , drop = FALSE]
@@ -90,87 +87,21 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       d[order(d$`Donor Status`, suppressWarnings(as.numeric(d$age))), , drop = FALSE]
     })
 
-    npod_available <- reactive("t1d_duration_years" %in% colnames(cohort()))
-
-    # =========================================================================
-    # Card A: donor cohort table
-    # =========================================================================
-
-    output$cohort_note <- renderUI({
+    output$cohort_note <- renderText({
       d <- cohort()
-      if (!npod_available()) {
-        return(tags$div(style = paste0("background: #fdecea; border: 1px solid #f5b7b1;",
-                                       " border-radius: 4px; padding: 8px 12px; margin-bottom: 10px;",
-                                       " font-size: 12px; color: #8a1c12;"),
-          tags$strong("nPOD clinical metadata not loaded. "),
-          "Only age and sex are available. Run ",
-          tags$code("python scripts/build_donor_metadata.py"),
-          " to generate ", tags$code("data/donor_metadata.csv"), "."))
-      }
-      dur <- suppressWarnings(as.numeric(d$t1d_duration_years))
-      dur <- dur[is.finite(dur)]
-      dur_txt <- if (length(dur)) {
-        sprintf("All %d T1D donors are recent-onset (duration %s year%s).",
-                length(dur),
-                if (diff(range(dur)) == 0) sprintf("%.2g", dur[1])
-                else sprintf("%.2g–%.2g", min(dur), max(dur)),
-                if (length(dur) == 1) "" else "s")
-      } else ""
-      # The one place the age discrepancy is visible rather than buried.
-      mism <- if (all(c("age", "age_years_npod") %in% colnames(d))) {
-        a <- suppressWarnings(as.numeric(d$age)); b <- suppressWarnings(as.numeric(d$age_years_npod))
-        d$`Case ID`[is.finite(a) & is.finite(b) & abs(a - b) > 0.01]
-      } else character(0)
-      tagList(
-        tags$p(style = "font-size: 12px; color: #555; margin: 0 0 8px 0; line-height: 1.5;",
-          tags$strong("Scope. "), dur_txt,
-          " This cohort therefore corresponds to the Steenbuck et al. “Onset” group; ",
-          "it contains no long-duration T1D donors. Disease duration has too little ",
-          "variance to serve as a covariate — it is reported here as a descriptor."),
-        if (length(mism)) {
-          tags$p(style = "font-size: 11px; color: #8a6d00; margin: 0 0 8px 0;",
-            tags$strong("Note: "),
-            sprintf("donor %s has a different age in the H5AD (%s) than in the nPOD record (%s). ",
-                    paste(mism, collapse = ", "),
-                    paste(sprintf("%.2f", suppressWarnings(as.numeric(d$age))[d$`Case ID` %in% mism]), collapse = ", "),
-                    paste(sprintf("%.2f", suppressWarnings(as.numeric(d$age_years_npod))[d$`Case ID` %in% mism]), collapse = ", ")),
-            "The H5AD value is used for all modeling so existing results do not shift.")
-        } else NULL
-      )
+      labs <- donor_choices("lab")
+      paste(vapply(names(labs), function(label) {
+        n <- sum(is.finite(d[[labs[[label]]]]))
+        sprintf("%s available for %d of %d donors", label, n, nrow(d))
+      }, character(1)), collapse = ". ")
     })
 
     cohort_display <- reactive({
       d <- cohort()
-      fmt <- function(x, digits = 1) ifelse(is.na(x), "—", sprintf(paste0("%.", digits, "f"), as.numeric(x)))
-      aab_cols <- intersect(c("AAb_GADA", "AAb_IA2A", "AAb_mIAA", "AAb_ZnT8A"), colnames(d))
-      profile <- if (length(aab_cols)) {
-        vapply(seq_len(nrow(d)), function(i) {
-          pos <- sub("^AAb_", "", aab_cols[vapply(aab_cols, function(cc) isTRUE(as.logical(d[[cc]][i])), logical(1))])
-          if (!length(pos)) "—" else paste(pos, collapse = ", ")
-        }, character(1))
-      } else rep("—", nrow(d))
-
-      out <- data.frame(
-        `Case ID` = as.character(d$`Case ID`),
-        Status = as.character(d$`Donor Status`),
-        `Age (y)` = fmt(d$age, 2),
-        Sex = if ("gender" %in% colnames(d)) as.character(d$gender) else "—",
-        check.names = FALSE, stringsAsFactors = FALSE
-      )
-      if (npod_available()) {
-        cp <- suppressWarnings(as.numeric(d$C_peptide_ng_mL))
-        cens <- if ("C_peptide_censored" %in% colnames(d)) as.logical(d$C_peptide_censored) else rep(FALSE, nrow(d))
-        out$`Age group` <- as.character(d$age_group)
-        out$`T1D duration (y)` <- ifelse(is.na(d$t1d_duration_years), "n/a",
-                                         fmt(d$t1d_duration_years, 2))
-        out$BMI <- fmt(d$BMI, 1)
-        out$`HbA1c (%)` <- fmt(d$HbA1c_percent, 1)
-        # The censored value keeps its "<" so the table never implies a precision
-        # the assay did not deliver.
-        out$`C-peptide (ng/mL)` <- ifelse(cens %in% TRUE,
-                                          paste0("<", fmt(cp, 2)), fmt(cp, 2))
-        out$`AAb+` <- profile
-        out$`n AAb` <- as.character(d$n_aab)
+      out <- d[, c("Case ID", "Donor Status"), drop = FALSE]
+      for (label in names(TRAJ_DONOR_FIELDS)) {
+        field <- TRAJ_DONOR_FIELDS[[label]]
+        if (field %in% names(d)) out[[label]] <- trajectory_donor_display(d, field)
       }
       out
     })
@@ -182,11 +113,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       filename = function() paste0("inflammation_donor_cohort_",
                                    format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
       content = function(file) {
-        write_islet_csv(file, cohort(), islet_csv_header(
-          "Donor cohort — nPOD clinical metadata",
-          "Source: scripts/build_donor_metadata.py -> data/donor_metadata.csv",
-          "age = H5AD value (canonical for modeling); age_years_npod = nPOD record",
-          "t1d_duration_years is NA for non-diabetic donors (not applicable, not zero)"))
+        write_islet_csv(file, cohort_display(), islet_csv_header("Donor cohort from the nPOD record"))
       }
     )
 

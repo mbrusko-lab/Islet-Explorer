@@ -67,7 +67,7 @@ try {
         const w=document.querySelector('#viewer-avivator_viewer')?.contentWindow;
         if (!w) return false;
         const q=new URL(w.location.href).searchParams, cfg=q.get('channel_config');
-        return q.get('image_url')?.includes('vascular_') && cfg && 
+        return q.get('image_url')?.includes('vascular_') && cfg &&
           JSON.stringify(JSON.parse(atob(cfg)).primaryChannels.map(x=>x.index))===JSON.stringify(indices) &&
           w.document.querySelector('canvas')?.width > 0;
       },{},expected); layers.push(layer);

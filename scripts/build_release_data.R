@@ -392,7 +392,7 @@ sha256_file <- function(path) {
 }
 
 tree_files <- function(root) {
-  files <- list.files(root, recursive = TRUE, full.names = TRUE,
+  files <- list.files(normalizePath(root, mustWork = TRUE), recursive = TRUE, full.names = TRUE,
                       all.files = TRUE, no.. = TRUE)
   files[file.info(files)$isdir %in% FALSE]
 }
@@ -412,7 +412,7 @@ copy_one <- function(source, target, mode) {
   source_real <- normalizePath(source, mustWork = TRUE)
   ok <- FALSE
   if (identical(mode, "hardlink")) {
-    ok <- isTRUE(file.link(source_real, target))
+    ok <- isTRUE(suppressWarnings(file.link(source_real, target)))
   }
   if (!ok) ok <- isTRUE(file.copy(source_real, target, overwrite = FALSE, copy.mode = TRUE))
   if (!ok) stop("Could not materialize ", source, " -> ", target, call. = FALSE)
@@ -678,9 +678,11 @@ build_release <- function(options) {
     key <- sub("[.][^.]+$", "", basename(rel))
     artifacts[[key]] <- file_artifact(target, staging)
   }
-  if (dir.exists(file.path(source_root, "vascular_cell_distances"))) {
-    copy_tree(file.path(source_root, "vascular_cell_distances"), file.path(staging, "vascular_cell_distances"), mode)
-    artifacts$vascular_cell_distances <- tree_artifact(file.path(staging, "vascular_cell_distances"), staging)
+  for (directory in c("cell_types", "cell_structure_distances", "vascular_cell_distances")) {
+    if (dir.exists(file.path(source_root, directory))) {
+      copy_tree(file.path(source_root, directory), file.path(staging, directory), mode)
+      artifacts[[directory]] <- tree_artifact(file.path(staging, directory), staging)
+    }
   }
   copy_tree(file.path(source_root, "cells"), file.path(staging, "cells"), mode)
   artifacts$cells <- tree_artifact(file.path(staging, "cells"), staging)
@@ -704,7 +706,7 @@ build_release <- function(options) {
   )
   source_files <- unique(source_files[file.exists(source_files)])
   source_hashes <- lapply(source_files, function(path) list(
-    path = substring(normalizePath(path), nchar(source_root) + 2L),
+    path = substring(path, nchar(source_root) + 2L),
     bytes = unname(file.info(path)$size), sha256 = sha256_file(path)
   ))
 

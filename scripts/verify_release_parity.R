@@ -379,7 +379,7 @@ parity_run <- function(options, repo) {
   prepared <- record("canonical_h5ad_preparation", {
     master <- source_env$load_master_h5ad(source_env$h5ad_path)
     if (is.null(master)) parity_fail("h5ad_preparation_failed")
-    source_env$prep_data(master)
+    source_env$filter_prepared_by_object_class(source_env$prep_data(master), c("Islet", "EndocrineCluster"))
   })
   # Prepared scientific frames are never serialized to evidence.
   if (!is.null(prepared)) {
@@ -494,8 +494,20 @@ parity_run <- function(options, repo) {
     spec <- builder$release_passthrough_files(schema, source_root)
     files <- c(spec$required, spec$optional[file.exists(file.path(source_root, spec$optional))])
     for (name in files) {
-      if (!identical(parity_hash(file.path(source_root, name)),
-                     parity_hash(file.path(release_root, name)))) parity_fail("passthrough_hash_mismatch")
+      expected <- file.path(source_root, name)
+      if (identical(name, "donor_metadata.csv")) {
+        projected <- tempfile(fileext = ".csv")
+        utils::write.csv(source_env$trajectory_donor_metadata(expected), projected, row.names = FALSE, na = "")
+        expected <- projected
+      } else if (identical(name, "adata_ins_root.h5ad")) {
+        projected <- tempfile(fileext = ".h5ad")
+        script <- file.path(repo, "scripts/uniform/package_trajectory_h5ad.py")
+        if (system2(reticulate::py_config()$python, shQuote(c(script, expected, projected))) != 0L)
+          parity_fail("trajectory_projection_failed")
+        expected <- projected
+      }
+      if (!identical(parity_hash(expected), parity_hash(file.path(release_root, name))))
+        parity_fail("passthrough_hash_mismatch")
     }
     # The release trees were read in full above. Compare their verified digests
     # with the current source trees without re-reading the 100+ GiB image copy.

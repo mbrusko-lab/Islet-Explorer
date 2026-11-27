@@ -28,7 +28,7 @@ def augment(frame, cells_dir):
         if not (np.isfinite(values) & (values >= 0) & (values <= 1)).all():
             raise ValueError(f'{obj.islet_id}: missing or invalid passthrough fraction')
         observed = np.bincount(idx, minlength=len(names))
-        np.testing.assert_allclose(np.log1p(observed / max(obj.n_endocrine_core, 1)), counts[row], atol=1e-12)
+        np.testing.assert_allclose(np.log1p(observed / (obj.n_endocrine_core or np.nan)), counts[row], atol=1e-12)
         np.add.at(mass[row], idx, values)
     keys = ['overlap__' + name + '__' + structure for name in names for structure in structures]
     raw = pd.DataFrame(mass.reshape(len(frame), -1), columns=keys, index=frame.index)

@@ -1,0 +1,14 @@
+field,label,kind,source
+case_id,Donor,identifier,case_id
+donor_status,Donor status,cohort,donor_type
+age,Age (years),numeric,age_years_npod
+age_group,Age group,category,age_group
+gender,Sex,category,sex
+race_ethnicity,Race/ethnicity,category,race_ethnicity
+height_cm,Height (cm),numeric,height_cm
+weight_kg,Weight (kg),numeric,weight_kg
+BMI,BMI,numeric,BMI
+BMI_percentile,BMI percentile,numeric,BMI_percentile
+HbA1c_percent,HbA1c (%),lab,HbA1c_percent
+C_peptide_ng_mL,C-peptide (ng/mL),lab,C_peptide_ng_mL
+C_peptide_censored,C-peptide upper limit,qualifier,C_peptide_censored

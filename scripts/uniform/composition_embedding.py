@@ -1,17 +1,6 @@
 #!/usr/bin/env python3
-"""composition_embedding.py -- the served islet-level UMAP and Leiden clusters: endocrine composition of the objects
-with ten or more core cells (owner, 2026-10-19).
-
-The protein embedding (mean marker values, PCA, Harmony on donor; `build_protein_embedding.fit_embedding`) showed
-little disease structure. Measured on v5, 2026-10-19, over each object's 30 nearest neighbours from other donors:
-same disease exceeded chance by +0.025 for protein PCA + Harmony refitted on the objects with ten or more core
-cells, +0.068 without Harmony (where 45 % of neighbours were the same donor, against 6.5 % by chance), and +0.098
-for endocrine composition with no correction (17 % same donor). Harmony removes donor shifts, and disease is a donor
-property, so it removes much of the disease difference too; cell-type shares are counted within each object and
-carry no staining batch, so they need no correction. Objects under ten core cells take only a few composition values
-(a two-cell object is all-alpha, all-beta or half and half), so they are left out, as they are from the Trajectory
-fit (the app's TRAJ_MIN_CELLS).
-
+"""Fit a common UMAP and Leiden graph on every reviewed object with defined endocrine shares.
+Objects without a measured core endocrine cell retain their row and have missing coordinates.
 Features: each endocrine label's share of the object's core endocrine cells (Beta, Alpha, Delta, CHGA+
 hormone-negative, Endocrine), standardised; a share that is zero in every fitted object is left out and recorded
 (Endocrine on v5: every endocrine cell has a subtype). One graph -- 30 nearest neighbours, Euclidean -- gives Leiden at
@@ -48,7 +37,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_protein_embedding import RESOLUTIONS, cluster_graph  # noqa: E402
 
 ENDOCRINE = ('Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative', 'Endocrine')
-MIN_CORE_CELLS = 10
 NEIGHBOURS = 30
 UMAP_MIN_DIST, UMAP_SPREAD = 3., 3.
 
@@ -104,12 +92,12 @@ def cross_donor_disease(coords, status, donor, k=NEIGHBOURS) -> dict:
                 other_donor_same_disease_chance=float((chance * weight).sum() / weight.sum()))
 
 
-def fit_composition_embedding(source, min_core_cells=MIN_CORE_CELLS, seed=0, stability=True):
+def fit_composition_embedding(source, seed=0, stability=True):
     """Return (copy of `source` with the composition UMAP and Leiden, diagnostics)."""
     shares = endocrine_shares(source)
-    fit = (source.obs.total_cells_core.to_numpy() >= min_core_cells) & np.isfinite(shares).all(axis=1)
+    fit = np.isfinite(shares).all(axis=1)
     if fit.sum() < NEIGHBOURS + 1:
-        raise ValueError(f'only {fit.sum()} objects with {min_core_cells} or more core cells')
+        raise ValueError(f'only {fit.sum()} objects with defined endocrine composition')
     values = shares[fit]
     mean, scale = values.mean(axis=0), values.std(axis=0)
     active = scale > 0  # a label with no cells in any fitted object (Endocrine on v5) carries nothing
@@ -147,7 +135,7 @@ def fit_composition_embedding(source, min_core_cells=MIN_CORE_CELLS, seed=0, sta
         method='endocrine_composition_neighbors_Leiden_UMAP',
         features=np.asarray([f'{n} share of core endocrine cells' for n, k in zip(endocrine_labels(source), active) if k], dtype=object),
         excluded_constant_features=np.asarray([n for n, k in zip(endocrine_labels(source), active) if not k], dtype=object),
-        min_core_cells=min_core_cells, objects=int(fit.sum()), objects_left_out=int((~fit).sum()),
+        objects=int(fit.sum()), objects_left_out=int((~fit).sum()),
         scaling_mean=mean, scaling_std=scale, n_neighbors=NEIGHBOURS, metric='euclidean', seed=seed,
         min_dist=UMAP_MIN_DIST, spread=UMAP_SPREAD, threads=1, resolutions=np.array(RESOLUTIONS), leiden_flavor='igraph', leiden_iterations=2,
         donor_correction='none', graph_shared_by_clustering_and_umap=True,
@@ -159,7 +147,7 @@ def fit_composition_embedding(source, min_core_cells=MIN_CORE_CELLS, seed=0, sta
 
     obs = result.obs[fit]
     status, donor = obs.donor_status.astype(str).to_numpy(), obs.imageid.astype(str).to_numpy()
-    report = dict(objects=int(fit.sum()), objects_left_out=int((~fit).sum()), min_core_cells=min_core_cells,
+    report = dict(objects=int(fit.sum()), objects_left_out=int((~fit).sum()),
                   by_object_class={str(k): int(v) for k, v in obs.object_class.value_counts().items()},
                   by_donor_status={str(k): int(v) for k, v in obs.donor_status.value_counts().items()},
                   donors=int(len(set(donor))), umap=cross_donor_disease(graph.obsm['X_umap'], status, donor),

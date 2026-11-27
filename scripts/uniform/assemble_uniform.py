@@ -348,8 +348,7 @@ def apply_donor_metadata(donors: pd.DataFrame, md: pd.DataFrame) -> pd.DataFrame
 
 def donor_fields(donors: pd.DataFrame, case: str) -> dict:
     r = donors.loc[donors.imageid.astype(int) == int(case)].iloc[0]
-    return {'Case ID': f'{int(case):04d}', 'Donor Status': r.donor_status, 'Age': float(r.age), 'Gender': str(r.gender),
-            'AAb_GADA': float(r.GADA), 'AAb_IA2A': float(r.IA2A), 'AAb_ZnT8A': float(r.ZnT8A), 'AAb_mIAA': float(r.mIAA)}
+    return {'Case ID': f'{int(case):04d}', 'Donor Status': r.donor_status, 'Age': float(r.age), 'Gender': str(r.gender)}
 
 
 def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame, groups: dict,
@@ -453,6 +452,8 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     otree = STRtree(geoms)
     in_obj = cells['islet_num'].to_numpy(dtype=object)
     index = {n: i for i, n in enumerate(names)}
+    if len(index) != len(names):
+        raise ValueError(f'{tag}: duplicate reviewed object name')
     core_owner = np.array([index.get(k, -1) if isinstance(k, str) else -1 for k in in_obj])
     ptree = STRtree(pts)
     hormones = ('INS', 'GCG', 'SST')
@@ -543,44 +544,44 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
                            area_um2=core.area * PX ** 2))
         if not len(c) or not len(p):
             unpaired.append(dict(case_id=cid, islet_id=identity, object_class=ocls, core_cells=len(c), peri_cells=len(p),
-                                 reason='no analysed cell in the core' if not len(c) else 'no analysed cell in the band'))
-            continue
+                                 reason='no analysed cell in the core' if not len(c) and len(p) else
+                                        'no analysed cell in the band' if len(c) else 'both regions empty'))
         cc = np.array([np.sum(labels[c] == l) for l in LABELS])
         pc = np.array([np.sum(labels[p] == l) for l in LABELS])
         o = dict(islet_id=identity, base_islet_id=name, combined_islet_id=identity, match_key=f'{name}_{cid}',
                  object_class=ocls, region='islet', donor_status=meta['Donor Status'], age=meta['Age'],
                  gender=meta['Gender'], imageid=int(cid), case_id_str=cid, total_cells=len(c),
-                 GADA=meta['AAb_GADA'], ZnT8A=meta['AAb_ZnT8A'], IA2A=meta['AAb_IA2A'], mIAA=meta['AAb_mIAA'],
                  total_cells_core=len(c), total_cells_peri=len(p),
                  excluded_cells_core=int(excluded_in.get(name, 0)),
                  core_area_um2=core.area * PX ** 2)
         for l, v in zip(LABELS, cc):
             o['count_' + l] = int(v)
-            o['prop_' + l] = v / len(c)
+            o['prop_' + l] = v / len(c) if len(c) else np.nan
         # neighbourhood (the frozen metrics' formulas)
         cl, pl = labels[c], labels[p]
         ci, pi = int(np.isin(cl, IMMUNE).sum()), int(np.isin(pl, IMMUNE).sum())
-        o.update(immune_count_core=ci, immune_count_peri=pi, immune_frac_core=ci / len(c), immune_frac_peri=pi / len(p),
-                 immune_ratio=(pi / len(p)) / (ci / len(c)) if ci else np.nan,
+        o.update(immune_count_core=ci, immune_count_peri=pi, immune_frac_core=ci / len(c) if len(c) else np.nan,
+                 immune_frac_peri=pi / len(p) if len(p) else np.nan,
+                 immune_ratio=(pi / len(p)) / (ci / len(c)) if ci and len(p) else np.nan,
                  cd8_to_macro_ratio=np.sum(pl == 'CD8a Tcell') / np.isin(pl, MACROPHAGES).sum()
                  if np.isin(pl, MACROPHAGES).any() else np.nan,
-                 tcell_density_peri=100 * np.isin(pl, ['CD8a Tcell', 'CD4 Tcell', 'T cell']).sum() / len(p))
-        dist = np.linalg.norm(xy_um[p] - xy_um[c].mean(axis=0), axis=1)
+                 tcell_density_peri=100 * np.isin(pl, ['CD8a Tcell', 'CD4 Tcell', 'T cell']).sum() / len(p) if len(p) else np.nan)
+        dist = np.linalg.norm(xy_um[p] - xy_um[c].mean(axis=0), axis=1) if len(c) else np.full(len(p), np.nan)
         idist = dist[np.isin(pl, IMMUNE)]
         o['min_dist_immune_mean'] = float(idist.min()) if len(idist) else np.nan
         for l in LABELS:
             k, n = int(np.sum(pl == l)), len(p)
             o['peri_count_' + safe(l)] = k
-            o['peri_prop_' + safe(l)] = k / n
+            o['peri_prop_' + safe(l)] = k / n if n else np.nan
             exp = frequencies[l] * n
             o['enrich_z_' + safe(l)] = (k - exp) / np.sqrt(exp) if exp > 0 else np.nan
             o['min_dist_' + safe(l)] = float(dist[pl == l].min()) if k else np.nan
         obs.append(o)
-        means.append(np.nanmean(X[c], axis=0))
+        means.append(np.nanmean(X[c], axis=0) if len(c) else np.full(X.shape[1], np.nan))
         counts.append(cc)
         morph.append(cells.iloc[c][list(MORPHOLOGY.values())].apply(pd.to_numeric, errors='coerce').mean().to_numpy(float))
         endo = int(sum(cc[LABELS.index(l)] for l in ENDOCRINE))
-        denom = max(endo, 1)
+        denom = endo if endo else np.nan
         f = dict(islet_id=identity, case_id=int(cid), donor_status=meta['Donor Status'], object_class=ocls,
                  total_cells_core=len(c), total_cells_peri=len(p), n_endocrine_core=endo)
         for l, cv, pv in zip(LABELS, cc, pc):
@@ -632,7 +633,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
                                **{field: cells[field].to_numpy() for field in state_fields + OVERLAP_COLUMNS}})
     membership.to_parquet(out / 'cell_types' / f'{cid}.parquet', index=False)
     in_single = cells['islet_num'].astype(str).str.startswith('Single_').to_numpy()
-    census.update(objects=len(objs), objects_paired=len(obs), tissue_area_mm2=tissue.area * PX ** 2 / 1e6,
+    census.update(objects=len(objs), objects_paired=len(obs) - len(unpaired), tissue_area_mm2=tissue.area * PX ** 2 / 1e6,
                   islets=sum(o[1] == 'Islet' for o in objs), clusters=sum(o[1] == 'EndocrineCluster' for o in objs),
                   singles=len(singles), singles_analysed=int(in_single.sum()),
                   singles_excluded=int(single_labels.get('Excluded', 0)),
@@ -642,7 +643,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     a = ad.AnnData(np.vstack(means).astype(np.float32), obs=pd.DataFrame(obs).set_index('islet_id', drop=False),
                    var=pd.DataFrame(index=MARKERS))
     a.obsm['phenotype_counts'] = np.asarray(counts, dtype=np.float32)
-    a.obsm['phenotype_proportions'] = a.obsm['phenotype_counts'] / a.obs.total_cells.to_numpy()[:, None]
+    a.obsm['phenotype_proportions'] = a.obsm['phenotype_counts'] / a.obs.total_cells.replace(0, np.nan).to_numpy()[:, None]
     a.obsm['morphology'] = np.asarray(morph, dtype=np.float32)
     census['display_only_levels'] = {m: float(levels.loc[m, 'level_raw']) for m in MARKERS if levels.loc[m, 'display_only']}
     print(f'{tag}: {len(obs)} of {len(objs)} objects, {len(cells):,} analysed cells, {census["seconds"]}s', flush=True)
@@ -664,13 +665,12 @@ def groovy(adata, kind, rows, columns):
 
 COMP_COLS = ['Case ID', 'source_file', 'islet_id', 'name', 'object_class', 'cells_total', 'Ins_single', 'Glu_single',
              'Stt_single', 'Multi_Pos', 'Triple_Neg', 'Ins_any', 'Glu_any', 'Stt_any', 'Ins_thr', 'Glu_thr', 'Stt_thr',
-             'Donor Status', 'Age', 'Gender', 'AAb_GADA', 'AAb_ZnT8A', 'AAb_IA2A', 'AAb_mIAA']
+             'Donor Status', 'Age', 'Gender']
 TARGET_COLS = ['Case ID', 'source_file', 'region', 'type', 'class', 'area_um2', 'region_um2', 'area_density', 'count',
-               'Donor Status', 'Age', 'Gender', 'AAb_GADA', 'AAb_ZnT8A', 'AAb_IA2A', 'AAb_mIAA', '_islet_name',
+               'Donor Status', 'Age', 'Gender', '_islet_name',
                '_region_type']
 MARKER_COLS = ['Case ID', 'source_file', 'region', 'region_type', 'marker', 'n_cells', 'mean', 'SD', 'k', 'threshold',
-               'pos_count', 'pos_frac', 'Donor Status', 'Age', 'Gender', 'AAb_GADA', 'AAb_ZnT8A', 'AAb_IA2A',
-               'AAb_mIAA', '_islet_name', '_region_type']
+               'pos_count', 'pos_frac', 'Donor Status', 'Age', 'Gender', '_islet_name', '_region_type']
 
 
 def main() -> int:
@@ -794,7 +794,7 @@ def main() -> int:
     combined.uns['reference_frequencies'] = freqs
     sys.path.insert(0, str(REPO / 'scripts'))
     from build_protein_embedding import fit_embedding
-    from composition_embedding import fit_composition_embedding, MIN_CORE_CELLS
+    from composition_embedding import fit_composition_embedding
     # A cytoplasm-measured marker is undefined for a cell whose nucleus fills it (REDSEA writes NaN, as Senior's
     # does), so an object made only of such cells has no mean for it. X keeps the NaN; the embedding is fitted on a
     # copy in which a missing object mean is the marker's cohort mean (a zero after standardising), and the
@@ -849,6 +849,10 @@ def main() -> int:
     for k in ('islets', 'clusters', 'singles'):
         by_donor[k + '_per_mm2'] = by_donor[k] / by_donor['tissue_area_mm2']
     by_donor.to_csv(out / 'endocrine_objects_by_donor.csv', index=False)
+    schema = pd.read_csv(REPO / 'app/shiny_app/donor_fields.csv')
+    md = md.loc[:, schema.source[schema.source.isin(md.columns)]].copy()
+    if 'HbA1c_percent' in md:
+        md['HbA1c_percent'] = md.HbA1c_percent.replace(0, np.nan)
     md.to_csv(out / 'donor_metadata.csv', index=False)
     images = []
     for img in sorted((a.donor_source / 'images').iterdir()):
@@ -902,7 +906,7 @@ def main() -> int:
            'collagen_iv_endpoints': ('all tissue collagen; union area/proportion and centroid-to-area distance; '
                                     'no contribution to cell identity') if a.include_collagen_iv else None,
            'marker_values': 'despeckled REDSEA, per-image (x - level) / (p99.9 - level) clipped to [0, 1]',
-           'embedding': 'endocrine_composition', 'embedding_min_core_cells': MIN_CORE_CELLS,
+           'embedding': 'endocrine_composition', 'embedding_population': 'defined core endocrine composition',
            'embedding_objects': cdiag['objects'], 'donor_correction': 'none',
            'protein_embedding_donor_correction': 'harmony', 'scvi_required': False, 'git_commit': head,
            'run': str(a.run.resolve()), 'levels_sha256': sha256(CT.typing_dir(a.run) / 'levels.csv'),

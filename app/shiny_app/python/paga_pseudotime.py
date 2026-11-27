@@ -40,7 +40,7 @@ N_NEIGHBORS = 15
 METRIC = "cosine"
 LEIDEN_RESOLUTION = 1.0
 N_DIFFMAP_COMPS = 10
-DEFAULT_MIN_CORE_CELLS = 4
+DEFAULT_MIN_CORE_CELLS = 0
 
 # ---------------------------------------------------------------------------
 # Graph inputs: the current typing format (owner, 2026-11-18)
@@ -158,7 +158,7 @@ def phenotype_inputs(frame):
                 raise ValueError(f"{name} pools {len(columns)} source labels and needs their "
                                  f"counts; missing {missing}")
             total = frame[counts].to_numpy(dtype=float).sum(axis=1)
-            endocrine = np.maximum(frame["n_endocrine_core"].to_numpy(dtype=float), 1.0)
+            endocrine = frame["n_endocrine_core"].replace(0, np.nan).to_numpy(dtype=float)
             value = np.log1p(total / endocrine)
         names.append(name)
         values.append(value)
@@ -180,7 +180,7 @@ def trajectory_inputs(frame):
     raw = frame[raw_columns].to_numpy(dtype=float)
     if not (np.isfinite(raw) & (raw >= 0)).all():
         raise ValueError("Invalid phenotype-specific passthrough totals")
-    denominator = np.maximum(frame["n_endocrine_core"].to_numpy(dtype=float), 1)
+    denominator = frame["n_endocrine_core"].replace(0, np.nan).to_numpy(dtype=float)
     return names + overlap_names, np.column_stack([counts, np.log1p(raw / denominator[:, None])])
 
 
@@ -204,9 +204,9 @@ def _features_path():
 
 def _range_values(min_cells, max_cells):
     try:
-        mc = max(1, int(float(min_cells)))
+        mc = max(0, int(float(min_cells)))
     except (TypeError, ValueError):
-        mc = 1
+        mc = 0
     try:
         xc = None if max_cells is None else int(float(max_cells))
     except (TypeError, ValueError):
@@ -250,8 +250,10 @@ def _context(min_cells, max_cells, object_classes=None):
     sel = n >= mc
     if xc is not None:
         sel &= n <= xc
-    if classes is not None and "object_class" in b.columns:
-        sel &= b["object_class"].astype(str).isin(classes)
+    inferred = b.islet_id.str.extract(r"(?:^|_)(Single|Cluster|Islet)_", expand=False).map(
+        {"Single": "EndocrineSingle", "Cluster": "EndocrineCluster", "Islet": "Islet"})
+    resolved = b.get("object_class", inferred).replace("", np.nan).fillna(inferred)
+    sel &= resolved.isin(("Islet", "EndocrineCluster") if classes is None else classes)
     sub = b[sel].reset_index(drop=True)
     if len(sub) < 50:
         return {"error": f"only {len(sub)} islets in cell range "
@@ -264,7 +266,7 @@ def _context(min_cells, max_cells, object_classes=None):
         return {"error": str(e)}
     # An object with no cell of any input class has no make-up to place and no direction for the cosine
     # metric. Like an object outside the cell range it gets no pseudotime; the number is reported.
-    placed = (X != 0).any(axis=1)
+    placed = np.isfinite(X).all(axis=1) & (X != 0).any(axis=1)
     n_without_inputs = int((~placed).sum())
     if n_without_inputs:
         sub, X = sub[placed].reset_index(drop=True), X[placed]

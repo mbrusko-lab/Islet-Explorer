@@ -6,7 +6,7 @@ import pandas as pd
 UNIFORM = Path(__file__).resolve().parents[1] / "uniform"
 sys.path.insert(0, str(UNIFORM))
 from recluster_residuals import STRUCTURES
-from resolve_tissue_calls import TYPES, UNDETECTED, resolve
+from resolve_tissue_calls import TYPES, UNDETECTED, UNRESOLVED, resolve
 
 
 def test_approved_tissue_endpoints_and_independent_evidence():
@@ -16,14 +16,14 @@ def test_approved_tissue_endpoints_and_independent_evidence():
     markers = registry.index[registry.role.isin(["defining", "shared"])]
     cases = [
         ("structure_marker_only", ["CD31"], "", "Stromal"),
-        ("shared_marker_only", ["VIM"], "", "Excluded"),
+        ("shared_marker_only", ["VIM"], "", UNRESOLVED),
         ("no_marker_above_background", [], "", UNDETECTED),
         ("", [], "", UNDETECTED),
-        ("", ["CD45"], "", "Excluded"),
+        ("", ["CD45"], "", UNRESOLVED),
         ("", ["CD45", "CD3e", "CD8a"], "CD8a Tcell", "CD8a Tcell"),
-        ("", ["CD20", "CD3e"], "", "Excluded"),
-        ("endocrine_marker_only", ["INS"], "Beta cell", "Excluded"),
-        ("", ["PGP9.5"], "", "Excluded"),
+        ("", ["CD20", "CD3e"], "", UNRESOLVED),
+        ("endocrine_marker_only", ["INS"], "Beta cell", UNRESOLVED),
+        ("", ["PGP9.5"], "", UNRESOLVED),
     ]
     rows = []
     for status, positive, candidate, _ in cases:

@@ -103,7 +103,7 @@ def trajectory_class(label):
 def is_qc_class(label):
     """Conflict, Doublet suspected, Tissue, Unclassified and the unresolved lineage residuals."""
     label = str(label).strip()
-    return label in QC_CLASSES or bool(_CONFLICT_PATTERN.match(label))
+    return label in QC_CLASSES or label in {"Panel undetected", "Panel undected"} or bool(_CONFLICT_PATTERN.match(label))
 
 
 def trajectory_feature_allowed(region, label):

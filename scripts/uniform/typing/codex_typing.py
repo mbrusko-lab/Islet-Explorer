@@ -99,23 +99,15 @@ NOT_FOR_TYPING = ('DAPI',)
 # REDSEA parameters of the 2026-10-08 run (phenocycler/config.py).
 REDSEA = {'comp_mode': 1, 'alpha': 1.0, 'edge_radius': 0, 'gap_bridge': 1, 'norm_form': 'donor'}
 
-# Senior geometry QC, as its pipeline config sets it (phenocycler/config.py cell_qc_*): an InstanSeg object
-# without a nucleus is excluded from analysis and from spillover context.
-GEOMETRY_QC = {'min_cell_area_um2': 20.0, 'max_cell_area_median_multiple': 4.0, 'min_cell_solidity': 0.70,
+# Pancreas cohort eligibility. Area is calibrated QuPath polygon area in square micrometres.
+GEOMETRY_QC = {'min_cell_area_um2': 10.0, 'max_cell_area_median_multiple': 4.0, 'min_cell_solidity': 0.70,
                'min_raster_area_ratio': 0.50, 'max_raster_area_ratio': 2.00, 'no_cytoplasm_nc_ratio': 0.999,
-               'duplicate_radius_um': 1.0, 'duplicate_area_tolerance': 0.15, 'missing_geometry_policy': 'exclude'}
-# Which of Senior's QC flags EXCLUDE a cell here (owner, 2026-10-16: "Cell quality check should drop cells without
-# a nucleus, and that should take care of small cells, but do not drop irregular cells"). Owner, 2026-11-06: a
-# nucleus raster equal to its cell raster is "the same thing as no nucleus" -- nucleus_fills_cell excludes like a
-# missing nucleus and leaves the spillover map (redsea_cells.SPILLOVER_KEEPS_DEGENERATE_NUCLEUS) -- and the
-# 20 um^2 floor now excludes too, because InstanSeg emits nucleus==cell records instead of missing-nucleus ones,
-# so the nucleus rule alone did not take care of small cells. Solidity and the raster/reported area ratio remain
-# measured, never excluding ("do not drop irregular cells").
-QC_EXCLUDES = ('missing_nucleus_geometry', 'nucleus_raster_empty', 'nucleus_fills_cell', 'cell_area_below_min',
+               'duplicate_radius_um': 1.0, 'duplicate_area_tolerance': 0.15, 'missing_geometry_policy': 'allow_typing'}
+# A missing nuclear outline restricts nuclear endpoints. It is recorded on every affected cell.
+QC_EXCLUDES = ('nucleus_raster_empty', 'nucleus_fills_cell', 'cell_area_below_min',
                'raster_empty', 'invalid_centroid', 'invalid_cell_area', 'duplicate_detection')
-# The non-excluding flags: measured, written to qc_flags and counted per image, never a reason.
-# acceptance_checks asserts every geometry-QC flag is named here or in QC_EXCLUDES, so no flag can be invisible.
-QC_MEASURED = ('cell_area_above_max', 'invalid_solidity', 'low_solidity', 'raster_area_mismatch')
+QC_MEASURED = ('missing_nucleus_geometry', 'cell_area_above_max', 'invalid_solidity', 'low_solidity', 'raster_area_mismatch')
+UNRESOLVED_IDENTITY = 'Unresolved identity'
 
 # --- the classification (typing/subpanel.py, subpanel_io.py), in this panel's names --------------------------
 HORMONES = ('INS', 'GCG', 'SST')
@@ -459,9 +451,30 @@ def manifest(out: Path) -> dict:
     return {e['image_name']: e for e in json.loads((out / 'project_manifest.json').read_text())['entries']}
 
 
+def physical_channel_source(entry: dict) -> bool:
+    """Identify the five archived quantification TIFFs whose QuPath channel names were reversed."""
+    sources = json.loads((HERE / 'physical_channel_sources.json').read_text())
+    source = sources.get(entry['image_name'])
+    if source is None:
+        return False
+    path = Path(entry['image_path'])
+    if path.resolve() != Path(source['path']).resolve():
+        return False
+    stat = path.stat()
+    if (stat.st_size, stat.st_mtime_ns) != (source['size'], source['mtime_ns']):
+        raise ValueError(f"Acquisition image changed: {path}")
+    return True
+
+
 def channels(out: Path, entry_id) -> list[str]:
     server = json.loads((out / 'qupath' / 'data' / str(entry_id) / 'server.json').read_text())
-    return [c['name'] for c in server['metadata']['channels']]
+    names = [c['name'] for c in server['metadata']['channels']]
+    entry = next(e for e in manifest(out).values() if str(e['entry_id']) == str(entry_id))
+    if physical_channel_source(entry):
+        if set(names[8:10]) != {'HLADR', 'PDPN'}:
+            raise ValueError(f"Unexpected acquisition channel layout for {entry['image_name']}")
+        names[8:10] = ['PDPN', 'HLADR']
+    return names
 
 
 def typing_dir(out: Path) -> Path:

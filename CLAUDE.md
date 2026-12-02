@@ -1,5 +1,9 @@
 # CLAUDE.md - Islet Explorer
 
+> **2026-12-02 cell eligibility decision.** Use an inclusive cell-area minimum of 10 µm². Count and type cells with a missing nuclear outline from their whole-cell and membrane measurements when other geometry rules pass. Require a usable nucleus for nuclear analysis. Former marker conflicts are eligible physical cells with unresolved identity until supported retyping. The [cohort and resolution plan](docs/cell_eligibility_and_type_resolution_20261202.md) records the development generation and denominators.
+
+> **2026-11-24 V28 live (Singles classes):** production and dev serve `split-v28-singles-20261124-96cc642` (app and data producer `96cc642` on `release/v27-reviewed-typing`, data `v28-data-20261124` from root `data/development/uniform-20donor-v28-singles`, HPG job 52638160; runtime `split-runtime-20261105-v2`). Owner rule: every analysed Single is Beta, Alpha, Delta or CHGA+ hormone-negative (727 non-endocrine Singles from original classifier pixels, 36 Excluded Singles by strongest hormone; `output/single_endocrine_classes_20261124/`); QC-failed Singles enter no Singles count. Density against diameter uses KDE contours; the enrichment heatmap colour limit is the 95th percentile. Parity 33/33, 1081 app tests, browser 49/49. Production activated 21:47 UTC; rollback `split-v27-reviewed-20261123-f6db216` (`previous.state`). Not pushed: `9c769e9`, `96cc642`. The main checkout's `assemble_uniform.py` lacks the Singles validation; the release branch has it.
+
 > **2026-11-23 V27 live:** production and dev serve `split-v27-reviewed-20261123-f6db216` (app `f6db216`, data `v27-data-20261123b` built at `906ef34`, runtime `split-runtime-20261105-v2`; parity 100 % passed, 1049 app tests, browser check passed). Dev activated 18:34 UTC, production 18:35 UTC; rollback is `split-four-cell-20261120-003ec8e5` (`previous.state`). It adds the Distance-to-islet profile CSV and "Panel undected" help text. Not pushed: app commits `c51e91c`, `906ef34`, `f6db216` on `release/v27-reviewed-typing`.
 
 > **November 22 reviewed typing and release.** V27 is approved for PubApps and pushed on `release/v27-reviewed-typing` with data assembly at `ce95cdc` and app at `064875e`. For the current activation status read `/home/smith6jt/panc_CODEX/Islet-Explorer/output/pubapp_v27_release/status.json`. Reviewed cell counts and inference methods are in `docs/reviewed_typing_v27.md` on that branch. Existing pt56 trajectory and hypothesis results retain their original data attribution.
@@ -255,6 +259,10 @@ The segmentation panel `renderUI` in both modules generates non-namespaced input
 
 These are read by the root-level `renderPlot` outputs in `app.R`.
 
+### Macrophage marker checkboxes: user clicks only (2026-11-24)
+
+The "Split by Gal3 status" checkboxes (Plot, Trajectory, Spatial; six copies) share one app-wide `macrophage_markers` setting through `bind_macrophage_marker_inputs()`. Only `<id>_user`, set by `www/phenotype-groups.js` on a real click, changes the setting; the checkbox's own `input[[id]]` also reports whenever a re-rendered or updated copy binds, with a possibly stale value. Reading it made the copies overwrite each other in an endless loop (Spatial enrichment click, production v27). Never feed a widget's own value back into a setting that also drives its `renderUI`/`update*Input`.
+
 ### Linked Plots: Hover and Click Selection
 
 - The Trajectory tab's scatter and two UMAPs, (since 2026-10-19) the Plot tab's size scatter and distribution plot, and (since 2026-10-21) the Spatial tab's two UMAPs are linked plots: `trajectory_link_plot(p, ns)` (`R/trajectory_links.R`) marks the keyed marker traces (`trajectory_link_key()`, `"donor|Islet_N"`) and attaches `www/trajectory-links.js`. Hover rings the same object in every plot of the tab in the browser, with no server traffic; a click (plotly_click or native pointer events, so it works on macOS, where plotly_click is suppressed) sends `input$linked_click`, which each module validates and passes to the shared `select_islet_from_key()` (`segmentation_helpers.R`). Plotly's own Shiny events are switched off for these widgets.
@@ -413,6 +421,8 @@ See `docs/user_guide.md` for end-user documentation.
 ## Cross-Session Knowledge
 
 Cross-session development knowledge for this project lives in Claude's auto-memory (see `MEMORY.md`). The earlier `Skills_Registry/` submodule + `/advise` + `/retrospective` workflow was retired Apr 2026 in favor of the auto-memory mechanism.
+
+The retired **Panc_Floyd claude.ai project** (Oct 2025 – May 2026: manuscript drafts, statistics review, nginx/OME-Zarr image-serving decisions, Lymph Vizkit and scaling plans, research reports) is archived in `docs/claude_project_panc_floyd/` — start at its `README.md`. It is historical: where it disagrees with this file or `README.md`, those win.
 
 ## R Dependencies
 

@@ -26,6 +26,13 @@ def rejected(callback, text):
         raise AssertionError(f'Expected rejection: {text}')
 
 
+def assert_state_equal(actual, expected, nullable):
+    assert pd.api.types.is_numeric_dtype(actual)
+    assert actual.dropna().isin([0, 1]).all() and (nullable or actual.notna().all())
+    np.testing.assert_array_equal(actual.to_numpy(float, na_value=np.nan),
+                                  expected.to_numpy(float, na_value=np.nan))
+
+
 def validate_assembled(args):
     """Read every completed cell export; never invoke geometry or assembly."""
     root = args.assembled_root.resolve(strict=True)
@@ -34,6 +41,8 @@ def validate_assembled(args):
     rows = assembly.CT.cohort_rows()
     levels = pd.read_csv(args.run / 'typing/levels.csv')
     manifest = json.loads((root / 'uniform_release.json').read_text())
+    nullable = manifest['cell_states']['schema'] == 'uniform.cell_states/2'
+    blank_states = {field: [''] for field in fields} if nullable else None
     assert manifest['donors'] == len(rows) == 20
     resolved = manifest.get('component_selection', {}).get('schema') == assembly.RESOLVED_COMPONENT_SCHEMA
     named = list(assembly.NAMED_ENDOCRINE)
@@ -45,7 +54,7 @@ def validate_assembled(args):
     expected_states, reports = {}, {}
     distance_columns = ['case_id', 'phenotype', 'cell_region', *fields]
     distance = pd.read_csv(root / 'cell_distance.csv', usecols=distance_columns,
-                           dtype={'case_id': str}, keep_default_na=False)
+                           dtype={'case_id': str}, keep_default_na=False, na_values=blank_states)
     assert set(distance.case_id) == {str(int(row['case_id'])) for row in rows}
     expected_membership = {f"{int(row['case_id'])}.parquet" for row in rows}
     assert {p.name for p in (root / 'cell_types').glob('*.parquet')} == expected_membership
@@ -80,13 +89,18 @@ def validate_assembled(args):
                              'redsea_column': reg.column(marker, str(lv.loc[marker, 'measurement'])),
                              'level_log': float(lv.loc[marker, 'level_log'])}
             for marker in reg.markers('state')}}
-        source = pd.read_parquet(args.run / 'typing/identity' / f'{tag}.parquet',
-                                 columns=['object_id', 'label', *fields])
+        expected_states[tag]['endpoint_eligibility'] = nullable
+        source = assembly.read_app_identity(args.run, tag, columns=['object_id', 'label', *fields])
         source = source[source.label != 'Excluded'].set_index('object_id')
         assert not source.index.has_duplicates and not source.index.isna().any()
         member = pd.read_parquet(root / 'cell_types' / f'{case}.parquet')
         assert not member.object_id.duplicated().any() and not member.object_id.isna().any()
         assert set(member.object_id) == set(source.index)
+        if nullable:
+            masks = assembly.ID.eligible_measurements(args.run / 'typing/redsea' / f'{tag}.parquet', [])
+            expected_mask = masks.set_index('object_id').loc[member.object_id, 'qc_nucleus_eligible']
+            np.testing.assert_array_equal(member.qc_nucleus_eligible, expected_mask)
+            assert member.loc[~member.qc_nucleus_eligible, 'Ki67_pos'].isna().all()
         reference = source.loc[member.object_id]
         np.testing.assert_array_equal(member.phenotype, reference.label)
         if resolved:
@@ -95,8 +109,7 @@ def validate_assembled(args):
             assert int(member.phenotype.isin(named).sum()) == component_audit['images'][tag]['preserved_named_endocrine_cells']
             assert int(member.phenotype.eq('Unclassified').sum()) == component_audit['images'][tag]['unclassified_cells']
         for field in fields:
-            assert pd.api.types.is_numeric_dtype(member[field]) and member[field].isin([0, 1]).all()
-            np.testing.assert_array_equal(member[field], reference[field])
+            assert_state_equal(member[field], reference[field], nullable)
 
         key = ['X_centroid', 'Y_centroid', 'phenotype']
         coordinate_reference = member[['x_um', 'y_um', 'phenotype', *fields]].rename(
@@ -107,10 +120,10 @@ def validate_assembled(args):
                                         validate='many_to_one', indicator=True)
             assert expected['_merge'].eq('both').all(), f'{tag}: export contains unknown cell coordinate/phenotype'
             for field in fields:
-                assert pd.api.types.is_numeric_dtype(frame[field]) and frame[field].isin([0, 1]).all()
-                np.testing.assert_array_equal(frame[field], expected[field])
+                assert_state_equal(frame[field], expected[field], nullable)
 
-        donor = pd.read_csv(root / 'donors' / f'{case}.csv', float_precision='round_trip', keep_default_na=False)
+        donor = pd.read_csv(root / 'donors' / f'{case}.csv', float_precision='round_trip',
+                            keep_default_na=False, na_values=blank_states)
         assert len(donor) == len(member)
         check_coordinates(donor)
         # Match the complete donor key multiset as well as values, so duplicating
@@ -206,15 +219,13 @@ def main():
                                 columns=['object_id', *state_fields])
         lv = levels[levels.image == tag].set_index('marker')
         columns = [reg.column(marker, lv.loc[marker, 'measurement']) for marker in reg.markers('state')]
-        rs = pd.read_parquet(args.run / 'typing/redsea' / f'{tag}.parquet',
-                            columns=['object_id', 'qc_analysis_eligible', *columns])
-        rs = rs[rs.qc_analysis_eligible].reset_index(drop=True)
+        rs = assembly.ID.eligible_measurements(args.run / 'typing/redsea' / f'{tag}.parquet', columns)
         values, provenance = assembly.cell_states(ident, rs, lv, reg, tag)
         # Changing file row order must not change a UUID's state.
         shuffled, _ = assembly.cell_states(ident, rs.iloc[::-1], lv, reg, tag)
         pd.testing.assert_frame_equal(values, shuffled)
         per_image[tag] = {'cells': len(values), 'positive': {field: int(values[field].sum()) for field in state_fields}}
-        results[tag] = {'cell_states': provenance}
+        results[tag] = {'cell_states': provenance, 'endpoint_eligibility': 'qc_nucleus_eligible' in rs}
         if tag == args.image:
             selected = (row, ident, rs, lv)
     assert selected is not None, args.image
@@ -222,7 +233,8 @@ def main():
     flag = state_fields[0]
     rejected(lambda: assembly.cell_states(ident.drop(columns=flag), rs, lv, reg, args.image), 'missing or nonbinary')
     altered = ident.copy()
-    altered.loc[altered.index[0], flag] = 1 - altered.loc[altered.index[0], flag]
+    index = altered[flag].first_valid_index()
+    altered.loc[index, flag] = 1 - altered.loc[index, flag]
     rejected(lambda: assembly.cell_states(altered, rs, lv, reg, args.image), 'differs from identity')
     altered.loc[altered.index[0], flag] = 2
     rejected(lambda: assembly.cell_states(altered, rs, lv, reg, args.image), 'missing or nonbinary')
@@ -259,16 +271,17 @@ def main():
         'cell_states': metadata}, indent=2) + '\n')
     case = str(int(row['case_id']))
     membership = pd.read_parquet(output / 'cell_types' / f'{case}.parquet')
-    original = pd.read_parquet(args.run / 'typing/identity' / f'{args.image}.parquet').set_index('object_id')
+    original = assembly.read_app_identity(args.run, args.image).set_index('object_id')
+    nullable = 'qc_nucleus_eligible' in membership
     for field in state_fields:
-        np.testing.assert_array_equal(membership[field], original.loc[membership.object_id, field])
+        assert_state_equal(membership[field], original.loc[membership.object_id, field], nullable)
     np.testing.assert_array_equal(membership.phenotype, original.loc[membership.object_id, 'label'])
     assert list(result['adata'].var_names) == assembly.MARKERS
     assert len(assembly.MARKERS) == 31 and 'Ki67' not in assembly.MARKERS
     donor = pd.read_csv(output / 'donors' / f'{case}.csv')
     for field in state_fields:
-        np.testing.assert_array_equal(donor[field], membership[field])
-        np.testing.assert_array_equal(result['distance'][field], membership[field])
+        assert_state_equal(donor[field], membership[field], nullable)
+        assert_state_equal(result['distance'][field], membership[field], nullable)
     coordinates = membership[['x_um', 'y_um', *state_fields]].rename(
         columns={'x_um': 'X_centroid', 'y_um': 'Y_centroid'})
     assert not coordinates.duplicated(['X_centroid', 'Y_centroid']).any()
@@ -280,7 +293,7 @@ def main():
         expected = frame[['X_centroid', 'Y_centroid']].merge(
             coordinates, on=['X_centroid', 'Y_centroid'], how='left', validate='many_to_one')
         for field in state_fields:
-            np.testing.assert_array_equal(frame[field], expected[field])
+            assert_state_equal(frame[field], expected[field], nullable)
         object_rows += len(frame)
     report.update(assembly_fragment=str(output.resolve()), donor_rows=len(donor),
                   object_files=len(object_files), object_rows=object_rows,

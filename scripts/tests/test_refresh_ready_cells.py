@@ -59,6 +59,7 @@ def fake_output(run, tag, dest_dir):
     dest_dir.mkdir(parents=True, exist_ok=True)
     ids = pd.read_parquet(run / 'cells' / f'{tag}.parquet')['Object ID']
     frame = pd.DataFrame({'object_id': ids, 'qc_analysis_eligible': True, 'qc_estimation_eligible': True,
+                          'qc_typing_eligible': True, 'qc_nucleus_eligible': True,
                           'qc_spillover_context_eligible': True, 'qc_reasons': '', 'qc_flags': ''})
     for comp in RF.RS.COMPARTMENTS:
         frame[f'{comp}__DAPI'] = 1.
@@ -68,7 +69,7 @@ def fake_output(run, tag, dest_dir):
               'image_path': RF.CT.manifest(run)[tag]['image_path'], 'redsea': RF.CT.REDSEA,
               'spillover_keeps_no_nucleus': RF.RS.SPILLOVER_KEEPS_NO_NUCLEUS,
               'spillover_keeps_degenerate_nucleus': RF.RS.SPILLOVER_KEEPS_DEGENERATE_NUCLEUS,
-              'despeckle': RF.RS.DESPECKLE,
+              'despeckle': RF.RS.DESPECKLE, 'geometry_qc': {'config': RF.CT.GEOMETRY_QC},
               'empty_area_null': {'method': RF.RS.EMPTY, 'per_channel': {'DAPI': {'null_p99': .5}}},
               'alignment_check': {'min_r': 1., 'per_channel': {'DAPI': {'r': 1.}}}}
     write_json(dest_dir / f'{tag}.json', record)

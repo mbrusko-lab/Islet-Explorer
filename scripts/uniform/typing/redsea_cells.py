@@ -11,10 +11,9 @@ through uncorrected.
 CODEX differences: cells and nuclei come from `$OUT/cell_geojson/<image>.geojson` (QuPath's export of the
 InstanSeg cells, pixel coordinates, one feature per cell with its nucleusGeometry); the QuPath measurements
 `$OUT/cells/<image>.parquet` supply area, solidity and centroids; channels are read from the source image the
-QuPath entry names, in the entry's channel order. A cell without a nucleus is excluded from analysis and
-from spillover context, as Senior's pipeline config sets it. Of Senior's other QC flags (area under 20 um2 or
-over 4x the median, solidity under 0.70, raster/reported area ratio) none excludes a cell here (owner,
-2026-10-16); they are written to `qc_flags`.
+QuPath entry names, in the entry's channel order. The whole-cell area floor is 10 µm².
+Cells missing a nuclear outline can supply whole-cell and membrane measurements for typing. Their nuclear and
+cytoplasmic readings are unavailable. An empty or cell-filling raster from a supplied nucleus remains a QC failure.
 
 Despeckle (owner 2026-10-28: "some images look like they need a despeckle filter prior to cell intensity
 measurements"): every channel of every image goes through a 3x3 median (ImageJ's Process > Noise > Despeckle) before
@@ -31,7 +30,7 @@ scripts/research/empty_area_background_20261028.py, which read the raw pixels); 
 typing/empty_area_nulls.csv.
 
 Before writing, the uncorrected whole-cell mean of every channel (before the despeckle) is compared with QuPath's own
-`Cell: <channel>: Mean` over the cells of at least 20 um2 whose raster and polygon areas agree; a channel whose correlation falls below ALIGN_MIN_R stops the image (Senior's
+`Cell: <channel>: Mean` over eligible cells whose raster and polygon areas agree; a channel whose correlation falls below ALIGN_MIN_R stops the image (Senior's
 alignment_check: a key or channel mismatch invalidates every corrected value).
 
     python scripts/uniform/typing/redsea_cells.py --out data/development/uniform-20donor-20261015 --images all
@@ -62,11 +61,10 @@ import codex_typing as CT  # noqa: E402
 
 COMPARTMENTS = ('Nucleus', 'Cytoplasm', 'Membrane', 'Cell')
 ALIGN_MIN_R = 0.95
-# Owner 2026-10-29: test keeping the cells without a nucleus in REDSEA's cell map (spillover context) while they stay
-# out of analysis; Senior's config leaves them out of both, so their borders read as background to their neighbors.
+# This optional historical override includes even ineligible outline-missing detections in the map.
+# Under the current policy, typing-eligible outline-missing cells always enter the map.
 SPILLOVER_KEEPS_NO_NUCLEUS = False
-# Owner 2026-11-06: a nucleus raster that fills its whole cell is no distinct nucleus; those cells leave analysis
-# AND the spillover map, exactly like missing-nucleus cells (full equivalence). False = out of both.
+# A supplied nucleus that fills its cell leaves both analysis and the spillover map.
 SPILLOVER_KEEPS_DEGENERATE_NUCLEUS = False
 DESPECKLE = {'filter': 'median', 'size': 3, 'implementation': 'cv2.medianBlur', 'channels': 'all'}
 
@@ -242,7 +240,7 @@ def geometry_qc(oids, has_nucleus, cells, sizes_px, nuc_px, cfg=CT.GEOMETRY_QC):
     valid_scale = np.isfinite(raster_ratio) & (raster_ratio >= cfg['min_raster_area_ratio']) \
         & (raster_ratio <= cfg['max_raster_area_ratio'])
     # Owner 2026-11-06: a nucleus raster equal to its cell raster is no distinct nucleus (rasterize clips the
-    # nucleus to its own cell, so >= is ==); excluded like a missing nucleus, and out of the spillover map under
+    # nucleus to its own cell, so >= is ==); exclude from typing and from the spillover map under
     # SPILLOVER_KEEPS_DEGENERATE_NUCLEUS above.
     nucleus_fills_cell = has_nucleus & valid_nuc_raster & valid_raster & (nuc_px >= sizes_px)
 
@@ -298,27 +296,34 @@ def geometry_qc(oids, has_nucleus, cells, sizes_px, nuc_px, cfg=CT.GEOMETRY_QC):
         'nucleus_fills_cell': nucleus_fills_cell,
         'duplicate_detection': duplicate,
     }
+    allow_missing = cfg['missing_geometry_policy'] == 'allow_typing'
+    excluding = CT.QC_EXCLUDES if allow_missing else ('missing_nucleus_geometry', *CT.QC_EXCLUDES)
     reasons = np.full(len(oids), '', dtype=object)      # what excludes the cell (codex_typing.QC_EXCLUDES)
     noted = np.full(len(oids), '', dtype=object)        # every flag, for the record
     for name, f in flags.items():
         noted[f] = np.where(noted[f] == '', name, noted[f] + ';' + name)
-        if name in CT.QC_EXCLUDES:
+        if name in excluding:
             reasons[f] = np.where(reasons[f] == '', name, reasons[f] + ';' + name)
     analysis = reasons == ''
     no_cyto = analysis & np.isfinite(nc_ratio) & (nc_ratio >= cfg['no_cytoplasm_nc_ratio'])
     spill = (np.ones(len(oids), bool) if SPILLOVER_KEEPS_NO_NUCLEUS else ~missing_nucleus) \
         & (np.ones(len(oids), bool) if SPILLOVER_KEEPS_DEGENERATE_NUCLEUS else ~nucleus_fills_cell) \
         & ~(has_nucleus & ~valid_nuc_raster) & valid_raster & ~duplicate
+    if allow_missing:
+        spill |= analysis & missing_nucleus
+    nuclear = analysis & has_nucleus & valid_nuc_raster
     frame = pd.DataFrame({'object_id': oids, 'qc_analysis_eligible': analysis,
-                          'qc_estimation_eligible': analysis & ~no_cyto,
+                          'qc_typing_eligible': analysis, 'qc_nucleus_eligible': nuclear,
+                          'qc_estimation_eligible': nuclear & ~no_cyto,
                           'qc_spillover_context_eligible': spill, 'qc_reasons': reasons, 'qc_flags': noted,
                           'cell_area_px': sizes_px, 'nucleus_area_px': nuc_px})
     assert not (frame['qc_estimation_eligible'] & ~frame['qc_analysis_eligible']).any()  # estimation within analysis
     summary = {'n': len(oids), 'analysis_eligible': int(analysis.sum()),
-               'estimation_eligible': int((analysis & ~no_cyto).sum()),
+               'estimation_eligible': int((nuclear & ~no_cyto).sum()),
                'spillover_context_eligible': int(spill.sum()), 'duplicate_groups': n_groups,
                'cell_area_max_um2': max_area,
-               'excluding': list(CT.QC_EXCLUDES),
+               'nucleus_eligible': int(nuclear.sum()), 'config': dict(cfg),
+               'excluding': list(excluding),
                'reasons': {k: int(v.sum()) for k, v in flags.items()}}
     return frame, summary
 
@@ -352,12 +357,17 @@ class Channels:
 def process(out: Path, tag: str, force: bool = False, dest_dir: Path | None = None) -> dict:
     dest = (dest_dir or CT.typing_dir(out) / 'redsea') / f'{tag}.parquet'
     rec_path = dest.with_suffix('.json')
-    if dest.exists() and rec_path.exists() and not force:
-        log(tag, 'done already')
-        return json.loads(rec_path.read_text())
-    t_all = time.time()
     entry = CT.manifest(out)[tag]
     names = CT.channels(out, entry['entry_id'])
+    if dest.exists() and rec_path.exists() and not force:
+        rec = json.loads(rec_path.read_text())
+        if rec.get('channels') != names:
+            raise ValueError(f'{tag}: cached measurements use superseded channel names. Rebuild the measurement run on the verified acquisition planes.')
+        if rec.get('geometry_qc', {}).get('config') != CT.GEOMETRY_QC:
+            raise ValueError(f'{tag}: cached geometry QC differs. Rebuild in a new generation.')
+        log(tag, 'done already')
+        return rec
+    t_all = time.time()
     img = Channels(entry['image_path'])
     if img.shape[0] != len(names):
         raise SystemExit(f'{tag}: image has {img.shape[0]} channels, QuPath entry names {len(names)}')
@@ -448,6 +458,10 @@ def process(out: Path, tag: str, force: bool = False, dest_dir: Path | None = No
     means, counts, n_isolated = compensate_compartments(data, edge, nuc, nuc_edge, sizes, bandcount,
                                                         nuccount, nucbandcount, M, comp_mode, alpha)
 
+    # A cytoplasm-specific reading requires subtracting an observed nuclear compartment.
+    means['Cytoplasm'][~has_nucleus] = np.nan
+    counts['Cytoplasm'][~has_nucleus] = np.nan
+
     # alignment check: the uncorrected whole-cell mean (before the despeckle) against QuPath's own, per channel
     with np.errstate(invalid='ignore', divide='ignore'):
         uncorr = data_raw / np.where(sizes > 0, sizes, np.nan)[:, None]
@@ -458,12 +472,31 @@ def process(out: Path, tag: str, force: bool = False, dest_dir: Path | None = No
     flags = qc['qc_flags'].astype(str)
     ok = (qc['qc_analysis_eligible'].to_numpy()
           & ~flags.str.contains('raster_area_mismatch|cell_area_below_min').to_numpy())
+    reference_names = dict(zip(names, names))
+    if CT.physical_channel_source(entry):
+        # An older exported QuPath table can still carry the original reversed labels.
+        # Determine its order from both raw raster means on matched cell UUIDs.
+        pair = ['PDPN', 'HLADR']
+        match = np.empty((2, 2))
+        for i, physical in enumerate(pair):
+            for j, stored in enumerate(pair):
+                a = uncorr[ok, names.index(physical)]
+                b = q[f'Cell: {stored}: Mean'].to_numpy(float)[ok]
+                valid = np.isfinite(a) & np.isfinite(b)
+                match[i, j] = np.corrcoef(a[valid], b[valid])[0, 1]
+        assigned = np.argmax(match, axis=1)
+        if (not np.isfinite(match).all() or len(set(assigned)) != 2
+                or np.any(match.max(axis=1) < ALIGN_MIN_R)
+                or np.any(np.ptp(match, axis=1) < 0.1)):
+            raise ValueError(f'{tag}: ambiguous raw PDPN/HLADR measurement columns {match}')
+        reference_names.update({m: pair[j] for m,j in zip(pair, assigned)})
     align = {}
     for k, c in enumerate(names):
-        a, b = uncorr[ok, k], q[f'Cell: {c}: Mean'].to_numpy(float)[ok]
+        a, b = uncorr[ok, k], q[f'Cell: {reference_names[c]}: Mean'].to_numpy(float)[ok]
         f = np.isfinite(a) & np.isfinite(b)
         r = float(np.corrcoef(a[f], b[f])[0, 1]) if f.sum() > 2 else float('nan')
-        align[c] = {'r': r, 'median_ratio': float(np.nanmedian(a[f] / np.where(b[f] > 0, b[f], np.nan)))}
+        align[c] = {'r': r, 'reference_column': reference_names[c],
+                    'median_ratio': float(np.nanmedian(a[f] / np.where(b[f] > 0, b[f], np.nan)))}
     bad = {c: v for c, v in align.items() if not v['r'] >= ALIGN_MIN_R}
     if bad:
         raise SystemExit(f'{tag}: raster means disagree with QuPath on {bad}')

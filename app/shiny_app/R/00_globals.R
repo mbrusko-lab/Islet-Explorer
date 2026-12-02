@@ -285,17 +285,17 @@ AI_ENABLED <- isTRUE(as.logical(Sys.getenv("ISLET_ENABLE_AI", "FALSE")))
 # baseline: base 16pt, 18pt titles, 14pt legends, 12pt minimum for dense rows.
 
 ISLET_FONT_SIZES <- list(
-  base         = 18,
-  title        = 18,
-  subtitle     = 15,
-  axis_title   = 16,
-  axis_text    = 16,
-  legend_title = 16,
-  legend_text  = 16,
-  strip        = 16,
-  dense_min    = 14,  # heatmap row labels, in-cell values, dense tick labels
-  hover        = 15,  # plotly tooltips — NOT covered by layout(font=)
-  annotation   = 15   # plotly annotations / ggplotly facet strips
+  base         = 20,
+  title        = 21,
+  subtitle     = 18,
+  axis_title   = 19,
+  axis_text    = 18,
+  legend_title = 19,
+  legend_text  = 18,
+  strip        = 18,
+  dense_min    = 16,  # heatmap row labels, in-cell values, dense tick labels
+  hover        = 18,  # plotly tooltips — NOT covered by layout(font=)
+  annotation   = 18   # plotly annotations / ggplotly facet strips
 )
 
 # ggplot's `annotate("text", size = N)` / `geom_text(size = N)` take
@@ -347,6 +347,7 @@ theme_islet <- function(base_size = ISLET_FONT_SIZES$base, mode = islet_theme_mo
   ggplot2::theme_minimal(base_size = base_size, ink = pal$ink, paper = pal$paper) +
     ggplot2::theme(
       plot.background = ggplot2::element_rect(fill = pal$paper, colour = NA),
+      plot.margin = ggplot2::margin(5, 5, 5, 5),
       plot.title    = ggplot2::element_text(size = ISLET_FONT_SIZES$title, face = "bold"),
       plot.subtitle = ggplot2::element_text(size = ISLET_FONT_SIZES$subtitle, color = pal$muted),
       axis.title    = ggplot2::element_text(size = ISLET_FONT_SIZES$axis_title),
@@ -525,7 +526,7 @@ write_islet_csv <- function(file, df, header = character(0)) {
     project <- function(x) {
       parts <- decode(x)
       key <- unclassified_collapse(parts$label)
-      hit <- !is.na(key) & key %in% c(unname(UNCLASSIFIED_KEYS), UNCLASSIFIED_PARENT)
+      hit <- !is.na(key) & key %in% c(unname(UNCLASSIFIED_KEYS), UNCLASSIFIED_PARENT, "Panel undected")
       out <- as.character(x)
       out[hit] <- paste0(parts$prefix[hit], phenotype_text(key[hit]))
       out
@@ -1008,8 +1009,12 @@ macrophage_marker_checkboxes <- function(input_id, selected = character(0), labe
 bind_macrophage_marker_inputs <- function(input, session, ids, setting) {
   for (id in ids) local({
     id <- id
-    shiny::observeEvent(input[[id]], {
-      v <- MACROPHAGE_MARKERS[MACROPHAGE_MARKERS %in% (input[[id]] %||% character(0))]
+    # Only the user's own clicks (www/phenotype-groups.js sets <id>_user) change the setting. The checkbox's own
+    # value also reports whenever a re-rendered or updated copy binds, with whatever it was drawn with, and that
+    # stale echo made the copies overwrite each other in an endless loop.
+    user_id <- paste0(id, "_user")
+    shiny::observeEvent(input[[user_id]], {
+      v <- MACROPHAGE_MARKERS[MACROPHAGE_MARKERS %in% (input[[user_id]] %||% character(0))]
       if (!identical(v, setting())) setting(v)
     }, ignoreNULL = FALSE, ignoreInit = TRUE)
   })
@@ -1038,6 +1043,7 @@ remap_macrophage_selection <- function(prev, choices) {
 # e.g. T Cell CD4+", endocrine too, with "Cell" capitalized; "yes all superscripts" for every + and - of a label. The
 # data labels, input values and column names do not change; phenotype_text() gives the display name on every root.
 PHENOTYPE_DISPLAY_NAMES <- c(
+  "Panel undected" = "Panel undetected",
   "Macrophage_LGALS3+" = "Macrophage Gal3+", "Macrophage_LGALS3-" = "Macrophage Gal3-",
   "Beta cell" = "Endocrine Beta", "Alpha cell" = "Endocrine Alpha", "Delta cell" = "Endocrine Delta",
   "CHGA+ hormone-negative" = "Endocrine CHGA+ hormone-negative", "Endocrine" = "Endocrine",
@@ -1062,6 +1068,8 @@ phenotype_text <- function(x) {
   ok <- !is.na(out)
   named <- ok & out %in% names(PHENOTYPE_DISPLAY_NAMES)
   out[named] <- unname(PHENOTYPE_DISPLAY_NAMES[out[named]])
+  out[ok] <- gsub("CD8a", "CD8\u03b1", out[ok], fixed = TRUE)
+  out[ok] <- gsub("CD3e", "CD3\u03b5", out[ok], fixed = TRUE)
   out[ok] <- gsub("+", "\u207A", out[ok], fixed = TRUE)
   out[ok] <- gsub("([A-Za-z0-9])-(?=$|[ A-Z])", "\\1\u207B", out[ok], perl = TRUE)
   names(out) <- names(x)

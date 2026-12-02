@@ -20,11 +20,6 @@ SPATIAL_UMAP_COLOR_CHOICES <- list(
   "Clinical" = c("HbA1c (%)" = "HbA1c_percent", "C-peptide (ng/mL)" = "C_peptide_ng_mL",
                  "T1D duration (years)" = "t1d_duration_years", "Admission glucose (mg/dL)" = "admission_glucose_mg_dL",
                  "Peak glucose (mg/dL)" = "peak_glucose_mg_dL"),
-  # From the nPOD export (owner, 2026-10-22; v10 donor_metadata.csv).
-  "Donation and tissue" = c("Cause of death" = "cause_of_death", "Recovery type" = "recovery_type",
-                            "ICU stay (days)" = "ICU_days", "Organ transit time (min)" = "transit_time_min",
-                            "Pancreas weight (g)" = "pancreas_weight_g", "RNA integrity (RIN)" = "RIN",
-                            "Blood group (ABO)" = "ABO_group"),
   "Object" = c("Band immune proportion" = "immune_frac_peri", "Core immune proportion" = "immune_frac_core",
                "Diameter (\u00b5m)" = "islet_diam_um", "Core cells" = "total_cells_core")
 )
@@ -35,6 +30,21 @@ spatial_umap_colour_choices <- function(comp_cols) {
     v %in% comp_cols
   groups <- lapply(SPATIAL_UMAP_COLOR_CHOICES, function(g) g[available(unname(g))])
   groups[lengths(groups) > 0]
+}
+
+# Object names repeat across donors. The filtered composition table carries the
+# selected classes even for objects with no UMAP coordinates or Leiden label.
+spatial_donor_object_keys <- function(comp, donor) {
+  keep <- islet_canonical_donor_id(comp$`Case ID`) %in% islet_canonical_donor_id(donor)
+  keys <- as.character(comp$islet_key[keep])
+  unique(sub("^Islet_Islet_", "Islet_", keys[!is.na(keys) & nzchar(keys)]))
+}
+
+spatial_tissue_cells_for_objects <- function(cells, keys) {
+  cell_keys <- sub("^Islet_Islet_", "Islet_", as.character(cells$islet_name))
+  keep <- cells$cell_region %in% "tissue" |
+    (cells$cell_region %in% c("core", "peri") & cell_keys %in% keys)
+  cells[keep, , drop = FALSE]
 }
 
 # Responsive raster geometry: preserve the map's spatial aspect while using
@@ -98,7 +108,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                            donor_colors_reactive = reactive(DONOR_COLORS_BRIGHT),
                            selected_islet = reactiveVal(NULL), active_tab = reactive("Spatial"),
                            macrophage_markers = reactiveVal(character(0)),
-                           phenotype_palette_name = reactive("High Contrast")) {
+                           phenotype_palette_name = reactive("High Contrast"), prepared_all = prepared) {
 
   moduleServer(id, function(input, output, session) {
     # The macrophage markers (owner, 2026-10-27) sit under the Macrophage heading of each grouped phenotype list
@@ -174,26 +184,25 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
     })
 
     # ---- Donor selector ----
-    output$donor_selector <- renderUI({
+    tissue_donor_statuses <- reactive({
       donors <- get_available_donors()
-      if (length(donors) == 0) {
+      comp <- prepared_all()$comp
+      idx <- match(islet_canonical_donor_id(donors), islet_canonical_donor_id(comp$`Case ID`))
+      status <- as.character(comp$`Donor Status`)[idx]
+      status[is.na(status)] <- "?"
+      setNames(status, donors)
+    })
+    output$donor_selector <- renderUI({
+      statuses <- tissue_donor_statuses()
+      donors <- names(statuses)
+      if (!length(donors)) {
         return(div(style = "color: var(--islet-fg-subtle); font-style: italic; padding-top: 8px;",
                    "No per-donor tissue data available."))
       }
-      pd <- prepared()
-      # Build friendly labels: imageid (Donor Status)
-      donor_labels <- sapply(donors, function(d) {
-        if (!is.null(pd$comp) && "Donor Status" %in% colnames(pd$comp) &&
-            "Case ID" %in% colnames(pd$comp)) {
-          ds_match <- pd$comp$`Donor Status`[pd$comp$`Case ID` == as.integer(d)]
-          ds <- if (length(ds_match) > 0) ds_match[1] else "?"
-          paste0(d, " (", ds, ")")
-        } else {
-          d
-        }
-      })
-      choices <- setNames(donors, donor_labels)
-      selectInput(ns("donor"), "Donor", choices = choices, selected = donors[1], width = "100%")
+      choices <- setNames(donors, paste0(donors, " (", statuses, ")"))
+      current <- isolate(input$donor)
+      selectInput(ns("donor"), "Donor", choices = choices,
+                  selected = if (length(current) && current %in% donors) current else donors[1], width = "100%")
     })
 
     # Browser input is accepted only when it is one of the donor partitions
@@ -209,8 +218,8 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
 
     # ---- Leiden resolution selector ----
     output$leiden_res_selector <- renderUI({
-      if (!has_leiden()) return(NULL)
-      nbr <- get_nbr_columns(colnames(prepared()$comp))
+      nbr <- get_nbr_columns(colnames(prepared_all()$comp))
+      if (!length(nbr$leiden)) return(NULL)
       # Available resolutions (e.g., leiden_0.3 -> "0.3")
       res_labels <- gsub("^leiden_", "", nbr$leiden)
       choices <- setNames(nbr$leiden, res_labels)
@@ -218,28 +227,26 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                   choices = choices, selected = nbr$leiden[2] %||% nbr$leiden[1])
     })
 
+    selected_tissue_keys <- reactive({
+      spatial_donor_object_keys(prepared()$comp, req(selected_donor()))
+    })
+
     # ---- Donor cells reactive (load tissue CSV for selected donor) ----
     donor_cells <- reactive({
       donor_id <- selected_donor()
       req(donor_id)
       cells <- load_donor_tissue(donor_id)
+      if (is.null(cells)) return(NULL)
+      cells <- spatial_tissue_cells_for_objects(cells, selected_tissue_keys())
       # macrophages merged for the checked markers (owner, 2026-10-27)
-      if (!is.null(cells) && "phenotype" %in% names(cells))
+      if ("phenotype" %in% names(cells))
         cells$phenotype <- phenotype_collapse(cells$phenotype, macrophage_markers())
       cells
     })
 
     # ---- Donor status for selected donor ----
     donor_status <- reactive({
-      donor_id <- selected_donor()
-      req(donor_id)
-      pd <- prepared()
-      if (!is.null(pd$comp) && "Donor Status" %in% colnames(pd$comp) &&
-          "Case ID" %in% colnames(pd$comp)) {
-        ds <- pd$comp$`Donor Status`[pd$comp$`Case ID` == as.integer(donor_id)]
-        if (length(ds) > 0) return(ds[1])
-      }
-      "?"
+      unname(tissue_donor_statuses()[req(selected_donor())])
     })
 
     # Leiden mapping for tissue scatter: map islet_name -> cluster for core/peri cells
@@ -490,10 +497,10 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
 
       donor_id <- selected_donor()
       req(donor_id)
+      title <- paste0("Donor ", donor_id, " (", ds, ")")
+      counts <- paste0(nrow(fg), " foreground cells | ", nrow(bg), " background cells")
       p + ggplot2::labs(
-          title = paste0("Donor ", donor_id, " (", ds, ")"),
-          subtitle = paste0(nrow(fg), " foreground cells | ",
-                            nrow(bg), " background cells"),
+          title = title, subtitle = counts, alt = paste(title, counts),
           x = expression(paste("X centroid (", mu, "m)")),
           y = expression(paste("Y centroid (", mu, "m)"))
         ) +
@@ -513,7 +520,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
     tissue_scatter_height <- reactive(spatial_tissue_plot_height(spatial_tissue_scatter_plot(), tissue_scatter_width()))
     output$tissue_scatter <- bindCache(
       shiny::renderPlot({ spatial_tissue_scatter_plot() }, height = function() tissue_scatter_height(), res = 72, bg = "transparent"),
-      selected_donor(), donor_status(), input$region_filter, input$color_by, input$pheno_filter,
+      selected_donor(), selected_tissue_keys(), donor_status(), input$region_filter, input$color_by, input$pheno_filter,
       input$color_background, palette(), has_leiden(), macrophage_markers(), tissue_scatter_width(), tissue_scatter_height(),
       if (identical(input$color_by, "leiden") && has_leiden()) list(input$leiden_res, islet_leiden_map()) else NULL,
       scatter_zoom$xmin, scatter_zoom$xmax, scatter_zoom$ymin, scatter_zoom$ymax, islet_theme_mode(),
@@ -701,7 +708,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           discrete(g, lv, setNames(rep_len(c("#E69F00", "#56B4E9", "#009E73", "#CC79A7"), length(lv)), lv),
                    "Age group")
         },
-        race_ethnicity = , recovery_type = , cause_of_death = , ABO_group = {
+        race_ethnicity = {
           g <- as.character(comp[[key]])
           g[!nzchar(g)] <- NA
           lv <- sort(unique(g[!is.na(g)]))
@@ -1395,7 +1402,9 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                        " scattered through the tissue, so most cells beyond 20 \u00b5m are then measured to a Cluster",
                        " and the profile around Islets is blurred."),
                 tags$p("Both views run to 200 \u00b5m outside the border. Composition bars are 5 \u00b5m wide;",
-                       " density curves use 160 bins on the symlog axis. The dashed line is the border and the",
+                       paste0(" Density curves use Gaussian smoothing (", CD_DENSITY_BW_UM,
+                              " µm bandwidth) across the border. The CSV includes observed counts and smoothed values."),
+                       "The dashed line is the border and the",
                        " dotted line the outer edge of the 20 \u00b5m peri-islet band."))
             ),
             tagList(
@@ -1885,13 +1894,14 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       mat <- matrix(NA_real_, nrow = nrow(donors), ncol = length(cell_types), dimnames = list(row_lab, cell_types))
       mat[cbind(match(dv$case_id, donors$case_id), match(dv$cell_type, cell_types))] <- dv$value
       # No values in the cells (owner, 2026-10-27: "no values"); hover gives each one.
+      # The color range ends at the 95th percentile of the values (owner, 2026-11-24: one donor's CD8a, z 3.7 when
+      # 95 % of the values are within 1.1, washed out every other cell); values beyond it show at full color and the
+      # hover gives each true value.
+      lim <- enrichment_color_limit(mat, symmetric = region == "peri")
       if (region == "peri") {
-        z_abs_max <- max(abs(mat), na.rm = TRUE)
-        if (!is.finite(z_abs_max) || z_abs_max == 0) z_abs_max <- 1
-        colorscale <- list(c(0, "#2166AC"), c(0.5, "#FFFFFF"), c(1, "#B2182B")); zmin <- -z_abs_max; zmax <- z_abs_max
+        colorscale <- list(c(0, "#2166AC"), c(0.5, "#FFFFFF"), c(1, "#B2182B")); zmin <- -lim$limit; zmax <- lim$limit
       } else {
-        zmax <- max(mat, na.rm = TRUE); if (!is.finite(zmax) || zmax == 0) zmax <- 0.1
-        colorscale <- list(c(0, "#FFFFFF"), c(0.5, "#FDB863"), c(1, "#B2182B")); zmin <- 0
+        colorscale <- list(c(0, "#FFFFFF"), c(0.5, "#FDB863"), c(1, "#B2182B")); zmin <- 0; zmax <- lim$limit
       }
       label <- enrich_measure_label()
       # Lines between the status groups.
@@ -1902,7 +1912,10 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       plot_ly(x = phenotype_text(colnames(mat)), y = rownames(mat), z = mat, type = "heatmap", colorscale = colorscale,
               zmin = zmin, zmax = zmax,
               hovertemplate = paste0("%{x}<br>Donor %{y}<br>", label, " = %{z:.4f}<extra></extra>"),
-              colorbar = list(title = list(text = if (region == "peri") "z" else "Proportion",
+              colorbar = list(title = list(text = paste0(if (region == "peri") "z" else "Proportion",
+                                                         if (lim$clipped > 0) paste0("<br>(", lim$clipped,
+                                                           " beyond ", if (region == "peri") "\u00b1" else "",
+                                                           signif(lim$limit, 2), ")") else ""),
                                            font = fonts$colorbar_title), tickfont = fonts$axis_tick)) %>%
         layout(font = fonts$global, title = list(text = paste0(label, " by donor"), font = fonts$title),
                shapes = shapes,
@@ -1974,7 +1987,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
         } else {
           x <- d$res$hist
           data.frame(donor_status = x$donor_status, distance_um = x$real_x, symlog_x = x$x,
-                     value = x$dens, stringsAsFactors = FALSE)
+                     value = x$dens, raw_density = x$raw_dens, cells = x$n, stringsAsFactors = FALSE)
         }
         tab <- tab[order(match(tab$donor_status, d$status_order), tab[[if (composition) "item" else "distance_um"]],
                          tab$distance_um), , drop = FALSE]
@@ -1992,7 +2005,8 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                                                              sep = " = ", collapse = "; ")),
           "Pooled per cell: every cell counts once, so donors with more cells weigh more.",
           if (composition) "value = proportion of the cells at that distance (or the cell count when Raw count) per 5 µm bin; distance_um is the bin position."
-          else "value = the plotted density per µm (proportion of the status's class cells, or cells per µm when Raw count); symlog_x is the plotted axis."
+          else paste0("value = plotted density per µm with Gaussian smoothing (bandwidth ", CD_DENSITY_BW_UM,
+                      " µm). raw_density = unsmoothed density in the same units. cells = observed bin count.")
         ))
       }
     )
@@ -2093,8 +2107,8 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           y_max <- max(hist$dens)
           type_label <- if (identical(group, "__all__")) "All cells"
                         else if (identical(mode, "marker")) paste0(group, "+") else phenotype_text(group)
-          y_title <- if (identical(norm, "prop")) "Fraction of class cells per µm"
-                     else "Cells per µm of distance"
+          y_title <- if (identical(norm, "prop")) "Smoothed fraction of class cells per µm"
+                     else "Smoothed cells per µm of distance"
           leg_title <- if (identical(norm, "prop")) "Status (proportion of class):"
                        else "Status (pooled counts):"
           p <- plot_ly()

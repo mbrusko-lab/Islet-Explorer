@@ -101,7 +101,7 @@ def _method_state(run: Path) -> dict:
     """The current method inputs a full-generation contract records and re-checks."""
     import codex_typing as CT
     import redsea_cells as RS
-    state = {'qc_excludes': list(CT.QC_EXCLUDES), 'qc_measured': list(CT.QC_MEASURED),
+    state = {'geometry_qc': dict(CT.GEOMETRY_QC), 'qc_excludes': list(CT.QC_EXCLUDES), 'qc_measured': list(CT.QC_MEASURED),
              'spillover_keeps_no_nucleus': RS.SPILLOVER_KEEPS_NO_NUCLEUS,
              'spillover_keeps_degenerate_nucleus': RS.SPILLOVER_KEEPS_DEGENERATE_NUCLEUS,
              'protected_code': {'redsea_cells.py': sha(Path(RS.__file__)),

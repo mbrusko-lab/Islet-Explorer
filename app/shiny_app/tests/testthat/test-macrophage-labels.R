@@ -7,7 +7,7 @@
               "phenotype_choices_named", "extract_phenotype_from_column", "phenotype_label_html",
               "PHENOTYPE_DISPLAY_NAMES", "MACROPHAGE_MARKERS", "MACROPHAGE_KEY_PATTERN",
               "macrophage_collapse", "phenotype_members", "macrophage_collapse_comp", "remap_macrophage_selection",
-              "macrophage_marker_checkboxes", "TOP_MARKER_LABELS", "TOP_MARKER_BASE", "CD45_RULE_LABEL",
+              "macrophage_marker_checkboxes", "bind_macrophage_marker_inputs", "TOP_MARKER_LABELS", "TOP_MARKER_BASE", "CD45_RULE_LABEL",
               "CD45_TOP_MARKER_LABEL", "TOP_MARKER_ORDER", "top_marker_labels",
               "PHENOTYPE_GROUP_ORDER", "PHENOTYPE_GROUP_AGGREGATES", "phenotype_group", "is_phenotype_aggregate",
               "phenotype_aggregate_members", "phenotype_aggregates_for", "phenotype_groups_split",
@@ -66,11 +66,12 @@ test_that("root-bound parent queries include residual source members once withou
 
 test_that("display names put the broad name first, with every marker sign a superscript; values stay ASCII", {
   env <- .label_env()
+  expect_identical(env$phenotype_choices_named("Panel undected"), c("Panel undetected" = "Panel undected"))
   expect_equal(env$phenotype_text(c("CD68+CD163-Macrophage_LGALS3+CD4-", "CHGA+ hormone-negative", "Beta cell",
                                     "CD8a Tcell", "CD4 Tcell", "T cell", "B cell", "Macrophage", "Immune", "Exocrine",
                                     "All macrophages", "SMA+", NA)),
                c("Macrophage Gal3\u207a", "Endocrine CHGA\u207a hormone-negative",
-                 "Endocrine Beta", "T Cell CD8a\u207a", "T Cell CD4\u207a",
+                 "Endocrine Beta", "T Cell CD8\u03b1\u207a", "T Cell CD4\u207a",
                  "Unclassified \u2014 Lineage or subtype unresolved", "B Cell", "Macrophage",
                  "Immune", "Exocrine", "Macrophage (all)", "SMA\u207a", NA))
   ch <- env$phenotype_choices_named(c("Beta cell", "CD68-CD163+Macrophage_LGALS3-CD4+"))
@@ -297,7 +298,7 @@ test_that("top-marker labels form their own group, last, with a superscript and 
   groups <- env$phenotype_groups_split(labels)
   expect_equal(names(groups), c("Endocrine", "T Cell", "Other", "Top marker only"))
   expect_equal(groups[["Top marker only"]], c("SMA+", "VIM+", "CD45+"))   # TOP_MARKER_LABELS order
-  expect_equal(env$phenotype_text(c("CD45+", "CD8a+", "B3TUBB+")), c("CD45\u207a", "CD8a\u207a", "B3TUBB\u207a"))
+  expect_equal(env$phenotype_text(c("CD45+", "CD8a+", "B3TUBB+")), c("CD45\u207a", "CD8\u03b1\u207a", "B3TUBB\u207a"))
   env$root_has_top_marker_labels <- function() FALSE        # the frozen root's SMA+ is smooth muscle, not a top marker
   expect_equal(env$phenotype_group("SMA+"), "Other")
 })
@@ -316,4 +317,22 @@ test_that("v16: CD45+ is the CD45 rule's class in the Immune group; CD45+ (top m
   expect_equal(env$phenotype_text(c("CD45+", "CD45+ (top marker)")), c("CD45\u207a", "CD45\u207a (top marker)"))
   expect_equal(env$extract_phenotype_from_column("enrich_z_CD45plus_(top_marker)"), "CD45+ (top marker)")
   expect_equal(env$extract_phenotype_from_column("prop_CD45+ (top marker)"), "CD45+ (top marker)")
+})
+
+test_that("only a user's click on a macrophage marker checkbox changes the shared setting", {
+  skip_if_not_installed("shiny")
+  env <- .label_env()
+  setting <- shiny::reactiveVal("LGALS3")
+  mod <- function(id) shiny::moduleServer(id, function(input, output, session) {
+    env$bind_macrophage_marker_inputs(input, session, c("a", "b"), setting)
+  })
+  shiny::testServer(mod, args = list(), {
+    # the checkbox's own value (reported again whenever a re-rendered copy binds) is not a user action
+    session$setInputs(a = character(0))
+    expect_identical(setting(), "LGALS3")
+    session$setInputs(a_user = character(0))
+    expect_identical(setting(), character(0))
+    session$setInputs(b_user = "LGALS3")
+    expect_identical(setting(), "LGALS3")
+  })
 })

@@ -70,7 +70,7 @@ trajectory_class <- function(labels) macrophage_profile(as.character(labels))
 #' Whether a class counted in a region ("core" or "peri") is a graph input.
 trajectory_feature_allowed <- function(region, labels) {
   cls <- trajectory_class(labels)
-  qc <- phenotype_is_conflict(cls) | cls %in% names(UNCLASSIFIED_RAW_TO_KEY)
+  qc <- phenotype_is_conflict(cls) | cls %in% c(names(UNCLASSIFIED_RAW_TO_KEY), "Panel undetected", "Panel undected")
   !qc & !(cls %in% PHENOTYPE_RETIRED) &
     (!(cls %in% TRAJECTORY_ENDOCRINE_CLASSES) | region == "core") &
     (!(cls %in% TRAJECTORY_EXOCRINE_CLASSES) | region == "peri")

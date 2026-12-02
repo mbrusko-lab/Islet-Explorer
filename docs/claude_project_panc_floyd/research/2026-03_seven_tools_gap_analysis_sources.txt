@@ -1,0 +1,26 @@
+PubMed | https://pubmed.ncbi.nlm.nih.gov/37961235/
+bioRxiv | https://www.biorxiv.org/content/10.1101/2023.11.01.565120v1
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC10634977/
+github | https://labsyspharm.github.io/cylinter/modules/
+Harvard | https://scholar.harvard.edu/gregoryjbaker/links/cylinter
+Springer Nature | https://communities.springernature.com/posts/accelerating-discovery-in-multiplex-tissue-imaging-through-quality-control-with-cylinter
+CyLinter | https://labsyspharm.github.io/cylinter/
+Nature | https://www.nature.com/articles/s41592-024-02328-0
+GitHub | https://github.com/labsyspharm/cylinter-paper
+ResearchGate | https://www.researchgate.net/publication/356548113_MCMICRO_a_scalable_modular_image-processing_pipeline_for_multiplexed_tissue_imaging
+MIT DSpace | https://dspace.mit.edu/bitstream/handle/1721.1/147096/s41592-021-01308-y.pdf?sequence=2&isAllowed=y
+Nature | https://www.nature.com/articles/s41592-021-01308-y
+mcmicro | https://mcmicro.org/overview/
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC8916956/
+GitHub | https://github.com/labsyspharm/mcmicro/blob/master/CHANGES.md
+Nature | https://www.nature.com/articles/s41467-025-57193-y
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC11850795/
+PubMed | https://pubmed.ncbi.nlm.nih.gov/39994207/
+github | https://github.com/schienstockd/cecelia
+Cziscience | https://cellxgene.cziscience.com/docs/04__Analyze%20Public%20Data/4_1__Hosted%20Tutorials
+Harvard Tissue Atlas | https://www.tissue-atlas.org/software
+ResearchGate | https://www.researchgate.net/publication/384407644_Vitessce_integrative_visualization_of_multimodal_and_spatially_resolved_single-cell_data
+Nature | https://www.nature.com/articles/s41592-021-01358-2
+Nature | https://www.nature.com/articles/s41467-024-47334-0
+PubMed | https://pubmed.ncbi.nlm.nih.gov/39607691/
+Nature | https://www.nature.com/articles/s41592-024-02565-3

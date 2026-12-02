@@ -1,0 +1,50 @@
+PubMed | https://pubmed.ncbi.nlm.nih.gov/39333268/
+PubMed | https://pubmed.ncbi.nlm.nih.gov/38509327/
+GitHub | https://github.com/scverse/squidpy
+nih | https://pubmed.ncbi.nlm.nih.gov/39607691/
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC12672822/
+Oxford Academic | https://academic.oup.com/mam/article-abstract/28/S1/1576/6996868
+Nature | https://www.nature.com/articles/s41592-023-01990-0
+Nature | https://www.nature.com/articles/s41592-021-01308-y
+Elsevierpure | https://ohsu.elsevierpure.com/en/publications/mcmicro-a-scalable-modular-image-processing-pipeline-for-multiple
+Nature | https://www.nature.com/articles/s41592-024-02328-0
+PubMed | https://pubmed.ncbi.nlm.nih.gov/39478175/
+PubMed | https://pubmed.ncbi.nlm.nih.gov/39994207/
+GitHub | https://github.com/hms-dbmi/viv
+nature | https://www.nature.com/articles/s41467-024-47334-0
+UHN Research | https://www.uhnresearch.ca/news/new-tool-cellular-analysis
+Genome Biology | https://genomebiology.biomedcentral.com/articles/10.1186/s13059-021-02286-2
+PubMed | https://pubmed.ncbi.nlm.nih.gov/33685491/
+Nature | https://www.nature.com/articles/s41592-025-02817-w
+PubMed | https://pubmed.ncbi.nlm.nih.gov/40232951/
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC11999700/
+BIOENGINEER.ORG | https://bioengineer.org/histopathology-reveals-pancreas-changes-in-type-1-diabetes/
+nature | https://www.nature.com/articles/s41467-026-68610-1
+Nature | https://www.nature.com/articles/s41598-025-04471-w
+PubMed | https://pubmed.ncbi.nlm.nih.gov/30713109/
+Annual Reviews | https://www.annualreviews.org/content/journals/10.1146/annurev-pathmechdis-111523-023417
+Nature | https://www.nature.com/articles/s41586-023-05915-x
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC10356619/
+PubMed | https://pubmed.ncbi.nlm.nih.gov/38428410/
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC10966827/
+PubMed | https://pubmed.ncbi.nlm.nih.gov/38194685/
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC9684921/
+Nature | https://www.nature.com/articles/s41408-021-00521-4
+Zora | https://www.zora.uzh.ch/id/eprint/182553/
+ScienceDirect | https://www.sciencedirect.com/science/article/pii/S2211124719311325
+Nature | https://www.nature.com/articles/s41587-021-01182-1
+Amazon | https://www.amazon.com/Spatial-Point-Patterns-Applications-Interdisciplinary/dp/1482210207
+Taylor & Francis Online | https://www.tandfonline.com/doi/abs/10.4161/isl.19256
+Nature | https://www.nature.com/articles/s41592-024-02436-x
+GitHub | https://github.com/labsyspharm/scimap
+PubMed | https://pubmed.ncbi.nlm.nih.gov/38745703/
+Nature | https://www.nature.com/articles/s41592-025-02899-6
+Journal of Open Source Software | https://joss.theoj.org/papers/10.21105/joss.00861
+Theoj | https://www.theoj.org/joss-papers/joss.00861/10.21105.joss.00861.pdf
+arXiv | https://arxiv.org/abs/1802.03426
+Hidivelab | https://hidivelab.org/publications/manz-2022-viv-nature-methods/
+PubMed | https://pubmed.ncbi.nlm.nih.gov/35545714/
+PubMed Central | https://pmc.ncbi.nlm.nih.gov/articles/PMC9637380/
+RStudio | https://rstudio.github.io/shiny/authors.html
+R-universe | https://rstudio.r-universe.dev/shiny/citation
+Journal of Open Source Software | https://joss.theoj.org/papers/10.21105/joss.04371

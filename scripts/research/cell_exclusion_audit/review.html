@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Blinded cell review</title>
+<style>body{max-width:850px;margin:20px auto;font:16px system-ui;color:#192b38}button,select,input{font:inherit;margin:3px}canvas{width:min(100%,672px);background:#121820}label{display:inline-block}p{line-height:1.45}</style>
+<h1>Blinded cell review</h1><p>Score the centered detection on three questions using the registered channels. Toggle the cell (orange) and nucleus (cyan) outlines. A missing outline is evidence about the segmentation. Select indeterminate when the pixels leave the judgment unresolved.</p>
+<button id="prev">Previous</button><button id="next">Next</button><label>Case <select id="ids"></select></label><label><input type="checkbox" checked id="overlay">Outlines</label>
+<div id="scale"></div><canvas id="cv" width="672" height="524"></canvas>
+<p>Record scores in your own copy of the CSV by review ID. For segmentation, use <b>valid</b> for a plausible single cell with an attributable nucleus and boundary, <b>invalid</b> for a fragment, merged cells, or wrong boundary, or <b>indeterminate</b>. For measurement, use <b>usable</b>, <b>unusable</b>, or <b>indeterminate</b> for whether signal in the relevant compartments can be attributed to this cell. For identity, use <b>callable</b>, <b>uncallable</b>, or <b>indeterminate</b> and record the supported lineage and channels in notes. Score independently before comparing records.</p>
+<script src="panels.js"></script><script>
+const ids=document.getElementById('ids'),ov=document.getElementById('overlay'),ctx=document.getElementById('cv').getContext('2d');
+Object.keys(widths).sort().forEach(id=>ids.add(new Option(id,id)));
+function img(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
+async function display(){const id=ids.value;const [raw,mask]=await Promise.all([img('images/'+id+'.jpg'),img('images/'+id+'.png')]);if(ids.value!==id)return;ctx.drawImage(raw,0,0);if(ov.checked)for(let k=0;k<24;k++)ctx.drawImage(mask,(k%6)*112,Math.floor(k/6)*131+19);document.getElementById('scale').textContent='Each channel spans '+widths[id]+' µm. Case '+(ids.selectedIndex+1)+' of '+ids.length}
+ids.onchange=ov.onchange=display;for(const [b,step] of [['prev',-1],['next',1]])document.getElementById(b).onclick=()=>{ids.selectedIndex=Math.max(0,Math.min(ids.length-1,ids.selectedIndex+step));display()};display()
+</script></html>

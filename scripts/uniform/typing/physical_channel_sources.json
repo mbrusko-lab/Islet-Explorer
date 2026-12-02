@@ -1,0 +1,27 @@
+{
+  "ND_6356": {
+    "path": "/data/QuPath_Projects/QuPath_project_IsletExplorer/Images/PAN_6356.ome.tiff",
+    "size": 8457298491,
+    "mtime_ns": 1755552016775707233
+  },
+  "Aab_6450": {
+    "path": "/data/QuPath_Projects/QuPath_project_IsletExplorer/Images/CX_PAN6450-AAb_test16_34p_16LED45.tif",
+    "size": 8430456872,
+    "mtime_ns": 1755032892983041000
+  },
+  "Aab_6505": {
+    "path": "/data/QuPath_Projects/QuPath_project_IsletExplorer/Images/6505_tail.ome.tiff",
+    "size": 7635015694,
+    "mtime_ns": 1755544455491227402
+  },
+  "ND_6516": {
+    "path": "/data/QuPath_Projects/QuPath_project_IsletExplorer/Images/PANT_6516.ome.tiff",
+    "size": 8233505287,
+    "mtime_ns": 1755548849526756122
+  },
+  "T1D_6563": {
+    "path": "/data/QuPath_Projects/QuPath_project_IsletExplorer/Images/PANT_6563.ome.tiff",
+    "size": 6797677418,
+    "mtime_ns": 1755550811478405784
+  }
+}

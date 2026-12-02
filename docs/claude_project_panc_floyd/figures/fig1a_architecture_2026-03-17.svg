@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="540" viewBox="0 0 680 540" xmlns:c2pa="http://c2pa.org/manifest">
+<!-- Islet Explorer Figure 1a draft (chat d0df3528, 2026-03-17, v2 label fix).
+     Depicts the March 2026 workstation deployment (nginx :8080 branching to disk + Shiny Server :3838).
+     Historical: production since Oct/Nov 2026 is PubApps (Apache image aliases + Podman container). -->
+<style>
+  text { font-family: Helvetica, Arial, sans-serif; fill: #222; }
+  .th { font-size: 14px; font-weight: 600; }
+  .ts { font-size: 12px; font-weight: 400; fill: #444; }
+  .arr { stroke: #555; stroke-width: 1.5; fill: none; }
+  .leader { stroke: #888; stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
+  .c-gray rect { fill: #F1EFE8; stroke: #5F5E5A; }
+  .c-blue rect { fill: #E6F1FB; stroke: #185FA5; }
+  .c-coral rect { fill: #FAECE7; stroke: #993C1D; }
+  .c-purple rect { fill: #EEEDFE; stroke: #534AB7; }
+  .c-teal rect { fill: #E1F5EE; stroke: #0F6E56; }
+</style>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#555" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="arrow-coral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#D85A30" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#185FA5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+</defs>
+<rect width="680" height="540" fill="#ffffff"/>
+
+<!-- TOP: Data pipeline -->
+<text class="th" x="40" y="24">Data pipeline (offline)</text>
+<g class="c-gray">
+  <rect x="30" y="38" width="150" height="52" rx="8" stroke-width="0.5"/>
+  <text class="th" x="105" y="56" text-anchor="middle" dominant-baseline="central">Single-cell H5AD</text>
+  <text class="ts" x="105" y="74" text-anchor="middle" dominant-baseline="central">2.6M cells, 15 donors</text>
+</g>
+<line x1="180" y1="64" x2="225" y2="64" class="arr" marker-end="url(#arrow)"/>
+<g class="c-purple">
+  <rect x="228" y="38" width="188" height="52" rx="8" stroke-width="0.5"/>
+  <text class="th" x="322" y="56" text-anchor="middle" dominant-baseline="central">Python pipeline</text>
+  <text class="ts" x="322" y="74" text-anchor="middle" dominant-baseline="central">5 scripts (reaggregate...)</text>
+</g>
+<line x1="416" y1="64" x2="462" y2="64" class="arr" marker-end="url(#arrow)"/>
+<g class="c-teal">
+  <rect x="465" y="38" width="185" height="52" rx="8" stroke-width="0.5"/>
+  <text class="th" x="558" y="56" text-anchor="middle" dominant-baseline="central">islet_explorer.h5ad</text>
+  <text class="ts" x="558" y="74" text-anchor="middle" dominant-baseline="central">5,214 islets, ~70 MB</text>
+</g>
+<line class="leader" x1="558" y1="90" x2="558" y2="370"/>
+
+<!-- DIVIDER -->
+<line x1="30" y1="115" x2="650" y2="115" stroke="#888" stroke-width="0.5" opacity="0.3"/>
+<text class="th" x="40" y="140">Runtime architecture (per request)</text>
+
+<!-- Browser container -->
+<rect x="24" y="158" width="160" height="210" rx="12" fill="none" stroke="#888" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="ts" x="104" y="178" text-anchor="middle">Browser client</text>
+<g class="c-blue">
+  <rect x="36" y="192" width="136" height="46" rx="6" stroke-width="0.5"/>
+  <text class="th" x="104" y="210" text-anchor="middle" dominant-baseline="central">Shiny UI</text>
+  <text class="ts" x="104" y="226" text-anchor="middle" dominant-baseline="central">reactive inputs</text>
+</g>
+<g class="c-coral">
+  <rect x="36" y="252" width="136" height="46" rx="6" stroke-width="0.5"/>
+  <text class="th" x="104" y="270" text-anchor="middle" dominant-baseline="central">Avivator</text>
+  <text class="ts" x="104" y="286" text-anchor="middle" dominant-baseline="central">WebGL iframe</text>
+</g>
+
+<!-- Browser <-> nginx -->
+<line x1="208" y1="248" x2="274" y2="248" stroke="#555" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<text class="ts" x="241" y="238" text-anchor="middle">all requests</text>
+
+<!-- nginx -->
+<g class="c-gray">
+  <rect x="278" y="220" width="130" height="58" rx="8" stroke-width="0.5"/>
+  <text class="th" x="343" y="242" text-anchor="middle" dominant-baseline="central">nginx :8080</text>
+  <text class="ts" x="343" y="260" text-anchor="middle" dominant-baseline="central">branching proxy</text>
+</g>
+
+<!-- Upper branch: nginx <-> OME-TIFF -->
+<path d="M408 236 L440 236 L440 186 L470 186" fill="none" stroke="#D85A30" stroke-width="1.5" marker-start="url(#arrow-coral)" marker-end="url(#arrow-coral)"/>
+<g class="c-coral">
+  <rect x="473" y="164" width="180" height="46" rx="8" stroke-width="0.5"/>
+  <text class="th" x="563" y="180" text-anchor="middle" dominant-baseline="central">OME-TIFF on disk</text>
+  <text class="ts" x="563" y="198" text-anchor="middle" dominant-baseline="central">1-10 GB per donor</text>
+</g>
+
+<!-- Lower branch: nginx <-> Shiny Server -->
+<path d="M408 262 L440 262 L440 310 L470 310" fill="none" stroke="#185FA5" stroke-width="1.5" marker-start="url(#arrow-blue)" marker-end="url(#arrow-blue)"/>
+<g class="c-blue">
+  <rect x="473" y="288" width="180" height="46" rx="8" stroke-width="0.5"/>
+  <text class="th" x="563" y="304" text-anchor="middle" dominant-baseline="central">Shiny Server :3838</text>
+  <text class="ts" x="563" y="320" text-anchor="middle" dominant-baseline="central">R worker process</text>
+</g>
+
+<!-- Branch labels in the clear gap -->
+<text class="ts" x="452" y="224" text-anchor="start" style="fill:#993C1D">alias, Accept-Ranges: bytes</text>
+<text class="ts" x="452" y="276" text-anchor="start" style="fill:#0C447C">proxy_pass, HTTP + WebSocket</text>
+
+<line x1="563" y1="334" x2="563" y2="360" class="arr" marker-end="url(#arrow)"/>
+<g class="c-blue">
+  <rect x="473" y="365" width="180" height="80" rx="8" stroke-width="0.5"/>
+  <text class="th" x="563" y="384" text-anchor="middle" dominant-baseline="central">R Shiny modules</text>
+  <text class="ts" x="563" y="403" text-anchor="middle" dominant-baseline="central">Plot, Trajectory, Stats</text>
+  <text class="ts" x="563" y="418" text-anchor="middle" dominant-baseline="central">Spatial, Viewer, AI</text>
+  <text class="ts" x="563" y="433" text-anchor="middle" dominant-baseline="central">+ static assets</text>
+</g>
+
+<!-- Which browser component uses which path -->
+<path d="M104 298 L104 318 L160 318" fill="none" class="leader" opacity="0.5"/>
+<text class="ts" x="164" y="322" style="fill:#993C1D">Range: bytes=X-Y → tiles</text>
+<path d="M104 192 L104 172 L160 172" fill="none" class="leader" opacity="0.5"/>
+<text class="ts" x="164" y="176" style="fill:#0C447C">inputs/outputs, reactivity</text>
+
+<!-- Legend -->
+<line x1="30" y1="472" x2="650" y2="472" stroke="#888" stroke-width="0.5" opacity="0.3"/>
+<line x1="40" y1="496" x2="80" y2="496" stroke="#185FA5" stroke-width="1.5" marker-start="url(#arrow-blue)" marker-end="url(#arrow-blue)"/>
+<text class="ts" x="88" y="500">Application path (HTTP + WebSocket)</text>
+<line x1="320" y1="496" x2="360" y2="496" stroke="#D85A30" stroke-width="1.5" marker-start="url(#arrow-coral)" marker-end="url(#arrow-coral)"/>
+<text class="ts" x="368" y="500">Image tile path (HTTP Range)</text>
+<line x1="40" y1="520" x2="80" y2="520" class="leader"/>
+<text class="ts" x="88" y="524">Data dependency</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo4NDJlZDg2Ni1hYzE1LTQ2ZTItYWZjMC1iNDM3ZmU5M2RmNmIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaBzd2cmAHUPCgWqVbIds9EQAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpmODA2MDAwOS1jZmY0LTRkZWEtYTI4Yy05NWZiYzk3MTYzNWZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoGpM9QSGf9Kq4SSG9DH7G9AAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggWDfTOVYyftNt0+S7fu8DhfXkngNMaWtycxn47M50wOukZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaDBgI2AdWocAF1LEdzwekHsAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIKlMzXi1NIQ8pQsHGkoE7oW/IG8dP+9rynTAYmKpFCwoZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GR3ZZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjg0MmVkODY2LWFjMTUtNDZlMi1hZmMwLWI0MzdmZTkzZGY2Yi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmQzNGRiMmZjLTUyMzAtNDUyNC04MTVkLTJhMDFjMzk2NjFjZXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBYN9M5VjJ+023T5Lt+7wOF9eSeA0xpa3JzGfjsznTA66JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggFyXrSojiL5mFTa1IG2wIQW9IOTC+4bsSksjSWyQpUmCiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg11KLO5xxVEr5PdfGMHfgPVNq9++uBW6y2R2OgBwLC6t0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQC0pSthJ62CA1zZByC/Qehog4u7Bv9SDZaBvKGs726HS9har6SUWMmO2Qw0+wyqME9Z5ENSBcpEUNR06OrTMLAM=</c2pa:manifest></metadata></svg>

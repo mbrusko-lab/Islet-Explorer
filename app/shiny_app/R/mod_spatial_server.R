@@ -104,6 +104,19 @@ spatial_tissue_plot_height <- function(plot, width = 800) {
   as.integer(ceiling(fixed_height + map_height + 2))
 }
 
+composition_eligibility_text <- function(cutoff, paired = root_has_v33_review()) {
+  if (length(cutoff) != 1L || !is.finite(as.numeric(cutoff))) return("")
+  cutoff <- as.integer(cutoff)
+  if (paired) {
+    requirements <- paste("A complete islet or cluster needs at least one measured peri cell and one",
+                          "intra cell typed as α, β, δ or CHGA⁺ hormone-negative.")
+    if (cutoff > 1L) requirements <- paste(requirements, sprintf("At least %d measured intra cells are required.", cutoff))
+    return(requirements)
+  }
+  sprintf("The composition UMAP requires a defined intra endocrine composition and at least %d measured intra %s.",
+          cutoff, if (cutoff == 1L) "cell" else "cells")
+}
+
 spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                            donor_colors_reactive = reactive(DONOR_COLORS_BRIGHT),
                            selected_islet = reactiveVal(NULL), active_tab = reactive("Spatial"),
@@ -116,18 +129,14 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
     bind_macrophage_marker_inputs(input, session, c("mac_markers_filter", "mac_markers_enrich", "mac_markers_dist"),
                                   macrophage_markers)
     output$embedding_method <- renderText({
-      # Since 2026-10-19 (owner) a uniform root serves the endocrine composition of the objects with ten or
-      # more core cells (scripts/uniform/composition_embedding.py); older roots serve the protein embedding.
       comp_method <- prepared()$composition_embedding
       if (!is.null(comp_method)) {
-        return(sprintf(paste0(
-          "Built from each object's endocrine composition: the Endocrine Beta, Alpha, Delta and CHGA⁺ hormone-negative",
-          " proportions of its intra endocrine cells, for the %s objects with %s or more intra cells. UMAP and Leiden",
-          " use one neighbor graph. No donor correction: the proportions are counted within each object, so staining",
-          " differences between donors do not enter them. Smaller objects have too few cells to place, so they",
-          " have no UMAP point or cluster and are drawn gray, as tissue, when the tissue scatter is colored by",
-          " cluster."),
-          format(as.integer(comp_method$objects), big.mark = ","), as.integer(comp_method$min_core_cells)))
+        return(paste(
+          sprintf("UMAP and Leiden share a neighbor graph fitted to %s objects.",
+                  format(as.integer(comp_method$objects), big.mark = ",")),
+          "The graph uses each object's proportions of typed intra endocrine cells, without donor adjustment.",
+          composition_eligibility_text(comp_method$min_core_cells)
+        ))
       }
       method <- prepared()$protein_embedding
       if (is.null(method)) return("")

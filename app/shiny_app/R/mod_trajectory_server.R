@@ -978,11 +978,9 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       if (is.null(df)) return("")
       n <- sum(is.finite(df$umap_1) & is.finite(df$umap_2))
       cutoff <- prepared()$composition_embedding$min_core_cells
-      paste0(sprintf("Saved UMAP coordinates for %s of %s displayed trajectory objects.",
-                     format(n, big.mark = ","), format(nrow(df), big.mark = ",")),
-             if (length(cutoff) == 1L && is.finite(as.numeric(cutoff)))
-               sprintf(" The composition UMAP requires at least %d total intra cells and a defined endocrine composition.",
-                       as.integer(cutoff)))
+      trimws(paste(sprintf("Saved UMAP coordinates for %s of %s displayed trajectory objects.",
+                           format(n, big.mark = ","), format(nrow(df), big.mark = ",")),
+                   composition_eligibility_text(cutoff)))
     })
 
     # ---------- UMAP: Donor Status ----------

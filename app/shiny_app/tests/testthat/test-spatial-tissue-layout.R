@@ -41,6 +41,18 @@ test_that("class filters treat legacy tables without a class column as islets", 
   }
 })
 
+test_that("composition help identifies the current anatomical and cell denominators", {
+  explain <- .spatial_layout_env()$composition_eligibility_text
+  current <- explain(1L, paired = TRUE)
+  expect_match(current, "complete islet or cluster", fixed = TRUE)
+  expect_match(current, "measured peri cell", fixed = TRUE)
+  expect_match(current, "intra cell typed as α, β, δ or CHGA⁺ hormone-negative", fixed = TRUE)
+  expect_match(explain(10L, paired = TRUE), "10 measured intra cells", fixed = TRUE)
+  expect_match(explain(10L, paired = FALSE), "at least 10 measured intra cells", fixed = TRUE)
+  expect_false(grepl("peri", explain(10L, paired = FALSE), fixed = TRUE))
+  expect_identical(explain(NULL), "")
+})
+
 .spatial_layout_plot <- function(env, labels, width) {
   cells <- data.frame(X_centroid = rep(c(0, 6000), length(labels)),
                       Y_centroid = rep(c(0, 4000), length(labels)),

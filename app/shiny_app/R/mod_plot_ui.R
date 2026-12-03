@@ -50,7 +50,8 @@ plot_main_ui <- function(id, extra_panel = NULL) {
                         choices = c("Microenvironment", "Cell Populations"),
                         selected = "Cell Populations"),
             uiOutput(ns("dynamic_selector")),
-            uiOutput(ns("metric_selector"))
+            uiOutput(ns("metric_selector")),
+            uiOutput(ns("macrophage_reportability_note"))
           ),
           control_group("Donors",
             checkboxGroupInput(ns("groups"), "Donor status",

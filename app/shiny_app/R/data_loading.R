@@ -663,6 +663,7 @@ load_shared_prepared_data <- function(root = data_root) {
     prepared$comp <- add_phenotype_aggregate_columns(prepared$comp)
     prepared$comp <- unclassified_collapse_comp(prepared$comp)
     prepared$comp <- add_phenotype_aggregate_columns(prepared$comp)
+    prepared$comp <- attach_intra_macrophage_review(prepared$comp, read_intra_macrophage_review(root))
     prepared$combined_pairs <- build_combined_pairs(prepared$comp)
   }
 

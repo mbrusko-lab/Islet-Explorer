@@ -85,6 +85,10 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       valid <- is.character(value) && length(value) == 1L && !is.na(value) &&
         nzchar(value) && value %in% allowed
       if (valid) return(value)
+      if (identical(mode, "Cell Populations") && intra_macrophage_selector(value)) {
+        aggregate <- allowed[vapply(allowed, intra_macrophage_selector, logical(1))]
+        if (length(aggregate)) return(aggregate[[1]])
+      }
 
       # A macrophage category that the marker choice merged or split: the same region's first macrophage category.
       prefix <- if (is.character(value) && length(value) == 1L && !is.na(value))
@@ -428,6 +432,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           }
         } else if (startsWith(w, "prop_")) {
           raw_val <- suppressWarnings(as.numeric(df[[w]]))
+          raw_val <- intra_macrophage_plot_fraction(df, w, raw_val, metric)
           core_total <- suppressWarnings(as.numeric(df$total_cells_core))
           if (metric == "Counts") {
             df <- df %>% dplyr::mutate(value = round(raw_val * core_total))
@@ -445,9 +450,13 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         }
       }
 
-      out <- df %>%
-        dplyr::mutate(donor_status = `Donor Status`) %>%
-        dplyr::filter(!is.na(value))
+      df <- dplyr::mutate(df, donor_status = `Donor Status`)
+      qc <- NULL
+      if (identical(mode, "Cell Populations") && identical(validated_metric(), "Percentage") &&
+          intra_macrophage_measure(w) && "biological_intra_macrophage_fraction" %in% names(df)) {
+        qc <- apply_plot_filters(df)
+      }
+      out <- dplyr::filter(df, !is.na(value))
 
       # No min-cells filter since 2026-10-17: the endocrine-object classes chosen above the tabs (Islet /
       # Cluster) select the objects, through prepared().
@@ -455,7 +464,15 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       out <- apply_plot_filters(out)
       attr(out, "selection_used") <- w
       attr(out, "mode_used") <- mode
+      attr(out, "intra_macrophage_qc") <- qc
       out
+    })
+
+    output$macrophage_reportability_note <- renderUI({
+      rows <- attr(raw_df_base(), "intra_macrophage_qc")
+      if (is.null(rows)) return(NULL)
+      n <- sum(rows$intra_macrophage_reportability == "Source-reviewed unreportable")
+      if (n) shiny::tags$p(sprintf("Native review marks the biological percentage unavailable for %d selected objects. The CSV includes their measured intra cell counts and review reasons.", n))
     })
 
     # ---- raw_df: applies exclude_zero_top filter ----
@@ -858,6 +875,11 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     }
     write_card_csv <- function(file, card) {
       ex <- card_export(card)
+      qc <- attr(raw_df_base(), "intra_macrophage_qc")
+      if (!is.null(qc)) {
+        ex$df <- intra_macrophage_qc_export(ex$df, qc)
+        ex$lines <- c(ex$lines, "Biological percentages follow signed object reviews. Measured-cell QC gives counted macrophages, eligible intra cells, their raw ratio and the review reason.")
+      }
       desc <- tryCatch(get_selection_description(), error = function(e) character(0))
       desc <- desc[!grepl("^Zero-value exclusion", desc)]
       zero <- if (card == "left") input$exclude_zero_top else input$exclude_zero_dist

@@ -29,6 +29,7 @@ if (!exists("%||%", mode = "function")) {
 }
 
 source(.find_source("R/region_terminology.R"))
+source(.find_source("R/macrophage_reportability.R"))
 source(.find_source("R/00_audit.R"))
 source(.find_source("R/utils_stats.R"))
 source(.find_source("R/mod_trajectory_server.R"))

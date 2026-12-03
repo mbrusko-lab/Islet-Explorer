@@ -92,7 +92,7 @@ plot_x_values <- function(rows, comp, col, pairs = NULL) {
     total <- ifelse(is.finite(core_total), core_total, 0) + ifelse(is.finite(peri_total), peri_total, 0)
     values <- ifelse(total > 0, (core_n + peri_n) / total, NA_real_)
   } else {
-    values <- suppressWarnings(as.numeric(comp[[col]]))
+    values <- intra_macrophage_plot_fraction(comp, col, suppressWarnings(as.numeric(comp[[col]])))
   }
   v <- values[match(paste(rows$`Case ID`, rows$islet_key), key)]
   if (grepl("^(combined_prop_|prop_|peri_prop_|immune_frac_)", col)) v <- 100 * v

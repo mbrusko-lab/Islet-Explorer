@@ -829,6 +829,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
     tags$p(if (is.null(cells)) "Cell measurements are unavailable for this object."
            else "This QuPath endocrine outline has 0 measured cells in this drill-down.")
   }
+  summary_qc <- intra_macrophage_drilldown(info)
   header <- div(style = "display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;",
     div(style = "display: flex; align-items: center; gap: 6px;",
       if (wide) h3(title, style = "margin: 0; color: var(--islet-heading); font-size: 22px;")
@@ -840,11 +841,11 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
 
   if (wide) {
     div(class = "card", style = "padding: 20px; margin-bottom: 20px; border: 2px solid #0066CC;",
-      header,
+      header, summary_qc,
       # Controls (left), map (center), composition (right)
       fluidRow(column(2, controls), column(6, map), column(4, composition)))
   } else {
-    div(header,
+    div(header, summary_qc,
       # Map uses the full card width; controls and composition sit beneath it.
       fluidRow(column(12, map), column(5, controls), column(7, composition)))
   }

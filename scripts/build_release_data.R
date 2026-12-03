@@ -440,7 +440,7 @@ release_passthrough_files <- function(schema, source_root) {
   list(required = c("adata_ins_root.h5ad", "barlow_islet_features.csv", "islet_spatial_lookup.csv",
                     "donor_metadata.csv", "uniform_release.json", "endocrine_objects_by_donor.csv",
                     "protein_phenotype_rules.csv"),
-       optional = c("phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
+       optional = c("macrophage_intra_reportability.csv", "phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
                     "endocrine_object_audit.json"))
 }
 

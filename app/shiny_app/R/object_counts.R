@@ -44,36 +44,80 @@ analysed_singles <- function(d) {
   d
 }
 
-load_object_counts <- local({
-  cache <- NULL
-  function() {
-    if (!is.null(cache)) return(cache)
-    path <- data_path("endocrine_objects_by_donor.csv")
-    if (!file.exists(path)) return(NULL)
-    d <- tryCatch(utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE),
-                  error = function(e) NULL)
-    if (is.null(d)) return(NULL)
-    d$case_id <- as.character(d$case_id)
-    d <- analysed_singles(d)
-    if (!is.null(attr(d, "singles_unavailable")) && exists("islet_log_event", mode = "function"))
-      islet_log_event("singles_counts_unavailable")
-    d$donor_status <- factor(d$donor_status, levels = c("ND", "Aab+", "T1D"))
-    cache <<- d
-    d
+V33_SINGLE_TYPE_COLUMNS <- c(
+  "Beta cell" = "singles_Beta_cell", "Alpha cell" = "singles_Alpha_cell",
+  "Delta cell" = "singles_Delta_cell", "CHGA+ hormone-negative" = "singles_CHGAplus_hormone-negative",
+  "Endocrine, subtype undetermined" = "singles_Endocrine_subtype_undetermined",
+  "Other supported lineage" = "singles_other_supported_lineage", "Unresolved identity" = "singles_unresolved_identity",
+  "Panel undetected" = "singles_panel_undetected", "Missing cell identity" = "singles_missing_identity",
+  "Multiple eligible intra cells" = "singles_multiple_eligible_cells", "No eligible intra cells" = "singles_no_eligible_cells")
+
+current_single_census <- function(d) "single_census_schema" %in% names(d)
+
+single_census_header <- function(d) {
+  if (current_single_census(d)) return(c(
+    "Each retained Single object is counted once. Only Islets and Clusters enter the endocrine object selector.",
+    "Exactly one eligible intra cell supplies the named identity, broad lineage, unresolved identity, panel undetected or missing identity.",
+    "No eligible intra cells and multiple eligible intra cells are separate object categories. Singles have no peri region.",
+    "Columns for eligible cells and eligible nuclei count objects with that support. Nuclear eligibility is measured independently of cell identity."))
+  c("Islet: >= 2 whole cells and >= 35 um; Cluster: >= 2 cells, smaller; Single: one endocrine cell",
+    "Singles are counted only; they are not analysis objects",
+    "singles_excluded: strongest hormone under twice the next; singles_not_analysed: historical count without a nucleus")
+}
+
+read_object_counts <- function(path, manifest) {
+  current <- uses_current_cell_vocabulary(manifest)
+  if (!file.exists(path)) {
+    if (current) stop("Current Single object census is missing.")
+    return(NULL)
   }
-})
+  d <- utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE)
+  if (current) {
+    entry <- manifest$single_object_census
+    schema <- "pancfloyd.single_object_membership/1"
+    if (!identical(entry$schema, schema) || !identical(entry$file, basename(path)) ||
+        !identical(entry$sha256, digest::digest(file = path, algo = "sha256", serialize = FALSE)) ||
+        !identical(entry$typing_ready_sha256, manifest$typing_ready_sha256) ||
+        !identical(entry$scientific_ready_sha256, manifest$scientific_ready_sha256)) {
+      stop("Single object census does not match the current release.")
+    }
+    support <- c("singles_with_eligible_cells", "singles_one_eligible_cell", "singles_with_eligible_nuclei",
+                 "singles_with_eligible_cells_without_eligible_nuclei")
+    fields <- c("singles", unname(V33_SINGLE_TYPE_COLUMNS), support)
+    if (!all(c("single_census_schema", fields) %in% names(d)) || anyNA(d$single_census_schema) ||
+        !all(d$single_census_schema == schema) || anyNA(d$case_id) || anyDuplicated(d$case_id) ||
+        nrow(d) != manifest$donors || anyNA(d[fields]) ||
+        !all(vapply(d[fields], function(x) is.numeric(x) && all(is.finite(x) & x >= 0 & x == floor(x)), logical(1))) ||
+        sum(d$singles) != entry$objects ||
+        any(rowSums(d[unname(V33_SINGLE_TYPE_COLUMNS)]) != d$singles) ||
+        any(d$singles != d$singles_with_eligible_cells + d$singles_no_eligible_cells) ||
+        any(d$singles_with_eligible_cells != d$singles_one_eligible_cell + d$singles_multiple_eligible_cells) ||
+        any(d$singles_with_eligible_cells != d$singles_with_eligible_nuclei + d$singles_with_eligible_cells_without_eligible_nuclei)) {
+      stop("Single object census is incomplete or does not reconcile.")
+    }
+  } else {
+    if (current_single_census(d)) stop("Current Single object census requires a matching release.")
+    typed <- c("singles_Beta_cell", "singles_Alpha_cell", "singles_Delta_cell", "singles_Endocrine", "singles_excluded")
+    d$singles_not_analysed <- d$singles - rowSums(d[, intersect(typed, names(d)), drop = FALSE])
+  }
+  d$case_id <- as.character(d$case_id)
+  d$donor_status <- factor(d$donor_status, levels = c("ND", "Aab+", "T1D"))
+  d
+}
+
+load_object_counts <- function() {
+  read_object_counts(data_path("endocrine_objects_by_donor.csv"), root_identity_typing_manifest())
+}
 
 object_counts_card_ui <- function(ns) {
   div(class = "card",
       style = "margin-bottom: 20px; padding: 15px; border: 1px solid var(--islet-border-strong); border-radius: 8px;",
     div(style = "display: flex; align-items: center; justify-content: space-between; margin-top: 0;",
       card_title_help("Endocrine objects per donor", style = "margin: 0; color: var(--islet-fg);", help = list(
-        tags$p("Counts the Islets, Clusters and Singles in each donor's section, as a count or per mm\u00b2 of",
-               " tissue, with the donor median per status; Singles by cell type splits each donor's Singles by the",
-               " type of their one cell. Singles are counted by their analysed cell only: as everywhere in the app, a",
-               " cell that fails the cell QC (no nucleus, a nucleus filling the cell, a duplicate, too small) or whose",
-               " strongest hormone is under twice the next is left out of every Singles count and density. It follows",
-               " the Donor status filter, not the Endocrine objects selector."))),
+        tags$p("Counts Islets, Clusters and Singles per donor or per mm² of section tissue. The donor status filter applies.",
+          if (root_has_v33_review()) paste("Each retained Single counts once. One eligible intra cell supplies its identity.",
+            "Singles with zero or multiple eligible intra cells are counted separately. The CSV also gives eligible nuclear support.")
+          else "Singles by cell type uses the historical single-cell census. The endocrine object selector applies to other plots."))),
       downloadButton(ns("dl_object_counts"), "CSV", class = "btn-sm btn-outline-secondary",
                      style = "font-size: 11px; padding: 2px 8px;")
     ),
@@ -92,11 +136,18 @@ object_counts_plot <- function(d, measure, colors) {
     d <- d[order(d$donor_status, d$case_id), , drop = FALSE]
     donors <- sprintf("%s (%s)", d$case_id, d$donor_status)
     p <- plotly::plot_ly()
-    for (i in seq_along(SINGLE_TYPE_COLUMNS)) {
+    columns <- SINGLE_TYPE_COLUMNS
+    if (current_single_census(d)) {
+      columns <- V33_SINGLE_TYPE_COLUMNS
+      pal <- c("#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#c49cce", "#8c564b",
+               "#6b7280", "#aaa37d", "#dbdbdb", "#e89533", "#485467")
+    }
+    for (i in seq_along(columns)) {
+      if (current_single_census(d) && all(d[[columns[i]]] == 0)) next
       if (!(SINGLE_TYPE_COLUMNS[i] %in% names(d))) next
-      p <- plotly::add_bars(p, x = donors, y = d[[SINGLE_TYPE_COLUMNS[i]]], name = phenotype_text(names(SINGLE_TYPE_COLUMNS)[i]),
+      p <- plotly::add_bars(p, x = donors, y = d[[columns[i]]], name = phenotype_text(names(columns)[i]),
                             marker = list(color = SINGLE_TYPE_COLORS[i]),
-                            hovertemplate = paste0("%{x}<br>", phenotype_text(names(SINGLE_TYPE_COLUMNS)[i]), ": %{y}<extra></extra>"))
+                            hovertemplate = paste0("%{x}<br>", phenotype_text(names(columns)[i]), ": %{y}<extra></extra>"))
     }
     p <- plotly::layout(p, barmode = "stack",
                         xaxis = list(title = list(text = "Donor (status)", font = fonts$axis_title),

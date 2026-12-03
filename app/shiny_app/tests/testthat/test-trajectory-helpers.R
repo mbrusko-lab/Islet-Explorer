@@ -184,6 +184,31 @@ test_that("pseudotime scale helper preserves raw values and stable ranks", {
 })
 
 
+test_that("marker selection uses the named AnnData axis when var has no metadata columns", {
+  empty_metadata <- data.frame(row.names = 1:3)
+  adata <- list(var = empty_metadata, var_names = c("HLADR", "PDPN", "INS"))
+  expect_identical(trajectory_marker_names(adata), c("HLADR", "PDPN", "INS"))
+  expect_identical(match("PDPN", trajectory_marker_names(adata)), 2L)
+})
+
+test_that("trajectory CSV keeps the raw diffusion score across scales and donor subsets", {
+  data <- data.frame(case_id = c("0112", "6450", "6450"),
+                     combined_islet_id = c("112_Islet_1", "6450_Islet_1", "6450_Cluster_1"),
+                     pt = c(0, 0.21, 0.21), pt_rank = c(1 / 6, 2 / 3, 2 / 3),
+                     umap_1 = c(1, NA, 3))
+  metadata <- data.frame(case_id = c(6450L, 112L), donor_status = c("Aab+", "ND"))
+  for (scale in c("raw", "rank")) {
+    current <- apply_pt_scale(data, scale)[c(3, 1), , drop = FALSE]
+    out <- trajectory_umap_export(current, metadata)
+    expect_identical(out$combined_islet_id, current$combined_islet_id)
+    expect_equal(out$pseudotime_raw, c(0.21, 0))
+    expect_equal(out$pt_rank, c(2 / 3, 1 / 6))
+    expect_equal(out$pseudotime, if (scale == "rank") out$pt_rank else out$pseudotime_raw)
+    expect_identical(out$donor_status, c("Aab+", "ND"))
+  }
+  expect_null(trajectory_umap_export(data[0, ], metadata))
+})
+
 test_that("PAGA color choices share a cohort and preserve the fitted values", {
   d <- data.frame(islet_id = c("0078_Islet_1", "112_Cluster_2", "6356_Islet_3"),
                   case_id = c("0078", "112", "6356"), donor_status = c("ND", "Aab+", "T1D"),

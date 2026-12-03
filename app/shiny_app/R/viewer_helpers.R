@@ -51,10 +51,13 @@ load_channel_names <- function() {
 
 channel_names_vec <- load_channel_names()
 
-viewer_channel_names <- function(filename, image_root, fallback) {
-  if (is.null(image_root) || !nzchar(image_root)) return(fallback)
+viewer_channel_names <- function(filename, image_root, fallback, require_verified = FALSE) {
+  has_root <- !is.null(image_root) && length(image_root) == 1L && nzchar(image_root)
+  if (!has_root || !file.exists(file.path(image_root, "channel_names.json"))) {
+    if (require_verified) stop("The verified channel map for this donor is unavailable.")
+    return(fallback)
+  }
   manifest <- file.path(image_root, "channel_names.json")
-  if (!file.exists(manifest)) return(fallback)
   channels <- jsonlite::read_json(manifest, simplifyVector = FALSE)[[filename]][["names"]]
   if (!is.list(channels) || !length(channels) ||
       !all(vapply(channels, function(ch) is.character(ch) && length(ch) == 1L &&

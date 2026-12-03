@@ -11,7 +11,11 @@ test_that("viewer waits for session origin and preserves the iframe across image
   env$islet_valid_asset_basename <- function(value, choices) value %in% choices
   env$default_image_url <- NULL
   env$channel_names_vec <- character()
-  env$viewer_channel_names <- function(filename, image_root, fallback) fallback
+  env$root_has_v33_review <- function() TRUE
+  env$viewer_channel_names <- function(filename, image_root, fallback, require_verified = FALSE) {
+    stopifnot(require_verified)
+    fallback
+  }
   env$build_channel_config_b64 <- function(...) NULL
   env$VIEWER_DEBUG_ENABLED <- FALSE
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
@@ -65,6 +69,12 @@ test_that("viewer waits for session origin and preserves the iframe across image
       session$flushReact()
       expect_match(viewer_info()$iframe_src, "127.0.0.1:7778", fixed = TRUE)
       expect_identical(output$viewer_frame$html, initial_frame)
+      env$viewer_channel_names <- function(...) stop("Missing donor channel map.")
+      session$setInputs(selected_image = "first.ome.tiff")
+      session$flushReact()
+      expect_false(has_image_stable())
+      expect_false(grepl("<iframe", output$viewer_frame$html, fixed = TRUE))
+      expect_match(output$viewer_frame$html, "verified channel map", fixed = TRUE)
     })
 })
 
@@ -79,6 +89,7 @@ test_that("viewer selects the verified channel order for each acquisition", {
   on.exit(unlink(root, recursive = TRUE))
   fallback <- c("DAPI", "PDPN")
   expect_identical(env$viewer_channel_names("old.ome.tiff", root, fallback), fallback)
+  expect_error(env$viewer_channel_names("old.ome.tiff", root, fallback, require_verified = TRUE), "verified channel map")
   jsonlite::write_json(list("first.ome.tiff" = list(names = c("DAPI", "PDPN", "HLADR")),
                             "second.ome.tiff" = list(names = c("DAPI", "HLADR", "PDPN"))),
                        file.path(root, "channel_names.json"))

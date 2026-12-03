@@ -1982,7 +1982,7 @@ identity_hormone_text <- function() {
   if (root_has_v33_review()) return(paste(
     "Endocrine subtypes use INS, GCG, SST and CHGA within an accepted endocrine object.",
     "A cell loses endocrine identity when CD45 and at least one of CD3ε, CD4, CD8α, CD20, CD68 or CD163 are both positive and brighter than its strongest endocrine marker.",
-    "An object and its expansion zone are removed when the disqualified cells provided its endocrine signal. Independent endocrine evidence preserves the object."))
+    "An object and its peri region are removed when the disqualified cells provided its endocrine signal. Independent endocrine evidence preserves the object."))
   if (root_has_terminal_review()) return(paste(
     "Endocrine subtypes use INS, GCG, SST and CHGA within accepted endocrine objects.",
     "Cells in clusters are evaluated for competing immune-lineage evidence."))
@@ -2013,8 +2013,10 @@ identity_typing_help_ui <- function() shiny::tagList(
     "despeckled, spillover-corrected REDSEA measurements. The plotted marker scale is per image, from its level ",
     "to its 99.9th percentile, clipped to [0, 1]."),
   shiny::tags$p(identity_measurements_text(), " Ki67 is a proliferation flag, not an identity marker."),
-  shiny::tags$p(identity_hormone_text(), " Singles retain their cell identity but are counted as objects only; ",
-    "they have no intra or peri analysis region."),
+  shiny::tags$p(identity_hormone_text(),
+    if (root_has_v33_review()) paste("A retained Single has measured intra membership and no peri region.",
+      "Each Single contributes once to the object census. The analysis selector covers Islets and Clusters.")
+    else " Singles retain their cell identity but are counted as objects only; they have no intra or peri analysis region."),
   shiny::tags$p(identity_structure_text()),
   if (root_has_v33_review()) shiny::tags$p(paste(
     "Stromal and fibroblast assignments require VIM or CD34 localized to the cell.",
@@ -2170,6 +2172,10 @@ object_class_selector <- function(input_id) {
 #' Help paragraph for the app-wide "Endocrine objects" selector, shared by every tab's help popover.
 object_classes_help <- function() {
   if (!is_uniform_root()) return(NULL)
+  if (root_has_v33_review()) return(shiny::tags$p(shiny::tags$strong("Endocrine objects."),
+    " The Plot and Spatial selectors choose Islets, Clusters or both. The object census counts each retained Single once.",
+    " Each Single has measured intra contents and no peri region. The census shows the identity when exactly one",
+    " intra cell is physically eligible, with separate counts for zero or multiple eligible cells."))
   shiny::tags$p(shiny::tags$strong("Endocrine objects."),
     " The selector in the Data controls of the Plot and Spatial tabs (the two are kept in step) chooses the ",
     "classes analyzed. In the v33 cohort, Islets have a reviewed intra area of at least 962 µm². ",

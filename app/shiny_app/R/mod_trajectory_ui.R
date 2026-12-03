@@ -141,7 +141,7 @@ trajectory_ui <- function(id) {
                    " Tied points are spread for visibility, including equal minima and maxima.",
                    " Hover shows the measured values. Clear Spread tied points to see exact positions.",
                    " Larger baseline values indicate greater diffusion distance from the root.",
-                   " The samples represent tissue collected at one time per donor."),
+                   " Pseudotime measures cross-sectional tissue similarity to the reference. Each donor contributed tissue at a single time point."),
             linked_help,
             unclassified_help_ui())),
           trajectory_linked_plotly(ns("traj_scatter"), height = 850),

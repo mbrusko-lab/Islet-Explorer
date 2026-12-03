@@ -118,7 +118,15 @@ viewer_server <- function(id, forced_image, current_tab) {
       params <- list(image_url = utils::URLencode(sel_url, reserved = FALSE))
       info$image_url <- resolved_app_url %||% sel_url
 
-      names_vec <- viewer_channel_names(basename(sel_url), local_images_root, channel_names_vec)
+      names_vec <- tryCatch(
+        viewer_channel_names(basename(sel_url), local_images_root, channel_names_vec,
+                             require_verified = root_has_v33_review()),
+        error = function(e) e
+      )
+      if (inherits(names_vec, "error")) {
+        info$channel_error <- "The verified channel map for this donor is unavailable."
+        return(info)
+      }
       ch_b64 <- build_channel_config_b64(names_vec)
       if (!is.null(ch_b64) && nzchar(ch_b64)) {
         params[["channel_config"]] <- utils::URLencode(ch_b64, reserved = TRUE)
@@ -210,7 +218,7 @@ viewer_server <- function(id, forced_image, current_tab) {
       if (!isTRUE(ready)) {
         return(tags$div(
           style = "padding: 20px; text-align: center; color: var(--islet-fg-muted);",
-          "Select an image from the dropdown above to view it in AVIVATOR."
+          viewer_info()$channel_error %||% "Select an image from the dropdown above to view it in AVIVATOR."
         ))
       }
 

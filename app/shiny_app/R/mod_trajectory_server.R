@@ -108,6 +108,24 @@ apply_pt_scale <- function(df, pt_scale) {
   df
 }
 
+# AnnData retains its feature axis even when R gives an empty var metadata frame numeric row names.
+trajectory_marker_names <- function(adata) as.character(adata$var_names)
+
+# Keep the fitted score alongside the display scale in every object-level download.
+trajectory_umap_export <- function(displayed, metadata) {
+  if (!is.data.frame(displayed) || !nrow(displayed)) return(NULL)
+  columns <- c("case_id", "islet_key", "combined_islet_id", "donor_status",
+               "umap_1", "umap_2", "pt", "pt_raw", "pt_rank", "feature_name", "value",
+               "cells_core", "total_cells", "islet_diam_um")
+  out <- displayed[, intersect(columns, names(displayed)), drop = FALSE]
+  out <- trajectory_join_donor_metadata(out, metadata)
+  titles <- c(pt = "pseudotime", pt_raw = "pseudotime_raw", value = "feature_value",
+              cells_core = "total_cells_core")
+  selected <- intersect(names(titles), names(out))
+  names(out)[match(selected, names(out))] <- unname(titles[selected])
+  out
+}
+
 # Both PAGA panels use one fitted layout, with independent display colorings.
 PAGA_COLOR_CHOICES <- c("Pseudotime" = "pseudotime", "Donor Status" = "donor_status",
                        "Leiden Cluster" = "leiden", "Donor" = "case_id",
@@ -257,7 +275,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       obs  <- tryCatch(ad$obs,  error = function(e) NULL)
       obsm <- tryCatch(ad$obsm, error = function(e) NULL)
       uns  <- tryCatch(ad$uns,  error = function(e) NULL)
-      var_names <- tryCatch(rownames(ad$var), error = function(e) NULL)
+      var_names <- tryCatch(trajectory_marker_names(ad), error = function(e) NULL)
 
       if (is.null(obs)) {
         traj(list(error = "Could not extract obs data from AnnData", error_detail = NULL))
@@ -438,7 +456,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
           adata_path <- resolve_traj_path()
           if (!is.null(adata_path) && file.exists(adata_path)) {
             adata <- islet_read_h5ad_shared(adata_path)
-            available_features <- rownames(adata$var)
+            available_features <- trajectory_marker_names(adata)
           }
         }, error = function(e) NULL)
       }
@@ -505,7 +523,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       adata <- tryCatch(islet_read_h5ad_shared(adata_path), error = function(e) NULL)
       if (is.null(adata)) return(NULL)
 
-      var_names <- rownames(adata$var)
+      var_names <- trajectory_marker_names(adata)
       if (!islet_valid_scalar_choice(selected_feature, var_names,
                                      "trajectory_feature_invalid")) return(NULL)
 
@@ -533,7 +551,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         if (is.null(adata)) return(NULL)
       }
 
-      var_names <- rownames(adata$var)
+      var_names <- trajectory_marker_names(adata)
       y_mode <- ms$y_mode %||% "marker"
       if (identical(y_mode, "marker") && !selected_feature %in% var_names) return(NULL)
 
@@ -1375,25 +1393,11 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                                    format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
       content = function(file) {
         td <- tryCatch(traj_data_clean(), error = function(e) NULL)
-        out <- NULL
-        if (!is.null(td) && is.data.frame(td) && nrow(td) > 0) {
-          want <- c("case_id", "islet_key", "combined_islet_id", "donor_status",
-                    "umap_1", "umap_2", "pt", "pt_rank",
-                    "feature_name", "value", "cells_core", "total_cells", "islet_diam_um")
-          keep <- intersect(want, colnames(td))
-          if (length(keep) > 0) {
-            out <- td[, keep, drop = FALSE]
-            out <- trajectory_join_donor_metadata(out, donor_metadata())
-            # `pt` / `value` are opaque outside the app.
-            names(out)[names(out) == "pt"]    <- "pseudotime"
-            names(out)[names(out) == "value"] <- "feature_value"
-            names(out)[names(out) == "cells_core"] <- "total_cells_core"
-          }
-        }
+        out <- trajectory_umap_export(td, donor_metadata())
         pr <- trajectory_provenance()
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — UMAP coordinates and per-islet trajectory values",
-          "Rows include the displayed pseudotime objects. Blank UMAP coordinates indicate no saved position.",
+          "Each row is a displayed object. pseudotime is the selected display scale, pseudotime_raw is the fitted diffusion score and pt_rank is its rank in the full fitted cohort. Blank UMAP coordinates indicate no saved position.",
           pr$method,
           pr$features,
           pr$scale,

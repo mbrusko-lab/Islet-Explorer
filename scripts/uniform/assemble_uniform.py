@@ -30,6 +30,8 @@ Regions: an object's core is the cells whose centroid lies in it; its peri band 
 inside Tissue, minus every endocrine object; a cell may sit in several bands. Cells ruled out of analysis (no
 nucleus) and Excluded cells are counted in `census.csv` and kept out of every composition, neighbourhood and display
 table. Resolved component-selection v2 groups endocrine as exactly Beta, Alpha, Delta and CHGA+ hormone-negative.
+Reviewed terminal typing includes an object in paired analyses only with a named endocrine cell in its
+core and an analysed cell in its peri band. All physical outlines remain in the geometric inventory.
 Earlier runs retain their recorded grouping: the Endocrine lineage's labels plus unnamed EndocrineCluster and
 EndocrineSingle cells (agent choice 2026-10-29). Immune =
 the labels the Hematopoietic compartment names (T, B, macrophage profiles, Hematopoietic CD45+), not Hematopoietic
@@ -353,7 +355,8 @@ def donor_fields(donors: pd.DataFrame, case: str) -> dict:
 
 
 def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame, groups: dict,
-                include_collagen_iv: bool = False, identity_dir: Path | None = None) -> dict:
+                include_collagen_iv: bool = False, identity_dir: Path | None = None,
+                require_endocrine_core: bool = False) -> dict:
     structure_classes = STRUCTURE_CLASSES + (('Collagen IV',) if include_collagen_iv else ())
     t0 = time.time()
     typ = CT.typing_dir(run)
@@ -426,6 +429,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
             if not agree[np.isfinite(E[:, MARKERS.index(m)])].all():
                 raise ValueError(f'{tag}: {m} positivity differs from the typing (identity pos__{m})')
     labels = cells['phenotype'].to_numpy(dtype=object)
+    endocrine_cells = np.isin(labels, ENDOCRINE)
     xy_um = cells[['Centroid X µm', 'Centroid Y µm']].to_numpy(float)
     pts = shapely.points(xy_um / PX)
     census['analysed'] = int(len(cells))
@@ -495,6 +499,23 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
         gfeatures.append({'type': 'Feature', 'geometry': mapping(core.union(band)),
                           'properties': {'name': name + '_exp20um', 'object_class': ocls,
                                          'classification': {'name': 'IsletExpanded'}}})
+        cen = core.centroid
+        lookup.append(dict(case_id=int(cid), imageid=int(cid), islet_key=name, combined_islet_id=identity,
+                           object_class=ocls, centroid_x_um=cen.x * PX, centroid_y_um=cen.y * PX,
+                           area_um2=core.area * PX ** 2))
+        endo = int(endocrine_cells[c].sum())
+        unpaired_reason = None
+        if not len(c):
+            unpaired_reason = 'no analysed cell in the core'
+        elif not len(p):
+            unpaired_reason = 'no analysed cell in the band'
+        elif require_endocrine_core and not endo:
+            unpaired_reason = 'no analysed endocrine cell in the core'
+        if unpaired_reason:
+            unpaired.append(dict(case_id=cid, islet_id=identity, object_class=ocls, core_cells=len(c),
+                                 peri_cells=len(p), reason=unpaired_reason))
+            if require_endocrine_core:
+                continue
         # hormone positivity (D4): each hormone above the image's level of that hormone (the typing's call);
         # *_thr is that level on the measured value
         h = E[c][:, hi]
@@ -537,13 +558,8 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
                                          threshold=float(levels.loc[m, 'level_raw']) if m in levels.index else np.nan,
                                          pos_count=k, pos_frac=k / n if n else np.nan,
                                          _islet_name=name, _region_type=rtype))
-        cen = core.centroid
-        lookup.append(dict(case_id=int(cid), imageid=int(cid), islet_key=name, combined_islet_id=identity,
-                           object_class=ocls, centroid_x_um=cen.x * PX, centroid_y_um=cen.y * PX,
-                           area_um2=core.area * PX ** 2))
-        if not len(c) or not len(p):
-            unpaired.append(dict(case_id=cid, islet_id=identity, object_class=ocls, core_cells=len(c), peri_cells=len(p),
-                                 reason='no analysed cell in the core' if not len(c) else 'no analysed cell in the band'))
+        # Historical builds wrote region summaries even when a core or band was empty.
+        if unpaired_reason:
             continue
         cc = np.array([np.sum(labels[c] == l) for l in LABELS])
         pc = np.array([np.sum(labels[p] == l) for l in LABELS])
@@ -579,7 +595,6 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
         means.append(np.nanmean(X[c], axis=0))
         counts.append(cc)
         morph.append(cells.iloc[c][list(MORPHOLOGY.values())].apply(pd.to_numeric, errors='coerce').mean().to_numpy(float))
-        endo = int(sum(cc[LABELS.index(l)] for l in ENDOCRINE))
         denom = max(endo, 1)
         f = dict(islet_id=identity, case_id=int(cid), donor_status=meta['Donor Status'], object_class=ocls,
                  total_cells_core=len(c), total_cells_peri=len(p), n_endocrine_core=endo)
@@ -596,7 +611,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
         d = pd.concat([d, pd.DataFrame(X[ids], columns=MARKERS)], axis=1)
         d.to_csv(cell_dir / f'{identity}.csv', index=False)
 
-    if not obs:
+    if not obs and not require_endocrine_core:
         raise ValueError(f'{tag}: no object with analysed core and band cells')
     for cls in structure_classes:
         for f in features(SG.path(run, tag, cls)):
@@ -639,11 +654,13 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
                   singles_in_peri_bands=int((in_single & (display_region == 'peri')).sum()),
                   **{'singles_' + safe(l): int(single_labels.get(l, 0)) for l in ENDOCRINE},
                   seconds=round(time.time() - t0))
-    a = ad.AnnData(np.vstack(means).astype(np.float32), obs=pd.DataFrame(obs).set_index('islet_id', drop=False),
-                   var=pd.DataFrame(index=MARKERS))
-    a.obsm['phenotype_counts'] = np.asarray(counts, dtype=np.float32)
-    a.obsm['phenotype_proportions'] = a.obsm['phenotype_counts'] / a.obs.total_cells.to_numpy()[:, None]
-    a.obsm['morphology'] = np.asarray(morph, dtype=np.float32)
+    a = None
+    if obs:
+        a = ad.AnnData(np.vstack(means).astype(np.float32), obs=pd.DataFrame(obs).set_index('islet_id', drop=False),
+                       var=pd.DataFrame(index=MARKERS))
+        a.obsm['phenotype_counts'] = np.asarray(counts, dtype=np.float32)
+        a.obsm['phenotype_proportions'] = a.obsm['phenotype_counts'] / a.obs.total_cells.to_numpy()[:, None]
+        a.obsm['morphology'] = np.asarray(morph, dtype=np.float32)
     census['display_only_levels'] = {m: float(levels.loc[m, 'level_raw']) for m in MARKERS if levels.loc[m, 'display_only']}
     print(f'{tag}: {len(obs)} of {len(objs)} objects, {len(cells):,} analysed cells, {census["seconds"]}s', flush=True)
     return dict(adata=a, comp=comp, targets=targets, markers=markers_rows, features=feats, lookup=lookup,
@@ -772,15 +789,24 @@ def main() -> int:
     reports.mkdir(parents=True)
     groups = label_groups(a.run, rows, identity_dir)
     LABELS, ENDOCRINE, freqs = groups['labels'], groups['endocrine'], groups['frequencies']
+    reviewed_subtypes = 'T cell' in terminal_policy.get('retired_phenotypes', [])
+    if reviewed_subtypes and set(ENDOCRINE) != set(NAMED_ENDOCRINE):
+        raise ValueError('Reviewed terminal typing must declare the four named endocrine phenotypes')
     results = {}
     with ProcessPoolExecutor(a.workers) as pool:
         futs = {r['image_name']: pool.submit(build_image, a.run, out, r['image_name'], r['case_id'], donors, groups,
-                                             a.include_collagen_iv, identity_dir)
+                                             a.include_collagen_iv, identity_dir, require_endocrine_core=reviewed_subtypes)
                 for r in rows}
         for t, f in futs.items():
             results[t] = f.result()
     order = [r['image_name'] for r in rows]
-    combined = ad.concat([results[t]['adata'] for t in order], join='outer', merge='same')
+    pd.DataFrame([r for t in order for r in results[t]['unpaired']]).to_csv(reports / 'unpaired_objects.csv', index=False)
+    census = pd.DataFrame([results[t]['census'] for t in order])
+    census.to_csv(out / 'census.csv', index=False)
+    paired = [results[t]['adata'] for t in order if results[t]['adata'] is not None]
+    if not paired:
+        raise ValueError('No eligible core/peri pair in the cohort; see unpaired_objects.csv')
+    combined = ad.concat(paired, join='outer', merge='same')
     combined.obs.index.name = None
     for col in combined.obs:
         if combined.obs[col].dtype == object:
@@ -839,9 +865,6 @@ def main() -> int:
     nbr = [c for c in combined.obs.columns if c.startswith(('peri_', 'immune_', 'enrich_z_', 'min_dist_', 'cd8_',
                                                             'tcell_', 'total_cells'))]
     combined.obs[['islet_id', 'imageid', 'object_class'] + nbr].to_csv(out / 'neighborhood_metrics.csv', index=False)
-    pd.DataFrame([r for t in order for r in results[t]['unpaired']]).to_csv(reports / 'unpaired_objects.csv', index=False)
-    census = pd.DataFrame([results[t]['census'] for t in order])
-    census.to_csv(out / 'census.csv', index=False)
     # Per-donor counts of every endocrine object class: the only place Singles enter the app.
     by_donor = census[['case_id', 'tissue_area_mm2', 'islets', 'clusters', 'singles', 'singles_analysed', 'singles_excluded']
                       + ['singles_' + safe(l) for l in ENDOCRINE]].copy()
@@ -856,7 +879,6 @@ def main() -> int:
         (out / 'images' / img.name).symlink_to(target)
         images.append({'image': img.name, 'source': str(target), 'bytes': target.stat().st_size})
     (out / 'image_sources.json').write_text(json.dumps(images, indent=2) + '\n')
-    reviewed_subtypes = 'T cell' in terminal_policy.get('retired_phenotypes', [])
     rule_file = 'app_v27_phenotype_rules.csv' if reviewed_subtypes else 'app_phenotype_rules.csv'
     if reviewed_subtypes and set(pd.read_csv(HERE / rule_file).label) != set(LABELS):
         raise ValueError('Published v27 rules and final phenotype inventory differ')
@@ -915,6 +937,7 @@ def main() -> int:
         rel['review_schema'] = 'uniform.terminal_typing/27'
         rel['terminal_classes'] = terminal_policy
         rel['status'] = 'reviewed_terminal_typing'
+        rel['paired_object_eligibility'] = 'At least one analysed endocrine core cell and one analysed peri cell'
         rel['label_groups_basis'] = 'Reviewed terminal cell identities across the cohort'
     if component_selection is not None:
         rel['status'] = component_selection['status']

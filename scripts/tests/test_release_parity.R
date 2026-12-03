@@ -240,6 +240,9 @@ test_that("releases reject unresolved endocrine calls and inconsistent aggregate
   expect_setequal(result$endocrine, named)
   write_contract(named, c(named, "Unknown"))
   expect_error(builder$validate_release_label_groups(root, app_members), "Invalid declared endocrine group")
+  jsonlite::write_json(list(review_schema = "uniform.terminal_typing/27"), auto_unbox = TRUE,
+                       file.path(root, "uniform_release.json"))
+  expect_error(builder$validate_release_label_groups(root, app_members), "missing its phenotype groups")
 })
 
 test_that("donor Parquet preserves blank identifiers and numeric missingness", {
@@ -477,4 +480,31 @@ test_that("compressed GeoJSON is read through GDAL's gzip file system", {
   plain <- file.path(root, "0112.geojson")
   writeLines("{}", plain)
   expect_identical(builder$release_geometry_dsn(plain), normalizePath(plain))
+})
+test_that("reviewed plots and drill-downs require the same endocrine core membership", {
+  builder <- new.env(parent = globalenv())
+  sys.source("scripts/build_release_data.R", envir = builder)
+  root <- tempfile("reviewed-objects-")
+  dir.create(file.path(root, "cells"), recursive = TRUE)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  cells <- data.frame(cell_region = c("core", "peri"), phenotype = c("Alpha cell", "Macrophage"))
+  file <- file.path(root, "cells", "42_Cluster_1.csv")
+  data.table::fwrite(cells, file)
+  features <- data.frame(islet_id = "42_Cluster_1", n_endocrine_core = 1L,
+                         total_cells_core = 1L, total_cells_peri = 1L)
+  data.table::fwrite(features, file.path(root, "barlow_islet_features.csv"))
+  comp <- data.frame(`Case ID` = 42L, islet_key = "Cluster_1", total_cells_core = 1L,
+                     total_cells_peri = 1L, `prop_All endocrine cells` = 1, check.names = FALSE)
+  prepared <- list(comp = comp, targets_all = comp, markers_all = comp, core_area = comp)
+  check <- function() builder$validate_reviewed_object_cohort(root, prepared, "Alpha cell")
+  expect_equal(check(), 1L)
+  cells$phenotype <- rev(cells$phenotype)
+  data.table::fwrite(cells, file)
+  expect_error(check(), "42_Cluster_1 has 0 endocrine core cells")
+  cells$phenotype <- rev(cells$phenotype)
+  data.table::fwrite(cells, file)
+  prepared$comp[["prop_All endocrine cells"]] <- 0
+  expect_error(check(), "counts disagree for 42_Cluster_1")
+  prepared$targets_all[["Case ID"]] <- 24L
+  expect_error(check(), "targets_all")
 })

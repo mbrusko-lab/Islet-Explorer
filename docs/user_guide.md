@@ -63,6 +63,11 @@ An object with no named endocrine core cells still has a structural record,
 but no available endocrine composition or invented embedding value. Use the
 method help and loaded release manifest for the exact generation.
 
+In reviewed releases that declare `paired_object_eligibility`, a point in a
+core/peri analysis requires at least one analyzed Alpha, Beta, Delta or
+CHGA+ hormone-negative cell in the core and at least one analyzed cell of any
+type in the peri band. The anatomical census retains the reviewed outlines.
+
 The reviewer release validates a checksummed manifest, loads prepared islet summaries from
 read-only Parquet, queries large spatial tables through embedded DuckDB, and reads the
 trajectory H5AD and composition feature table as separate immutable artifacts. The

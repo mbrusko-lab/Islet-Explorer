@@ -210,8 +210,11 @@ validate_release_label_groups <- function(source_root, aggregate_members) {
     return(invisible(list(applicable = FALSE)))
   }
   uniform <- jsonlite::read_json(path, simplifyVector = TRUE)
+  reviewed <- identical(uniform$review_schema, "uniform.terminal_typing/27") ||
+    identical(uniform$status, "reviewed_terminal_typing")
   validate_release_components(source_root, uniform)
   if (is.null(uniform$label_groups)) {
+    if (reviewed) stop("Reviewed typing manifest is missing its phenotype groups.", call. = FALSE)
     if (!is.null(uniform$component_selection)) {
       stop("Invalid component evidence: assembly label groups are missing.", call. = FALSE)
     }
@@ -250,7 +253,50 @@ validate_release_label_groups <- function(source_root, aggregate_members) {
          paste(setdiff(endocrine, app_members), collapse = ", "), "; app only: ",
          paste(setdiff(app_members, endocrine), collapse = ", "), call. = FALSE)
   }
-  invisible(list(applicable = TRUE, endocrine = endocrine))
+  invisible(list(applicable = TRUE, endocrine = endocrine, reviewed_typing = reviewed))
+}
+
+# Check the cells that a reader will open for each point before packaging the
+# reviewed object cohort. Anatomical outlines and whole-tissue counts have
+# separate, intentionally broader inventories.
+validate_reviewed_object_cohort <- function(source_root, prepared, endocrine) {
+  files <- list.files(file.path(source_root, "cells"), pattern = "[.]csv$", full.names = TRUE)
+  ids <- tools::file_path_sans_ext(basename(files))
+  features <- data.table::fread(file.path(source_root, "barlow_islet_features.csv"),
+    select = c("islet_id", "total_cells_core", "total_cells_peri", "n_endocrine_core"))
+  if (!length(ids) || anyDuplicated(features$islet_id) || !setequal(ids, features$islet_id)) {
+    stop("Reviewed feature and drill-down object IDs differ.", call. = FALSE)
+  }
+  summary_ids <- function(table) paste(table[["Case ID"]], table[["islet_key"]], sep = "_")
+  for (name in c("comp", "targets_all", "markers_all", "core_area")) {
+    if (!setequal(ids, summary_ids(prepared[[name]]))) {
+      stop("Reviewed object IDs differ between drill-down files and ", name, ".", call. = FALSE)
+    }
+  }
+  comp_ids <- summary_ids(prepared$comp)
+  if (anyDuplicated(comp_ids)) stop("Duplicate reviewed composition object ID.", call. = FALSE)
+  comp <- prepared$comp[match(ids, comp_ids), , drop = FALSE]
+  features <- features[match(ids, features$islet_id), ]
+  for (i in seq_along(files)) {
+    cells <- data.table::fread(files[i], select = c("cell_region", "phenotype"))
+    core <- cells$cell_region == "core"
+    n_core <- sum(core)
+    n_peri <- sum(cells$cell_region == "peri")
+    n_endocrine <- sum(core & cells$phenotype %in% endocrine)
+    if (!isTRUE(n_endocrine > 0 && n_peri > 0)) {
+      stop("Ineligible reviewed object ", ids[i], " has ", n_endocrine,
+           " endocrine core cells and ", n_peri, " peri cells.", call. = FALSE)
+    }
+    if (!isTRUE(nrow(cells) == n_core + n_peri &&
+                features$n_endocrine_core[i] == n_endocrine &&
+                features$total_cells_core[i] == n_core && features$total_cells_peri[i] == n_peri &&
+                comp$total_cells_core[i] == n_core && comp$total_cells_peri[i] == n_peri &&
+                isTRUE(all.equal(comp[["prop_All endocrine cells"]][i], n_endocrine / n_core,
+                                 tolerance = 1e-7, check.attributes = FALSE)))) {
+      stop("Reviewed summary and drill-down counts disagree for ", ids[i], ".", call. = FALSE)
+    }
+  }
+  invisible(length(ids))
 }
 
 #' Files copied as they are, by schema: `required` must exist, `optional` are taken when present. A uniform
@@ -574,10 +620,13 @@ build_release <- function(options) {
   missing <- aggregate_names[!vapply(aggregate_names, exists, logical(1), envir = globalenv(), inherits = FALSE)]
   if (length(missing)) stop("App definitions missing from 00_globals.R: ", paste(missing, collapse = ", "), call. = FALSE)
 
-  validate_release_label_groups(source_root, phenotype_aggregate_members)
+  label_groups <- validate_release_label_groups(source_root, phenotype_aggregate_members)
   master <- load_master_h5ad(h5ad_path)
   if (is.null(master)) stop("Canonical H5AD could not be reconstructed", call. = FALSE)
   prepared <- prep_data(master)
+  if (isTRUE(label_groups$reviewed_typing)) {
+    validate_reviewed_object_cohort(source_root, prepared, label_groups$endocrine)
+  }
 
   con <- DBI::dbConnect(duckdb::duckdb(), dbdir = ":memory:", bigint = "numeric",
                         config = list(threads = "2", preserve_insertion_order = "false"))

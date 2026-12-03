@@ -44,6 +44,25 @@ test_that("legacy object tables use the original Single categories", {
                               singles_excluded=1), path, row.names=FALSE)
   d <- read_object_counts(path, NULL)
   expect_false(current_single_census(d))
-  expect_equal(d$singles_not_analysed, 1)
+  expect_equal(attr(d,"singles_unavailable"), "no_analysed_count")
+  expect_true(is.na(d$singles))
   expect_true(any(grepl("historical", single_census_header(d))))
+})
+
+test_that("v33 stacked traces include every nonempty Single disposition", {
+  view <- new.env(parent=environment())
+  sys.source(.find_source("R/object_counts.R"), envir=view)
+  view$phenotype_text <- identity
+  view$plotly_islet_fonts <- function() list()
+  view$plotly_islet_config <- function(p, ...) p
+  view[["%>%"]] <- magrittr::`%>%`
+  d <- data.frame(case_id=c("11","22"), donor_status=factor(c("ND","T1D")),
+                  single_census_schema="pancfloyd.single_object_membership/1")
+  for (n in seq_along(view$V33_SINGLE_TYPE_COLUMNS)) d[[view$V33_SINGLE_TYPE_COLUMNS[n]]] <- c(n,2*n)
+  d$singles_missing_identity <- 0L
+  p <- plotly::plotly_build(view$object_counts_plot(d,"singles_by_type",NULL))
+  active <- view$V33_SINGLE_TYPE_COLUMNS[colSums(d[unname(view$V33_SINGLE_TYPE_COLUMNS)]) > 0]
+  expect_identical(vapply(p$x$data, "[[", "", "name"), names(active))
+  for (i in seq_along(active)) expect_equal(as.numeric(p$x$data[[i]]$y),d[[active[i]]])
+  expect_length(unique(vapply(p$x$data,function(trace) trace$marker$color,"")),length(active))
 })

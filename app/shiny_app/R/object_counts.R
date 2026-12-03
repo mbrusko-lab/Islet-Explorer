@@ -62,7 +62,7 @@ single_census_header <- function(d) {
     "Columns for eligible cells and eligible nuclei count objects with that support. Nuclear eligibility is measured independently of cell identity."))
   c("Islet: >= 2 whole cells and >= 35 um; Cluster: >= 2 cells, smaller; Single: one endocrine cell",
     "Singles are counted only; they are not analysis objects",
-    "singles_excluded: strongest hormone under twice the next; singles_not_analysed: historical count without a nucleus")
+    "In this historical release, Singles counts and densities cover cells passing the legacy QC and endocrine typing rules.")
 }
 
 read_object_counts <- function(path, manifest) {
@@ -97,8 +97,9 @@ read_object_counts <- function(path, manifest) {
     }
   } else {
     if (current_single_census(d)) stop("Current Single object census requires a matching release.")
-    typed <- c("singles_Beta_cell", "singles_Alpha_cell", "singles_Delta_cell", "singles_Endocrine", "singles_excluded")
-    d$singles_not_analysed <- d$singles - rowSums(d[, intersect(typed, names(d)), drop = FALSE])
+    d <- analysed_singles(d)
+    if (!is.null(attr(d, "singles_unavailable")) && exists("islet_log_event", mode = "function"))
+      islet_log_event("singles_counts_unavailable")
   }
   d$case_id <- as.character(d$case_id)
   d$donor_status <- factor(d$donor_status, levels = c("ND", "Aab+", "T1D"))
@@ -137,6 +138,7 @@ object_counts_plot <- function(d, measure, colors) {
     donors <- sprintf("%s (%s)", d$case_id, d$donor_status)
     p <- plotly::plot_ly()
     columns <- SINGLE_TYPE_COLUMNS
+    pal <- SINGLE_TYPE_COLORS
     if (current_single_census(d)) {
       columns <- V33_SINGLE_TYPE_COLUMNS
       pal <- c("#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#c49cce", "#8c564b",
@@ -144,9 +146,9 @@ object_counts_plot <- function(d, measure, colors) {
     }
     for (i in seq_along(columns)) {
       if (current_single_census(d) && all(d[[columns[i]]] == 0)) next
-      if (!(SINGLE_TYPE_COLUMNS[i] %in% names(d))) next
+      if (!(columns[i] %in% names(d))) next
       p <- plotly::add_bars(p, x = donors, y = d[[columns[i]]], name = phenotype_text(names(columns)[i]),
-                            marker = list(color = SINGLE_TYPE_COLORS[i]),
+                            marker = list(color = pal[i]),
                             hovertemplate = paste0("%{x}<br>", phenotype_text(names(columns)[i]), ": %{y}<extra></extra>"))
     }
     p <- plotly::layout(p, barmode = "stack",

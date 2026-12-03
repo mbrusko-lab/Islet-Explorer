@@ -21,5 +21,34 @@ Use the named marker channels in each registered image. For the five donors list
 
 1. Integrate this merge into `prepare/v33-cohort-20261202`. Its reviewed-core exporter and UUID crosswalk are in `c154ec7`. Verify the input manifests before exporting scientific results.
 2. Match previous edge decisions by donor and UUID. Inspect all four sides and corners against registered acquisition coverage, including black margins and thin objects. The historical 5 µm inset used the TIFF rectangle. Record each changed UUID and its disposition.
-3. Classify the complete calibrated core outline before cell QC. Assign areas below 962 µm² to Cluster and areas at or above 962 µm² to Islet. Preserve Singles and issue the old-to-new name crosswalk. Eligibility requires a QC-passing endocrine cell in the core and a QC-passing cell in the peri band. QC-excluded cells contribute only to the physical footprint.
+3. Confirm each original classifier outline's association to an InstanSeg whole-cell outline. When no cell is assigned, omit that object and every object-linked record from the release. Keep the source UUID and disposition in the private audit. Verify segmentation input availability before evaluating association. Classify the retained calibrated outlines before downstream cell QC. Assign areas below 962 µm² to Cluster and areas at or above 962 µm² to Islet. Preserve Singles and issue the old-to-new name crosswalk. Document splits and approved joins. The historical `eligible_pair_current` flag describes a complete core with a QC-passing endocrine cell and a QC-passing peri cell. Keep it as a review field. Downstream typing and region-level QC can change the measured counts of a retained object.
 4. Rebuild the affected analyses and app package using those decisions. Reconcile UUIDs, classes, eligibility, exported counts and downloads through development. Promote the same validated package to production with rollback available. The remaining analysis and release scope is in the [full-cohort release plan](full_dataset_v33_pubapp_plan_20261202.md).
+
+The October 27 archive preserves the refined classifier polygons in
+`script1_outlines/`. Historical whole-cell fitting removed 181 of these polygons
+before the approved snapshot was created. Reconcile the original UUIDs to
+InstanSeg association evidence and record confirmed zero assignments in the
+private exclusion audit. The December 3 replay found 80 sources without an
+exclusive cell assignment. The other 101 have 109 assigned whole-cell outlines
+and need restoration in the candidate. All 9,902 previously retained source
+polygons still qualify. Keep the 80 zero-association sources and their dependent
+records out of the release. Evaluate nuclear measurements separately for cells
+whose whole-cell segmentation lacks a nucleus ROI.
+
+The [reviewed inventory checker](../scripts/uniform/v33/verify_core_inventory.py)
+compares the approved snapshot to its recorded successor UUIDs and complete
+typing table, including Singles. The release check also reconciles both ends
+of the classifier-to-current crosswalk against the independent source polygons
+and the current object table. It fails on an unexplained loss, a released
+zero-association source, or a current object without a confirmed source.
+Reissue the reviewed inventory and successor ledgers for any
+approved outline changes before running this check on the release candidate.
+
+```sh
+python scripts/uniform/v33/verify_core_inventory.py \
+  "$handoff/reviewed_cores.tsv" \
+  "$consolidation/owner-anatomy-review/endocrine" \
+  "$consolidation/restored-typing/typing-audit/features/core_peri_by_object.parquet" \
+  --classifier-lineage "$archive/script1_outlines" "$audit/script1_to_current_uuid_crosswalk_adjudicated.csv" \
+  "$audit/script1b_removed_instanseg_associations.csv"
+```

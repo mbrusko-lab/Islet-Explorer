@@ -35,3 +35,59 @@ test_that("drilldown projects unresolved leaves and removes conflicts without ch
   expect_identical(core$layers[[1]]$data$phenotype, "Beta cell")
   expect_identical(cells, original)
 })
+
+test_that("empty measurements and unavailable drill-downs have distinct displays", {
+  skip_if_not_installed("shiny")
+  env <- new.env(parent = asNamespace("shiny"))
+  env$CELLS_DIR <- withr::local_tempdir()
+  env$data_path <- function(...) file.path(env$CELLS_DIR, ...)
+  env$drilldown_cache <- new.env()
+  env$islet_safe_path_segment <- islet_safe_path_segment
+  env$islet_log_event <- function(...) NULL
+  env$card_help <- env$card_title_help <- env$unclassified_help_ui <- function(...) NULL
+  env$phenotype_aggregate_members <- function(aggregate, labels) {
+    stopifnot(identical(aggregate, "All endocrine cells"))
+    intersect(labels, "Beta cell")
+  }
+  helpers <- c("load_islet_cells", "drilldown_available", "drilldown_region_counts", "render_islet_drilldown_plot")
+  for (expr in parse(.find_source("R/drilldown_helpers.R"))) {
+    if (is.call(expr) && identical(expr[[1]], as.name("<-")) &&
+        as.character(expr[[2]])[1] %in% helpers) eval(expr, env)
+  }
+  sys.source(.find_source("R/segmentation_helpers.R"), envir = env)
+  header <- "X_centroid,Y_centroid,phenotype,cell_region"
+  writeLines(header, file.path(env$CELLS_DIR, "1_Cluster_1.csv"))
+  writeLines("invalid_header", file.path(env$CELLS_DIR, "1_Cluster_3.csv"))
+  empty <- env$load_islet_cells("1", "Cluster_1")
+  expect_s3_class(empty, "data.frame")
+  expect_equal(nrow(empty), 0L)
+  info <- list(case_id = "1", islet_key = "Cluster_1", centroid_x = 1, centroid_y = 1)
+  env$PIXEL_SIZE_UM <- 1
+  env$build_segmentation_base_plot <- function(...) ggplot2::ggplot()
+  expect_equal(env$render_islet_drilldown_plot(info, empty)$labels$title, "Cluster_1 - Case 1")
+  expect_null(env$load_islet_cells("1", "Cluster_2"))
+  expect_null(env$load_islet_cells("1", "Cluster_3"))
+  panel <- function(key) as.character(env$segmentation_viewer_panel_ui(
+    list(case_id = "1", islet_key = key, centroid_x = 1, centroid_y = 1), "close"))
+  for (key in c("Cluster_1", "Cluster_2")) expect_match(panel(key), "islet_segmentation_view")
+  expect_match(panel("Cluster_1"), "0 measured cells")
+  expect_match(panel("Cluster_2"), "measurements are unavailable")
+  expect_false(grepl("0 measured cells", panel("Cluster_3")))
+
+  writeLines(c(header, "1,1,Beta cell,core"), file.path(env$CELLS_DIR, "1_Cluster_4.csv"))
+  writeLines(c(header, "2,2,Macrophage,peri", "2,3,Beta cell,peri"),
+             file.path(env$CELLS_DIR, "1_Cluster_5.csv"))
+  writeLines(c(header, "1,1,Macrophage,core", "2,2,Beta cell,peri"),
+             file.path(env$CELLS_DIR, "1_Cluster_6.csv"))
+  expect_match(panel("Cluster_5"), "0 measured core cells")
+  expect_match(panel("Cluster_6"), "None of its measured core cells")
+  expect_false(grepl("None of its measured core cells", panel("Cluster_4")))
+  core <- env$load_islet_cells("1", "Cluster_4")
+  peri <- env$load_islet_cells("1", "Cluster_5")
+  expect_equal(env$drilldown_region_counts(empty)$Cells, c(0, 0, 0))
+  expect_equal(env$drilldown_region_counts(core)$Cells, c(1, 0, 1))
+  expect_equal(env$drilldown_region_counts(peri)$Cells, c(0, 2, 2))
+  expect_equal(env$drilldown_region_counts(peri, FALSE), data.frame(Region = c("Core", "Total"), Cells = c(0, 0)))
+  expect_equal(env$drilldown_region_counts(data.frame(phenotype = "Beta cell")),
+               data.frame(Region = "All", Cells = 1L))
+})

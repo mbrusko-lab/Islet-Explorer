@@ -30,8 +30,8 @@ Regions: an object's core is the cells whose centroid lies in it; its peri band 
 inside Tissue, minus every endocrine object; a cell may sit in several bands. Cells ruled out of analysis (no
 nucleus) and Excluded cells are counted in `census.csv` and kept out of every composition, neighbourhood and display
 table. Resolved component-selection v2 groups endocrine as exactly Beta, Alpha, Delta and CHGA+ hormone-negative.
-Reviewed terminal typing includes an object in paired analyses only with a named endocrine cell in its
-core and an analysed cell in its peri band. All physical outlines remain in the geometric inventory.
+Reviewed terminal typing retains every classifier Islet and Cluster as an object. Counts describe the
+analysed cells in each measured region; a percentage requires a nonzero denominator.
 Earlier runs retain their recorded grouping: the Endocrine lineage's labels plus unnamed EndocrineCluster and
 EndocrineSingle cells (agent choice 2026-10-29). Immune =
 the labels the Hematopoietic compartment names (T, B, macrophage profiles, Hematopoietic CD45+), not Hematopoietic
@@ -57,12 +57,14 @@ import shutil
 import subprocess
 import sys
 import time
+from uuid import UUID
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import anndata as ad
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 import shapely
 from shapely import STRtree
 from shapely.geometry import mapping, shape
@@ -354,9 +356,27 @@ def donor_fields(donors: pd.DataFrame, case: str) -> dict:
             'AAb_GADA': float(r.GADA), 'AAb_IA2A': float(r.IA2A), 'AAb_ZnT8A': float(r.ZnT8A), 'AAb_mIAA': float(r.mIAA)}
 
 
+def validate_object_assignments(context: pd.DataFrame, source_objects: dict, tag: str) -> None:
+    """Resolve recorded cell parents against the final per-donor QuPath export before publishing."""
+    fields = [c for c in ('endocrine_object_class', 'endocrine_object_id') if c in context]
+    parents = context[['islet_num', *fields]].drop_duplicates().replace('', None)
+    names = parents['islet_num']
+    stale = names.notna() & ~names.isin(source_objects)
+    if stale.any():
+        raise ValueError(f'{tag}: cell assignments reference absent final objects: {names[stale].tolist()[:5]}')
+    for field in fields:
+        index = 0 if field == 'endocrine_object_class' else 1
+        expected = names.map({name: obj[index] for name, obj in source_objects.items()})
+        observed = parents[field]
+        different = ~((observed.isna() & expected.isna()) | observed.eq(expected).fillna(False))
+        if different.any():
+            examples = parents.loc[different, ['islet_num', field]].head(5).to_dict('records')
+            raise ValueError(f'{tag}: cell {field} disagrees with final parent identity: {examples}')
+
+
 def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame, groups: dict,
                 include_collagen_iv: bool = False, identity_dir: Path | None = None,
-                require_endocrine_core: bool = False) -> dict:
+                reviewed_objects: bool = False) -> dict:
     structure_classes = STRUCTURE_CLASSES + (('Collagen IV',) if include_collagen_iv else ())
     t0 = time.time()
     typ = CT.typing_dir(run)
@@ -367,7 +387,11 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     reg = RG.load()
     ident = read_app_identity(run, tag, identity_dir=identity_dir)
     context_fields = ['object_id', 'qc_analysis_eligible', 'islet_num'] + OVERLAP_COLUMNS
-    context = pd.read_parquet(typ / 'context' / f'{tag}.parquet', columns=context_fields)
+    context_path = typ / 'context' / f'{tag}.parquet'
+    if reviewed_objects:
+        available = pq.read_schema(context_path).names
+        context_fields += [c for c in ('endocrine_object_id', 'endocrine_object_class') if c in available]
+    context = pd.read_parquet(context_path, columns=context_fields)
     lv = pd.read_csv(typ / 'levels.csv')
     lv = lv[lv['image'] == tag].set_index('marker')
     shown = pd.read_csv(typ / 'display_levels.csv')
@@ -436,13 +460,46 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
 
     # objects, tissue, structures (pixel coordinates)
     objs, singles = [], []
+    source_objects = {}
+    source_ids = set()
     for f in features(run / 'islets' / f'{tag}.geojson'):
         p = f.get('properties') or {}
         c = (p.get('classification') or {}).get('name')
-        if c in ANALYSIS_OBJECTS and f.get('geometry'):
-            objs.append((p['name'], c, valid(shape(f['geometry']))))
-        elif c == SINGLE and f.get('geometry'):
-            singles.append((p['name'], valid(shape(f['geometry']))))
+        if c not in (*ANALYSIS_OBJECTS, SINGLE):
+            continue
+        if not f.get('geometry'):
+            if reviewed_objects:
+                raise ValueError(f'{tag}: missing geometry for {c} {p.get("name")!r}')
+            continue
+        geom = shape(f['geometry'])
+        name = p.get('name')
+        if reviewed_objects:
+            if not isinstance(name, str) or not name.strip() or name in source_objects:
+                raise ValueError(f'{tag}: missing or duplicate object name {name!r}')
+            if geom.geom_type not in ('Polygon', 'MultiPolygon') or geom.is_empty or not geom.is_valid or geom.area <= 0:
+                raise ValueError(f'{tag}: invalid physical geometry for {name}')
+            whole_cells = (p.get('measurements') or {}).get('Whole cells')
+            fit_status = (p.get('metadata') or {}).get('Whole-cell fit status')
+            if (type(whole_cells) not in (int, float) or not np.isfinite(whole_cells)
+                    or whole_cells < 1 or whole_cells != int(whole_cells) or fit_status not in (None, 'fitted')):
+                raise ValueError(f'{tag}: {name} lacks a verified positive whole-cell fit. '
+                                 'Use the post-fit QuPath export with a positive integer "Whole cells" measurement.')
+            uid = f.get('id')
+            if uid is not None:
+                try:
+                    parsed = UUID(uid)
+                except (AttributeError, TypeError, ValueError) as exc:
+                    raise ValueError(f'{tag}: invalid QuPath object UUID for {name}: {uid!r}') from exc
+                if parsed in source_ids:
+                    raise ValueError(f'{tag}: duplicate QuPath object UUID {uid}')
+                source_ids.add(parsed)
+            source_objects[name] = (c, uid, int(whole_cells))
+        if c == SINGLE:
+            singles.append((name, valid(geom)))
+        else:
+            objs.append((name, c, valid(geom)))
+    if reviewed_objects:
+        validate_object_assignments(context, source_objects, tag)
     tissue = shapely.union_all([valid(shape(f['geometry'])) for f in features(run / 'inputs' / 'tissue' / f'{tag}.geojson')
                                 if ((f.get('properties') or {}).get('classification') or {}).get('name') == 'Tissue'])
     shapely.prepare(tissue)
@@ -465,9 +522,13 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
 
     # signed distance to the nearest object boundary (negative inside one)
     bounds = shapely.boundary(geoms)
-    nearest = STRtree(bounds).nearest(pts)
-    signed = shapely.distance(pts, bounds[nearest]) * PX
-    signed[core_owner >= 0] *= -1
+    if len(bounds):
+        nearest = STRtree(bounds).nearest(pts)
+        signed = shapely.distance(pts, bounds[nearest]) * PX
+        signed[core_owner >= 0] *= -1
+    else:
+        nearest = np.full(len(pts), -1)
+        signed = np.full(len(pts), np.nan)
     # The same to the nearest Islet only (owner, 2026-10-20): Clusters are small and scattered through the tissue,
     # so 90 % of the cells beyond 20 um of any object are measured to a Cluster, which blurs the profile around
     # Islets. Negative inside an Islet; a cell inside a Cluster is outside every Islet, so positive.
@@ -494,28 +555,28 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
         free = p[(display_region[p] == 'tissue') | ((display_region[p] == 'peri') & (nearest[p] == i))]
         display_name[free], display_region[free] = name, 'peri'
         identity = f'{cid}_{name}'
+        source_id = ({'qupath_object_id': source_objects[name][1], 'assigned_instanseg_cells': source_objects[name][2]}
+                     if reviewed_objects else {})
         gfeatures.append({'type': 'Feature', 'geometry': mapping(core),
-                          'properties': {'name': name, 'object_class': ocls, 'classification': {'name': 'Islet'}}})
+                          'properties': {'name': name, 'object_class': ocls, 'classification': {'name': 'Islet'}, **source_id}})
         gfeatures.append({'type': 'Feature', 'geometry': mapping(core.union(band)),
                           'properties': {'name': name + '_exp20um', 'object_class': ocls,
                                          'classification': {'name': 'IsletExpanded'}}})
         cen = core.centroid
         lookup.append(dict(case_id=int(cid), imageid=int(cid), islet_key=name, combined_islet_id=identity,
                            object_class=ocls, centroid_x_um=cen.x * PX, centroid_y_um=cen.y * PX,
-                           area_um2=core.area * PX ** 2))
+                           area_um2=core.area * PX ** 2, **source_id))
         endo = int(endocrine_cells[c].sum())
         unpaired_reason = None
-        if not len(c):
+        if not len(c) and not len(p) and reviewed_objects:
+            unpaired_reason = 'both regions empty'
+        elif not len(c):
             unpaired_reason = 'no analysed cell in the core'
         elif not len(p):
             unpaired_reason = 'no analysed cell in the band'
-        elif require_endocrine_core and not endo:
-            unpaired_reason = 'no analysed endocrine cell in the core'
         if unpaired_reason:
             unpaired.append(dict(case_id=cid, islet_id=identity, object_class=ocls, core_cells=len(c),
                                  peri_cells=len(p), reason=unpaired_reason))
-            if require_endocrine_core:
-                continue
         # hormone positivity (D4): each hormone above the image's level of that hormone (the typing's call);
         # *_thr is that level on the measured value
         h = E[c][:, hi]
@@ -559,45 +620,47 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
                                          pos_count=k, pos_frac=k / n if n else np.nan,
                                          _islet_name=name, _region_type=rtype))
         # Historical builds wrote region summaries even when a core or band was empty.
-        if unpaired_reason:
+        if unpaired_reason and not reviewed_objects:
             continue
         cc = np.array([np.sum(labels[c] == l) for l in LABELS])
         pc = np.array([np.sum(labels[p] == l) for l in LABELS])
+        pair_status = {'paired_regions_measured': unpaired_reason is None} if reviewed_objects else {}
         o = dict(islet_id=identity, base_islet_id=name, combined_islet_id=identity, match_key=f'{name}_{cid}',
                  object_class=ocls, region='islet', donor_status=meta['Donor Status'], age=meta['Age'],
                  gender=meta['Gender'], imageid=int(cid), case_id_str=cid, total_cells=len(c),
                  GADA=meta['AAb_GADA'], ZnT8A=meta['AAb_ZnT8A'], IA2A=meta['AAb_IA2A'], mIAA=meta['AAb_mIAA'],
                  total_cells_core=len(c), total_cells_peri=len(p),
                  excluded_cells_core=int(excluded_in.get(name, 0)),
-                 core_area_um2=core.area * PX ** 2)
+                 core_area_um2=core.area * PX ** 2, **pair_status)
         for l, v in zip(LABELS, cc):
             o['count_' + l] = int(v)
-            o['prop_' + l] = v / len(c)
+            o['prop_' + l] = v / len(c) if len(c) else np.nan
         # neighbourhood (the frozen metrics' formulas)
         cl, pl = labels[c], labels[p]
         ci, pi = int(np.isin(cl, IMMUNE).sum()), int(np.isin(pl, IMMUNE).sum())
-        o.update(immune_count_core=ci, immune_count_peri=pi, immune_frac_core=ci / len(c), immune_frac_peri=pi / len(p),
-                 immune_ratio=(pi / len(p)) / (ci / len(c)) if ci else np.nan,
+        o.update(immune_count_core=ci, immune_count_peri=pi, immune_frac_core=ci / len(c) if len(c) else np.nan,
+                 immune_frac_peri=pi / len(p) if len(p) else np.nan,
+                 immune_ratio=(pi / len(p)) / (ci / len(c)) if ci and len(p) else np.nan,
                  cd8_to_macro_ratio=np.sum(pl == 'CD8a Tcell') / np.isin(pl, MACROPHAGES).sum()
                  if np.isin(pl, MACROPHAGES).any() else np.nan,
-                 tcell_density_peri=100 * np.isin(pl, ['CD8a Tcell', 'CD4 Tcell', 'T cell']).sum() / len(p))
-        dist = np.linalg.norm(xy_um[p] - xy_um[c].mean(axis=0), axis=1)
+                 tcell_density_peri=100 * np.isin(pl, ['CD8a Tcell', 'CD4 Tcell', 'T cell']).sum() / len(p) if len(p) else np.nan)
+        dist = np.linalg.norm(xy_um[p] - xy_um[c].mean(axis=0), axis=1) if len(c) else np.full(len(p), np.nan)
         idist = dist[np.isin(pl, IMMUNE)]
         o['min_dist_immune_mean'] = float(idist.min()) if len(idist) else np.nan
         for l in LABELS:
             k, n = int(np.sum(pl == l)), len(p)
             o['peri_count_' + safe(l)] = k
-            o['peri_prop_' + safe(l)] = k / n
+            o['peri_prop_' + safe(l)] = k / n if n else np.nan
             exp = frequencies[l] * n
             o['enrich_z_' + safe(l)] = (k - exp) / np.sqrt(exp) if exp > 0 else np.nan
             o['min_dist_' + safe(l)] = float(dist[pl == l].min()) if k else np.nan
         obs.append(o)
-        means.append(np.nanmean(X[c], axis=0))
+        means.append(np.nanmean(X[c], axis=0) if len(c) else np.full(len(MARKERS), np.nan))
         counts.append(cc)
         morph.append(cells.iloc[c][list(MORPHOLOGY.values())].apply(pd.to_numeric, errors='coerce').mean().to_numpy(float))
         denom = max(endo, 1)
         f = dict(islet_id=identity, case_id=int(cid), donor_status=meta['Donor Status'], object_class=ocls,
-                 total_cells_core=len(c), total_cells_peri=len(p), n_endocrine_core=endo)
+                 total_cells_core=len(c), total_cells_peri=len(p), n_endocrine_core=endo, **pair_status)
         for l, cv, pv in zip(LABELS, cc, pc):
             f.update({f'core_{l}': np.log1p(cv / denom), f'peri_{l}': np.log1p(pv / denom),
                       f'n_core_{l}': int(cv), f'n_peri_{l}': int(pv)})
@@ -611,15 +674,22 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
         d = pd.concat([d, pd.DataFrame(X[ids], columns=MARKERS)], axis=1)
         d.to_csv(cell_dir / f'{identity}.csv', index=False)
 
-    if not obs and not require_endocrine_core:
+    if not obs and not reviewed_objects:
         raise ValueError(f'{tag}: no object with analysed core and band cells')
     for cls in structure_classes:
         for f in features(SG.path(run, tag, cls)):
             if f.get('geometry'):
                 gfeatures.append({'type': 'Feature', 'geometry': f['geometry'], 'properties': {'classification': {'name': cls}}})
     for name, g in singles:
+        source_id = ({'qupath_object_id': source_objects[name][1], 'assigned_instanseg_cells': source_objects[name][2]}
+                     if reviewed_objects else {})
         gfeatures.append({'type': 'Feature', 'geometry': mapping(g),
-                          'properties': {'name': name, 'object_class': SINGLE, 'classification': {'name': SINGLE}}})
+                          'properties': {'name': name, 'object_class': SINGLE, 'classification': {'name': SINGLE}, **source_id}})
+    if reviewed_objects:
+        physical = [f['properties'] for f in gfeatures if f['properties']['classification']['name'] in ('Islet', SINGLE)]
+        exported = {p['name']: (p['object_class'], p['qupath_object_id'], p['assigned_instanseg_cells']) for p in physical}
+        if len(exported) != len(physical) or exported != source_objects:
+            raise ValueError(f'{tag}: physical geometry export differs from the source object inventory')
     gfeatures.append({'type': 'Feature', 'geometry': mapping(tissue), 'properties': {'classification': {'name': 'Tissue'}}})
     with gzip.open(out / 'gson' / f'{int(cid):04d}.geojson.gz', 'wt') as fh:
         json.dump({'type': 'FeatureCollection', 'features': gfeatures}, fh)
@@ -647,7 +717,7 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
                                **{field: cells[field].to_numpy() for field in state_fields + OVERLAP_COLUMNS}})
     membership.to_parquet(out / 'cell_types' / f'{cid}.parquet', index=False)
     in_single = cells['islet_num'].astype(str).str.startswith('Single_').to_numpy()
-    census.update(objects=len(objs), objects_paired=len(obs), tissue_area_mm2=tissue.area * PX ** 2 / 1e6,
+    census.update(objects=len(objs), objects_paired=len(objs) - len(unpaired), tissue_area_mm2=tissue.area * PX ** 2 / 1e6,
                   islets=sum(o[1] == 'Islet' for o in objs), clusters=sum(o[1] == 'EndocrineCluster' for o in objs),
                   singles=len(singles), singles_analysed=int(in_single.sum()),
                   singles_excluded=int(single_labels.get('Excluded', 0)),
@@ -659,7 +729,8 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
         a = ad.AnnData(np.vstack(means).astype(np.float32), obs=pd.DataFrame(obs).set_index('islet_id', drop=False),
                        var=pd.DataFrame(index=MARKERS))
         a.obsm['phenotype_counts'] = np.asarray(counts, dtype=np.float32)
-        a.obsm['phenotype_proportions'] = a.obsm['phenotype_counts'] / a.obs.total_cells.to_numpy()[:, None]
+        denominators = a.obs.total_cells.replace(0, np.nan).to_numpy()[:, None]
+        a.obsm['phenotype_proportions'] = a.obsm['phenotype_counts'] / denominators
         a.obsm['morphology'] = np.asarray(morph, dtype=np.float32)
     census['display_only_levels'] = {m: float(levels.loc[m, 'level_raw']) for m in MARKERS if levels.loc[m, 'display_only']}
     print(f'{tag}: {len(obs)} of {len(objs)} objects, {len(cells):,} analysed cells, {census["seconds"]}s', flush=True)
@@ -677,6 +748,33 @@ def groovy(adata, kind, rows, columns):
             adata.uns[f'groovy_{kind}_{col}'] = s.fillna('').astype(str).to_numpy(dtype=object)
         else:
             adata.uns[f'groovy_{kind}_{col}'] = pd.to_numeric(s).to_numpy(dtype=float)
+
+
+def protein_fit_input(source, reviewed_objects):
+    """Use available core protein measurements; a completely unmeasured reviewed core has no fit."""
+    measured = np.asarray(source.X)
+    has_measurement = np.isfinite(measured).any(axis=1)
+    fit = source[has_measurement].copy() if reviewed_objects else source.copy()
+    if not fit.n_obs:
+        raise ValueError('No measured core protein profiles for the protein embedding')
+    values = np.asarray(fit.X, dtype=float)
+    missing = ~np.isfinite(values)
+    fit.X = np.where(missing, np.nanmean(values, axis=0)[None, :], values).astype(np.float32)
+    report = {'objects_with_a_missing_mean': int(missing.any(axis=1).sum()), 'values_filled': int(missing.sum()),
+              'by_marker': {m: int(n) for m, n in zip(source.var_names, missing.sum(axis=0)) if n}}
+    if reviewed_objects:
+        report['objects_without_a_protein_fit'] = source.n_obs - fit.n_obs
+    return fit, report
+
+
+def restore_protein_inventory(source, fitted):
+    """Reindex fitted coordinates and clusters onto the original anatomical rows with missing values."""
+    absent = ~source.obs_names.isin(fitted.obs_names)
+    if absent.any():
+        fitted = ad.concat([fitted, source[absent]], join='outer', merge='first', uns_merge='first', pairwise=True)
+        fitted = fitted[source.obs_names].copy()
+    fitted.X = source.X.copy()
+    return fitted
 
 
 COMP_COLS = ['Case ID', 'source_file', 'islet_id', 'name', 'object_class', 'cells_total', 'Ins_single', 'Glu_single',
@@ -795,7 +893,7 @@ def main() -> int:
     results = {}
     with ProcessPoolExecutor(a.workers) as pool:
         futs = {r['image_name']: pool.submit(build_image, a.run, out, r['image_name'], r['case_id'], donors, groups,
-                                             a.include_collagen_iv, identity_dir, require_endocrine_core=reviewed_subtypes)
+                                             a.include_collagen_iv, identity_dir, reviewed_objects=reviewed_subtypes)
                 for r in rows}
         for t, f in futs.items():
             results[t] = f.result()
@@ -803,10 +901,10 @@ def main() -> int:
     pd.DataFrame([r for t in order for r in results[t]['unpaired']]).to_csv(reports / 'unpaired_objects.csv', index=False)
     census = pd.DataFrame([results[t]['census'] for t in order])
     census.to_csv(out / 'census.csv', index=False)
-    paired = [results[t]['adata'] for t in order if results[t]['adata'] is not None]
-    if not paired:
-        raise ValueError('No eligible core/peri pair in the cohort; see unpaired_objects.csv')
-    combined = ad.concat(paired, join='outer', merge='same')
+    images = [results[t]['adata'] for t in order if results[t]['adata'] is not None]
+    if not images:
+        raise ValueError('No analysis objects in the cohort')
+    combined = ad.concat(images, join='outer', merge='same')
     combined.obs.index.name = None
     for col in combined.obs:
         if combined.obs[col].dtype == object:
@@ -825,20 +923,14 @@ def main() -> int:
     # does), so an object made only of such cells has no mean for it. X keeps the NaN; the embedding is fitted on a
     # copy in which a missing object mean is the marker's cohort mean (a zero after standardising), and the
     # number of objects and values filled is recorded.
-    measured = np.asarray(combined.X, dtype=float)
-    missing = ~np.isfinite(measured)
-    filled = np.where(missing, np.nanmean(measured, axis=0)[None, :], measured)
-    fit_input = combined.copy()
-    fit_input.X = filled.astype(np.float32)
-    imputation = {'objects_with_a_missing_mean': int(missing.any(axis=1).sum()), 'values_filled': int(missing.sum()),
-                  'by_marker': {m: int(n) for m, n in zip(MARKERS, missing.sum(axis=0)) if n}}
+    fit_input, imputation = protein_fit_input(combined, reviewed_subtypes)
     (reports / 'embedding_imputation.json').write_text(json.dumps(imputation, indent=2) + '\n')
     uncorrected, udiag = fit_embedding(fit_input, donor_correction='none')
     uncorrected.write_h5ad(reports / 'uncorrected_protein_pca.h5ad', compression='gzip')
     (reports / 'uncorrected_embedding.json').write_text(json.dumps(udiag, indent=2, default=float) + '\n')
     del uncorrected
-    combined, diag = fit_embedding(fit_input, donor_correction='harmony')
-    combined.X = measured.astype(np.float32)
+    fitted, diag = fit_embedding(fit_input, donor_correction='harmony')
+    combined = restore_protein_inventory(combined, fitted)
     combined.uns['protein_embedding']['missing_means_filled_for_fit'] = imputation['values_filled']
     (reports / 'embedding.json').write_text(json.dumps(diag, indent=2, default=float) + '\n')
     # The served UMAP and Leiden: endocrine composition of the objects with ten or more core cells (owner,
@@ -937,7 +1029,9 @@ def main() -> int:
         rel['review_schema'] = 'uniform.terminal_typing/27'
         rel['terminal_classes'] = terminal_policy
         rel['status'] = 'reviewed_terminal_typing'
-        rel['paired_object_eligibility'] = 'At least one analysed endocrine core cell and one analysed peri cell'
+        rel['object_inventory'] = ('All fitted Islets and EndocrineClusters with an associated InstanSeg cell, '
+                                   'independent of downstream phenotype; fitted Singles remain in the anatomical census')
+        rel['paired_regions_measured'] = 'Both core and peri contain at least one analysed cell, of any phenotype'
         rel['label_groups_basis'] = 'Reviewed terminal cell identities across the cohort'
     if component_selection is not None:
         rel['status'] = component_selection['status']

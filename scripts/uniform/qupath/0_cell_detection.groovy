@@ -122,6 +122,8 @@ if (!scriptArgs.isEmpty() && scriptArgs[0]) {
     def num = { o, String k -> (o.has(k) && !o.get(k).isJsonNull()) ? o.get(k).getAsJsonPrimitive() : null }
     def q = root.getAsJsonObject('qpdata_before')
     v3cfg = [attempt_id       : root.get('attempt_id')?.getAsString(),
+             out              : root.get('out')?.getAsString(),
+             tag              : root.get('tag')?.getAsString(),
              qpdata_before    : q.get('exists').getAsBoolean() ?
                      [exists: true, size: q.get('size').getAsLong(), mtime_ns: q.get('mtime_ns').getAsLong()] : [exists: false],
              deadline_epoch_ms: num(root, 'deadline_epoch_ms')?.getAsLong(),
@@ -294,7 +296,28 @@ fireHierarchyUpdate()
 // detectObjects() catches its own exceptions and per-tile failures; it never throws. Check the
 // returned record so a failed or partial run is not saved over the cleared detections.
 println "[detect] InstanSeg: ${results}"
-if (results.wasInterrupted() || results.nTilesFailed() > 0 || results.nObjectsDetected() == 0) {
+// The per-image classifier is trained from cells. Preserve evidence of a completed empty
+// segmentation separately, even though this image cannot proceed through that training path.
+boolean completedEmpty = !results.wasInterrupted() && results.nTilesProcessed() > 0 && results.nTilesFailed() == 0 &&
+        results.nObjectsDetected() == 0 && getDetectionObjects().isEmpty()
+if (completedEmpty) {
+    def zero = [status: 'completed_zero_cells', image: entry.getImageName(), attempt_id: v3cfg?.attempt_id,
+                selected_region_uuids: selected.collect { it.getID().toString() }, previous_detections: before,
+                instanseg: [objects: 0, tiles: results.nTilesProcessed(), failed_tiles: 0, interrupted: false],
+                cell_outlines: [type: 'FeatureCollection', features: []]]
+    if (v3cfg?.out && v3cfg?.tag && v3cfg?.attempt_id) {
+        def dir = new File(v3cfg.out, "instanseg_zero_attempts/${v3cfg.tag}").toPath()
+        Files.createDirectories(dir)
+        def tmp = Files.createTempFile(dir, '.zero-', '.tmp')
+        try {
+            tmp.toFile().setText(new com.google.gson.Gson().toJson(zero), 'UTF-8')
+            Files.move(tmp, dir.resolve("${v3cfg.attempt_id}.json"), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        } finally { Files.deleteIfExists(tmp) }
+    }
+    println "[detect] ${new com.google.gson.Gson().toJson(zero)}"
+    throw new IllegalStateException('[detect] Completed InstanSeg segmentation yielded zero cells. No cells available for classifier training. Project not saved.')
+}
+if (results.wasInterrupted() || results.nTilesProcessed() < 1 || results.nTilesFailed() > 0 || results.nObjectsDetected() == 0) {
     throw new IllegalStateException("[detect] InstanSeg run incomplete (interrupted=${results.wasInterrupted()}, " +
             "failed tiles=${results.nTilesFailed()}/${results.nTilesProcessed()}, objects=${results.nObjectsDetected()}). NOT saving.")
 }

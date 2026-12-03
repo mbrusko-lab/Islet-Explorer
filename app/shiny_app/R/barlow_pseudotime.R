@@ -202,6 +202,7 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
   d <- barlow_features()
   if (is.null(d) || !nrow(d)) return(NULL)
   keep <- d$total_cells_core >= mc
+  if ("paired_regions_measured" %in% names(d)) keep <- keep & (d$paired_regions_measured %in% TRUE)
   if (is.finite(xc)) keep <- keep & d$total_cells_core <= xc
   if (!is.null(object_classes) && "object_class" %in% names(d)) {
     keep <- keep & d$object_class %in% object_classes
@@ -365,6 +366,7 @@ traj_ratio_zero_fraction <- function(type, region = "both", min_cells = TRAJ_MIN
   d <- barlow_features()
   n <- suppressWarnings(as.numeric(d$total_cells_core))
   keep <- n >= max(1, min_cells)
+  if ("paired_regions_measured" %in% names(d)) keep <- keep & (d$paired_regions_measured %in% TRUE)
   if (is.finite(max_cells)) keep <- keep & n <= max_cells
   x <- v$value[keep]
   if (!length(x)) return(NA_real_)

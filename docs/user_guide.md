@@ -63,10 +63,16 @@ An object with no named endocrine core cells still has a structural record,
 but no available endocrine composition or invented embedding value. Use the
 method help and loaded release manifest for the exact generation.
 
-In reviewed releases that declare `paired_object_eligibility`, a point in a
-core/peri analysis requires at least one analyzed Alpha, Beta, Delta or
-CHGA+ hormone-negative cell in the core and at least one analyzed cell of any
-type in the peri band. The anatomical census retains the reviewed outlines.
+In reviewed builds that declare `object_inventory`, an endocrine object enters
+the dataset when its classifier outline has an associated InstanSeg whole-cell
+outline. A classifier outline with no associated cell contributes no object or
+dependent data to the release. Each retained Islet and Cluster has a record
+and drill-down, including objects whose measured cells receive other phenotypes.
+Singles also retain individual anatomical records.
+For example, a core with one measured macrophage and no other measured cell
+has a macrophage fraction of 100%. A core with no measured cells has a count
+of zero and an undefined macrophage fraction. The `paired_regions_measured`
+flag identifies objects with measurements in both regions for paired analysis.
 
 The reviewer release validates a checksummed manifest, loads prepared islet summaries from
 read-only Parquet, queries large spatial tables through embedded DuckDB, and reads the

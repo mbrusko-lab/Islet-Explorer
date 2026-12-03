@@ -1,10 +1,10 @@
 /*
  * CODEX PORT (Islet-Explorer, 2026-10-15): copied from Islet-Explorer-Senior's IO60 v3 pipeline
- * (scripts/uniform/PORTED_FROM.json records the source file and checksum). Only the CODEX
- * parameters below were changed, and on 2026-10-16 the owner changed which cells an outline takes (below).
+ * (scripts/uniform/PORTED_FROM.json records the source file and checksum). The October 16 rule assigns whole cells.
+ * The December 3 update audits original InstanSeg whole-cell association before excluding a source.
  * WHISKER_UM keeps Senior's 0.63475 um: the strips it removes are steps of InstanSeg's outlines, which InstanSeg draws
  * on its model's own 0.5 um grid in both pipelines (CODEX images are downsampled 0.5 / 0.3774 for it), so they are
- * 0.5 or 1.0 um wide here as in Senior. Everything else is the Senior script.
+ * 0.5 or 1.0 um wide here as in Senior.
  */
 /*
  * 1b_islet_outlines_to_cells.groovy -- runs after script 1 (islet outlines) on an image that has its cells (script 0).
@@ -27,7 +27,7 @@
  *      outlines cover goes to the one covering more of it. An outline that picks up no cell that way (hormone signal
  *      inside one cell, or spread across a few) picks up the cell holding most of it, unless another outline already
  *      has that cell; largest overlaps first, so two outlines inside one cell give it one object. Every other detection
- *      the outline touches is CUT BY it. A cell = a detection with a nucleus.
+ *      the outline touches is CUT BY it. A cell = an InstanSeg cell object with a whole-cell outline. The nucleus is optional.
  *   2. The outline takes the cells it picks up whole, and loses the ones it cuts: the detections it cuts are taken
  *      out of it, so its edge runs along their outlines; the strips left between two neighbouring cut cells are
  *      removed (WHISKER_UM: InstanSeg's outlines step in its own pixels, so those strips are 0.985 or 1.97 image pixels
@@ -37,8 +37,8 @@
  *      parts) stay one piece. A piece holding two or more cells is an object with that
  *      piece as its outline. A piece holding exactly one cell is an object whose outline IS that cell's segmentation
  *      outline. A piece holding none is dropped.
- *   4. An outline that picked up no cell (hormone signal outside every cell) is removed. No object is smaller than a
- *      cell, and no cell lies in two objects (check_islet_objects.py checks both on the exports).
+ *   4. Exclude sources without an assigned InstanSeg cell. Audit the candidate and assigned cell UUIDs,
+ *      the reason for exclusion, and every fitted output, alongside the archived source polygons.
  *
  *   5. Every object left is then DESIGNATED (the maintainer, 2026-10-02: "why are there no designations of
  *      EndocrineCluster or EndocrineSingle?" -- script 1 knows the one class Islet, and the sizes went with the
@@ -51,16 +51,19 @@
  *      'Mean caliper diameter um'. A single is decided by the cell, not by size: a third of the one-cell objects
  *      are over 10 um across, and a size rule called such a cell a cluster. Labels only: no outline changes.
  *
- * Every object this step has finished carries the measurement 'Whole cells' (how many cells lie whole in it). That is
- * also how a re-run recognises its own output: it erodes only Islets without it, and designates the rest again (so a
- * re-run after ISLET_MIN_DIAMETER_UM changed re-labels without touching an outline). What an earlier run made from
- * outlines script 1 has since drawn again -- EndocrineCluster, EndocrineSingle and Hormone Fragment objects; script 1
- * removes its own class Islet only -- is removed first: that is the case when no finished Islet is left and most of
- * those objects lie under a new outline.
+ * Every fitted object carries the measurement 'Whole cells' (assigned whole cells per object). A retry verifies the archived
+ * source and cell inputs, the association ledger and the live output UUIDs before re-designation.
  *
- * islet_outlines_to_cells.py is the same rule in Python; islet_classifier_check.py compares the two.
+ * scripts/uniform/check_islet_objects.py checks source dispositions and fitted cells in the exports.
  */
 
+import com.google.gson.Gson
+import com.google.gson.stream.JsonReader
+import qupath.lib.io.GsonTools
+import qupath.lib.objects.PathObject
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import org.locationtech.jts.algorithm.MinimumBoundingCircle
 import org.locationtech.jts.algorithm.MinimumDiameter
 import org.locationtech.jts.geom.Envelope
@@ -92,6 +95,8 @@ String CLASS_CLUSTER = 'EndocrineCluster'
 String CLASS_SINGLE = 'EndocrineSingle'
 double ISLET_MIN_DIAMETER_UM = 35.0   // two or more whole cells and this far across or more: an Islet (Drotar 2025)
 String KEY_CELLS = 'Whole cells'
+String SOURCE_ID = 'Whole-cell fit source UUID'
+String FIT_STATUS = 'Whole-cell fit status'
 // ====================================================
 
 def imageData = getCurrentImageData()
@@ -105,7 +110,6 @@ String tag = getProjectEntry().getImageName().replaceAll('[^A-Za-z0-9._-]+', '_'
 long t0 = System.currentTimeMillis()
 
 def detections = new ArrayList(getDetectionObjects())
-if (detections.isEmpty()) throw new IllegalStateException('[01b] No detections: the cells (script 0) must exist before islet outlines can end on them.')
 def clsOf = { o -> o.getPathClass()?.toString() }
 def ENDOCRINE = [CLASS_ISLET, CLASS_CLUSTER, CLASS_SINGLE]
 String KEY_DIAMETER = "Mean caliper diameter ${cal.getPixelWidthUnit()}".toString()
@@ -119,6 +123,103 @@ println "[01b] ${detections.size()} detections; ${fresh.size()} Islet annotation
 def details = [tag: tag, pick_share: PICK_SHARE, whisker_um: WHISKER_UM, islet_min_diameter_um: ISLET_MIN_DIAMETER_UM,
                detections: detections.size(), islets_from_script_1: fresh.size(), islets_already_done: finished.size()]
 
+def sourceOutputs = { objects ->
+    objects.groupBy { it.getMetadata().get(SOURCE_ID) }.collectEntries { source, outputs ->
+        [(source): outputs.collect { it.getID().toString() }.sort()]
+    }
+}
+
+// Both inventories are produced before 1b. A missing segmentation file cannot certify zero cells.
+if (!binding.hasVariable('args') || !args?.length) throw new IllegalArgumentException('[01b] Missing run output directory')
+def outRoot = new File(args[0])
+def sourceFile = new File(outRoot, "script1_outlines/${tag}.geojson")
+def cellFile = new File(outRoot, "cell_geojson/${tag}.geojson")
+def recordFile = new File(outRoot, "provenance/${tag}/0.json")
+def auditFile = new File(outRoot, "instanseg_association/${tag}.json")
+def readRecord = { file -> file.withReader('UTF-8') { new Gson().fromJson(it, Map.class) } }
+if (![sourceFile, cellFile, recordFile].every { it.isFile() }) {
+    throw new IllegalStateException('[01b] Missing archived source contours, original InstanSeg cells or segmentation receipt')
+}
+def record = readRecord(recordFile)
+def runInfo = record.step_result?.details?.instanseg
+if (record.status != 'pass' || record.tag != tag || record.step != '0' || !record.attempt_id ||
+        record.step_result?.ok != true || record.counts?.detections != detections.size() ||
+        record.step_result?.details?.detections != detections.size() || !(runInfo?.tiles > 0) ||
+        runInfo.failed_tiles != 0 || runInfo.interrupted != false ||
+        runInfo.objects != detections.size() + (record.step_result.details.duplicates_dropped ?: 0)) {
+    throw new IllegalStateException('[01b] InstanSeg result missing, incomplete or inconsistent with this image')
+}
+// Read one archived object at a time. QuPath GeoJSON stores coordinates to two decimal places.
+def readObjects = { file, visit ->
+    def digest = MessageDigest.getInstance('SHA-256')
+    def stream = new java.security.DigestInputStream(new BufferedInputStream(new FileInputStream(file)), digest)
+    new JsonReader(new InputStreamReader(stream, 'UTF-8')).withCloseable { reader ->
+        reader.beginObject()
+        boolean features = false, collection = false
+        while (reader.hasNext()) {
+            String key = reader.nextName()
+            if (key == 'type') { collection = reader.nextString() == 'FeatureCollection'; continue }
+            if (key != 'features') { reader.skipValue(); continue }
+            if (features) throw new IllegalStateException("[01b] Duplicate feature array in $file")
+            features = true
+            reader.beginArray()
+            while (reader.hasNext()) visit(GsonTools.getInstance().fromJson(reader, PathObject.class))
+            reader.endArray()
+        }
+        reader.endObject()
+        if (!features || !collection || reader.peek() != com.google.gson.stream.JsonToken.END_DOCUMENT) {
+            throw new IllegalStateException("[01b] Invalid feature collection in $file")
+        }
+    }
+    digest.digest().encodeHex().toString()
+}
+def sameROI = { a, b ->
+    if (a == null || b == null) return a == null && b == null
+    a.getImagePlane() == b.getImagePlane() && a.getGeometry().norm().equalsExact(b.getGeometry().norm(), 0.011d)
+}
+def liveCells = detections.collectEntries { [(it.getID()): it] }
+if (liveCells.size() != detections.size()) throw new IllegalStateException('[01b] Duplicate detection UUID')
+def cellsHash = readObjects(cellFile) { archived ->
+    def live = liveCells.remove(archived.getID())
+    if (!live || !archived.isDetection() || archived.isCell() != live.isCell() || !live.getROI()?.isArea() ||
+            !(live.getROI().getArea() > 0) || !sameROI(archived.getROI(), live.getROI()) ||
+            (live.isCell() && !sameROI(archived.getNucleusROI(), live.getNucleusROI()))) {
+        throw new IllegalStateException("[01b] Corrupt or mismatched InstanSeg outline ${archived.getID()}")
+    }
+}
+if (!liveCells.isEmpty()) throw new IllegalStateException('[01b] InstanSeg archive is missing detection UUIDs')
+def sources = [:]
+def sourcesHash = readObjects(sourceFile) { obj ->
+    if (!(clsOf(obj) in ENDOCRINE)) return
+    if (sources.put(obj.getID().toString(), obj.getROI()) != null || !obj.getROI()?.isArea()) {
+        throw new IllegalStateException('[01b] Invalid or duplicated classifier source outline')
+    }
+}
+// Preserve the exact pre-fit contours when a later Script 1 run replaces its working export.
+def archiveDir = new File(auditFile.parentFile, "${tag}/${sourcesHash}").toPath()
+Files.createDirectories(archiveDir)
+def originalArchive = archiveDir.resolve('script1_outlines.geojson')
+if (!Files.exists(originalArchive)) {
+    def tmp = Files.createTempFile(archiveDir, '.source-', '.tmp')
+    try {
+        Files.copy(sourceFile.toPath(), tmp, StandardCopyOption.REPLACE_EXISTING)
+        Files.move(tmp, originalArchive, StandardCopyOption.ATOMIC_MOVE)
+    } finally { Files.deleteIfExists(tmp) }
+}
+if (Files.mismatch(sourceFile.toPath(), originalArchive) != -1L) {
+    throw new IllegalStateException('[01b] Archived classifier source geometry changed')
+}
+def inputEvidence = [tag: tag, instanseg_attempt: record.attempt_id, detections: detections.size(),
+                     source_geojson_sha256: sourcesHash, cell_geojson_sha256: cellsHash,
+                     source_archive: outRoot.toPath().relativize(originalArchive).toString()]
+def writeAudit = { file, value ->
+    Files.createDirectories(file.parentFile.toPath())
+    def tmp = Files.createTempFile(file.parentFile.toPath(), '.association-', '.tmp')
+    try {
+        tmp.toFile().setText(new Gson().toJson(value), 'UTF-8')
+        Files.move(tmp, file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    } finally { Files.deleteIfExists(tmp) }
+}
 // ---- 5. designation: one whole cell = EndocrineSingle; more = EndocrineCluster, or Islet from ISLET_MIN_DIAMETER_UM across ----
 def designate = {
     def counts = new TreeMap([(CLASS_ISLET): 0, (CLASS_CLUSTER): 0, (CLASS_SINGLE): 0])
@@ -126,7 +227,10 @@ def designate = {
     getAnnotationObjects().findAll { isDone(it) }.each { o ->
         def g = o.getROI().getGeometry()
         double across = (2.0d * new MinimumBoundingCircle(g).getRadius() + new MinimumDiameter(g).getLength()) / 2.0d * pxUm
-        String want = getMeas(o, KEY_CELLS) < 2 ? CLASS_SINGLE : (across >= ISLET_MIN_DIAMETER_UM ? CLASS_ISLET : CLASS_CLUSTER)
+        double assigned = getMeas(o, KEY_CELLS)
+        if (!(assigned >= 1)) throw new IllegalStateException('[01b] Fitted object has zero whole-cell assignments')
+        String want = assigned == 1 ? CLASS_SINGLE :
+                (across >= ISLET_MIN_DIAMETER_UM ? CLASS_ISLET : CLASS_CLUSTER)
         if (clsOf(o) != want) { o.setPathClass(getPathClass(want)); relabelled++ }
         double had = getMeas(o, KEY_DIAMETER)
         if (Double.isNaN(had) || Math.abs(had - across) > 1e-9) { putMeas(o, KEY_DIAMETER, across); measured++ }
@@ -136,47 +240,38 @@ def designate = {
 }
 
 if (fresh.isEmpty()) {
-    // nothing script 1 has made since the last run of this step: no outline is touched; the designation is made again
+    if (!auditFile.isFile()) throw new IllegalStateException('[01b] No source association ledger for existing outputs; restore the original Step 1 inputs')
+    def previous = readRecord(auditFile)
+    if (previous.inputs != inputEvidence || previous.status != 'complete' || previous.sources?.keySet() != sources.keySet() ||
+            !oldFragments.isEmpty()) throw new IllegalStateException('[01b] Existing association ledger does not match original inputs')
+    def expected = [:], members = [:], absentNucleus = [:]
+    previous.sources.each { id, row ->
+        if (row.status == 'fitted' && row.assigned_cell_uuids && row.output_uuids.contains(id) &&
+                row.output_cell_uuids.keySet() == row.output_uuids.toSet() &&
+                row.output_cell_uuids.values().flatten().sort() == row.assigned_cell_uuids.sort()) {
+            expected[id] = row.output_uuids
+            row.output_cell_uuids.each { output, cells ->
+                members[output] = cells.size()
+                absentNucleus[output] = cells.intersect(row.assigned_without_nucleus).size()
+            }
+        } else if (row.assigned_cell_uuids || row.output_uuids || row.output_cell_uuids ||
+                row.status != (row.candidate_cell_uuids ? 'excluded_competing_assignment' : 'excluded_no_candidate')) {
+            throw new IllegalStateException("[01b] Invalid association disposition for $id")
+        }
+    }
+    if (sourceOutputs(finished) != expected || !finished.every { obj ->
+        String id = obj.getID().toString()
+        obj.getMetadata().get(FIT_STATUS) == 'fitted' && getMeas(obj, KEY_CELLS) == members[id] &&
+                getMeas(obj, 'Assigned cells without nucleus') == absentNucleus[id]
+    }) throw new IllegalStateException('[01b] Existing hierarchy does not match audited fitted outputs')
     def des = designate()
     if (des.relabelled > 0) fireHierarchyUpdate()
-    details += [designation: des.counts, relabelled: des.relabelled]
-    V3_RESULT = [ok: !finished.isEmpty() || !oldFragments.isEmpty(), changed: des.relabelled > 0 || des.measured > 0,
-                 message: (finished.isEmpty() && oldFragments.isEmpty()) ? 'no Islet annotation on this image (run script 1 first)'
-                         : ("no new outline from script 1: all ${finished.size()} objects already end on cell outlines; designation ${des.counts} " +
-                            "(${des.relabelled} re-labelled)").toString(),
-                 details: details]
-    println "[01b] ${V3_RESULT.message}"
+    details += [designation: des.counts, association_audit: auditFile.path, source_to_output_uuids: expected]
+    V3_RESULT = [ok: true, changed: des.relabelled > 0 || des.measured > 0, message: 'verified completed association ledger', details: details]
 } else {
-    // What an earlier run made from outlines that script 1 has since drawn again: script 1 removes its own class
-    // (Islet) only, so the EndocrineCluster / EndocrineSingle / Hormone Fragment objects of that run are still here.
-    // That is the case when no finished Islet is left AND most of those objects lie under a new outline. (An image
-    // that never had an Islet-sized object and gets one hand-drawn outline keeps what it has: nothing lies under it.)
-    int staleFragments = 0, staleDesignated = 0
-    def derived = finished.findAll { clsOf(it) != CLASS_ISLET } + oldFragments
-    if (!finished.any { clsOf(it) == CLASS_ISLET } && !derived.isEmpty()) {
-        def freshTree = new STRtree()
-        def freshPrep = new IdentityHashMap()
-        fresh.each { f -> freshTree.insert(f.getROI().getGeometry().getEnvelopeInternal(), f) }
-        freshTree.build()
-        int under = derived.count { d ->
-            def pt = d.getROI().getGeometry().getInteriorPoint()
-            freshTree.query(pt.getEnvelopeInternal()).any { f ->
-                def pg = freshPrep.get(f)
-                if (pg == null) { pg = PreparedGeometryFactory.prepare(f.getROI().getGeometry()); freshPrep.put(f, pg) }
-                pg.contains(pt)
-            }
-        }
-        if (2 * under >= derived.size()) {
-            staleFragments = oldFragments.size()
-            staleDesignated = derived.size() - staleFragments
-            removeObjects(derived, true)
-            finished = finished.findAll { clsOf(it) == CLASS_ISLET }
-            println "[01b] Removed ${staleDesignated} ${CLASS_CLUSTER} / ${CLASS_SINGLE} and ${staleFragments} ${CLASS_FRAGMENT} annotations left from an " +
-                    "earlier run (${under} of ${derived.size()} lie under an outline script 1 has drawn since)"
-        } else {
-            println "[01b] Kept ${derived.size()} ${CLASS_CLUSTER} / ${CLASS_SINGLE} / ${CLASS_FRAGMENT} annotations of an earlier run: only ${under} lie under " +
-                    "one of the ${fresh.size()} new outlines, so script 1 has not drawn their outlines again"
-        }
+    if (!finished.isEmpty() || !oldFragments.isEmpty() || fresh.collect { it.getID().toString() }.toSet() != sources.keySet() ||
+            fresh.size() != sources.size() || !fresh.every { sameROI(it.getROI(), sources[it.getID().toString()]) }) {
+        throw new IllegalStateException('[01b] Fresh hierarchy differs from archived classifier inputs; restore the original Step 1 inputs')
     }
 
     // Overlays of pixel-staircase outlines now and then meet a geometry that is not valid (a ring touching itself);
@@ -232,7 +327,7 @@ if (fresh.isEmpty()) {
         }
         return g
     }
-    def hasNucleus = { int i -> def d = detections[i]; d.isCell() && d.getNucleusROI() != null }
+    def isCell = { int i -> detections[i].isCell() }
     def prepFactory = new PreparedGeometryFactory()
     // The opening that removes the strips: shrink by WHISKER, grow back. ROUND joins: with mitre joins JTS 1.20 returns
     // almost nothing for the negative buffer of some multi-part outlines (found 2026-10-02 on one outline in ~2,000:
@@ -270,11 +365,11 @@ if (fresh.isEmpty()) {
     // a. An outline covering at least PICK_SHARE of a cell picks the whole cell up; a cell such outlines share goes to the
     //    one covering most of it. (Senior took a cell only when it also reached no farther than one classifier pixel
     //    beyond the outline, and cut the others out.)
-    // b. An outline that picks up no cell with a nucleus that way -- hormone signal inside one cell, or across a few --
-    //    picks up the cell with a nucleus holding most of it, if no other outline has that cell. Largest overlaps first,
+    // b. An outline that picks up no segmented cell that way -- hormone signal inside one cell, or across a few --
+    //    picks up the segmented cell holding most of it, if no other outline has that cell. Largest overlaps first,
     //    so two outlines inside one cell give that cell one object. (Senior made such an outline a Hormone Fragment
     //    shaped like the hormone's own pixels, smaller than a cell.)
-    // c. An outline that ends up with no cell (hormone signal outside every cell) is removed.
+    // c. An unassigned outline is archived and excluded, including when another outline owns the overlapping cell.
     int nIslets = fresh.size()
     def geoms = fresh.collect { fixed(it.getROI().getGeometry()) }
     def touching = new ArrayList<List<Integer>>(nIslets)
@@ -302,105 +397,141 @@ if (fresh.isEmpty()) {
         touching << mine
         overlapOf << areas
     }
-    def picksANucleatedCell = new boolean[nIslets]
-    home.each { i, o -> if (hasNucleus(i)) picksANucleatedCell[o] = true }
+    def picksACell = new boolean[nIslets]
+    home.each { i, o -> if (isCell(i)) picksACell[o] = true }
     def minorityPicks = []
     for (int o = 0; o < nIslets; o++) {
-        if (picksANucleatedCell[o]) continue
-        touching[o].findAll { hasNucleus(it) }.each { i -> minorityPicks << [o: o, i: i, area: overlapOf[o].get(i)] }
+        if (picksACell[o]) continue
+        touching[o].findAll { isCell(it) }.each { i -> minorityPicks << [o: o, i: i, area: overlapOf[o].get(i)] }
     }
     int nPickedByMinority = 0
     minorityPicks.sort { -it.area }.each { p ->
-        if (picksANucleatedCell[p.o] || home.containsKey(p.i)) return
+        if (picksACell[p.o] || home.containsKey(p.i)) return
         home.put(p.i, p.o); homeArea.put(p.i, p.area)
-        picksANucleatedCell[p.o] = true
+        picksACell[p.o] = true
         nPickedByMinority++
     }
 
     // ---- 2 + 3. each outline: take out the cells it does not pick up, add the whole cells it does; split; keep the
     // pieces that hold a cell ----
     def toAdd = []
-    def noCell = []
+    def exclusions = []
+    def rows = [:]
+    def cellIds = { indexes -> indexes.collect { detections[it].getID().toString() }.sort() }
     int nSplit = 0, nSingle = 0, nMulti = 0, nPiecesDropped = 0
     long wholeCells = 0, wholeDetections = 0
     for (int o = 0; o < nIslets; o++) {
         def obj = fresh[o]
         def whole = touching[o].findAll { home.get(it) == o }
-        if (!whole.any { hasNucleus(it) }) { noCell << obj; continue }
-        def cut = touching[o].findAll { home.get(it) != o }
-        Geometry region = geoms[o]
-        def wholeUnion = unionOf(whole.collect { cellGeom(it) })
-        if (!cut.isEmpty()) region = overlay(region, unionOf(cut.collect { cellGeom(it) }), OverlayNG.DIFFERENCE)
-        region = opened(region, wholeUnion)
-        region = overlay(region, wholeUnion, OverlayNG.UNION)
-        def pieces = []
-        PolygonExtracter.getPolygons(region, pieces)
-        // About 7 % of InstanSeg cell outlines come in parts (6,609 of 93,727 on ND_6232, median 14 % of the cell
-        // outside its largest part). Pieces holding parts of one picked-up cell are one object, so a cell is never split
-        // between objects or left partly outside its object.
-        int np = pieces.size()
-        int[] group = new int[np]
-        for (int p = 0; p < np; p++) group[p] = p
-        def root = { int a -> while (group[a] != a) { group[a] = group[group[a]]; a = group[a] }; a }
-        def prepPieces = pieces.collect { prepFactory.create(it) }
-        def pieceOf = new HashMap<Integer, Integer>()
-        for (i in whole) {
-            def c = cellGeom(i)
-            def hit = (0..<np).findAll { prepPieces[it].intersects(c) && overlay(pieces[it], c, OverlayNG.INTERSECTION).getArea() > 0 }
-            if (hit.isEmpty()) continue
-            for (int k = 1; k < hit.size(); k++) { int a = root(hit[0]), b = root(hit[k]); if (a != b) group[a] = b }
-            pieceOf.put(i, hit[0])
+        String id = obj.getID().toString()
+        def assigned = whole.findAll { isCell(it) }
+        def candidates = touching[o].findAll { isCell(it) }
+        def row = [candidate_cell_uuids: cellIds(candidates), assigned_cell_uuids: cellIds(assigned),
+                   assigned_without_nucleus: cellIds(assigned.findAll { detections[it].getNucleusROI() == null }), output_uuids: [], output_cell_uuids: [:]]
+        rows[id] = row
+        if (assigned.isEmpty()) {
+            row.status = candidates.isEmpty() ? 'excluded_no_candidate' : 'excluded_competing_assignment'
+            exclusions << obj
+            continue
         }
-        def groups = new LinkedHashMap<Integer, List<Integer>>()
-        for (int p = 0; p < np; p++) groups.computeIfAbsent(root(p), { new ArrayList<Integer>() }).add(p)
-        def plane = obj.getROI().getImagePlane()
-        def parent = obj.getParent()
-        int kept = 0
-        for (g in groups.entrySet()) {
-            def piece = g.value.size() == 1 ? pieces[g.value[0]] : unionOf(g.value.collect { pieces[it] })
-            def members = whole.findAll { pieceOf.containsKey(it) && root(pieceOf.get(it)) == g.key }
-            def nucleated = members.findAll { hasNucleus(it) }
-            if (nucleated.isEmpty()) { nPiecesDropped++; continue }
-            // one whole cell: "use cell segmentation" -- the outline IS that cell's outline
-            Geometry outline = nucleated.size() == 1 ? cellGeom(nucleated[0]) : piece
-            if (nucleated.size() == 1) nSingle++ else nMulti++
-            wholeCells += nucleated.size()
-            wholeDetections += (nucleated.size() == 1 ? 1 : members.size())
-            def target = obj
-            if (kept > 0) {
-                target = PathObjects.createAnnotationObject(GeometryTools.geometryToROI(outline, plane), obj.getPathClass())
-                toAdd << [parent: parent, object: target]
-            } else {
-                obj.setROI(GeometryTools.geometryToROI(outline, plane))
+        try {
+            def cut = touching[o].findAll { home.get(it) != o }
+            Geometry region = geoms[o]
+            def wholeUnion = unionOf(whole.collect { cellGeom(it) })
+            if (!cut.isEmpty()) region = overlay(region, unionOf(cut.collect { cellGeom(it) }), OverlayNG.DIFFERENCE)
+            region = opened(region, wholeUnion)
+            region = overlay(region, wholeUnion, OverlayNG.UNION)
+            def pieces = []
+            PolygonExtracter.getPolygons(region, pieces)
+            // About 7 % of InstanSeg cell outlines come in parts (6,609 of 93,727 on ND_6232, median 14 % of the cell
+            // outside its largest part). Pieces holding parts of one picked-up cell are one object, so a cell is never split
+            // between objects or left partly outside its object.
+            int np = pieces.size()
+            int[] group = new int[np]
+            for (int p = 0; p < np; p++) group[p] = p
+            def root = { int a -> while (group[a] != a) { group[a] = group[group[a]]; a = group[a] }; a }
+            def prepPieces = pieces.collect { prepFactory.create(it) }
+            def pieceOf = new HashMap<Integer, Integer>()
+            for (i in whole) {
+                def c = cellGeom(i)
+                def hit = (0..<np).findAll { prepPieces[it].intersects(c) && overlay(pieces[it], c, OverlayNG.INTERSECTION).getArea() > 0 }
+                if (hit.isEmpty()) continue
+                for (int k = 1; k < hit.size(); k++) { int a = root(hit[0]), b = root(hit[k]); if (a != b) group[a] = b }
+                pieceOf.put(i, hit[0])
             }
-            putMeas(target, KEY_CELLS, nucleated.size() as double)
-            kept++
+            def groups = new LinkedHashMap<Integer, List<Integer>>()
+            for (int p = 0; p < np; p++) groups.computeIfAbsent(root(p), { new ArrayList<Integer>() }).add(p)
+            def plane = obj.getROI().getImagePlane()
+            def parent = obj.getParent()
+            int kept = 0, fittedCells = 0
+            for (g in groups.entrySet()) {
+                def piece = g.value.size() == 1 ? pieces[g.value[0]] : unionOf(g.value.collect { pieces[it] })
+                def members = whole.findAll { pieceOf.containsKey(it) && root(pieceOf.get(it)) == g.key }
+                def segmented = members.findAll { isCell(it) }
+                if (segmented.isEmpty()) { nPiecesDropped++; continue }
+                // one whole cell: "use cell segmentation" -- the outline IS that cell's outline
+                Geometry outline = segmented.size() == 1 ? cellGeom(segmented[0]) : piece
+                if (segmented.size() == 1) nSingle++ else nMulti++
+                wholeCells += segmented.size()
+                wholeDetections += (segmented.size() == 1 ? 1 : members.size())
+                def target = obj
+                if (kept > 0) {
+                    target = PathObjects.createAnnotationObject(GeometryTools.geometryToROI(outline, plane), obj.getPathClass())
+                    target.getMetadata().putAll(obj.getMetadata())
+                    toAdd << [parent: parent, object: target]
+                } else {
+                    obj.setROI(GeometryTools.geometryToROI(outline, plane))
+                }
+                target.getMetadata().put(SOURCE_ID, obj.getID().toString())
+                target.getMetadata().put(FIT_STATUS, 'fitted')
+                putMeas(target, KEY_CELLS, segmented.size() as double)
+                putMeas(target, 'Assigned cells without nucleus', segmented.count { detections[it].getNucleusROI() == null } as double)
+                row.output_cell_uuids[target.getID().toString()] = cellIds(segmented)
+                fittedCells += segmented.size()
+                kept++
+            }
+            if (fittedCells != assigned.size()) throw new IllegalStateException("Assigned ${assigned.size()} cells but fitted $fittedCells")
+            if (kept > 1) nSplit++
+            row.status = 'fitted'
+        } catch (Exception e) {
+            row.status = 'failed_fit_with_assigned_cell'
+            row.error = e.toString()
+            writeAudit(new File(auditFile.parentFile, "${tag}.failed-${UUID.randomUUID()}.json"),
+                    [status: 'failed', inputs: inputEvidence, source_uuid: id, disposition: row])
+            throw new IllegalStateException("[01b] Fit failed for $id with assigned InstanSeg cells ${row.assigned_cell_uuids}; project was not saved", e)
         }
-        if (kept == 0) noCell << obj
-        else if (kept > 1) nSplit++
     }
     toAdd.groupBy { it.parent }.each { parent, items ->
         if (parent != null) parent.addChildObjects(items.collect { it.object }) else addObjects(items.collect { it.object })
     }
 
-    // ---- 4. an outline that picked up no cell is removed: no endocrine object is smaller than a cell ----
-    if (!noCell.isEmpty()) removeObjects(noCell, true)
+    if (!exclusions.isEmpty()) removeObjects(exclusions, true)
     def des = designate()
+    def outputs = getAnnotationObjects().findAll { isDone(it) }
+    def lineage = sourceOutputs(outputs)
+    def included = rows.findAll { id, row -> row.status == 'fitted' }.keySet()
+    if (rows.keySet() != sources.keySet() || lineage.keySet() != included || lineage.any { id, ids -> !ids.contains(id) } ||
+            outputs.size() != included.size() + toAdd.size() || outputs.collect { it.getID() }.toSet().size() != outputs.size()) {
+        throw new IllegalStateException('[01b] Original sources, exclusions and fitted outputs do not reconcile')
+    }
+    lineage.each { id, ids -> rows[id].output_uuids = ids }
+    def completed = [status: 'complete', inputs: inputEvidence, sources: rows]
+    writeAudit(archiveDir.resolve("association-${UUID.randomUUID()}.json").toFile(), completed)
+    writeAudit(auditFile, completed)
     fireHierarchyUpdate()
 
     int nIsletsOut = nSingle + nMulti
     details += [islets: nIsletsOut, islets_one_whole_cell: nSingle, islets_two_or_more: nMulti, outlines_split: nSplit,
                 pieces_without_a_whole_cell_dropped: nPiecesDropped, whole_cells: wholeCells, whole_detections: wholeDetections,
-                cells_picked_up_by_a_minority_overlap: nPickedByMinority, outlines_without_a_cell_removed: noCell.size(),
-                stale_fragments_removed: staleFragments, stale_designated_removed: staleDesignated,
+                cells_picked_up_by_a_minority_overlap: nPickedByMinority, outlines_without_a_cell_removed: exclusions.size(),
+                association_audit: auditFile.path, dispositions: rows.values().countBy { it.status }, source_to_output_uuids: lineage,
                 designation: des.counts, relabelled: des.relabelled, overlays_repaired: nRepaired,
                 openings_done_part_by_part: nOpenedByPart, openings_skipped: nOpeningSkipped,
                 seconds: (System.currentTimeMillis() - t0) / 1000.0]
-    boolean ok = nIsletsOut > 0
-    V3_RESULT = [ok: ok, changed: true,
-                 message: ("${fresh.size()} outlines from script 1 -> ${nIsletsOut} objects on cell outlines (${nSingle} one cell, ${nMulti} more; " +
+    V3_RESULT = [ok: true, changed: true,
+                 message: ("${fresh.size()} outlines from script 1 -> ${nIsletsOut} endocrine objects (${nSingle} one cell, ${nMulti} more; " +
                          "${nSplit} outlines split; ${nPickedByMinority} cells picked up by an outline covering less than half of them); " +
-                         "${noCell.size()} outlines without a cell removed; " +
+                         "${exclusions.size()} classifier outlines excluded without an assigned whole cell; " +
                          "designation ${des.counts}").toString(),
                  details: details]
     println "[01b] ${V3_RESULT.message} (${details.seconds} s)"

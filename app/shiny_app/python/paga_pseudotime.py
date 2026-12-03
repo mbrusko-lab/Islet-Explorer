@@ -248,6 +248,8 @@ def _context(min_cells, max_cells, object_classes=None):
     b = _FEATURES
     n = b["total_cells_core"]
     sel = n >= mc
+    if "paired_regions_measured" in b:
+        sel &= b["paired_regions_measured"].eq(True)
     if xc is not None:
         sel &= n <= xc
     if classes is not None and "object_class" in b.columns:

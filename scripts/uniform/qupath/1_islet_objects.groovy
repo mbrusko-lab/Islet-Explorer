@@ -1,7 +1,8 @@
 /*
  * CODEX PORT (Islet-Explorer, 2026-10-15): copied from Islet-Explorer-Senior's IO60 v3 pipeline
  * (scripts/uniform/PORTED_FROM.json records the source file and checksum). Only the CODEX
- * parameters below were changed: pixel size 0.3774 um; CHGA takes CD99's place in the alias map (owner decision 2026-10-15). Everything else is the Senior script.
+ * parameters below were changed: pixel size 0.3774 um; CHGA takes CD99's place in the alias map (owner decision 2026-10-15).
+ * The CODEX run also records classifier outlines and their refinement history.
  */
 /*
  * 1_panc_objects_perimage.groovy -- scripts/1_panc_objects.groovy with ONE line changed (maintainer, 2026-10-01:
@@ -11,8 +12,7 @@
  * The line: the islet classifier is this image's own, "Islets_<image tag>", instead of "Islets2". The tag is the image
  * name with every run of characters outside A-Z a-z 0-9 . _ - replaced by "_" (the name the exports already use).
  * islet_classifier_fit.py writes that classifier into classifiers/pixel_classifiers/; an image without one stops here.
- * Everything below is the maintainer's script as it stands; tests/test_islet_classifier_fit.py fails when the two differ
- * in anything but that line.
+ * The CODEX port additionally records the classifier and refined annotation geometries for comparison.
  */
 /*
  * 1_panc_objects.groovy
@@ -36,6 +36,10 @@ import qupath.lib.roi.ROIs
 import qupath.lib.images.ImageData
 import qupath.lib.objects.hierarchy.PathObjectHierarchy
 import qupath.opencv.ml.pixel.PixelClassifierTools
+import qupath.lib.io.GsonTools
+import org.locationtech.jts.io.WKBWriter
+import java.nio.file.Files
+import java.util.zip.GZIPOutputStream
 
 setImageType('FLUORESCENCE')
 setPixelSizeMicrons(0.3774, 0.3774)
@@ -60,6 +64,8 @@ double pxUm = Math.sqrt(sx * sy)   // um per pixel; ROI geometries are in pixel 
 double marginPxY = edgeMarginUm / sy
 
 def erosionMap = [:]
+String sourceKey = 'classifier_source_uuid'
+def stageErrors = []
 
 def innerGeomForPlane = { plane ->
     double w = server.getWidth()
@@ -130,6 +136,7 @@ def sizeAdaptiveErode = { Collection objs ->
                     if (!part.isEmpty() && part.getArea() >= 1.0) {
                         def newROI = GeometryTools.geometryToROI(part, plane)
                         def newObj = PathObjects.createAnnotationObject(newROI, obj.getPathClass())
+                        newObj.getMetadata().put(sourceKey, obj.getMetadata().get(sourceKey))
                         if (obj.getName()) newObj.setName(obj.getName())
                         erosionMap[newObj] = erosionUm
                         toAdd << newObj
@@ -141,6 +148,7 @@ def sizeAdaptiveErode = { Collection objs ->
                 erosionMap[obj] = erosionUm
             }
         } catch (Exception e) {
+            stageErrors << [stage: 'erosion', object_uuid: obj.getID().toString(), error: e.toString()]
             println "  ERROR eroding ${sizeCategory} islet: ${e.message}"
         }
     }
@@ -181,6 +189,7 @@ def sizeAdaptiveDilate = { Collection objs ->
                 dilatedCount++
             }
         } catch (Exception e) {
+            stageErrors << [stage: 'dilation', object_uuid: obj.getID().toString(), error: e.toString()]
             println "  ERROR dilating object: ${e.message}"
         }
     }
@@ -241,7 +250,9 @@ if (!oldIslets.isEmpty()) {
 }
 selectObjectsByClassification("Tissue")
 def imgData = getCurrentImageData()
-def isletClassifier = loadPixelClassifier("Islets_" + getProjectEntry().getImageName().replaceAll('[^A-Za-z0-9._-]+', '_'))
+def classifierTag = getProjectEntry().getImageName().replaceAll('[^A-Za-z0-9._-]+', '_')
+def classifierName = "Islets_" + classifierTag
+def isletClassifier = loadPixelClassifier(classifierName)
 def privateServer = imgData.getServerBuilder().build()
 try {
     privateServer.setMetadata(imgData.getServer().getMetadata())   // carry normalized channel names + calibration
@@ -255,10 +266,37 @@ try {
     privateServer.close()
 }
 
-clipObjectsToInner(getAnnotationObjects().findAll { it.getPathClass()?.toString() == 'Islet' })
+// Save the objects actually returned by QuPath's Tissue-constrained, minimum-area
+// classifier call. This predates the inset, erosion and refinement. No raw pixel mask is inferred.
+def getIsletOutlines = { getAnnotationObjects().findAll { it.getPathClass()?.toString() == 'Islet' } }
+def rawOutlines = getIsletOutlines()
+rawOutlines.each { it.getMetadata().put(sourceKey, it.getID().toString()) }
+def sourceIds = rawOutlines.collect { it.getID().toString() }.toSet()
+if (sourceIds.size() != rawOutlines.size()) throw new IllegalStateException('Duplicate classifier annotation UUID')
+def auditBase = new File(binding.hasVariable('args') && args?.length ? args[0] :
+                         buildFilePath(PROJECT_BASE_DIR, 'script1_classifier', classifierTag)).toPath()
+def auditDir = Files.createTempDirectory(Files.createDirectories(auditBase), 'run-')
+def snapshot = { String fileName, outlines ->
+    def temp = auditDir.resolve(fileName + '.part')
+    def wkb = new WKBWriter()
+    new GZIPOutputStream(Files.newOutputStream(temp)).withWriter('UTF-8') { writer ->
+        writer.write('object_uuid\tclassifier_source_uuid\tc\tz\tt\twkb\n')
+        outlines.each { o ->
+            def source = o.getMetadata().get(sourceKey)
+            if (!sourceIds.contains(source)) throw new IllegalStateException("Unknown classifier source for ${o.getID()}")
+            def roi = o.getROI()
+            writer.write([o.getID(), source, roi.getC(), roi.getZ(), roi.getT(),
+                          WKBWriter.toHex(wkb.write(roi.getGeometry()))].join('\t') + '\n')
+        }
+    }
+    Files.move(temp, auditDir.resolve(fileName))
+}
+def rawPath = snapshot('classifier_annotations.tsv.gz', rawOutlines)
+clipObjectsToInner(rawOutlines)
 
 // ---- SIZE-ADAPTIVE ERODE-DILATE ----
-def isletAnnotations = getAnnotationObjects().findAll { it.getPathClass()?.toString() == 'Islet' }
+def isletAnnotations = getIsletOutlines()
+def clippedAreas = isletAnnotations.collectEntries { [(it.getID().toString()): it.getROI().getGeometry().getArea()] }
 println "\n=== Applying size-adaptive erosion-dilation to separate islets ==="
 println "Found ${isletAnnotations.size()} Islet annotations before processing"
 
@@ -271,6 +309,7 @@ if (!isletAnnotations.isEmpty()) {
             sizeAdaptiveDilate(isletAnnotations)
         }
     } catch (Exception e) {
+        stageErrors << [stage: 'erosion_dilation', error: e.toString()]
         println "ERROR during size-adaptive processing: ${e.message}"
         e.printStackTrace()
     }
@@ -278,8 +317,33 @@ if (!isletAnnotations.isEmpty()) {
 
 println "\n=== Size-adaptive processing complete ===\n"
 
+def beforeRefine = getIsletOutlines().groupBy { it.getMetadata().get(sourceKey) }.collectEntries { id, objects ->
+    if (!sourceIds.contains(id)) throw new IllegalStateException("Unknown classifier source before refinement: ${id}")
+    [(id): objects.collect { it.getID().toString() }.sort()]
+}
 selectObjectsByClassification("Islet")
 runPlugin('qupath.lib.plugins.objects.RefineAnnotationsPlugin',
     '{"minFragmentSizeMicrons":50.0,"maxHoleSizeMicrons":-1.0}')
 
+def finalOutlines = getIsletOutlines()
+def finalPath = snapshot('refined_annotations.tsv.gz', finalOutlines)
+def bySource = finalOutlines.groupBy { it.getMetadata().get(sourceKey) }
+def dispositions = sourceIds.sort().collect { id ->
+    def before = beforeRefine[id] ?: []
+    def after = (bySource[id] ?: []).collect { it.getID().toString() }.sort()
+    def status = !clippedAreas.containsKey(id) ? 'removed_by_inset' : !before ? 'removed_by_erosion' :
+                 !after ? 'removed_by_refinement' : 'retained'
+    [classifier_source_uuid: id, after_inset_area_px2: clippedAreas[id], before_refinement_uuids: before,
+     refined_uuids: after, disposition: status]
+}
+def lineagePath = auditDir.resolve('refinement.json')
+def tempLineage = auditDir.resolve('refinement.json.part')
+Files.writeString(tempLineage, GsonTools.getInstance().toJson([
+        schema: 'islet.script1_refinement/1', image: getProjectEntry().getImageName(), classifier: classifierName,
+        pixel_width_um: sx, pixel_height_um: sy, classifier_annotations: rawOutlines.size(),
+        refined_annotations: finalOutlines.size(), errors: stageErrors, sources: dispositions]))
+Files.move(tempLineage, lineagePath)
+// The runner's normal postcondition still evaluates the resulting hierarchy.
+V3_RESULT = [details: [outputs: [rawPath.toString(), finalPath.toString(), lineagePath.toString()]]]
+println "Classifier outline audit: ${auditDir}"
 print "Done."

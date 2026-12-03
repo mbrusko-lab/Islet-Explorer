@@ -481,30 +481,74 @@ test_that("compressed GeoJSON is read through GDAL's gzip file system", {
   writeLines("{}", plain)
   expect_identical(builder$release_geometry_dsn(plain), normalizePath(plain))
 })
-test_that("reviewed plots and drill-downs require the same endocrine core membership", {
+
+test_that("reviewed publication preserves every outline across different cell counts", {
   builder <- new.env(parent = globalenv())
   sys.source("scripts/build_release_data.R", envir = builder)
   root <- tempfile("reviewed-objects-")
   dir.create(file.path(root, "cells"), recursive = TRUE)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
-  cells <- data.frame(cell_region = c("core", "peri"), phenotype = c("Alpha cell", "Macrophage"))
-  file <- file.path(root, "cells", "42_Cluster_1.csv")
-  data.table::fwrite(cells, file)
-  features <- data.frame(islet_id = "42_Cluster_1", n_endocrine_core = 1L,
-                         total_cells_core = 1L, total_cells_peri = 1L)
-  data.table::fwrite(features, file.path(root, "barlow_islet_features.csv"))
-  comp <- data.frame(`Case ID` = 42L, islet_key = "Cluster_1", total_cells_core = 1L,
-                     total_cells_peri = 1L, `prop_All endocrine cells` = 1, check.names = FALSE)
+  geom <- data.frame(name = c("Cluster_1", "Cluster_1_exp20um", "Islet_2", "Cluster_3", "Single_4", NA),
+                     object_class = c("EndocrineCluster", "EndocrineCluster", "Islet", "EndocrineCluster",
+                                      "EndocrineSingle", NA),
+                     qupath_object_id = c("c1", NA, "i2", "c3", "s4", NA),
+                     assigned_instanseg_cells = c(2L, NA, 2L, 3L, 1L, NA))
+  empty <- data.frame(classification = '{ "name": "Tissue" }')
+  expect_equal(nrow(builder$reviewed_endocrine_geometry(empty, "0042")), 0L)
+  stale <- data.frame(classification = '{ "name": "EndocrineSingle" }', name = "Single_5", object_class = NA)
+  expect_error(builder$reviewed_endocrine_geometry(stale, "0042"), "Missing reviewed endocrine object class")
+  stale <- geom
+  stale$assigned_instanseg_cells[5] <- 0
+  expect_error(builder$reviewed_endocrine_geometry(stale, "0042"), "Invalid whole-cell fit")
+  stale$assigned_instanseg_cells <- NULL
+  expect_error(builder$reviewed_endocrine_geometry(stale, "0042"), "Missing verified whole-cell counts")
+  stale <- geom
+  stale$name[2] <- "Cluster_99_exp20um"
+  expect_error(builder$reviewed_endocrine_geometry(stale, "0042"), "expansion references an absent")
+  stale$name[2] <- "Single_4_exp20um"
+  expect_error(builder$reviewed_endocrine_geometry(stale, "0042"), "expansion references an absent")
+  outlines <- builder$reviewed_endocrine_geometry(geom, "0042")
+  expect_equal(outlines$islet_key, c("Cluster_1", "Islet_2", "Cluster_3", "Single_4"))
+  lookup <- outlines[1:3, ]
+  data.table::fwrite(lookup[3:1, ], file.path(root, "islet_spatial_lookup.csv"))
+  census <- data.frame(case_id = 42L, islets = 1L, clusters = 2L, singles = 1L)
+  data.table::fwrite(census, file.path(root, "endocrine_objects_by_donor.csv"))
+  ids <- paste(lookup$case_id, lookup$islet_key, sep = "_")
+  files <- file.path(root, "cells", paste0(ids, ".csv"))
+  cells <- data.frame(cell_region = c("core", "peri"), phenotype = c("Macrophage", "Alpha cell"))
+  data.table::fwrite(cells, files[1])
+  data.table::fwrite(cells[1, ], files[2])
+  data.table::fwrite(cells[FALSE, ], files[3])
+  features <- data.frame(islet_id = ids, n_endocrine_core = 0L, total_cells_core = c(1L, 1L, 0L),
+                         total_cells_peri = c(1L, 0L, 0L))
+  feature_path <- file.path(root, "barlow_islet_features.csv")
+  data.table::fwrite(features[3:1, ], feature_path)
+  comp <- data.frame(`Case ID` = lookup$case_id, islet_key = lookup$islet_key,
+                     total_cells_core = features$total_cells_core, total_cells_peri = features$total_cells_peri,
+                     `prop_All endocrine cells` = c(0, 0, NA_real_), check.names = FALSE)
   prepared <- list(comp = comp, targets_all = comp, markers_all = comp, core_area = comp)
-  check <- function() builder$validate_reviewed_object_cohort(root, prepared, "Alpha cell")
-  expect_equal(check(), 1L)
-  cells$phenotype <- rev(cells$phenotype)
-  data.table::fwrite(cells, file)
-  expect_error(check(), "42_Cluster_1 has 0 endocrine core cells")
-  cells$phenotype <- rev(cells$phenotype)
-  data.table::fwrite(cells, file)
-  prepared$comp[["prop_All endocrine cells"]] <- 0
-  expect_error(check(), "counts disagree for 42_Cluster_1")
-  prepared$targets_all[["Case ID"]] <- 24L
-  expect_error(check(), "targets_all")
+  parents <- data.frame(case_id = 42L, islet_key = "Islet_2")
+  check <- function() builder$validate_reviewed_object_cohort(root, prepared, "Alpha cell", outlines, parents)
+  expect_equal(check(), 3L)
+  parents$islet_key <- "Single_99"
+  expect_error(check(), "tissue cell associations reference absent cores: 42_Single_99")
+  parents$islet_key <- "Islet_2"
+  old_outlines <- outlines
+  outlines <- outlines[-4, ]
+  expect_error(check(), "singles census")
+  outlines <- old_outlines
+  lookup$qupath_object_id[1] <- "wrong"
+  data.table::fwrite(lookup, file.path(root, "islet_spatial_lookup.csv"))
+  expect_error(check(), "QuPath UUIDs differ")
+  lookup$qupath_object_id[1] <- "c1"
+  data.table::fwrite(lookup, file.path(root, "islet_spatial_lookup.csv"))
+  prepared$comp[["prop_All endocrine cells"]][3] <- 0
+  expect_error(check(), "counts disagree for 42_Cluster_3")
+  prepared$comp[["prop_All endocrine cells"]][3] <- NA_real_
+  data.table::fwrite(features[-1, ], feature_path)
+  expect_error(check(), "feature object IDs disagree: 42_Cluster_1")
+  # Removing a footprint from all scientific exports must still fail against the original inventory.
+  unlink(files[1])
+  prepared <- lapply(prepared, function(t) t[-1, , drop = FALSE])
+  expect_error(check(), "drill-down object IDs disagree: 42_Cluster_1")
 })

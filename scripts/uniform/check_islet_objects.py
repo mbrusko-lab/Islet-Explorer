@@ -1,22 +1,17 @@
 #!/usr/bin/env python3
-"""Check that every endocrine object is made of whole cell segmentations (owner, 2026-10-16).
+"""Check whole-cell fits and the disposition of every original classifier source.
 
-The owner's rules for the objects step 1b leaves (Islet, EndocrineCluster, EndocrineSingle):
-  - an object's outline follows the cell segmentations it picks up: no cell is cut by an object's edge;
-  - no cell outline holds more than one object, so a single cell is never counted twice or as a cluster;
-  - no endocrine object is smaller than a cell: every object holds at least one whole cell.
+Compare the native 1b association ledger with archived source and InstanSeg polygons and the final
+endocrine objects. Fitted objects must contain their assigned whole cells. Each excluded source must
+have zero assigned cells. A missing nucleus does not exclude a segmented whole cell.
 
-Read from the exports, independently of the QuPath script: `islets/<image>.geojson` (the objects) and
-`cell_geojson/<image>.geojson` (the cells; a cell is a detection with a nucleus, as in step 1b). A cell is IN an object
-when at least MEMBER_SHARE of its area lies inside; it is CUT when a share between EDGE_SHARE and 1 - EDGE_SHARE lies
-inside (slivers below EDGE_SHARE are the cell outlines' and the objects' own pixel staircases).
-
-    python scripts/uniform/check_islet_objects.py --out data/development/uniform-20donor-20261015 --images all
+    python scripts/uniform/check_islet_objects.py --out <uniform-root> --images all
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -43,17 +38,74 @@ def valid(g):
 
 
 def check(out: Path, tag: str) -> dict:
-    objs, classes = [], []
-    n_fragments = 0
-    for f in features(out / 'islets' / f'{tag}.geojson'):
-        cls = ((f.get('properties') or {}).get('classification') or {}).get('name')
-        if cls == FRAGMENT:
-            n_fragments += 1
-        if cls in ENDOCRINE or cls == FRAGMENT:
-            objs.append(valid(shape(f['geometry'])))
-            classes.append(cls)
-    cells = [valid(shape(f['geometry'])) for f in features(out / 'cell_geojson' / f'{tag}.geojson')
-             if f.get('nucleusGeometry') and f.get('geometry')]
+    source_path = out / 'script1_outlines' / f'{tag}.geojson'
+    cell_path = out / 'cell_geojson' / f'{tag}.geojson'
+    audit_path = out / 'instanseg_association' / f'{tag}.json'
+    sources = {f['id']: f for f in features(source_path) if
+               f['properties'].get('classification', {}).get('name') in ENDOCRINE}
+    objects = [f for f in features(out / 'islets' / f'{tag}.geojson') if
+               f['properties'].get('classification', {}).get('name') in (*ENDOCRINE, FRAGMENT)]
+    originals = features(cell_path)
+    cells_by_id = {f['id']: f for f in originals if f['properties'].get('objectType') == 'cell'}
+    cell_ids = list(cells_by_id)
+    cells = [valid(shape(f['geometry'])) for f in cells_by_id.values()]
+    objs = [valid(shape(f['geometry'])) for f in objects]
+    classes = [f['properties']['classification']['name'] for f in objects]
+    ledger = json.loads(audit_path.read_text())
+    with source_path.open('rb') as fh:
+        source_hash = hashlib.file_digest(fh, 'sha256').hexdigest()
+    archive_path = out / ledger['inputs']['source_archive']
+    with archive_path.open('rb') as fh:
+        archived_hash = hashlib.file_digest(fh, 'sha256').hexdigest()
+    with cell_path.open('rb') as fh:
+        cell_hash = hashlib.file_digest(fh, 'sha256').hexdigest()
+    receipt = json.loads((out / 'provenance' / tag / '0.json').read_text())
+    instanseg = receipt['step_result']['details']['instanseg']
+    inputs = ledger['inputs']
+    invalid_inputs = (inputs['tag'] != tag or inputs['source_geojson_sha256'] != source_hash or archived_hash != source_hash
+                      or inputs['cell_geojson_sha256'] != cell_hash or inputs['detections'] != len(originals)
+                      or receipt['step'] != '0' or receipt['tag'] != tag or receipt['status'] != 'pass'
+                      or inputs['instanseg_attempt'] != receipt['attempt_id'] or receipt['counts']['detections'] != len(originals)
+                      or receipt['step_result']['ok'] is not True or receipt['step_result']['details']['detections'] != len(originals)
+                      or instanseg['objects'] != len(originals) + receipt['step_result']['details'].get('duplicates_dropped', 0)
+                      or instanseg['tiles'] < 1 or instanseg['failed_tiles'] != 0 or instanseg['interrupted'] is not False)
+    rows = ledger['sources']
+    invalid = set()
+    owners, expected_outputs = {}, {}
+    excluded_empty = excluded_competing = 0
+    for source, row in rows.items():
+        candidates, assigned, outputs = (set(row[k]) for k in ('candidate_cell_uuids', 'assigned_cell_uuids', 'output_uuids'))
+        if not candidates <= cells_by_id.keys() or not assigned <= candidates or len(assigned) != len(row['assigned_cell_uuids']):
+            invalid.add(source)
+        no_nucleus = {i for i in assigned if i in cells_by_id and not cells_by_id[i].get('nucleusGeometry')}
+        if set(row['assigned_without_nucleus']) != no_nucleus:
+            invalid.add(source)
+        for i in assigned:
+            if i in owners:
+                invalid.update([source, owners[i]])
+            owners[i] = source
+        per_output = row['output_cell_uuids']
+        if set(per_output) != outputs:
+            invalid.add(source)
+        per_output_ids = [cid for ids in per_output.values() for cid in ids]
+        if set(per_output_ids) != assigned or len(per_output_ids) != len(assigned):
+            invalid.add(source)
+        for output, ids in per_output.items():
+            if output in expected_outputs:
+                invalid.add(source)
+            expected_outputs[output] = (source, set(ids))
+        if row['status'] == 'fitted':
+            if not assigned or source not in outputs:
+                invalid.add(source)
+        elif row['status'] == 'excluded_no_candidate' and not candidates and not assigned and not outputs:
+            excluded_empty += 1
+        elif row['status'] == 'excluded_competing_assignment' and candidates and not assigned and not outputs:
+            excluded_competing += 1
+        else:
+            invalid.add(source)
+    for source, row in rows.items():
+        if row['status'] == 'excluded_competing_assignment' and not set(row['candidate_cell_uuids']) <= owners.keys():
+            invalid.add(source)
     cells = np.asarray(cells, dtype=object)
     cell_area = shapely.area(cells)
     o_idx, c_idx = STRtree(cells).query(np.asarray(objs, dtype=object), predicate='intersects')
@@ -64,14 +116,35 @@ def check(out: Path, tag: str) -> dict:
     holders = np.bincount(c_idx, minlength=len(cells))
     classes = np.asarray(classes)
     cut = (share < 1 - EDGE_SHARE)
+    seen_outputs = set()
+    actual_members = [set() for _ in objects]
+    for obj, cell in zip(o_idx[share >= MEMBER_SHARE], c_idx[share >= MEMBER_SHARE]):
+        actual_members[obj].add(cell_ids[cell])
+    for f, member_ids in zip(objects, actual_members):
+        uid, props = f['id'], f['properties']
+        source, assigned = expected_outputs.get(uid, (None, set()))
+        if uid in seen_outputs or not source or not assigned or assigned != member_ids:
+            invalid.add(uid)
+        seen_outputs.add(uid)
+        metadata, counts = props.get('metadata', {}), props.get('measurements', {})
+        if (metadata.get('Whole-cell fit source UUID') != source or metadata.get('Whole-cell fit status') != 'fitted'
+                or counts.get('Whole cells') != len(assigned) or counts.get('Assigned cells without nucleus') !=
+                sum(not cells_by_id[i].get('nucleusGeometry') for i in assigned if i in cells_by_id)):
+            invalid.add(uid)
     return {
-        'image': tag, 'objects': len(objs), 'hormone_fragments': n_fragments,
+        'image': tag, 'objects': len(objs), 'hormone_fragments': int((classes == FRAGMENT).sum()),
+        'excluded_no_candidate': excluded_empty, 'excluded_competing_assignment': excluded_competing,
+        'invalid_input_evidence': int(invalid_inputs), 'invalid_dispositions': len(invalid),
+        'unreconciled_source_uuids': len(sources.keys() ^ rows.keys()),
+        'unreconciled_output_uuids': len(seen_outputs ^ expected_outputs.keys()),
+        'incomplete_association_audit': int(ledger['status'] != 'complete'),
         'objects_without_a_whole_cell': int((members == 0).sum()),
         'cells_in_two_or_more_objects': int((holders >= 2).sum()),
         'cells_cut_by_an_object_edge': int(np.unique(c_idx[cut]).size),
         'singles_not_one_cell': int(((classes == 'EndocrineSingle') & (members != 1)).sum()),
         'clusters_or_islets_with_one_cell_or_none': int((np.isin(classes, ['EndocrineCluster', 'Islet']) & (members < 2)).sum()),
     }
+
 
 
 def main() -> int:
@@ -82,20 +155,27 @@ def main() -> int:
     ap.add_argument('--csv', type=Path, default=None, help='also write the table here')
     a = ap.parse_args()
     tags = [r['image_name'] for r in csv.DictReader(a.cohort.open())] if a.images == ['all'] else a.images
-    rows = []
+    rows, missing = [], []
     for tag in tags:
         if not (a.out / 'islets' / f'{tag}.geojson').is_file():
+            missing.append(tag)
             print(f'{tag}: no islet objects exported', flush=True)
             continue
-        rows.append(check(a.out, tag))
+        try:
+            rows.append(check(a.out, tag))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print(f'{tag}: association evidence missing or invalid: {exc}', flush=True)
+            missing.append(tag)
+            continue
         print(json.dumps(rows[-1]), flush=True)
-    if a.csv:
+    if a.csv and rows:
         with a.csv.open('w', newline='') as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0]))
             w.writeheader()
             w.writerows(rows)
-    bad = [r['image'] for r in rows if any(r[k] for k in r if k not in ('image', 'objects'))]
-    print(f'{len(rows) - len(bad)} of {len(rows)} images pass' + (f'; failing: {bad}' if bad else ''))
+    counts = {'image', 'objects', 'excluded_no_candidate', 'excluded_competing_assignment'}
+    bad = missing + [r['image'] for r in rows if any(value for key, value in r.items() if key not in counts)]
+    print(f'{len(tags) - len(bad)} of {len(tags)} images pass' + (f'; failing: {bad}' if bad else ''))
     return 1 if bad else 0
 
 

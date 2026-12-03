@@ -252,7 +252,10 @@ load_islet_cells <- function(imageid, islet_key) {
 
   cells <- tryCatch({
     df <- read.csv(csv_path, stringsAsFactors = FALSE)
-    if (nrow(df) == 0) return(NULL)
+    if (!nrow(df) && !all(c("X_centroid", "Y_centroid", "phenotype") %in% names(df))) {
+      islet_log_event("drilldown_cells_load_failed")
+      return(NULL)
+    }
     df
   }, error = function(e) {
     islet_log_event("drilldown_cells_load_failed")
@@ -266,6 +269,16 @@ load_islet_cells <- function(imageid, islet_key) {
   cells
 }
 
+#' Measured cells by visible region, including regions with zero cells.
+drilldown_region_counts <- function(cells, show_peri = TRUE) {
+  if (is.null(cells)) return(NULL)
+  if (!"cell_region" %in% names(cells)) return(data.frame(Region = "All", Cells = nrow(cells)))
+  regions <- c(Core = "core", "Peri-islet" = "peri")
+  if (!show_peri) regions <- regions["Core"]
+  counts <- as.integer(table(factor(cells$cell_region, levels = unname(regions))))
+  data.frame(Region = c(names(regions), "Total"), Cells = c(counts, sum(counts)))
+}
+
 #' Render single-cell drill-down plot over GeoJSON base
 #' @param info List with case_id, islet_key, centroid_x, centroid_y
 #' @param cells data.frame from load_islet_cells()
@@ -275,7 +288,11 @@ load_islet_cells <- function(imageid, islet_key) {
 render_islet_drilldown_plot <- function(info, cells, color_by = "phenotype", show_peri = TRUE,
                                         show_peri_boundary = TRUE, show_structures = TRUE,
                                         palette = PHENOTYPE_COLORS) {
-  if (is.null(info) || is.null(cells) || nrow(cells) == 0) return(NULL)
+  if (is.null(info) || is.null(cells)) return(NULL)
+  if (!nrow(cells)) {
+    return(render_islet_segmentation_plot(info, show_peri_boundary = show_peri_boundary,
+                                         show_structures = show_structures))
+  }
 
   # Build base plot: GeoJSON boundaries (islet core always drawn)
   base_plot <- build_segmentation_base_plot(info, show_peri_boundary = show_peri_boundary,

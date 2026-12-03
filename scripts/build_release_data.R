@@ -256,42 +256,142 @@ validate_release_label_groups <- function(source_root, aggregate_members) {
   invisible(list(applicable = TRUE, endocrine = endocrine, reviewed_typing = reviewed))
 }
 
-# Check the cells that a reader will open for each point before packaging the
-# reviewed object cohort. Anatomical outlines and whole-tissue counts have
-# separate, intentionally broader inventories.
-validate_reviewed_object_cohort <- function(source_root, prepared, endocrine) {
-  files <- list.files(file.path(source_root, "cells"), pattern = "[.]csv$", full.names = TRUE)
-  ids <- tools::file_path_sans_ext(basename(files))
-  features <- data.table::fread(file.path(source_root, "barlow_islet_features.csv"),
-    select = c("islet_id", "total_cells_core", "total_cells_peri", "n_endocrine_core"))
-  if (!length(ids) || anyDuplicated(features$islet_id) || !setequal(ids, features$islet_id)) {
-    stop("Reviewed feature and drill-down object IDs differ.", call. = FALSE)
+# The same object_class is stored on a core and its derived expansion. Keep
+# only the original cores, including Singles, for the anatomical inventory.
+reviewed_endocrine_geometry <- function(geom, donor) {
+  classes <- c("Islet", "EndocrineCluster", "EndocrineSingle")
+  type <- rep(NA_character_, nrow(geom))
+  if ("classification" %in% names(geom)) {
+    raw <- as.character(geom$classification)
+    values <- unique(raw[!is.na(raw)])
+    labels <- vapply(values, function(x) as.character(jsonlite::fromJSON(x)$name), character(1))
+    type <- unname(labels[raw])
   }
-  summary_ids <- function(table) paste(table[["Case ID"]], table[["islet_key"]], sep = "_")
-  for (name in c("comp", "targets_all", "markers_all", "core_area")) {
-    if (!setequal(ids, summary_ids(prepared[[name]]))) {
-      stop("Reviewed object IDs differ between drill-down files and ", name, ".", call. = FALSE)
+  declared <- type %in% c(classes, "IsletExpanded")
+  # A donor may have only Tissue and structural contours after whole-cell fitting.
+  if (!any(declared) && all(!geom$object_class %in% classes) &&
+      "classification" %in% names(geom) && !anyNA(type) &&
+      !any(endsWith(as.character(geom$name), "_exp20um"), na.rm = TRUE)) {
+    return(data.frame(case_id = integer(), islet_key = character(), object_class = character(),
+                      qupath_object_id = character(), assigned_instanseg_cells = integer()))
+  }
+  if (!all(c("name", "object_class") %in% names(geom))) {
+    stop("Missing reviewed outline identity for donor ", donor, ".", call. = FALSE)
+  }
+  has_class <- geom$object_class %in% classes
+  if (any(declared & !has_class)) {
+    stop("Missing reviewed endocrine object class for donor ", donor, ".", call. = FALSE)
+  }
+  if (any(has_class & (is.na(geom$name) | !nzchar(geom$name)))) {
+    stop("Unnamed reviewed endocrine outline for donor ", donor, ".", call. = FALSE)
+  }
+  expanded <- !is.na(geom$name) & endsWith(as.character(geom$name), "_exp20um")
+  if (any(type %in% "IsletExpanded" & !expanded)) {
+    stop("Unnamed or invalid reviewed expansion for donor ", donor, ".", call. = FALSE)
+  }
+  core <- has_class & !expanded
+  core_classes <- setNames(geom$object_class[core], geom$name[core])
+  parent_class <- unname(core_classes[sub("_exp20um$", "", geom$name[expanded])])
+  if (anyNA(parent_class) || any(!parent_class %in% c("Islet", "EndocrineCluster")) ||
+      !identical(as.character(parent_class), as.character(geom$object_class[expanded]))) {
+    stop("Reviewed expansion references an absent or mismatched core for donor ", donor, ".", call. = FALSE)
+  }
+  if (!"assigned_instanseg_cells" %in% names(geom)) {
+    stop("Missing verified whole-cell counts on reviewed physical outlines for donor ", donor,
+         ". Reassemble from the post-fit QuPath export.", call. = FALSE)
+  }
+  assigned <- geom$assigned_instanseg_cells[core]
+  if (!is.numeric(assigned) || any(!is.finite(assigned) | assigned < 1 | assigned != floor(assigned))) {
+    stop("Invalid whole-cell fit on reviewed physical outlines for donor ", donor, ".", call. = FALSE)
+  }
+  uuid <- if ("qupath_object_id" %in% names(geom)) as.character(geom$qupath_object_id) else rep(NA_character_, nrow(geom))
+  data.frame(case_id = rep(as.integer(donor), sum(core)), islet_key = geom$name[core],
+             object_class = geom$object_class[core], qupath_object_id = uuid[core], assigned_instanseg_cells = assigned)
+}
+
+# Anchor all scientific object IDs to the saved outlines, independently of the
+# per-cell and feature writers. A disagreement in typing is itself a valid result.
+validate_reviewed_object_cohort <- function(source_root, prepared, endocrine, outlines, spatial_parents) {
+  key <- function(donor, name) paste(donor, name, sep = "_", recycle0 = TRUE)
+  outline_ids <- key(outlines$case_id, outlines$islet_key)
+  has_uuid <- !is.na(outlines$qupath_object_id) & nzchar(outlines$qupath_object_id)
+  if (anyNA(outlines$case_id) || anyDuplicated(outline_ids) ||
+      anyDuplicated(key(outlines$case_id[has_uuid], outlines$qupath_object_id[has_uuid]))) {
+    stop("Duplicate or invalid reviewed endocrine outline identity.", call. = FALSE)
+  }
+  census <- data.table::fread(file.path(source_root, "endocrine_objects_by_donor.csv"))
+  classes <- c(islets = "Islet", clusters = "EndocrineCluster", singles = "EndocrineSingle")
+  if (anyDuplicated(census$case_id) || !all(outlines$case_id %in% census$case_id)) {
+    stop("Reviewed donor census and endocrine outlines disagree.", call. = FALSE)
+  }
+  for (column in names(classes)) {
+    donors <- outlines$case_id[outlines$object_class == classes[[column]]]
+    observed <- tabulate(match(donors, census$case_id), nbins = nrow(census))
+    if (!identical(as.numeric(observed), as.numeric(census[[column]]))) {
+      stop("Reviewed ", column, " census disagrees with saved outlines.", call. = FALSE)
     }
   }
-  comp_ids <- summary_ids(prepared$comp)
-  if (anyDuplicated(comp_ids)) stop("Duplicate reviewed composition object ID.", call. = FALSE)
-  comp <- prepared$comp[match(ids, comp_ids), , drop = FALSE]
+  # Singles are inventoried individually in the geometry and donor census.
+  # The object plots and per-object cell exports cover Islets and Clusters.
+  measured_classes <- outlines$object_class != "EndocrineSingle"
+  ids <- outline_ids[measured_classes]
+  orphan <- setdiff(key(spatial_parents$case_id, spatial_parents$islet_key), ids)
+  if (length(orphan)) {
+    stop("Reviewed tissue cell associations reference absent cores: ", paste(head(orphan, 5L), collapse = ", "),
+         call. = FALSE)
+  }
+  compare_ids <- function(actual, source, unique_ids = TRUE) {
+    if ((unique_ids && anyDuplicated(actual)) || !setequal(ids, actual)) {
+      difference <- union(setdiff(ids, actual), setdiff(actual, ids))
+      stop("Reviewed endocrine outline and ", source, " object IDs disagree: ",
+           paste(head(difference, 5L), collapse = ", "), call. = FALSE)
+    }
+  }
+  lookup <- data.table::fread(file.path(source_root, "islet_spatial_lookup.csv"), data.table = FALSE)
+  lookup_ids <- key(lookup$case_id, lookup$islet_key)
+  compare_ids(lookup_ids, "spatial lookup")
+  lookup <- lookup[match(ids, lookup_ids), , drop = FALSE]
+  if (!identical(as.character(lookup$object_class), as.character(outlines$object_class[measured_classes]))) {
+    stop("Reviewed endocrine outline and spatial lookup classes disagree.", call. = FALSE)
+  }
+  if (!identical(as.numeric(lookup$assigned_instanseg_cells), as.numeric(outlines$assigned_instanseg_cells[measured_classes]))) {
+    stop("Reviewed whole-cell fits differ between outlines and spatial lookup.", call. = FALSE)
+  }
+  expected_uuid <- outlines$qupath_object_id[measured_classes]
+  if (any(has_uuid[measured_classes]) &&
+      !identical(as.character(lookup$qupath_object_id), as.character(expected_uuid))) {
+    stop("Reviewed QuPath UUIDs differ between outlines and spatial lookup.", call. = FALSE)
+  }
+  files <- list.files(file.path(source_root, "cells"), pattern = "[.]csv$", full.names = TRUE)
+  file_ids <- tools::file_path_sans_ext(basename(files))
+  compare_ids(file_ids, "drill-down")
+  files <- files[match(ids, file_ids)]
+  features <- data.table::fread(file.path(source_root, "barlow_islet_features.csv"),
+    select = c("islet_id", "total_cells_core", "total_cells_peri", "n_endocrine_core"))
+  compare_ids(features$islet_id, "feature")
   features <- features[match(ids, features$islet_id), ]
+  for (name in c("comp", "targets_all", "markers_all", "core_area")) {
+    table <- prepared[[name]]
+    compare_ids(key(table[["Case ID"]], table$islet_key), name, unique_ids = name %in% c("comp", "core_area"))
+  }
+  comp <- prepared$comp
+  comp <- comp[match(ids, key(comp[["Case ID"]], comp$islet_key)), , drop = FALSE]
   for (i in seq_along(files)) {
     cells <- data.table::fread(files[i], select = c("cell_region", "phenotype"))
+    if (!all(c("cell_region", "phenotype") %in% names(cells)) ||
+        anyNA(cells$phenotype) || any(!cells$cell_region %in% c("core", "peri"))) {
+      stop("Invalid reviewed cell records for ", ids[i], ".", call. = FALSE)
+    }
     core <- cells$cell_region == "core"
     n_core <- sum(core)
     n_peri <- sum(cells$cell_region == "peri")
     n_endocrine <- sum(core & cells$phenotype %in% endocrine)
-    if (!isTRUE(n_endocrine > 0 && n_peri > 0)) {
-      stop("Ineligible reviewed object ", ids[i], " has ", n_endocrine,
-           " endocrine core cells and ", n_peri, " peri cells.", call. = FALSE)
-    }
+    expected <- if (n_core > 0) n_endocrine / n_core else NA_real_
     if (!isTRUE(nrow(cells) == n_core + n_peri &&
                 features$n_endocrine_core[i] == n_endocrine &&
                 features$total_cells_core[i] == n_core && features$total_cells_peri[i] == n_peri &&
                 comp$total_cells_core[i] == n_core && comp$total_cells_peri[i] == n_peri &&
-                isTRUE(all.equal(comp[["prop_All endocrine cells"]][i], n_endocrine / n_core,
+                isTRUE(all.equal(comp[["prop_All endocrine cells"]][i], expected,
                                  tolerance = 1e-7, check.attributes = FALSE)))) {
       stop("Reviewed summary and drill-down counts disagree for ", ids[i], ".", call. = FALSE)
     }
@@ -624,9 +724,6 @@ build_release <- function(options) {
   master <- load_master_h5ad(h5ad_path)
   if (is.null(master)) stop("Canonical H5AD could not be reconstructed", call. = FALSE)
   prepared <- prep_data(master)
-  if (isTRUE(label_groups$reviewed_typing)) {
-    validate_reviewed_object_cohort(source_root, prepared, label_groups$endocrine)
-  }
 
   con <- DBI::dbConnect(duckdb::duckdb(), dbdir = ":memory:", bigint = "numeric",
                         config = list(threads = "2", preserve_insertion_order = "false"))
@@ -668,12 +765,18 @@ build_release <- function(options) {
   donor_files <- sort(list.files(donor_dir, pattern = "[.]csv$", full.names = TRUE))
   if (!length(donor_files)) stop("No per-donor tissue CSVs found under ", donor_dir, call. = FALSE)
   tissue_rows <- 0
+  spatial_parents <- list()
   for (src in donor_files) {
     donor <- sub("[.]csv$", "", basename(src))
     if (!grepl("^[A-Za-z0-9._-]+$", donor)) stop("Unsafe donor filename: ", basename(src))
     target <- file.path(staging, "spatial", "tissue", paste0("case_id=", donor),
                         paste0(donor, ".parquet"))
     csv_to_parquet(con, src, target, preserve_blank_islet_name = TRUE)
+    if (isTRUE(label_groups$reviewed_typing)) {
+      parent_names <- DBI::dbGetQuery(con, paste0("SELECT DISTINCT islet_name FROM read_parquet(",
+        sql_string(con, target), ") WHERE islet_name IS NOT NULL AND islet_name <> ''"))$islet_name
+      spatial_parents[[donor]] <- data.frame(case_id = rep(as.integer(donor), length(parent_names)), islet_key = parent_names)
+    }
     tissue_rows <- tissue_rows + parquet_rows(con, target)
   }
   artifacts$donor_tissue <- tree_artifact(file.path(staging, "spatial", "tissue"), staging)
@@ -692,6 +795,7 @@ build_release <- function(options) {
   }, character(1))
   if (!length(geometry_sources)) stop("No segmentation GeoJSON sources found", call. = FALSE)
   geometry_counts <- list()
+  reviewed_outlines <- list()
   for (src in geometry_sources) {
     donor <- sub("[.]geojson([.]gz)?$", "", basename(src))
     target <- file.path(staging, "geometry", paste0(donor, ".gpkg"))
@@ -703,6 +807,13 @@ build_release <- function(options) {
     sf::st_write(geom, target, layer = "segmentation", driver = "GPKG",
                  layer_options = "SPATIAL_INDEX=YES", quiet = TRUE)
     geometry_counts[[donor]] <- nrow(geom)
+    if (isTRUE(label_groups$reviewed_typing)) {
+      reviewed_outlines[[donor]] <- reviewed_endocrine_geometry(geom, donor)
+    }
+  }
+  if (isTRUE(label_groups$reviewed_typing)) {
+    validate_reviewed_object_cohort(source_root, prepared, label_groups$endocrine,
+                                    do.call(rbind, reviewed_outlines), do.call(rbind, spatial_parents))
   }
   artifacts$geometry <- tree_artifact(file.path(staging, "geometry"), staging)
   artifacts$geometry$feature_counts <- geometry_counts

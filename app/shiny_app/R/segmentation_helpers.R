@@ -738,7 +738,16 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
 
   # Check if single-cell drill-down data exists for this islet
   cells <- if (drilldown_available()) load_islet_cells(info$case_id, info$islet_key) else NULL
-  has_cells <- !is.null(cells)
+  has_cells <- !is.null(cells) && nrow(cells) > 0L
+  core_note <- NULL
+  if (has_cells && all(c("cell_region", "phenotype") %in% names(cells))) {
+    core_types <- cells$phenotype[cells$cell_region %in% "core"]
+    if (!length(core_types)) {
+      core_note <- "This QuPath endocrine outline has 0 measured core cells."
+    } else if (!length(phenotype_aggregate_members("All endocrine cells", core_types))) {
+      core_note <- "QuPath identified an endocrine object. None of its measured core cells has an endocrine phenotype assignment."
+    }
+  }
 
   # Marker choices for color-by dropdown
   marker_choices <- c("phenotype" = "phenotype")
@@ -807,6 +816,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
         card_title_help("Cell Composition", style = paste0("margin-top: 0; font-size: ", if (wide) 17 else 16, "px;"),
           help = list(tags$p("Cells in the selected endocrine object and, when enabled, its peri-islet band."),
                       unclassified_help_ui())),
+        if (!is.null(core_note)) tags$p(core_note),
         plotOutput("islet_drilldown_summary", height = if (wide) "400px" else "300px"),
         div(style = "text-align: right; margin-top: 6px;",
           downloadButton("dl_islet_drilldown_summary", "Download PNG",
@@ -815,6 +825,9 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
         tableOutput("islet_drilldown_table")
       )
     )
+  } else {
+    tags$p(if (is.null(cells)) "Cell measurements are unavailable for this object."
+           else "This QuPath endocrine outline has 0 measured cells in this drill-down.")
   }
   header <- div(style = "display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;",
     div(style = "display: flex; align-items: center; gap: 6px;",

@@ -815,17 +815,7 @@ server <- function(input, output, session) {
     cells <- load_islet_cells(info$case_id, info$islet_key)
     req(cells)
     show_peri <- if (!is.null(input$drilldown_show_peri)) input$drilldown_show_peri else TRUE
-    if (!show_peri && "cell_region" %in% colnames(cells)) {
-      cells <- cells[cells$cell_region == "core", , drop = FALSE]
-    }
-    if ("cell_region" %in% colnames(cells)) {
-      counts <- as.data.frame(table(Region = cells$cell_region), stringsAsFactors = FALSE)
-      colnames(counts) <- c("Region", "Cells")
-      counts$Region <- ifelse(counts$Region == "core", "Core", "Peri-islet")
-      rbind(counts, data.frame(Region = "Total", Cells = sum(counts$Cells)))
-    } else {
-      data.frame(Region = "All", Cells = nrow(cells))
-    }
+    drilldown_region_counts(cells, show_peri)
   }, striped = TRUE, spacing = "s")
 
   # ---- Phenotype Rules modal (shared across all tabs) ----

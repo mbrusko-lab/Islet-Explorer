@@ -73,6 +73,18 @@ segmentation.
 | Tissue outlines | The original project's Tissue for the original 15, reused unchanged; for the five additions, redrawn from the image (`redraw_tissue.py`, every hole filled) after the review project's outlines were found defective (below) | owner, 2026-10-15; additions 2026-10-27 |
 | Peri-islet bands | None in QuPath, as in Senior v3 (per-cell signed distances instead); the app's 20 µm peri regions are computed downstream | Senior v3 |
 
+For new Step 1 runs, the receipt lists a unique directory under
+`$OUT/script1_classifier/<image tag>/`. Its `classifier_annotations.tsv.gz` records the UUID,
+image plane and WKB geometry (full-resolution image pixels) of every Islet annotation emitted
+by the Tissue-constrained classifier call with its 50 µm² minimum, before the image inset.
+`refined_annotations.tsv.gz` records the resulting Step 1 geometry with the same source UUID.
+`refinement.json` records each source's area after the inset, its descendant UUIDs before and
+after fragment refinement, and any processing errors. It accounts for sources removed entirely
+and for erosion splits. Step 1b consumes the refined outlines. A rerun generates new classifier
+object UUIDs and writes a separate directory. Historical post-refinement exports cannot reconstruct
+the classifier annotations that were removed, and these vector snapshots do not measure signal
+below the classifier's annotation minimum.
+
 ## What differs from Senior v3 (CODEX parameters only)
 
 Copied scripts and their source checksums are listed in `PORTED_FROM.json` (Senior scripts commit `340bf0c`).
@@ -143,7 +155,7 @@ Senior's step 1b took a cell only when it reached no farther than one classifier
 other cell out, and turned an outline holding no such cell into a Hormone Fragment shaped like the hormone's own pixels.
 On the 2026-10-16 refit that left, per image, 62–522 Hormone Fragments, 42–307 objects holding no whole cell, 106–905
 cells cut by an object's edge and up to 45 cells inside two objects (`check_islet_objects.py`; the objects are kept in
-`$OUT/superseded/fragments-20261016/`). Step 1b now:
+`$OUT/superseded/fragments-20261016/`). The October 16 version of step 1b:
 
 - picks up every cell an outline covers by at least half, whole, also where it reaches beyond the outline (a cell two
   outlines cover goes to the one covering more of it);
@@ -153,9 +165,23 @@ cells cut by an object's edge and up to 45 cells inside two objects (`check_isle
 - removes an outline that ends up with no cell, and makes no Hormone Fragments;
 - keeps pieces that hold parts of one cell together: about 7 % of InstanSeg cell outlines come in parts.
 
-`check_islet_objects.py` reads the exports and fails an image with any object holding no whole cell, any cell in two
-objects, any cell cut by an object's edge (5–95 % inside), any single that is not one cell, or any cluster / islet with
-fewer than two.
+The December whole-cell fitter uses genuine InstanSeg cell objects with a positive-area whole-cell outline. A cell can
+establish the association even if its nucleus is missing. The fitter records `Whole cells` and `Assigned cells without
+nucleus` on each output. Each fitted or split object carries its Script 1 source UUID. Cell measurements and endocrine
+type calls happen later and do not determine whether a source has an associated cell.
+
+The fitter compares the current hierarchy with the original `cell_geojson/`, the successful InstanSeg step 0 receipt
+and `script1_outlines/`. A source without an assigned cell is excluded from the working hierarchy. Its pre-fit polygon
+is archived by input hash beneath `instanseg_association/<image>/` with each completed disposition. The private `instanseg_association/<image>.json` records both input hashes, the reason
+for each exclusion (no overlapping cell, or all candidate cells assigned elsewhere), every candidate and assigned cell
+UUID, any missing nuclei, and each fitted output's UUID and cell assignments. A failed fit with an assigned cell writes
+a separate failed-attempt record and stops the run. A repeat on an already fitted hierarchy verifies the original
+inventories and output lineage. `check_islet_objects.py` reconciles the ledger with both inputs and all fitted outputs.
+
+A missing or incomplete InstanSeg input stops the fitter. A verified empty input with an independently available
+classifier outline inventory yields audited exclusions and zero fitted objects. When the standard per-image training
+workflow finishes InstanSeg with zero cells, step 0 records the completed, empty segmentation under
+`instanseg_zero_attempts/<image>/` and stops before training or replacing the saved project.
 
 Rerun of 2026-10-16 (`islets_all_20_v4.log`, fits unchanged): **all 20 images pass every check**
 (`$OUT/review/object_check.csv`). Earlier beta / alpha / delta cells inside the final objects are now 80–100 / 88–99 /

@@ -560,7 +560,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       n_sig <- sum(!is.na(fam$q_kw) & fam$q_kw < 0.05)
       shown_out <- sum(!infil_tests()$in_family)
       denom_lbl <- switch(input$infil_denom %||% "isletperi",
-        isletperi = "islet + peri-islet cells",
+        isletperi = "islet + peri cells",
         near100   = "cells within 100 µm of an islet",
         "all cells on the section")
       tagList(
@@ -659,7 +659,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
                 "matched to the denominator (Steenbuck et al. per-cell mean)"
                 else "all cells on the section (preserves the full 1/d gradient)"),
           paste("denominator:", switch(input$infil_denom %||% "isletperi",
-                isletperi = "islet + peri-islet cells (ROI analogue, default)",
+                isletperi = "islet + peri cells (ROI analogue, default)",
                 near100   = "cells within 100 um of an islet",
                 "all cells on the section")),
           "source: cell-distance release artifact (Parquet in production; CSV in development)",
@@ -675,16 +675,16 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
         # write_islet_csv() exists). Same pattern here for the second block.
         con <- base::file(file, open = "w", encoding = "UTF-8")
         on.exit(close(con), add = TRUE)
-        writeLines(paste("#", hdr), con)
+        writeLines(paste("#", public_region_text(hdr)), con)
         writeLines("", con)
         writeLines("# Per-donor infiltration scores", con)
-        utils::write.csv(s[, c("case_id", "donor_status", "phenotype",
+        write_public_region_csv(s[, c("case_id", "donor_status", "phenotype",
                                "score", "n_cells", "infiltration_score")],
                          con, row.names = FALSE)
         if (!is.null(t)) {
           writeLines("", con)
           writeLines("# Donor-level tests (BH within the pre-specified family)", con)
-          utils::write.csv(t, con, row.names = FALSE)
+          write_public_region_csv(t, con, row.names = FALSE)
         }
       }
     )
@@ -720,7 +720,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
           tags$strong("Infiltration score. "),
           "Each cell scores 1 if it lies inside an islet and 1/d otherwise, with d the ",
           "distance in µm from the islet edge; per-donor sums are divided by that donor's ",
-          "total cell count. The score rewards accumulation in the peri-islet space and ",
+          "total cell count. The score rewards accumulation in the peri space and ",
           "penalizes accumulation in distal tissue, which a plain density cannot ",
           "distinguish. ", tags$strong("Adaptations: "),
           "the paper normalizes per imaging ROI and we normalize per donor section (this ",
@@ -752,7 +752,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
           "per-cell mean over one population. Changing only the denominator makes ours a ratio of ",
           "two populations \u2014 29% of the numerator mass lies outside the islet+peri denominator. ",
           "We default to that unmatched form deliberately: matching to islet+peri would confine the ",
-          tags$code("1/d"), " gradient to the 20 µm peri band and gut the weighting the score exists ",
+          tags$code("1/d"), " gradient to the 20 µm peri region and gut the weighting the score exists ",
           "for (a T cell 25 µm out would contribute nothing). The ",
           tags$em("Match numerator to denominator"), " box restores the paper's exact statistic; it ",
           "costs Immune (p 0.021 \u2192 0.075) and T cell (0.008 \u2192 0.014) and slightly helps ",

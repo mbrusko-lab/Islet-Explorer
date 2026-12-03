@@ -137,7 +137,7 @@ statistics_ui <- function(id) {
                 numericInput(ns("stats_min_cells"), "Min cells/islet",
                              value = 1, min = 1, max = 200, step = 1),
                 tags$small(style = "color: #888; display: block; margin-top: -6px; line-height: 1.3;",
-                  "Drops islets with fewer than this many core+peri cells. ",
+                  "Drops islets with fewer than this many intra+peri cells. ",
                   "Applies in every mode, including Microenvironment. If the cell ",
                   "counts are unavailable the overview banner says so rather than ",
                   "ignoring the value silently.")

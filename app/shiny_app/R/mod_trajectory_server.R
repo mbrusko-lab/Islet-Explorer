@@ -89,9 +89,9 @@ trajectory_inputs_text <- function(features) {
     if (!any(region == key)) return(NULL)
     sprintf("%s (%d): %s", title, sum(region == key), paste(label[region == key], collapse = ", "))
   }
-  paste0("Trajectory inputs: log1p(count or summed overlap / core endocrine cells) per class | ",
-         paste(c(part("core", "core"), part("peri", "20 µm peri-islet band"), part("combined", "core + peri")), collapse = " | "),
-         " | endocrine classes in the core only, exocrine in the peri-islet band only,",
+  paste0("Trajectory inputs: log1p(count or summed overlap / intra endocrine cells) per class | ",
+         paste(c(part("core", "intra"), part("peri", "20 µm peri region"), part("combined", "intra + peri")), collapse = " | "),
+         " | endocrine classes in the intra region only, exocrine in the peri region only,",
          " macrophages by Gal3; Panel undetected and excluded cells are not inputs")
 }
 
@@ -367,7 +367,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     selected_measure_label <- reactive({
       if (identical(input$traj_y_mode %||% "ratio", "ratio")) {
         region <- switch(input$traj_ratio_region %||% "core",
-                         core = "core", peri = "peri", "core + 20 µm peri")
+                         core = "intra", peri = "peri", "intra + 20 µm peri")
         sprintf("%s — log1p(cells / endocrine cells, %s)",
                 phenotype_text(input$traj_ratio_type %||% "(none)"), region)
       } else {
@@ -715,7 +715,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
         title = paste("Source:", basename(src)),
-        sprintf("Endocrine objects: %s total | %s fitted (eligible core and peri-islet band)%s%s",
+        sprintf("Endocrine objects: %s total | %s fitted (eligible intra and peri region)%s%s",
           format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","),
           if (nfeat > 0) sprintf(" | %d composition inputs", nfeat) else "",
           if (nwithout > 0) sprintf(" | %s with no cell of an input class, not fitted",
@@ -768,8 +768,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       if (identical(input$traj_y_mode %||% "ratio", "ratio")) {
         selected_feature <- phenotype_text(input$traj_ratio_type %||% "Selected cell type")
         reg <- input$traj_ratio_region %||% "core"
-        metric_label <- sprintf("\u2014 log1p(cells per core endocrine cell, %s)",
-                                switch(reg, core = "core", peri = "peri", "core + 20 \u00b5m peri"))
+        metric_label <- sprintf("\u2014 log1p(cells per intra endocrine cell, %s)",
+                                switch(reg, core = "intra", peri = "peri", "intra + 20 \u00b5m peri"))
       } else {
         selected_feature <- input$traj_feature %||% "Selected feature"
         metric_label <- "\u2014 normalized expression (mean per islet, 0\u20131)"
@@ -963,7 +963,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       paste0(sprintf("Saved UMAP coordinates for %s of %s displayed trajectory objects.",
                      format(n, big.mark = ","), format(nrow(df), big.mark = ",")),
              if (length(cutoff) == 1L && is.finite(as.numeric(cutoff)))
-               sprintf(" The composition UMAP requires at least %d total core cells and a defined endocrine composition.",
+               sprintf(" The composition UMAP requires at least %d total intra cells and a defined endocrine composition.",
                        as.integer(cutoff)))
     })
 

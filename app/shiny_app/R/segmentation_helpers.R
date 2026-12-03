@@ -743,9 +743,9 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
   if (has_cells && all(c("cell_region", "phenotype") %in% names(cells))) {
     core_types <- cells$phenotype[cells$cell_region %in% "core"]
     if (!length(core_types)) {
-      core_note <- "This QuPath endocrine outline has 0 measured core cells."
+      core_note <- "This QuPath endocrine outline has 0 measured intra cells."
     } else if (!length(phenotype_aggregate_members("All endocrine cells", core_types))) {
-      core_note <- "QuPath identified an endocrine object. None of its measured core cells has an endocrine phenotype assignment."
+      core_note <- "QuPath identified an endocrine object. None of its measured intra cells has an endocrine phenotype assignment."
     }
   }
 
@@ -787,7 +787,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
           selectInput("drilldown_palette", "Phenotype Palette",
                       choices = c("Original", "High Contrast", "Colorblind Safe", "Maximum Distinction"),
                       selected = selected_palette),
-          checkboxInput("drilldown_show_peri", "Show peri-islet cells", value = TRUE)
+          checkboxInput("drilldown_show_peri", "Show peri cells", value = TRUE)
         )
       )
     } else {
@@ -814,7 +814,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
       condition = "input.drilldown_show_cells",
       div(style = paste0("padding: ", if (wide) 15 else 12, "px; background-color: var(--islet-surface-2); border-radius: 5px;"),
         card_title_help("Cell Composition", style = paste0("margin-top: 0; font-size: ", if (wide) 17 else 16, "px;"),
-          help = list(tags$p("Cells in the selected endocrine object and, when enabled, its peri-islet band."),
+          help = list(tags$p("Cells in the selected endocrine object and, when enabled, its peri region."),
                       unclassified_help_ui())),
         if (!is.null(core_note)) tags$p(core_note),
         plotOutput("islet_drilldown_summary", height = if (wide) "400px" else "300px"),

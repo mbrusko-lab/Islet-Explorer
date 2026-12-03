@@ -37,9 +37,9 @@ PLOT_STATUS_LEVELS <- c("ND", "Aab+", "T1D")
 #' The x measures of "Against another measure": object measures, then each retained phenotype's core, peri-islet
 #' and core+peri proportion (%). Combined values use the paired columns and their cell totals.
 plot_x_measure_choices <- function(comp_cols, pairs = NULL, comp = NULL) {
-  object <- c("Diameter (\u00b5m)" = "islet_diam_um", "Core cells" = "total_cells_core",
-              "Peri-islet cells" = "total_cells_peri", "Core immune proportion (%)" = "immune_frac_core",
-              "Band immune proportion (%)" = "immune_frac_peri")
+  object <- c("Diameter (\u00b5m)" = "islet_diam_um", "Intra cells" = "total_cells_core",
+              "Peri cells" = "total_cells_peri", "Intra immune proportion (%)" = "immune_frac_core",
+              "Peri immune proportion (%)" = "immune_frac_peri")
   object <- object[object %in% comp_cols]
   core <- peri <- combined <- character(0)
   if (!is.null(pairs) && nrow(pairs)) {
@@ -67,9 +67,9 @@ plot_x_measure_choices <- function(comp_cols, pairs = NULL, comp = NULL) {
     lapply(grouped(x$labels, x$values, prefix = paste0(title, " \u2014 ")),
            function(g) stats::setNames(g, paste0(names(g), suffix)))
   }
-  out <- c(list("Object" = object), region(core, "Core proportion", " (core %)"),
-           region(peri, "Peri-islet proportion", " (peri-islet %)"),
-           region(combined, "Core+Peri proportion", " (core+peri %)"))
+  out <- c(list("Object" = object), region(core, "Intra proportion", " (intra %)"),
+           region(peri, "Peri proportion", " (peri %)"),
+           region(combined, "Intra+Peri proportion", " (intra+peri %)"))
   out[lengths(out) > 0]
 }
 
@@ -592,7 +592,7 @@ plot_types_help <- function() {
                   " order, with its median marked; a donor with fewer than three objects or one value shows points."),
     shiny::tags$p(shiny::tags$strong("Against another measure."),
                   " Every object's measure against a second one chosen on the card (an object measure, or a",
-                  " phenotype's core or peri-islet proportion), with donor medians as diamonds and Spearman's",
+                  " phenotype's intra or peri proportion), with donor medians as diamonds and Spearman's",
                   " \u03c1 over objects and over donor medians."),
     shiny::tags$p(shiny::tags$strong("Against a donor clinical value."),
                   " Each donor's median (diamond, bars its quartiles) at a donor value from nPOD (age, BMI, HbA1c,",

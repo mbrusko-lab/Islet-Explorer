@@ -1,18 +1,18 @@
 # Phenotype counts and structural overlap in the islet trajectory
 
-Each retained phenotype contributes its count and three sums of cell-outline overlap fractions, one each for nerve, lymphatic and blood-vessel structures. The fit pools each measurement across its eligible regions and applies log1p(total / max(core endocrine count, 1)). The v28 data supply 16 phenotype counts and 48 overlap measurements. Earlier data with 14 counts supplied 42 overlap measurements. Area and peri-islet protein expression are held out.
+Each retained phenotype contributes its count and three sums of cell-outline overlap fractions, one each for nerve, lymphatic and blood-vessel structures. The fit pools each measurement across its eligible regions and applies log1p(total / max(intra endocrine count, 1)). The v28 data supply 16 phenotype counts and 48 overlap measurements. Earlier data with 14 counts supplied 42 overlap measurements. Area and peri protein expression are held out.
 
-Starting November 20, 2026, the size cutoff for DPT and PAGA is **at least four total core cells** per Islet or EndocrineCluster. All measured core cells count toward eligibility, including cells whose phenotype is excluded from the graph inputs. An object with only zero inputs has no diffusion position. The saved endocrine-composition UMAP and its Leiden labels require at least ten total core cells and a defined endocrine composition. Its panels show the number of fitted objects with saved coordinates. The trajectory CSV includes objects without saved coordinates and reports each object's total core count.
+Starting November 20, 2026, the size cutoff for DPT and PAGA is **at least four total intra cells** per Islet or EndocrineCluster. All measured intra cells count toward eligibility, including cells whose phenotype is excluded from the graph inputs. An object with only zero inputs has no diffusion position. The saved endocrine-composition UMAP and its Leiden labels require at least ten total intra cells and a defined endocrine composition. Its panels show the number of fitted objects with saved coordinates. The trajectory CSV includes objects without saved coordinates and reports each object's total intra count.
 
 ### Diffusion pseudotime root
 
-The root represents objects with a high core beta-cell fraction in donors without diabetes (ND). For each fitted ND object with core endocrine cells, the app divides the core beta-cell count by the core endocrine-cell count. Within each ND donor, it counts each distinct measured graph profile once and calculates the 75th percentile of those fractions, including zeros. A reference profile must have a positive fraction at or above that donor’s threshold.
+The root represents objects with a high intra beta-cell fraction in donors without diabetes (ND). For each fitted ND object with intra endocrine cells, the app divides the intra beta-cell count by the intra endocrine-cell count. Within each ND donor, it counts each distinct measured graph profile once and calculates the 75th percentile of those fractions, including zeros. A reference profile must have a positive fraction at or above that donor’s threshold.
 
 In multiscale diffusion coordinates, the app averages the reference profiles within each contributing donor, then averages those donor positions with equal weight. The eligible ND object nearest that position is the root. Object ID breaks distance ties. If the fitted cohort contains no eligible ND reference, pseudotime is unavailable.
 
 Raw diffusion pseudotime is zero at the root and increases with diffusion distance from it. The rank scale preserves that ordering. The main scatter and both PAGA panels use the same Scanpy fit. The arrow follows the root in both PAGA panels when age guidance moves its donor’s points. Disease status selects the ND reference donors. The ordering describes cross-sectional variation in tissue profiles.
 
-The cell-type ratio display offers individual endocrine subtypes for Core only. In v33 the ratio and object trajectory use the number of core cells assigned to α, β, δ or CHGA⁺ hormone-negative. The whole-section and regional Endocrine census also includes cells with verified endocrine identity and undetermined subtype. Immune counts and densities likewise include cells with verified immune identity and undetermined subtype. Peri only and Core + Peri exclude endocrine subtypes because the released peri bands can contain cells belonging to neighboring endocrine Singles. The scatter spreads tied coordinates by default. A group at the minimum or maximum spreads inward, and a constant measurement stays at its measured height. Hover, trends, UMAP colors, and the CSV use the measured values. Clear **Spread tied points (display only)** to restore exact coordinates.
+The cell-type ratio display offers individual endocrine subtypes for Intra only. In v33 the ratio and object trajectory use the number of intra cells assigned to α, β, δ or CHGA⁺ hormone-negative. The whole-section and regional Endocrine census also includes cells with verified endocrine identity and undetermined subtype. Immune counts and densities likewise include cells with verified immune identity and undetermined subtype. Peri only and Intra + Peri exclude endocrine subtypes because the released peri region can contain cells belonging to neighboring endocrine Singles. The scatter spreads tied coordinates by default. A group at the minimum or maximum spreads inward, and a constant measurement stays at its measured height. Hover, trends, UMAP colors, and the CSV use the measured values. Clear **Spread tied points (display only)** to restore exact coordinates.
 
 The feature-colored UMAP scales each measure over the displayed objects. It uses an inverse hyperbolic sine transform with the median nonzero absolute value as its scale. This preserves zeros and the ordering of values while making differences among smaller values easier to see. The legend and hover labels give the original measure values. A constant measure has one color and one labeled value. The PNG uses the same scale.
 
@@ -28,7 +28,7 @@ Each donor’s islets move together by the selected fraction of the distance fro
 
 ## Historical count-only trajectory
 
-The accepted CODEX release uses four core endocrine classes, peri-islet Exocrine, and nine other classes each represented once by its summed core and peri raw counts. Macrophage source classes are pooled by Gal3 sign across both regions. Each count is normalized as log1p(count / max(core endocrine cells, 1)). The six structure overlap outcomes are held out. Different typing schemas retain their measured classes.
+The accepted CODEX release uses four intra endocrine classes, peri Exocrine, and nine other classes each represented once by its summed intra and peri raw counts. Macrophage source classes are pooled by Gal3 sign across both regions. Each count is normalized as log1p(count / max(intra endocrine cells, 1)). The six structure overlap outcomes are held out. Different typing schemas retain their measured classes.
 
 ## Historical region-separated analysis (superseded)
 
@@ -37,8 +37,8 @@ The accepted CODEX release uses four core endocrine classes, peri-islet Exocrine
 ## Current graph inputs — November 18, 2026
 
 Owner, 2026-11-18: "the trajectory/pseudotime needs to be updated to the current
-typing format. There should not be peri-islet features for the endocrine classes,
-core exocrine, or 12 macrophage subtypes. Also the qc classes should not be
+typing format. There should not be peri features for the endocrine classes,
+intra exocrine, or 12 macrophage subtypes. Also the qc classes should not be
 entered into the pseudotime pipeline."
 
 Each graph input is `log1p(cells of a class in a region / max(core endocrine cells, 1))`.
@@ -46,7 +46,7 @@ Which class enters in which region is one rule, applied by both engines
 (`python/paga_pseudotime.py::trajectory_inputs()` for scanpy,
 `R/barlow_pseudotime.R::barlow_trajectory_inputs()` for the destiny fallback):
 
-| Class | Core | 20 µm peri-islet band |
+| Class | Intra | 20 µm peri region |
 |---|---|---|
 | Endocrine Beta, Alpha, Delta, CHGA⁺ hormone-negative | input | not an input |
 | Exocrine (`Exocrine`; `Acinar cell` / `Ductal cell` on a root that splits it; the frozen typing's `Ductal`) | not an input | input |
@@ -66,32 +66,32 @@ pseudotime and the status line reports the number (none on the accepted data). T
 fitted inputs are returned by the engine and written into the CSV provenance lines
 (`trajectory_inputs_text()`), no longer a fixed sentence.
 
-Unchanged: the ten-core-cell cohort (cells of every class still count toward the
+Unchanged: the ten-intra-cell cohort (cells of every class still count toward the
 ten), the endocrine denominator, the 15-neighbor cosine graph, the ND-centroid root
 in diffusion components 1–3, the beta-ratio orientation convention, the PAGA
 layout's use of the same graph, and the Y-axis ratio selector (any selectable class
-in core, peri-islet band or both).
+in intra, peri region or both).
 
 Measured on the accepted public-app data
-(`uniform-20donor-20261102-component-app-v2`, 1,398 objects with ten or more core
+(`uniform-20donor-20261102-component-app-v2`, 1,398 objects with ten or more intra
 cells), before → after:
 
 | | 53 stored inputs | Current typing format |
 |---|---:|---:|
-| Graph inputs | 53 | 23 (13 core, 10 peri-islet band) |
+| Graph inputs | 53 | 23 (13 intra, 10 peri region) |
 | Fitted objects / distinct profiles | 1,398 / 1,398 | 1,398 / 1,398 |
 | Root | `112_Islet_46` | `112_Islet_46` |
 | Direction flipped by the beta-ratio convention | no | no |
-| Spearman, pseudotime vs core beta-cell ratio | −0.575 | −0.570 |
+| Spearman, pseudotime vs intra beta-cell ratio | −0.575 | −0.570 |
 
 Spearman correlation of the two pseudotimes over the same objects: 0.935
 (ND 0.834, Aab+ 0.940, T1D 0.802); absolute change in rank-normalized pseudotime:
 median 0.049, 90th percentile 0.175, maximum 0.474. The stored columns left out
-are 40 QC-class columns (20 labels, both regions), four peri-islet endocrine
-columns and core Exocrine; 24 twelve-label macrophage columns become four inputs.
+are 40 QC-class columns (20 labels, both regions), four peri endocrine
+columns and intra Exocrine; 24 twelve-label macrophage columns become four inputs.
 The scanpy and destiny matrices agree to 5e-15 on this root, and the two engines'
 pseudotimes correlate at 0.980. Of the 1,398 fitted objects, 44 (30 islets, 14
-clusters) have fewer than ten core cells once QC-class cells are set aside; they
+clusters) have fewer than ten intra cells once QC-class cells are set aside; they
 remain fitted, and are listed in the research output. These are descriptive
 object-level measurements. Script and outputs:
 `scripts/research/trajectory_current_typing_20261118.py`,
@@ -123,7 +123,7 @@ Companion to [`statistics.md`](statistics.md). Linked from `app/shiny_app/CLAUDE
 
 ### Retired-feature correction (2026-10-14)
 
-The live trajectory previously selected **all 42 core/peri phenotype ratios**,
+The live trajectory previously selected **all 42 intra/peri phenotype ratios**,
 even though nine phenotype categories had been retired elsewhere in the app.
 This created a cohort artifact: Acinar, ECAD+ and Structural are absent by
 construction in the added donors, while their unresolved cells accumulate in
@@ -133,7 +133,7 @@ variation, and every islet in the highest pseudotime decile was an addition.
 At 25–200 cells the graph split exactly by cohort, leaving all 178 additions
 unreachable from the original-donor root.
 
-Both Scanpy and destiny now use the app's **12 retained phenotypes**, in core
+Both Scanpy and destiny now use the app's **12 retained phenotypes**, in intra
 and peri separately (24 candidate columns, followed by the existing constant
 column removal). This is the existing phenotype policy, not a feature set
 chosen to maximize insulin correlation. The stored endocrine denominator,
@@ -221,7 +221,7 @@ uns['iroot']               = 703            (donor 6516, INS 0.663, 99.7th pct)
 diffmap_evals[:5]          = [1.0, 0.9399, 0.9268, 0.9142, 0.9060]
 ```
 
-| | core (`dpt_pseudotime`) | combined (`dpt_pseudotime_combined`) |
+| | intra (`dpt_pseudotime`) | combined (`dpt_pseudotime_combined`) |
 |---|---|---|
 | INS Spearman | −0.570 | −0.511 |
 | GCG Spearman | 0.143 | 0.103 |
@@ -230,7 +230,7 @@ diffmap_evals[:5]          = [1.0, 0.9399, 0.9268, 0.9142, 0.9060]
 | islet-mean ND / Aab+ / T1D | 0.3040 / 0.3634 / 0.3883 | 0.2245 / 0.2619 / 0.2867 |
 | donor η² ND / Aab+ / T1D | 0.034 / 0.090 / 0.024 | 0.024 / 0.078 / 0.041 |
 
-Core vs combined agreement: **Spearman ρ = 0.846** — the two modes are *not* interchangeable,
+Intra vs combined agreement: **Spearman ρ = 0.846** — the two modes are *not* interchangeable,
 and the Trajectory tab's "Pseudotime mode" selector is a real analytical choice, not a display
 preference.
 
@@ -293,9 +293,9 @@ root) and `scripts/compute_pseudotime.R` is already a working destiny→slingsho
 switching is a method change requiring full revalidation, not a bug fix. Do not re-run for
 this alone.
 
-**Upstream contaminant, flagged not fixed.** `obsm['X_scVI_mean']` averages *all* islet-core
+**Upstream contaminant, flagged not fixed.** `obsm['X_scVI_mean']` averages *all* islet-intra
 cells with no phenotype mask (`islet_analysis/fixed_islet_aggregation.py:341-346`). 21.5% of
-islet-core cells are acinar, so the embedding feeding DPT is diluted by exocrine signal —
+islet-intra cells are acinar, so the embedding feeding DPT is diluted by exocrine signal —
 worst in T1D, where β-cells are scarcest. See [[phenotyping_gates_ground_truth]]: phenotyping
 sits upstream of all of this.
 
@@ -338,10 +338,10 @@ misled anyone working from the saved file.
    component: measured std **0.000814**, strictly positive (0.0112→0.0163), carrying no
    trajectory information. The real first component (column 1) has std 0.0138, ~17× larger.
    Now columns 1 and 2.
-2. **`obsp` held the *combined* graph while `uns` advertised core.** Step 5b's
+2. **`obsp` held the *combined* graph while `uns` advertised intra.** Step 5b's
    `sc.pp.neighbors` overwrites `obsp` in place, and the restore block put back `obs`, `obsm`
    and `uns` but never `obsp` — measured overlap 96.6% with the combined graph vs 34.6% with
-   core. **Re-running scanpy on the shipped file silently produced combined-mode results.**
+   intra. **Re-running scanpy on the shipped file silently produced combined-mode results.**
    `obsp`, `iroot` and `diffmap_evals` are now stashed and restored with the rest.
 
 The superseded `notebooks/rebuild_trajectory.ipynb` still contains the original DC1 pattern.
@@ -355,11 +355,11 @@ saving anyway, so a failure was invisible to automation.
 
 Now: `_validate_trajectory()` runs `_validate_one_pseudotime()` over **both** modes; the
 disease-ordering gate is computed on donor means (islet means still printed for reference);
-core-vs-combined agreement is reported; and `main()` exits **2** on failure. Outputs are still
+intra-vs-combined agreement is reported; and `main()` exits **2** on failure. Outputs are still
 written first — discarding a ~15-minute run makes the gate too expensive to keep.
 
 ⚠️ **The GCG gate is the weak one.** The 0.1 threshold is relaxed from an original 0.2, and
-the shipped data clears it only narrowly — core 0.143, **combined 0.103**. The relaxation
+the shipped data clears it only narrowly — intra 0.143, **combined 0.103**. The relaxation
 rests on a code comment asserting the genuine shared effect is ≈0.14; nothing independent
 confirms that. The validator now prints `<-- NARROW` when the margin is under 0.05, and both
 modes currently trip it.
@@ -418,7 +418,7 @@ the axis labels suggest.
 
 ```
 single cells (2.6M x 31 markers, scVI-trained with batch covariates)
-   |  mean of the 10-d scVI latent over the cells in each islet core
+   |  mean of the 10-d scVI latent over the intra cells in each islet
    v
 obsm['X_scVI_mean']            (5,214 x 10)   <- the ONLY input to the trajectory
    |  Harmony, batch = imageid (donor), theta = 0.1
@@ -439,8 +439,8 @@ Consequences worth stating plainly:
   replaced because it is brittle to staining outliers. After that, INS has no further role.
 - **The marker picked as the Y axis is display only.** It comes from `.X` (mean marker expression
   per islet) and does not participate in the pseudotime at all. `Spearman(pt, INS) = -0.570` on the
-  shipped core column is therefore a *validation* statistic, not a definition.
-- **Cell-type proportions, morphology and structures do not enter the core pseudotime.**
+  shipped intra column is therefore a *validation* statistic, not a definition.
+- **Cell-type proportions, morphology and structures do not enter the intra region pseudotime.**
   `obsm['phenotype_proportions']`, `obsm['phenotype_counts']` and `obsm['morphology']` are carried
   in the file but unused by Step 5. The `combined` mode is the exception: it concatenates the peri
   scVI latent plus z-scored structural blocks scaled by `ALPHA_STRUCT = 0.15`.
@@ -530,13 +530,13 @@ those sections.
 
 ### One pseudotime, no modes
 
-The tab briefly carried five selectable pseudotime "modes" (core / core+peri scVI, two cell-count
+The tab briefly carried five selectable pseudotime "modes" (intra / intra+peri scVI, two cell-count
 strata, and a composition one). That is gone. Every extra mode was another axis whose numbers were
 not comparable with the others', which is a garden-of-forking-paths surface rather than a feature,
 and it invited exactly the cross-axis comparison the warning banners existed to forbid.
 
 The one that survived is the **islet-composition diffusion map**, on measurement: rho -0.70 to -0.73
-against core beta-cell content above 25 cells/islet, versus -0.57 for the scVI variants, with the
+against intra beta-cell content above 25 cells/islet, versus -0.57 for the scVI variants, with the
 least compressed axis of any option tried. It is *not* named after its source paper in the UI --
 the method is described, not branded.
 
@@ -544,7 +544,7 @@ Method (Barlow et al., eLife 2024;13:RP100535, Methods -> "PAGA analysis"), all 
 
 | step | value |
 |---|---|
-| features | cell-type counts, islet core + 20 µm peri, ÷ endocrine cells in the core, log1p |
+| features | cell-type counts, intra region + 20 µm peri, ÷ endocrine cells in the intra region, log1p |
 | neighbors | cosine distance, 15 nearest |
 | clustering | Leiden, resolution 1 |
 | embedding | PAGA, then `sc.tl.draw_graph(init_pos = "paga")` = ForceAtlas2 |
@@ -569,10 +569,10 @@ Aab+ at several thresholds, which anchors the axis in the wrong stage.
 
 > **Superseded 2026-10-17 / 2026-10-18.** The `cell_range` slider and Recalculate button were removed at the
 > owner's direction (2026-10-17). For one day the endocrine-object classes chosen above the tabs (Islet /
-> Cluster / Single) defined the fitted cohort; fitted on all three, ρ(pseudotime, core beta-cell ratio) was only
+> Cluster / Single) defined the fitted cohort; fitted on all three, ρ(pseudotime, intra beta-cell ratio) was only
 > −0.20 with the status medians barely separated, because one- to few-cell objects carry almost no composition.
 > Since 2026-10-18 (owner: "Use 10 or more cells as the cutoff instead of a category") the trajectory fits every
-> object with at least `TRAJ_MIN_CELLS` = 10 core cells, whatever its class, and the class selector is hidden on
+> object with at least `TRAJ_MIN_CELLS` = 10 intra cells, whatever its class, and the class selector is hidden on
 > the Trajectory tab. On the uniform v3 root that is 1,265 of 9,496 objects (1,242 Islets, 23 Clusters):
 > ρ = −0.70, median pseudotime ND 0.31 < Aab+ 0.39 < T1D 0.75; PAGA takes 10 s. The section below is the
 > historical record.
@@ -605,8 +605,8 @@ changes on recalculation; a progress bar appears during the fit.
 `traj_y_mode` switches the measure; both remain available at all times.
 
 - **Marker expression** -- scVI-denoised mean from `.X`, the 31 markers.
-- **Cell-type ratio** -- `log1p(cells of type T / endocrine cells in the islet core)`, with a region
-  control for **core (default)** / peri / core + peri. This is the default Y-axis measure.
+- **Cell-type ratio** -- `log1p(cells of type T / intra endocrine cells)`, with a region
+  control for **intra (default)** / peri / intra + peri. This is the default Y-axis measure.
 
 Only the **retained** phenotypes are offered as ratio numerators: `barlow_ratio_types()` runs the
 list through `phenotype_keep()`, so the nine retired labels (`Endocrine, Acinar, Endothelial,
@@ -624,7 +624,7 @@ jitter to separate overlapping islets. Hover values and LOESS trends use the unj
 the jitter does not change the fitted pseudotime or exported measurements.
 
 **A ratio does not cure the zero pile-up** -- `log1p(0) = 0`, and Barlow's own Fig 2F has the same
-problem. Counting core + peri or raising the range floor can reduce it:
+problem. Counting intra + peri or raising the range floor can reduce it:
 
 ```
                  core, all   core+peri, all   core+peri, >=25 cells
@@ -695,7 +695,7 @@ predates the August split columns. The original Barlow builder reproduces all
 
 The read-only `scripts/tests/audit_frozen_trajectory.py` verifies the documented
 H5AD statistics and immutable file hashes. Re-measured donor/status eta-squared
-are 0.09128898/0.04445529; core INS/GCG/SST correlations are
+are 0.09128898/0.04445529; intra INS/GCG/SST correlations are
 −0.570334/0.143115/−0.205998. The documented ND/Aab+ p-values use an exact
 **one-sided** donor-level Mann–Whitney test; their two-sided values are twice
 as large and also nonsignificant.
@@ -708,7 +708,7 @@ the restored live composition axis nor its UMAP/heatmaps consumes these
 columns. They were preserved rather than silently repaired or refitted.
 
 The September 2025 Excel fallback also differs from current original TSVs in
-historical `islet_union` target rows; core/band rows and its other three sheets
+historical `islet_union` target rows; intra/band rows and its other three sheets
 match. Rebuilding would discard 13,140 saved union rows and change some union
 measurements. The external donor-key workbook's primary columns now describe
 a different cohort, so a blind Excel rebuild is unsafe for original metadata.
@@ -717,7 +717,7 @@ Live verification on `127.0.0.1:7777` passes all nine browser checks, including
 all six rendered trajectory outputs and marker/ratio switches that leave the
 axis unchanged. Raw composition-pseudotime results reproduce section 11:
 
-| Core-cell range | Islets | Median raw pseudotime |
+| Intra-cell range | Islets | Median raw pseudotime |
 |---|---:|---:|
 | 10–1902 | 2,310 | 0.2524542212 |
 | 25–1902 | 908 | 0.3825007379 |
@@ -725,7 +725,7 @@ axis unchanged. Raw composition-pseudotime results reproduce section 11:
 
 The median tolerance is half the last documented decimal (`0.00005`). The
 six export checks compare UMAP coordinates and INS/GCG values directly to
-the frozen H5AD, and ratio values to original core-plus-peri counts divided
+the frozen H5AD, and ratio values to original intra-plus-peri counts divided
 by floored endocrine counts; maximum errors are below `5e-14`. Independent
 heatmap bin means/counts and clamped z-scores agree within `5e-15`.
 The frozen-data audit passes 46 checks; testthat passes 192 assertions and

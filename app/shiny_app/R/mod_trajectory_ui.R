@@ -25,17 +25,17 @@ trajectory_ui <- function(id) {
                " heatmap and PAGA cards keep their own selectors."),
         tags$p(tags$strong("Fitted objects."),
                if (root_has_v33_review())
-                 " A complete Islet or Cluster needs at least one measured core cell assigned to α, β, δ or CHGA⁺ hormone-negative and at least one measured peri-islet cell."
-               else " A complete Islet or Cluster needs a QC-passing endocrine cell in its core and a QC-passing cell in its peri-islet band.",
+                 " A complete Islet or Cluster needs at least one measured intra cell assigned to α, β, δ or CHGA⁺ hormone-negative and at least one measured peri cell."
+               else " A complete Islet or Cluster needs a QC-passing endocrine cell in its intra region and a QC-passing cell in its peri region.",
                " An object needs a nonzero trajectory input",
                " to receive pseudotime. The class selector on the Plot and Spatial tabs applies only there."),
         tags$p(tags$strong("Y axis."),
-               " Marker expression is the mean of the object's core cells on the cohort marker scale (0-1). Cell-type",
-               " ratio is log(1 + cells / core endocrine cells) for the chosen phenotype and region.",
-               " Select Core only to compare endocrine subtypes.",
+               " Marker expression is the mean of the object's intra cells on the cohort marker scale (0-1). Cell-type",
+               " ratio is log(1 + cells / intra endocrine cells) for the chosen phenotype and region.",
+               " Select Intra only to compare endocrine subtypes.",
                if (root_has_v33_review())
-                 " The v33 ratio uses core α, β, δ and CHGA⁺ hormone-negative cells as its denominator. Cells identified only as Endocrine contribute to the broad Endocrine census."
-               else " All core endocrine cells form the denominator."),
+                 " The v33 ratio uses intra α, β, δ and CHGA⁺ hormone-negative cells as its denominator. Cells identified only as Endocrine contribute to the broad Endocrine census."
+               else " All intra endocrine cells form the denominator."),
         cell_typing_help(),
         unclassified_help_ui()),
       # The status line reports how many eligible objects received pseudotime.
@@ -48,7 +48,7 @@ trajectory_ui <- function(id) {
           # confound that a raw count or proportion carries.
           selectInput(ns("traj_y_mode"), "Y axis",
                       choices = c("Marker expression" = "marker",
-                                  "Cell-type ratio (log1p per core endocrine cell)" = "ratio"),
+                                  "Cell-type ratio (log1p per intra endocrine cell)" = "ratio"),
                       selected = "ratio")
         ),
         control_group("Region",
@@ -129,12 +129,12 @@ trajectory_ui <- function(id) {
             tags$p(tags$strong("Pseudotime."),
                    " Diffusion pseudotime (scanpy DPT) on each object's cell make-up, after Barlow et al. 2024:",
                    " log(1 + cells / endocrine cells) for each cell class. The endocrine classes are counted in the",
-                   " core only and exocrine cells in the 20 \u00b5m peri-islet band only; macrophages enter as Gal3\u207a",
-                   " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across core and peri before normalization.",
+                   " intra only and exocrine cells in the 20 \u00b5m peri region only; macrophages enter as Gal3\u207a",
+                   " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across intra and peri before normalization.",
                    " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way. Panel undetected cells are not inputs, and conflicting-marker and cell-QC exclusions never enter the app.",
                    " Inputs that do not vary are dropped. Objects are linked to their 15 nearest neighbors by cosine",
                    " distance. The starting reference uses profiles from donors without diabetes (ND).",
-                   " Each donor contributes profiles with a positive core beta-cell fraction at or above",
+                   " Each donor contributes profiles with a positive intra beta-cell fraction at or above",
                    " that donor’s 75th percentile. The eligible ND object nearest the average of the donors’",
                    " reference positions has raw pseudotime zero. Objects with identical graph inputs share a pseudotime."),
             tags$p(tags$strong("Reading it."),
@@ -155,7 +155,7 @@ trajectory_ui <- function(id) {
           card_title_help("UMAPs", help = list(
             tags$p(tags$strong("UMAPs and Leiden clusters."),
                    " These panels use the saved layout shown on the Spatial tab. The composition embedding uses",
-                   " each object's core endocrine proportions (Beta, Alpha, Delta and CHGA⁺ hormone-negative).",
+                   " each object's intra endocrine proportions (Beta, Alpha, Delta and CHGA⁺ hormone-negative).",
                    " Objects with a pseudotime and no saved coordinates still appear in the scatter and PAGA.",
                    " The upper UMAP shows donor status and the lower UMAP shows the selected feature."),
             linked_help,
@@ -220,7 +220,7 @@ trajectory_ui <- function(id) {
                                " 15 neighbors, Leiden resolution 1). Each point is an object; the axes are layout",
                                " coordinates with no units, so only relative position means anything. It is built on",
                                " request, on the same objects as the pseudotime. Both panels show that same fit, each with its own color choice."),
-                        tags$p("The DPT root arrow marks the ND object selected from profiles with a high core beta-cell fraction.",
+                        tags$p("The DPT root arrow marks the ND object selected from profiles with a high intra beta-cell fraction.",
                                " Baseline diffusion pseudotime is zero at this object in both panels."),
                         tags$p("Choose a donor characteristic under Color by to see its recorded value across the layout. Each islet inherits its donor’s value. For numeric gradients, gray points have a missing, inapplicable, or censored value; hover for details."),
                         tags$p("At zero, both panels use the original PAGA positions and diffusion pseudotime.",

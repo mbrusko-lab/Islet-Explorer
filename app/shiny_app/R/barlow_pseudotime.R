@@ -144,7 +144,7 @@ barlow_features <- function() {
   f
 }
 
-BARLOW_ROOT_METHOD <- "ND reference with donor-balanced, beta-rich core profiles"
+BARLOW_ROOT_METHOD <- "ND reference with donor-balanced, beta-rich intra profiles"
 
 barlow_root_distances <- function(ev, eigenvalues, root) {
   # destiny's DPT[root, ] uses these multiscale distances. Direct evaluation
@@ -172,7 +172,7 @@ barlow_nd_reference_root <- function(dm, eigenvalues, back, sub) {
     !is.na(donor) & nzchar(trimws(donor))
   reference <- data.frame(profile = back[nd][valid], donor = donor[valid], fraction = fraction[valid],
                           islet_id = as.character(sub$islet_id[nd][valid]), stringsAsFactors = FALSE)
-  if (!nrow(reference)) stop("No ND reference with a measured core beta fraction")
+  if (!nrow(reference)) stop("No ND reference with a measured intra beta fraction")
 
   # Use each distinct profile once within its donor, including zeroes in the
   # quartile. A donor whose profiles are all beta-free cannot supply a root.
@@ -309,7 +309,7 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
 # `traj_ratio_zero_fraction()` surfaces this per selection so a flat line of
 # points at zero reads as "these cells are absent", not as a broken axis.
 
-BARLOW_RATIO_REGIONS <- c("Core + Peri" = "both", "Core only" = "core", "Peri only" = "peri")
+BARLOW_RATIO_REGIONS <- c("Intra + Peri" = "both", "Intra only" = "core", "Peri only" = "peri")
 
 # Endocrine subtypes describe core composition. The all-endocrine core
 # numerator duplicates the denominator. Keep these display rules local to

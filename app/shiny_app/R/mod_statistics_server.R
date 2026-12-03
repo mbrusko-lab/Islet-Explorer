@@ -2060,7 +2060,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           sprintf("This run dropped %s islet%s with value == 0 before donor-level aggregation, mixed-effects modeling, demographics, and per-bin tests. ",
                   formatC(st$zero_dropped, format = "d", big.mark = ","),
                   if (st$zero_dropped == 1) "" else "s"),
-          "Useful for zero-inflated features — rare phenotypes whose core or peri-islet proportion is exactly 0 in most islets. ",
+          "Useful for zero-inflated features — rare phenotypes whose intra or peri proportion is exactly 0 in most islets. ",
           tags$strong("Note: "), "AUC is recomputed from this same filtered subset, so it moves with this filter too.",
           tags$br()
         )
@@ -2286,7 +2286,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
                                    "; N dropped = ", st$zero_dropped,
                                    ". (This tab owns its own zero filter; the Plot",
                                    " sidebar's checkbox does not affect these results.)"))
-          lines <- c(lines, paste0("# [Statistics tab] Min cells per islet (core+peri): ",
+          lines <- c(lines, paste0("# [Statistics tab] Min cells per islet (intra+peri): ",
                                    st$min_cells %||% 1,
                                    if (!isTRUE(st$min_cells_applied))
                                      "  *** NOT APPLIED: per-islet cell counts unavailable for this data source ***"
@@ -2362,12 +2362,12 @@ statistics_server <- function(id, raw_df, get_selection_description,
           lines <- c(lines, "")
 
           # Write header lines
-          writeLines(lines, file)
+          writeLines(public_region_text(lines), file)
 
           # Normality tests
           if (!is.null(st$norm_result)) {
             cat("# Shapiro-Wilk Normality Tests (donor-level)\n", file = file, append = TRUE)
-            write.table(st$norm_result, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
+            write_public_region_table(st$norm_result, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           # `gender` is the DATA column name (H5AD obs) and stays that way
@@ -2384,7 +2384,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           if (!is.null(st$group_summary)) {
             cat("\n# Group Summary (donor level; SD is across donor means)\n",
                 file = file, append = TRUE)
-            write.table(st$group_summary, file, append = TRUE, sep = ",",
+            write_public_region_table(st$group_summary, file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
 
@@ -2392,7 +2392,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           if (!is.null(st$bin_coverage)) {
             cat("\n# Per-Bin Coverage (donors and islets per group in each diameter bin)\n",
                 file = file, append = TRUE)
-            write.table(st$bin_coverage, file, append = TRUE, sep = ",",
+            write_public_region_table(st$bin_coverage, file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
           if (!is.null(st$bin_dropped) && nrow(st$bin_dropped) > 0) {
@@ -2400,14 +2400,14 @@ statistics_server <- function(id, raw_df, get_selection_description,
                        "#   group present in the bin having >= 2 donors). ANOVA, Kendall and pairwise all\n",
                        "#   gate on this rule, so these bins contribute nothing to the stratified analysis.\n"),
                 file = file, append = TRUE)
-            write.table(st$bin_dropped, file, append = TRUE, sep = ",",
+            write_public_region_table(st$bin_dropped, file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
 
           # Donor-level data
           if (!is.null(st$donor_df)) {
             cat("\n# Donor-Level Means\n", file = file, append = TRUE)
-            write.table(as_sex(st$donor_df), file, append = TRUE, sep = ",",
+            write_public_region_table(as_sex(st$donor_df), file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
 
@@ -2427,7 +2427,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
             }
             cat("\n# Post-hoc: Mixed-Effects Pairwise (emmeans, Tukey-adjusted) -- post-hoc for the PRIMARY test\n",
                 file = file, append = TRUE)
-            write.table(lpw_out, file, append = TRUE, sep = ",",
+            write_public_region_table(lpw_out, file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
 
@@ -2436,7 +2436,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
               file = file, append = TRUE)
           pw <- st$pairwise_df
           if (!is.null(pw) && nrow(pw) > 0) {
-            write.table(pw, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
+            write_public_region_table(pw, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           # Covariate-adjusted model (donor-level). Rendered on screen but never
@@ -2444,7 +2444,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           if (!is.null(st$age_model_p)) {
             cat("\n# Covariate-Adjusted Model: lm(value ~ donor_status + age + sex), donor-level\n",
                 file = file, append = TRUE)
-            write.table(
+            write_public_region_table(
               data.frame(term = "donor_status",
                          p_value = st$age_model_p,
                          sig = !is.na(st$age_model_p) && st$age_model_p < st$alpha,
@@ -2455,13 +2455,13 @@ statistics_server <- function(id, raw_df, get_selection_description,
           # Per-bin ANOVA
           if (!is.null(st$bin_anova) && nrow(st$bin_anova) > 0) {
             cat("\n# Per-Bin ANOVA (donor-level)\n", file = file, append = TRUE)
-            write.table(st$bin_anova, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
+            write_public_region_table(st$bin_anova, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           # Per-bin Kendall
           if (!is.null(st$bin_kendall) && nrow(st$bin_kendall) > 0) {
             cat("\n# Per-Bin Kendall (donor-level)\n", file = file, append = TRUE)
-            write.table(st$bin_kendall, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
+            write_public_region_table(st$bin_kendall, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           # ---- POST-HOC: per-bin pairwise ------------------------------------
@@ -2474,37 +2474,37 @@ statistics_server <- function(id, raw_df, get_selection_description,
                        "#   shown only for bins whose ANOVA cleared BH across bins, then\n",
                        "#   BH-corrected within each bin across its 3 contrasts)\n"),
                 file = file, append = TRUE)
-            write.table(st$bin_pairwise, file, append = TRUE, sep = ",",
+            write_public_region_table(st$bin_pairwise, file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
 
           # AUC
           if (!is.null(st$auc_by_group) && nrow(st$auc_by_group) > 0) {
             cat("\n# AUC by Donor Group\n", file = file, append = TRUE)
-            write.table(st$auc_by_group, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
+            write_public_region_table(st$auc_by_group, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           # Demographics
           if (!is.null(st$demo_summary)) {
             cat("\n# Demographics Summary\n", file = file, append = TRUE)
-            write.table(st$demo_summary, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
+            write_public_region_table(st$demo_summary, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           if (!is.null(st$age_corr)) {
             cat("\n# Age-Feature Correlation (all islets)\n", file = file, append = TRUE)
-            write.table(st$age_corr, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
+            write_public_region_table(st$age_corr, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           if (!is.null(st$gender_strat) && nrow(st$gender_strat) > 0) {
             cat("\n# Post-hoc: Sex-Stratified Pairwise (BH-corrected across 6 contrasts: 3 pairs x 2 sexes)\n",
                 file = file, append = TRUE)
-            write.table(as_sex(st$gender_strat), file, append = TRUE, sep = ",",
+            write_public_region_table(as_sex(st$gender_strat), file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
 
           if (!is.null(st$aab_donor_summary)) {
             cat("\n# Autoantibody Profile (Aab+ donors)\n", file = file, append = TRUE)
-            write.table(st$aab_donor_summary, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
+            write_public_region_table(st$aab_donor_summary, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           # AAb-count test — donor-level, matching the on-screen subtitle. The
@@ -2514,7 +2514,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           if (!is.null(kw)) {
             cat("\n# AAb Count Test (Kruskal-Wallis on DONOR means; the box plot shows islets)\n",
                 file = file, append = TRUE)
-            write.table(
+            write_public_region_table(
               data.frame(p_value = kw$p_value, n_donors = kw$n_donors,
                          n_islets = kw$n_islets,
                          donors_per_group = paste(sprintf("%s=%d", names(kw$donors_per_group),
@@ -2525,7 +2525,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
               file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
         } else {
-          writeLines(c(lines, "# No results computed"), file)
+          writeLines(public_region_text(c(lines, "# No results computed")), file)
         }
       }
     )

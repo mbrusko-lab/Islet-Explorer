@@ -105,8 +105,8 @@ inflammation_ui <- function(id) {
             ),
             column(4,
               selectInput(ns("edger_region"), "Cells included",
-                          choices = c("Islet core + peri-islet" = "core_peri",
-                                      "Islet core only" = "core",
+                          choices = c("Intra region + peri" = "core_peri",
+                                      "Intra only" = "core",
                                       "All tissue" = "all"),
                           selected = "core_peri")
             ),
@@ -134,7 +134,7 @@ inflammation_ui <- function(id) {
                     "Distance-weighted immune localization relative to the islet edge.",
                     tip = paste0("Score = 1 for cells inside an islet and 1/d for cells ",
                                  "outside it (d = µm from the islet edge), normalized by ",
-                                 "the donor's total cell count. Rewards peri-islet ",
+                                 "the donor's total cell count. Rewards peri ",
                                  "accumulation, penalizes distal accumulation. FDR runs ",
                                  "across all phenotypes present, not the display selection.")),
     div(style = paste0("background: #f4f8fc; border-left: 4px solid #4477AA; border-radius: 4px; ",
@@ -145,7 +145,7 @@ inflammation_ui <- function(id) {
       " the distance in µm from the islet edge; the per-donor sum is divided by that ",
       "donor's total cell count. Steenbuck et al. normalize per imaging ROI — this ",
       "cohort has whole-section CODEX images rather than ROIs, so the ROI analogue \u2014 ",
-      "islet + peri-islet cells \u2014 is the default denominator here. Distances come from ",
+      "islet + peri cells \u2014 is the default denominator here. Distances come from ",
       tags$code("the cell-distance release artifact"), " (negative = inside the islet). ",
       tags$strong("Multiple testing is corrected within a pre-specified family of 7 immune ",
                   "phenotypes"), ", fixed in source so it cannot be resized after seeing results."),
@@ -155,7 +155,7 @@ inflammation_ui <- function(id) {
           fluidRow(
             column(5,
               selectInput(ns("infil_denom"), "Normalize by (denominator)",
-                          choices = c("Islet + peri-islet cells" = "isletperi",
+                          choices = c("Islet + peri cells" = "isletperi",
                                       "Cells within 100 µm of an islet" = "near100",
                                       "All cells on the section" = "all"),
                           selected = "isletperi"),
@@ -172,7 +172,7 @@ inflammation_ui <- function(id) {
                             "Match numerator to denominator", value = FALSE),
               tags$small(style = "color: #888; display: block; margin-top: -8px; line-height: 1.35;",
                 "Restores the paper's exact per-cell mean. Off by default because matching ",
-                "confines the 1/d gradient to the 20 µm peri band."),
+                "confines the 1/d gradient to the 20 µm peri region."),
               checkboxInput(ns("infil_log"), "Log10 y-axis", value = TRUE),
               downloadButton(ns("dl_infil"), "Download scores CSV")
             )

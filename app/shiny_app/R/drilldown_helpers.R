@@ -273,8 +273,8 @@ load_islet_cells <- function(imageid, islet_key) {
 drilldown_region_counts <- function(cells, show_peri = TRUE) {
   if (is.null(cells)) return(NULL)
   if (!"cell_region" %in% names(cells)) return(data.frame(Region = "All", Cells = nrow(cells)))
-  regions <- c(Core = "core", "Peri-islet" = "peri")
-  if (!show_peri) regions <- regions["Core"]
+  regions <- c(Intra = "core", "Peri" = "peri")
+  if (!show_peri) regions <- regions["Intra"]
   counts <- as.integer(table(factor(cells$cell_region, levels = unname(regions))))
   data.frame(Region = c(names(regions), "Total"), Cells = c(counts, sum(counts)))
 }
@@ -413,7 +413,7 @@ render_drilldown_summary <- function(cells, palette = PHENOTYPE_COLORS) {
     ggplot2::ggplot(counts, ggplot2::aes(x = phenotype, y = count, fill = phenotype, colour = region)) +
       ggplot2::geom_col(position = "stack", linewidth = 0.5) +
       ggplot2::scale_fill_manual(values = pal, guide = "none") +
-      ggplot2::scale_colour_manual(values = c("core" = "grey20", "peri" = "white"), name = "Region") +
+      ggplot2::scale_colour_manual(values = c("core" = "grey20", "peri" = "white"), labels = c(core = "Intra", peri = "Peri"), name = "Region") +
       ggplot2::scale_x_discrete(labels = phenotype_text) +
       ggplot2::coord_flip() +
       ggplot2::labs(x = NULL, y = "Cell count") +

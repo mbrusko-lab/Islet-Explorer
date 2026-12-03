@@ -121,8 +121,8 @@ test_that("the provenance line names the fitted inputs by region", {
   environment(inputs_text) <- trajectory_input_env()      # the app's display names
   text <- inputs_text(c("core_Beta cell", "peri_Exocrine", "core_Macrophage_LGALS3+",
                         "peri_Macrophage_LGALS3+"))
-  expect_match(text, "core (2): Endocrine Beta, Macrophage Gal3⁺", fixed = TRUE)
-  expect_match(text, "peri-islet band (2): Exocrine, Macrophage Gal3⁺", fixed = TRUE)
+  expect_match(text, "intra (2): Endocrine Beta, Macrophage Gal3⁺", fixed = TRUE)
+  expect_match(text, "peri region (2): Exocrine, Macrophage Gal3⁺", fixed = TRUE)
   expect_match(text, "Panel undetected", fixed = TRUE)
   expect_match(inputs_text(NULL), "not reported", fixed = TRUE)
 })

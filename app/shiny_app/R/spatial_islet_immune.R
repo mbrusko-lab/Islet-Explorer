@@ -21,7 +21,7 @@ COMPOSITION_ENDOCRINE <- c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormo
 NON_IMMUNE_LABELS <- c(COMPOSITION_ENDOCRINE, "Exocrine")
 # Distance bins (um from the object's border; negative = inside) for the immune gradient.
 DISTANCE_BIN_BREAKS <- c(-Inf, 0, 20, 40, 60, 100, 200, 400, Inf)
-DISTANCE_BIN_LABELS <- c("Core", "0-20", "20-40", "40-60", "60-100", "100-200", "200-400", ">400")
+DISTANCE_BIN_LABELS <- c("Intra", "0-20", "20-40", "40-60", "60-100", "100-200", "200-400", ">400")
 STATUS_ORDER <- c("ND", "Aab+", "T1D")
 
 .donor_status_factor <- function(x) factor(as.character(x), levels = intersect(STATUS_ORDER, unique(as.character(x))))

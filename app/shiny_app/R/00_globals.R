@@ -559,13 +559,13 @@ write_islet_csv <- function(file, df, header = character(0)) {
   con <- base::file(file, open = "w", encoding = "UTF-8")
   on.exit(close(con), add = TRUE)
   if (length(header) > 0) {
-    writeLines(paste("#", header), con)
+    writeLines(paste("#", public_region_text(header)), con)
     writeLines("", con)
   }
   if (is.null(df) || !is.data.frame(df) || nrow(df) == 0) {
     writeLines("# No data for the current selection", con)
   } else {
-    utils::write.csv(df, con, row.names = FALSE)
+    write_public_region_csv(df, con, row.names = FALSE)
   }
   invisible(TRUE)
 }
@@ -1710,16 +1710,16 @@ feature_display_label <- function(col) {
   if (grepl("|", col, fixed = TRUE)) {
     parts  <- strsplit(col, "|", fixed = TRUE)[[1]]
     region <- switch(parts[2],
-                     islet_core  = "islet core",
-                     islet_band  = "peri-islet",
-                     islet_union = "core+peri",
+                     islet_core  = "intra",
+                     islet_band  = "peri",
+                     islet_union = "intra+peri",
                      gsub("_", " ", parts[2], fixed = TRUE))
     return(paste0(parts[1], " (", region, ")"))
   }
 
-  region <- if (startsWith(col, "combined_prop_")) "core+peri"
-            else if (startsWith(col, "peri_prop_") || startsWith(col, "peri_count_")) "peri-islet"
-            else if (startsWith(col, "prop_") || startsWith(col, "count_")) "core"
+  region <- if (startsWith(col, "combined_prop_")) "intra+peri"
+            else if (startsWith(col, "peri_prop_") || startsWith(col, "peri_count_")) "peri"
+            else if (startsWith(col, "prop_") || startsWith(col, "count_")) "intra"
             else NULL
 
   measure <- if (grepl("^(combined_prop_|peri_prop_|prop_)", col)) "% of cells"
@@ -1729,7 +1729,7 @@ feature_display_label <- function(col) {
              else NULL
 
   pheno <- extract_phenotype_from_column(col)
-  if (is.null(pheno) || identical(pheno, col)) return(col)   # no prefix matched
+  if (is.null(pheno) || identical(pheno, col)) return(public_region_text(col))   # no prefix matched
   pheno <- phenotype_text(pheno)
 
   qual <- paste(c(region, measure), collapse = ", ")
@@ -2014,7 +2014,7 @@ identity_typing_help_ui <- function() shiny::tagList(
     "to its 99.9th percentile, clipped to [0, 1]."),
   shiny::tags$p(identity_measurements_text(), " Ki67 is a proliferation flag, not an identity marker."),
   shiny::tags$p(identity_hormone_text(), " Singles retain their cell identity but are counted as objects only; ",
-    "they have no core or peri-islet analysis region."),
+    "they have no intra or peri analysis region."),
   shiny::tags$p(identity_structure_text()),
   if (root_has_v33_review()) shiny::tags$p(paste(
     "Stromal and fibroblast assignments require VIM or CD34 localized to the cell.",
@@ -2172,12 +2172,12 @@ object_classes_help <- function() {
   if (!is_uniform_root()) return(NULL)
   shiny::tags$p(shiny::tags$strong("Endocrine objects."),
     " The selector in the Data controls of the Plot and Spatial tabs (the two are kept in step) chooses the ",
-    "classes analyzed. In the v33 cohort, Islets have a reviewed core area of at least 962 µm². ",
-    "Smaller reviewed cores are Clusters. Trajectory includes eligible Islets and Clusters ",
-    "with a measured endocrine core cell and a measured peri-islet cell. ",
+    "classes analyzed. In the v33 cohort, Islets have a reviewed intra area of at least 962 µm². ",
+    "Smaller reviewed intra regions are Clusters. Trajectory includes eligible Islets and Clusters ",
+    "with a measured endocrine intra cell and a measured peri cell. ",
     "A Single (one endocrine cell outside any islet or cluster) ",
-    "is not an analysis object: it has no core or peri-islet band, and its cell is an ordinary tissue cell, which ",
-    "may fall in a neighboring object's band. Singles are only counted (the Plot tab's Endocrine objects per ",
+    "is not an analysis object: it has no intra or peri region, and its cell is an ordinary tissue cell, which ",
+    "may fall in a neighboring object's peri region. Singles are only counted (the Plot tab's Endocrine objects per ",
     "donor card) and drawn on the segmentation map.")
 }
 
@@ -2210,7 +2210,7 @@ cell_typing_help <- function() {
     " count in every total but are not listed. ",
     if (root_has_top_marker_labels()) "Exocrine cells inside an endocrine object, cells whose highest marker is ColIV "
     else "Residual cells inside an endocrine object ", "and cells without a nucleus are left out. Endocrine cells are called ",
-    "inside Islets and Clusters, and Singles' cells keep their hormone type, so a peri-islet band holds endocrine ",
+    "inside Islets and Clusters, and Singles' cells keep their hormone type, so a peri region holds endocrine ",
     "cells only where a Single lies in it.")
 }
 

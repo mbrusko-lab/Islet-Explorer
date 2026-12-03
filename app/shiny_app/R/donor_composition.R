@@ -8,7 +8,7 @@
 # autoantibody, age, sex and
 # diameter filters; zero and outlier exclusions are per measure and do not apply.
 
-DONOR_COMPOSITION_REGIONS <- c("Core" = "core", "Peri-islet band" = "peri", "Core + peri-islet" = "both")
+DONOR_COMPOSITION_REGIONS <- c("Intra" = "core", "Peri region" = "peri", "Intra + peri" = "both")
 DONOR_COMPOSITION_ORDERS <- c("Donor status, then beta-cell proportion" = "beta",
                               "Donor status, then donor ID" = "id")
 DONOR_COMPOSITION_OTHER <- unname(UNCLASSIFIED_KEYS[["subtype"]])
@@ -185,8 +185,8 @@ donor_composition_card_ui <- function(ns) {
                " Each bar sums to 100% of the cells shown; hover also reports the proportion",
                " of all original cells."),
         tags$p(tags$strong("Include."), " Open Include Phenotypes and check the populations to compare. Each bar",
-               " gives their proportions among the selected phenotypes. Endocrine types in the core and Exocrine",
-               " cells in the band start unchecked because they otherwise obscure the other populations. Changing",
+               " gives their proportions among the selected phenotypes. Endocrine types in the intra region and Exocrine",
+               " cells in the peri region start unchecked because they otherwise obscure the other populations. Changing",
                " the region restores its default. All selects every retained category; None clears the selection.",
                " Phenotype Colors controls the palette and stays synchronized with Spatial and the cell viewer."),
         tags$p(tags$strong("Filters."), " The Data controls' endocrine objects, donor status, autoantibody, age, sex",

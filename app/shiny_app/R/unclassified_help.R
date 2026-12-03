@@ -154,7 +154,7 @@ unclassified_help_ui <- function(root = data_root) {
       shiny::tags$dd("Signals meet criteria in at least three lineage or compartment groups. ",
         "This indicates competing marker support, not proof of a physical doublet. Raw source label: ",
         shiny::tags$code("Doublet suspected"), ".")),
-    shiny::tags$p("The counts below cover all tissue cells across the loaded cohort, including core, peri-islet and background tissue. ",
+    shiny::tags$p("The counts below cover all tissue cells across the loaded cohort, including intra, peri and background tissue. ",
       "They are global totals, not the current card's selected donors, regions, objects or phenotypes. ",
       "ND means no diabetes; Aab+ means autoantibody positive; T1D means type 1 diabetes. Conflict records are excluded from this family."),
     table_ui)

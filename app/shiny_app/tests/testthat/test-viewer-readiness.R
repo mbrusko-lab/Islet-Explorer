@@ -11,6 +11,7 @@ test_that("viewer waits for session origin and preserves the iframe across image
   env$islet_valid_asset_basename <- function(value, choices) value %in% choices
   env$default_image_url <- NULL
   env$channel_names_vec <- character()
+  env$viewer_channel_names <- function(filename, image_root, fallback) fallback
   env$build_channel_config_b64 <- function(...) NULL
   env$VIEWER_DEBUG_ENABLED <- FALSE
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
@@ -65,4 +66,25 @@ test_that("viewer waits for session origin and preserves the iframe across image
       expect_match(viewer_info()$iframe_src, "127.0.0.1:7778", fixed = TRUE)
       expect_identical(output$viewer_frame$html, initial_frame)
     })
+})
+
+test_that("viewer selects the verified channel order for each acquisition", {
+  env <- new.env(parent = baseenv())
+  for (expr in parse(.find_source("R/viewer_helpers.R"))) {
+    if (is.call(expr) && identical(expr[[1]], as.name("<-")) &&
+        identical(expr[[2]], as.name("viewer_channel_names"))) eval(expr, env)
+  }
+  root <- tempfile("viewer-channels-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE))
+  fallback <- c("DAPI", "PDPN")
+  expect_identical(env$viewer_channel_names("old.ome.tiff", root, fallback), fallback)
+  jsonlite::write_json(list("first.ome.tiff" = list(names = c("DAPI", "PDPN", "HLADR")),
+                            "second.ome.tiff" = list(names = c("DAPI", "HLADR", "PDPN"))),
+                       file.path(root, "channel_names.json"))
+  expect_identical(env$viewer_channel_names("first.ome.tiff", root, fallback),
+                   c("DAPI", "PDPN", "HLADR"))
+  expect_identical(env$viewer_channel_names("second.ome.tiff", root, fallback),
+                   c("DAPI", "HLADR", "PDPN"))
+  expect_error(env$viewer_channel_names("unknown.ome.tiff", root, fallback), "verified channel")
 })

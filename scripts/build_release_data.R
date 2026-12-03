@@ -210,7 +210,7 @@ validate_release_label_groups <- function(source_root, aggregate_members) {
     return(invisible(list(applicable = FALSE)))
   }
   uniform <- jsonlite::read_json(path, simplifyVector = TRUE)
-  reviewed <- identical(uniform$review_schema, "uniform.terminal_typing/27") ||
+  reviewed <- isTRUE(uniform$review_schema %in% c("uniform.terminal_typing/27", "uniform.terminal_typing/33")) ||
     identical(uniform$status, "reviewed_terminal_typing")
   validate_release_components(source_root, uniform)
   if (is.null(uniform$label_groups)) {

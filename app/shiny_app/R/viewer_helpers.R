@@ -51,6 +51,19 @@ load_channel_names <- function() {
 
 channel_names_vec <- load_channel_names()
 
+viewer_channel_names <- function(filename, image_root, fallback) {
+  if (is.null(image_root) || !nzchar(image_root)) return(fallback)
+  manifest <- file.path(image_root, "channel_names.json")
+  if (!file.exists(manifest)) return(fallback)
+  channels <- jsonlite::read_json(manifest, simplifyVector = FALSE)[[filename]][["names"]]
+  if (!is.list(channels) || !length(channels) ||
+      !all(vapply(channels, function(ch) is.character(ch) && length(ch) == 1L &&
+        !is.na(ch) && nzchar(ch), logical(1)))) {
+    stop("No verified channel order is available for this image.")
+  }
+  unlist(channels, use.names = FALSE)
+}
+
 # ---- Local images setup ---------------------------------------------------
 
 # The Viewer prefers the data-root `images/` route (served by shiny-server with

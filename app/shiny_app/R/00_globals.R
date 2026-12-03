@@ -260,7 +260,7 @@ SHOW_STATISTICS_TAB <- identical(Sys.getenv("SHOW_STATISTICS_TAB", "0"), "1")
 #
 # Total measured core cells of any phenotype define trajectory size eligibility for both
 # Islets and EndocrineClusters. Core endocrine count is the feature denominator.
-TRAJ_MIN_CELLS <- 4L
+TRAJ_MIN_CELLS <- 1L
 
 
 # AI chat card: OFF, so it is both disabled and hidden. Gating rather than
@@ -1931,15 +1931,15 @@ root_identity_typing_manifest <- local({
     if (!identical(cache$stamp, stamp)) {
       manifest <- tryCatch(jsonlite::fromJSON(path), error = function(e) NULL)
       cache$manifest <- if (identical(manifest$cell_typing, "typing/identity (identity.py)") ||
-          identical(manifest$review_schema, "uniform.terminal_typing/27")) manifest else NULL
+          isTRUE(manifest$review_schema %in% c("uniform.terminal_typing/27", "uniform.terminal_typing/33"))) manifest else NULL
       cache$stamp <- stamp
     }
     cache$manifest
   }
 })
 root_has_identity_typing <- function() !is.null(root_identity_typing_manifest())
-root_has_terminal_review <- function() identical(
-  root_identity_typing_manifest()$review_schema, "uniform.terminal_typing/27")
+root_has_terminal_review <- function() isTRUE(
+  root_identity_typing_manifest()$review_schema %in% c("uniform.terminal_typing/27", "uniform.terminal_typing/33"))
 root_has_selected_endocrine <- function() identical(
   root_identity_typing_manifest()$component_selection$schema, "uniform.component_selection/2")
 
@@ -2161,10 +2161,9 @@ object_classes_help <- function() {
   if (!is_uniform_root()) return(NULL)
   shiny::tags$p(shiny::tags$strong("Endocrine objects."),
     " The selector in the Data controls of the Plot and Spatial tabs (the two are kept in step) chooses the ",
-    "classes analyzed. An Islet has two or more whole cells and is at least ",
-    "35 µm across (the mean of its largest and smallest caliper diameter); a Cluster has two or more cells ",
-    "and is smaller. Rows and plots use only the selected classes. The Trajectory tab instead fits every object ",
-    sprintf("with %d or more total core cells, whatever its class. ", TRAJ_MIN_CELLS),
+    "classes analyzed. In the v33 cohort, Islets have a reviewed core area of at least 962 µm². ",
+    "Smaller reviewed cores are Clusters. Trajectory includes eligible Islets and Clusters ",
+    "with a measured endocrine core cell and a measured peri-islet cell. ",
     "A Single (one endocrine cell outside any islet or cluster) ",
     "is not an analysis object: it has no core or peri-islet band, and its cell is an ordinary tissue cell, which ",
     "may fall in a neighboring object's band. Singles are only counted (the Plot tab's Endocrine objects per ",

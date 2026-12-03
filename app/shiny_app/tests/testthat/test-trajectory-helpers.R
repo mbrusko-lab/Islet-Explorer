@@ -16,14 +16,14 @@ trajectory_input_env <- function() {
   env
 }
 
-test_that("the default trajectory includes four-core-cell objects in DPT and PAGA", {
+test_that("the default trajectory includes one-core-cell objects in DPT and PAGA", {
   env <- trajectory_input_env()
   sys.source(.find_source("R/paga_layout.R"), envir = env)
   sys.source(.find_source("R/mod_trajectory_server.R"), envir = env)
-  expect_identical(env$TRAJ_MIN_CELLS, 4L)
+  expect_identical(env$TRAJ_MIN_CELLS, 1L)
   cohort <- data.frame(
     islet_id = c("112_Cluster_1", "112_Cluster_2", "112_Islet_3", "112_Islet_4"),
-    total_cells_core = c(3L, 4L, 9L, 10L), pseudotime = c(.7, 0, .5, 1),
+    total_cells_core = c(0L, 1L, 9L, 10L), pseudotime = c(.7, 0, .5, 1),
     stringsAsFactors = FALSE)
   # A bridge stub supplies fitted IDs and lets the assertions detect a different
   # cutoff in any R entry point. The real engine's feature/eligibility tests run in Python.
@@ -41,7 +41,7 @@ test_that("the default trajectory includes four-core-cell objects in DPT and PAG
   expect_identical(env$compute_scanpy_pseudotime()$islet_id, cohort$islet_id[-1])
   paga <- env$paga_result()
   expect_identical(paga$islet_id, cohort$islet_id[-1])
-  expect_identical(paga$total_cells_core, c(4L, 9L, 10L))
+  expect_identical(paga$total_cells_core, c(1L, 9L, 10L))
   expect_equal(paga$pseudotime, env$compute_scanpy_pseudotime()$pseudotime)
   expect_identical(env$paga_result(age_weight = .5)$islet_id, paga$islet_id)
   expect_identical(env$compute_scanpy_pseudotime(10L)$islet_id, "112_Islet_4")

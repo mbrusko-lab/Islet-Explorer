@@ -118,7 +118,8 @@ viewer_server <- function(id, forced_image, current_tab) {
       params <- list(image_url = utils::URLencode(sel_url, reserved = FALSE))
       info$image_url <- resolved_app_url %||% sel_url
 
-      ch_b64 <- tryCatch(build_channel_config_b64(channel_names_vec), error = function(e) NULL)
+      names_vec <- viewer_channel_names(basename(sel_url), local_images_root, channel_names_vec)
+      ch_b64 <- build_channel_config_b64(names_vec)
       if (!is.null(ch_b64) && nzchar(ch_b64)) {
         params[["channel_config"]] <- utils::URLencode(ch_b64, reserved = TRUE)
       }

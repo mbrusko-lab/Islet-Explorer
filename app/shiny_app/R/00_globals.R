@@ -1957,8 +1957,17 @@ root_has_separate_differentiation <- function() {
 }
 
 identity_measurements_text <- function() {
-  m <- root_identity_typing_manifest()$measurements
-  if (is.null(m) || !length(m)) return("The release does not record its marker measurement choices.")
+  manifest <- root_identity_typing_manifest()
+  m <- manifest$measurements
+  ki67 <- if (is.list(manifest$cell_states)) manifest$cell_states$Ki67_pos
+  nuclear_note <- if (is.list(ki67) && identical(ki67$endpoint, "nuclear Ki67") &&
+                     identical(ki67$callability, "edge_adjusted_nucleus_eligible and finite native Ki67 assay"))
+    paste("The nuclear Ki67 fraction uses cells with an eligible nucleus and a finite Ki67 measurement.",
+          "Cells without a callable measurement have a missing Ki67 value and are excluded from that denominator.")
+  if (!length(m)) {
+    if (length(nuclear_note)) return(nuclear_note)
+    return("The release does not record its marker measurement choices.")
+  }
   groups <- split(names(m), unlist(m, use.names = FALSE))
   names_for <- function(k) paste(groups[[k]], collapse = ", ")
   parts <- c(
@@ -1967,7 +1976,7 @@ identity_measurements_text <- function() {
     if (length(groups$nucleus)) paste0("Nuclear positivity: ", names_for("nucleus"), "."))
   if (root_has_separate_differentiation()) parts <- c(parts,
     "ECAD, CD3e, CD68 and CD163 use membrane measurements to compare competing identities, with separate membrane levels; their positive/negative calls still use the whole cell.")
-  paste(parts, collapse = " ")
+  paste(c(parts, nuclear_note), collapse = " ")
 }
 
 IDENTITY_HORMONE_TEXT <- paste0(

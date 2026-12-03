@@ -25,6 +25,18 @@ script_path <- function() {
                 else "scripts/verify_release_data.R", mustWork = TRUE)
 }
 
+check_exported_csv_labels <- function(file, phenotypes, figure_classes, check_values) {
+  columns <- names(data.table::fread(file, nrows = 0L))
+  if (!"phenotype" %in% columns) stop("Missing public phenotype column in ", file, call. = FALSE)
+  fields <- intersect(c("phenotype", "public_broad_class"), columns)
+  cells <- data.table::fread(file, select = fields, colClasses = "character", na.strings = "")
+  if (anyNA(cells$phenotype) || any(!nzchar(cells$phenotype)))
+    stop("Missing required v33 phenotype in ", file, call. = FALSE)
+  check_values(unique(cells$phenotype), phenotypes, file)
+  if ("public_broad_class" %in% columns)
+    check_values(unique(cells$public_broad_class), figure_classes, file)
+}
+
 main <- function() {
   opts <- parse_args(commandArgs(trailingOnly = TRUE))
   if (is.null(opts$root)) stop("--root is required", call. = FALSE)
@@ -63,12 +75,7 @@ main <- function() {
       }
       if (identical(opts$mode, "full")) {
         for (file in list.files(file.path(data_root, "cells"), pattern = "[.]csv$", full.names = TRUE)) {
-          columns <- names(data.table::fread(file, nrows = 0L))
-          if (!"phenotype" %in% columns) stop("Missing public phenotype column in ", file, call. = FALSE)
-          cells <- data.table::fread(file, select = intersect(c("phenotype", "public_broad_class"), columns))
-          check_v33_export_column(unique(cells$phenotype), uniform$labels, file)
-          if ("public_broad_class" %in% columns)
-            check_v33_export_column(unique(cells$public_broad_class), figure_classes, file)
+          check_exported_csv_labels(file, uniform$labels, figure_classes, check_v33_export_column)
         }
       }
     }

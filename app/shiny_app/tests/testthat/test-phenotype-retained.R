@@ -10,6 +10,20 @@
   env
 }
 
+test_that("measurement help uses the declared nuclear Ki67 denominator", {
+  env <- new.env(parent = globalenv())
+  .load_defs("R/00_globals.R", "identity_measurements_text", env)
+  env$root_identity_typing_manifest <- function() list(cell_states = list(Ki67_pos = list(
+    endpoint = "nuclear Ki67", callability = "edge_adjusted_nucleus_eligible and finite native Ki67 assay")))
+  text <- env$identity_measurements_text()
+  expect_match(text, "eligible nucleus and a finite Ki67 measurement", fixed = TRUE)
+  expect_match(text, "missing Ki67 value", fixed = TRUE)
+  env$root_identity_typing_manifest <- function() list(measurements = list(Ki67 = "whole_cell"),
+                                                      cell_states = list(Ki67_pos = "binary"))
+  env$root_has_separate_differentiation <- function() FALSE
+  expect_identical(env$identity_measurements_text(), "Whole-cell positivity: Ki67.")
+})
+
 .retained_env <- function() {
   env <- new.env(parent = globalenv())
   env$PHENOTYPE_COLORS <- c("Beta cell" = 1, "Endocrine" = 1, "Ductal" = 1,

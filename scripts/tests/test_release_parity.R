@@ -429,7 +429,7 @@ test_that("the passthrough list follows the schema and refuses the wrong schema 
   five <- builder$release_passthrough_files("5", uniform)
   expect_true(all(c("uniform_release.json", "endocrine_objects_by_donor.csv", "protein_phenotype_rules.csv",
                     "donor_metadata.csv", "adata_ins_root.h5ad") %in% five$required))
-  expect_identical(five$optional, c("phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
+  expect_identical(five$optional, c("macrophage_intra_reportability.csv", "phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
                                     "endocrine_object_audit.json"))
   expect_error(builder$release_passthrough_files("1", uniform), "--schema 5")
   expect_error(builder$release_passthrough_files("5", frozen), "uniform root")

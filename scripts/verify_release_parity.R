@@ -33,6 +33,21 @@ parity_column <- function(value) {
   unname(value)
 }
 
+# DuckDB stores optional public identity and parent fields as SQL NULL. islet_name
+# deliberately retains the empty string for tissue, and required labels remain strict.
+parity_spatial_csv <- function(path, case_character = FALSE) {
+  data <- data.table::fread(path, colClasses = if (case_character) c(case_id = "character") else NULL,
+                            data.table = FALSE)
+  optional <- c("assigned_core_uuid", "public_broad_class", "subtype", "broad_evidence_ref",
+                "display_parent", "display_name", "evidence_ref", "rule_version")
+  for (field in intersect(optional,names(data))) {
+    value <- as.character(data[[field]])
+    value[!is.na(value) & value == ""] <- NA_character_
+    data[[field]] <- value
+  }
+  data
+}
+
 parity_compare_vectors <- function(expected, actual, exact = FALSE, tolerance = 1e-12) {
   expected <- parity_column(expected)
   actual <- parity_column(actual)
@@ -98,10 +113,134 @@ parity_cell_state_values <- function(frame, fields) {
   invisible(TRUE)
 }
 
-parity_cell_states <- function(source_root, release_root, release_env) {
+# The v33 state is defined only for physically eligible cells with callable
+# nuclear signal. Source object files may repeat a cell across neighboring peri
+# regions, so distinguish whole-donor cell counts from object memberships.
+parity_ki67_v33 <- function(source_root, release_root, release_env, definition, native_reference = NULL) {
+  expected_definition <- list(endpoint = "nuclear Ki67",
+    callability = "edge_adjusted_nucleus_eligible and finite native Ki67 assay")
+  if (!identical(names(definition), "Ki67_pos") ||
+      !identical(definition$Ki67_pos$endpoint, expected_definition$endpoint) ||
+      !identical(definition$Ki67_pos$callability, expected_definition$callability)) {
+    parity_fail("cell_state_contract_invalid")
+  }
+  packed <- file.path(release_root, "uniform_release.json")
+  if (!file.exists(packed) || !identical(jsonlite::read_json(packed, simplifyVector = TRUE)$cell_states,
+                                         definition)) parity_fail("cell_state_contract_mismatch")
+  physical <- "edge_adjusted_physical_eligible"
+  nuclear <- "edge_adjusted_nucleus_eligible"
+  fields <- c("cell_uuid", physical, nuclear, "Ki67_pos")
+  state <- function(frame) {
+    if (!all(fields %in% names(frame))) parity_fail("cell_state_field_missing")
+    for (field in c(physical, nuclear)) {
+      x <- frame[[field]]
+      if (!(is.logical(x) || is.numeric(x)) || anyNA(x) || any(!x %in% c(0, 1))) {
+        parity_fail("cell_state_eligibility_invalid")
+      }
+      frame[[field]] <- as.logical(x)
+    }
+    x <- frame$Ki67_pos
+    # CSV readers infer logical for a column comprising only empty values.
+    if (is.logical(x) && all(is.na(x))) x <- as.integer(x)
+    if (!is.numeric(x) || any(is.nan(x)) || any(!is.na(x) & !x %in% c(0, 1))) {
+      parity_fail("cell_state_not_binary")
+    }
+    if (any(!frame[[physical]]) || any(!frame[[nuclear]] & !is.na(x))) {
+      parity_fail("cell_state_ineligible_call")
+    }
+    frame$Ki67_pos <- as.integer(x)
+    frame
+  }
+  rows <- function(frame) {
+    x <- frame$Ki67_pos
+    list(physical = length(x), nuclear_eligible = sum(frame[[nuclear]]), callable = sum(!is.na(x)),
+         positive = sum(x == 1L, na.rm = TRUE), unavailable = sum(is.na(x)))
+  }
+  # Index once per donor. Every object member must retain the donor's own
+  # nuclear eligibility and state, including shared cells with unavailable calls.
+  against <- function(query, reference) {
+    if (!nrow(query)) return(invisible(TRUE))
+    ix <- reference[data.table::data.table(cell_uuid = query$cell_uuid), on = "cell_uuid", which = TRUE]
+    if (length(ix) != nrow(query) || anyNA(ix)) parity_fail("cell_state_uuid_mismatch")
+    for (f in fields[-1L]) parity_compare_vectors(reference[[f]][ix], query[[f]], exact = TRUE)
+  }
+  read_csv <- function(path, columns) {
+    data.table::fread(path, select = columns, data.table = FALSE, showProgress = FALSE,
+      colClasses = if ("case_id" %in% columns) c(case_id = "character") else NULL)
+  }
+  distance_fields <- c("case_id", fields)
+  expected <- state(read_csv(file.path(source_root, "cell_distance.csv"), distance_fields))
+  actual <- state(release_env$islet_read_parquet(file.path(release_root, "spatial", "cell_distance.parquet"),
+                                                columns = distance_fields))
+  expected$case_id <- as.character(expected$case_id)
+  actual$case_id <- as.character(actual$case_id)
+  if (anyNA(expected$cell_uuid) || anyDuplicated(expected[c("case_id","cell_uuid")])) {
+    parity_fail("cell_state_uuid_mismatch")
+  }
+  parity_compare_frames(expected, actual, c("case_id", "cell_uuid"))
+  distance_n <- nrow(expected)
+  references <- split(data.table::as.data.table(expected), by = "case_id", keep.by = FALSE)
+  rm(expected, actual)
+  donors <- sort(list.files(file.path(source_root, "donors"), pattern = "[.]csv$", full.names = TRUE))
+  objects <- sort(list.files(file.path(source_root, "cells"), pattern = "[.]csv$", full.names = TRUE))
+  if (!length(donors) || !length(objects) || !setequal(names(references), tools::file_path_sans_ext(basename(donors)))) {
+    parity_fail("cell_state_export_missing")
+  }
+  census <- list()
+  for (file in donors) {
+    donor <- tools::file_path_sans_ext(basename(file))
+    ref <- references[[donor]]
+    data.table::setkeyv(ref, "cell_uuid")
+    source <- state(read_csv(file, fields))
+    released <- state(release_env$islet_read_parquet(file.path(release_root, "spatial", "tissue",
+      paste0("case_id=", donor), paste0(donor, ".parquet")), columns = fields))
+    if (nrow(source) != nrow(ref) || anyNA(source$cell_uuid) || anyDuplicated(source$cell_uuid)) {
+      parity_fail("cell_state_uuid_mismatch")
+    }
+    against(source, ref)
+    parity_compare_frames(source, released, "cell_uuid")
+    if (!is.null(native_reference)) {
+      native <- state(native_reference(donor))
+      if (nrow(native) != nrow(ref) || anyNA(native$cell_uuid) || anyDuplicated(native$cell_uuid)) {
+        parity_fail("cell_state_uuid_mismatch")
+      }
+      against(native, ref)
+    }
+    census[[donor]] <- rows(released)
+  }
+  object_rows <- 0L
+  membership <- list()
+  object_fields <- c(fields, "cell_region")
+  for (file in objects) {
+    donor <- sub("_.*", "", basename(file))
+    ref <- references[[donor]]
+    if (is.null(ref)) parity_fail("cell_state_uuid_mismatch")
+    source <- state(read_csv(file, object_fields))
+    released <- state(read_csv(file.path(release_root, "cells", basename(file)), object_fields))
+    if (anyDuplicated(source[c("cell_uuid", "cell_region")])) parity_fail("cell_state_uuid_mismatch")
+    against(source, ref)
+    parity_compare_frames(source, released, c("cell_uuid", "cell_region"))
+    for (region in unique(released$cell_region)) {
+      values <- unlist(rows(released[released$cell_region == region, , drop = FALSE]))
+      if (is.null(membership[[region]])) membership[[region]] <- values * 0L
+      membership[[region]] <- membership[[region]] + values
+    }
+    object_rows <- object_rows + nrow(released)
+  }
+  list(applicable = TRUE, fields = list("Ki67_pos"), distance_rows = distance_n,
+       donor_files = length(donors), donor_rows = sum(vapply(census, function(x) x$physical, integer(1))),
+       object_files = length(objects), object_rows = object_rows, donors = census,
+       membership_counts = lapply(membership, as.list), native_assay_checked = !is.null(native_reference))
+}
+
+parity_cell_states <- function(source_root, release_root, release_env, native_reference = NULL) {
   path <- file.path(source_root, "uniform_release.json")
   if (!file.exists(path)) return(list(applicable = FALSE))
-  contract <- jsonlite::read_json(path, simplifyVector = TRUE)$cell_states
+  metadata <- jsonlite::read_json(path, simplifyVector = TRUE)
+  contract <- metadata$cell_states
+  if (identical(metadata$review_schema, "uniform.terminal_typing/33")) {
+    return(parity_ki67_v33(source_root, release_root, release_env, contract, native_reference))
+  }
   if (is.null(contract)) return(list(applicable = FALSE))
   if (!identical(contract$schema, "uniform.cell_states/1") ||
       !identical(contract$identity_and_embedding_inputs, FALSE)) {
@@ -523,8 +662,7 @@ parity_run <- function(options, repo) {
     list(applicable = TRUE, records = sum(!vapply(expected, is.null, logical(1))))
   })
   record("signed_distance_kde_table", {
-    expected <- data.table::fread(file.path(source_root, "signed_distance_kde.csv"),
-                                  colClasses = c(case_id = "character"), data.table = FALSE)
+    expected <- parity_spatial_csv(file.path(source_root, "signed_distance_kde.csv"), case_character = TRUE)
     actual <- release_env$islet_read_parquet(file.path(release_root, "spatial", "signed_distance_kde.parquet"))
     parity_compare_frames(expected, actual, c("case_id", "donor_status", "phenotype", "cell_region"))
   })
@@ -534,7 +672,7 @@ parity_run <- function(options, repo) {
     rows <- 0L
     for (file in files) {
       donor <- sub("[.]csv$", "", basename(file))
-      expected <- data.table::fread(file, data.table = FALSE)
+      expected <- parity_spatial_csv(file)
       actual <- parity_read_stored_parquet(release_env, file.path(release_root, "spatial", "tissue",
         paste0("case_id=", donor), paste0(donor, ".parquet")))
       parity_compare_frames(expected, actual, c("phenotype", "cell_region", "islet_name"))

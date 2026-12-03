@@ -240,6 +240,11 @@ def designate = {
 }
 
 if (fresh.isEmpty()) {
+    if (!auditFile.isFile() && sources.isEmpty() && finished.isEmpty() && oldFragments.isEmpty()) {
+        def completed = [status: 'complete', inputs: inputEvidence, sources: [:]]
+        writeAudit(archiveDir.resolve("association-${UUID.randomUUID()}.json").toFile(), completed)
+        writeAudit(auditFile, completed)
+    }
     if (!auditFile.isFile()) throw new IllegalStateException('[01b] No source association ledger for existing outputs; restore the original Step 1 inputs')
     def previous = readRecord(auditFile)
     if (previous.inputs != inputEvidence || previous.status != 'complete' || previous.sources?.keySet() != sources.keySet() ||

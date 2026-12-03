@@ -107,8 +107,24 @@ def check(out: Path, tag: str) -> dict:
         if row['status'] == 'excluded_competing_assignment' and not set(row['candidate_cell_uuids']) <= owners.keys():
             invalid.add(source)
     cells = np.asarray(cells, dtype=object)
+    cell_tree = STRtree(cells)
+    # QuPath's GeoJSON rounds to 0.01 px. Verify exclusions independently using overlaps that
+    # remain when both exported polygons shrink by the maximum coordinate-rounding distance.
+    for source, row in rows.items():
+        if not row['status'].startswith('excluded_') or source not in sources:
+            continue
+        outline = valid(shape(sources[source]['geometry']))
+        interior = outline.buffer(-0.011)
+        robust = {cell_ids[i] for i in cell_tree.query(outline, predicate='intersects')
+                  if interior.intersection(cells[i].buffer(-0.011)).area > 0}
+        candidates = set(row['candidate_cell_uuids'])
+        if not robust <= candidates:
+            invalid.add(source)
+        for cid in candidates & cells_by_id.keys():
+            if outline.distance(valid(shape(cells_by_id[cid]['geometry']))) > 0.022:
+                invalid.add(source)
     cell_area = shapely.area(cells)
-    o_idx, c_idx = STRtree(cells).query(np.asarray(objs, dtype=object), predicate='intersects')
+    o_idx, c_idx = cell_tree.query(np.asarray(objs, dtype=object), predicate='intersects')
     share = shapely.area(shapely.intersection(np.asarray(objs, dtype=object)[o_idx], cells[c_idx])) / cell_area[c_idx]
     keep = share > EDGE_SHARE
     o_idx, c_idx, share = o_idx[keep], c_idx[keep], share[keep]

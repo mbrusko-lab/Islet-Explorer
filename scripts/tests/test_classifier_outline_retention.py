@@ -136,6 +136,10 @@ assert run().outlines_without_a_cell_removed == 1
 assert hierarchy.getAnnotationObjects().isEmpty()
 assert run().islets_from_script_1 == 0
 export(hierarchy.getAnnotationObjects(), 'islets')
+tag = 'emptyimage'
+inputs()
+assert run().source_to_output_uuids.isEmpty()
+assert run().source_to_output_uuids.isEmpty()
 tag = 'fitfailure'
 hierarchy = new PathObjectHierarchy()
 def failedSource = source(rect(8,8,9,9)); cell(9,9); inputs()
@@ -181,6 +185,7 @@ println('Verified original InstanSeg associations')
     ledger = json.loads(before)
     competitor = next(row for row in ledger["sources"].values() if row["status"] == "excluded_competing_assignment")
     competitor["candidate_cell_uuids"] = []
+    competitor["status"] = "excluded_no_candidate"
     audit.write_text(json.dumps(ledger))
     corrupt = subprocess.run(checker, capture_output=True, text=True)
     assert corrupt.returncode == 1, corrupt.stdout + corrupt.stderr

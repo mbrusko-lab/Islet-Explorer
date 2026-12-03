@@ -38,6 +38,41 @@ main <- function() {
   manifest <- islet_validate_release(data_root)
 
   con <- islet_duckdb_connection()
+  uniform_path <- file.path(data_root, "uniform_release.json")
+  if (file.exists(uniform_path)) {
+    uniform <- jsonlite::read_json(uniform_path, simplifyVector = TRUE)
+    source(file.path(repo_root, "app/shiny_app/R/public_cell_labels.R"), local = TRUE)
+    if (uses_current_cell_vocabulary(uniform)) {
+      vocabulary_path <- file.path(repo_root, "app/shiny_app/config/v33_cell_labels.json")
+      validate_v33_cell_labels(uniform, data_root, vocabulary_path)
+      figure_classes <- jsonlite::read_json(vocabulary_path, simplifyVector = TRUE)$figure_classes
+      tissue <- list.files(file.path(data_root, "spatial/tissue"), pattern = "[.]parquet$", recursive = TRUE, full.names = TRUE)
+      tables <- c(tissue, file.path(data_root, "spatial", c("cell_distance.parquet", "signed_distance_kde.parquet")))
+      for (file in tables) {
+        relation <- islet_parquet_relation(file, con)
+        columns <- DBI::dbGetQuery(con, paste("DESCRIBE SELECT * FROM", relation))$column_name
+        if (!"phenotype" %in% columns) stop("Missing public phenotype column in ", file, call. = FALSE)
+        for (field in intersect(c("phenotype", "public_broad_class"), columns)) {
+          values <- DBI::dbGetQuery(con, paste("SELECT DISTINCT", field, "FROM", relation))[[field]]
+          approved <- if (field == "phenotype") uniform$labels else figure_classes
+          # The signed-distance KDE uses assemble_uniform.safe() identifiers for lookup.
+          if (field == "phenotype" && identical(basename(file), "signed_distance_kde.parquet"))
+            approved <- gsub("/", "_", gsub("+", "plus", gsub(" ", "_", approved, fixed = TRUE), fixed = TRUE), fixed = TRUE)
+          check_v33_export_column(values, approved, file)
+        }
+      }
+      if (identical(opts$mode, "full")) {
+        for (file in list.files(file.path(data_root, "cells"), pattern = "[.]csv$", full.names = TRUE)) {
+          columns <- names(data.table::fread(file, nrows = 0L))
+          if (!"phenotype" %in% columns) stop("Missing public phenotype column in ", file, call. = FALSE)
+          cells <- data.table::fread(file, select = intersect(c("phenotype", "public_broad_class"), columns))
+          check_v33_export_column(unique(cells$phenotype), uniform$labels, file)
+          if ("public_broad_class" %in% columns)
+            check_v33_export_column(unique(cells$public_broad_class), figure_classes, file)
+        }
+      }
+    }
+  }
   for (name in names(manifest$artifacts)) {
     artifact <- manifest$artifacts[[name]]
     rel <- as.character(artifact$relative_path %||% "")

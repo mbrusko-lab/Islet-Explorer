@@ -141,6 +141,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          Rscript scripts/tests/test_v33_release_vocabulary.R
           for suite in app parity extraction; do
             Rscript scripts/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-ci-r" 2>&1 | tee "${RUNNER_TEMP}/islet-ci-r/${suite}-tests.log"
           done
@@ -174,6 +175,7 @@ jobs:
               ("cohort_analysis_import", "test_cohort_analysis_import.py"),
               ("cohort_processing", "test_cohort_processing.py"),
               ("research_pipeline", "test_research_pipeline.py"),
+              ("public_cell_labels", "test_v33_public_cell_labels.py"),
           ):
               suite = unittest.defaultTestLoader.discover("scripts/tests", pattern=pattern)
               result = unittest.TextTestRunner(verbosity=2).run(suite)

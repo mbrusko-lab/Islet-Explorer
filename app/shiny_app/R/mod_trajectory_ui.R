@@ -24,13 +24,18 @@ trajectory_ui <- function(id) {
         tags$p("Data controls choose what is fitted and plotted. Click the panel's title to open or close it. The",
                " heatmap and PAGA cards keep their own selectors."),
         tags$p(tags$strong("Fitted objects."),
-               " A complete Islet or Cluster needs a QC-passing endocrine cell in its core and a QC-passing cell in its peri-islet band.",
+               if (root_has_v33_review())
+                 " A complete Islet or Cluster needs at least one measured core cell assigned to α, β, δ or CHGA⁺ hormone-negative and at least one measured peri-islet cell."
+               else " A complete Islet or Cluster needs a QC-passing endocrine cell in its core and a QC-passing cell in its peri-islet band.",
                " An object needs a nonzero trajectory input",
                " to receive pseudotime. The class selector on the Plot and Spatial tabs applies only there."),
         tags$p(tags$strong("Y axis."),
                " Marker expression is the mean of the object's core cells on the cohort marker scale (0-1). Cell-type",
                " ratio is log(1 + cells / core endocrine cells) for the chosen phenotype and region.",
-               " Select Core only to compare endocrine subtypes. All core endocrine cells form the denominator."),
+               " Select Core only to compare endocrine subtypes.",
+               if (root_has_v33_review())
+                 " The v33 ratio uses core α, β, δ and CHGA⁺ hormone-negative cells as its denominator. Cells identified only as Endocrine contribute to the broad Endocrine census."
+               else " All core endocrine cells form the denominator."),
         cell_typing_help(),
         unclassified_help_ui()),
       # The status line reports how many eligible objects received pseudotime.

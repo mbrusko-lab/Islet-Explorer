@@ -198,7 +198,8 @@ validate_release_endocrine_objects <- function(source_root, uniform, tags) {
 #' Check final-typing group definitions before materializing a release. Equality
 #' of source and release tables cannot detect a shared scientific-definition error.
 #' Earlier roots did not declare label_groups; their historical contract is unchanged.
-validate_release_label_groups <- function(source_root, aggregate_members) {
+validate_release_label_groups <- function(source_root, aggregate_members,
+  vocabulary_path = "app/shiny_app/config/v33_cell_labels.json") {
   diagnostic_files <- c("component_selection.json", "component_selection_audit.json")
   has_component_diagnostic <- any(file.exists(file.path(source_root, diagnostic_files)))
   path <- file.path(source_root, "uniform_release.json")
@@ -210,6 +211,10 @@ validate_release_label_groups <- function(source_root, aggregate_members) {
     return(invisible(list(applicable = FALSE)))
   }
   uniform <- jsonlite::read_json(path, simplifyVector = TRUE)
+  public_labels <- new.env(parent = baseenv())
+  sys.source(file.path(dirname(dirname(vocabulary_path)), "R/public_cell_labels.R"), envir = public_labels)
+  if (public_labels$uses_current_cell_vocabulary(uniform))
+    public_labels$validate_v33_cell_labels(uniform, source_root, vocabulary_path)
   reviewed <- isTRUE(uniform$review_schema %in% c("uniform.terminal_typing/27", "uniform.terminal_typing/33")) ||
     identical(uniform$status, "reviewed_terminal_typing")
   validate_release_components(source_root, uniform)
@@ -233,7 +238,16 @@ validate_release_label_groups <- function(source_root, aggregate_members) {
     stop("Invalid declared endocrine group in uniform_release.json", call. = FALSE)
   }
   # Owner 2026-11-02: proper endocrine typing must not leave unnamed definitions.
-  unresolved <- union(intersect(labels, c("EndocrineCluster", "EndocrineSingle", "Endocrine")),
+  named_endocrine <- endocrine
+  legacy_unnamed <- c("EndocrineCluster", "EndocrineSingle", "Endocrine")
+  if (public_labels$uses_current_cell_vocabulary(uniform) && "Endocrine" %in% labels) {
+    named_endocrine <- uniform$label_groups$named_endocrine
+    expected <- c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative")
+    if (!setequal(named_endocrine, expected) || !setequal(endocrine, c(named_endocrine, "Endocrine")))
+      stop("v33 broad endocrine membership and named endocrine subtypes must be declared separately.", call. = FALSE)
+    legacy_unnamed <- setdiff(legacy_unnamed, "Endocrine")
+  }
+  unresolved <- union(intersect(labels, legacy_unnamed),
                       intersect(endocrine, c("Islet", "Tissue")))
   if (length(unresolved)) {
     stop("Unresolved endocrine identities prevent release: ", paste(unresolved, collapse = ", "),
@@ -253,7 +267,7 @@ validate_release_label_groups <- function(source_root, aggregate_members) {
          paste(setdiff(endocrine, app_members), collapse = ", "), "; app only: ",
          paste(setdiff(app_members, endocrine), collapse = ", "), call. = FALSE)
   }
-  invisible(list(applicable = TRUE, endocrine = endocrine, reviewed_typing = reviewed))
+  invisible(list(applicable = TRUE, endocrine = endocrine, named_endocrine = named_endocrine, reviewed_typing = reviewed))
 }
 
 # The same object_class is stored on a core and its derived expansion. Keep
@@ -311,7 +325,7 @@ reviewed_endocrine_geometry <- function(geom, donor) {
 
 # Anchor all scientific object IDs to the saved outlines, independently of the
 # per-cell and feature writers. A disagreement in typing is itself a valid result.
-validate_reviewed_object_cohort <- function(source_root, prepared, endocrine, outlines, spatial_parents) {
+validate_reviewed_object_cohort <- function(source_root, prepared, endocrine, outlines, spatial_parents, named_endocrine = endocrine) {
   key <- function(donor, name) paste(donor, name, sep = "_", recycle0 = TRUE)
   outline_ids <- key(outlines$case_id, outlines$islet_key)
   has_uuid <- !is.na(outlines$qupath_object_id) & nzchar(outlines$qupath_object_id)
@@ -386,9 +400,10 @@ validate_reviewed_object_cohort <- function(source_root, prepared, endocrine, ou
     n_core <- sum(core)
     n_peri <- sum(cells$cell_region == "peri")
     n_endocrine <- sum(core & cells$phenotype %in% endocrine)
+    n_named_endocrine <- sum(core & cells$phenotype %in% named_endocrine)
     expected <- if (n_core > 0) n_endocrine / n_core else NA_real_
     if (!isTRUE(nrow(cells) == n_core + n_peri &&
-                features$n_endocrine_core[i] == n_endocrine &&
+                features$n_endocrine_core[i] == n_named_endocrine &&
                 features$total_cells_core[i] == n_core && features$total_cells_peri[i] == n_peri &&
                 comp$total_cells_core[i] == n_core && comp$total_cells_peri[i] == n_peri &&
                 isTRUE(all.equal(comp[["prop_All endocrine cells"]][i], expected,
@@ -720,7 +735,8 @@ build_release <- function(options) {
   missing <- aggregate_names[!vapply(aggregate_names, exists, logical(1), envir = globalenv(), inherits = FALSE)]
   if (length(missing)) stop("App definitions missing from 00_globals.R: ", paste(missing, collapse = ", "), call. = FALSE)
 
-  label_groups <- validate_release_label_groups(source_root, phenotype_aggregate_members)
+  label_groups <- validate_release_label_groups(source_root, phenotype_aggregate_members,
+    file.path(repo_root, "app/shiny_app/config/v33_cell_labels.json"))
   master <- load_master_h5ad(h5ad_path)
   if (is.null(master)) stop("Canonical H5AD could not be reconstructed", call. = FALSE)
   prepared <- prep_data(master)
@@ -813,7 +829,8 @@ build_release <- function(options) {
   }
   if (isTRUE(label_groups$reviewed_typing)) {
     validate_reviewed_object_cohort(source_root, prepared, label_groups$endocrine,
-                                    do.call(rbind, reviewed_outlines), do.call(rbind, spatial_parents))
+                                    do.call(rbind, reviewed_outlines), do.call(rbind, spatial_parents),
+                                    named_endocrine = label_groups$named_endocrine)
   }
   artifacts$geometry <- tree_artifact(file.path(staging, "geometry"), staging)
   artifacts$geometry$feature_counts <- geometry_counts

@@ -1931,17 +1931,18 @@ root_identity_typing_manifest <- local({
     if (!identical(cache$stamp, stamp)) {
       manifest <- tryCatch(jsonlite::fromJSON(path), error = function(e) NULL)
       cache$manifest <- if (identical(manifest$cell_typing, "typing/identity (identity.py)") ||
-          isTRUE(manifest$review_schema %in% c("uniform.terminal_typing/27", "uniform.terminal_typing/33"))) manifest else NULL
+          identical(manifest$review_schema, "uniform.terminal_typing/27") || uses_current_cell_vocabulary(manifest)) manifest else NULL
       cache$stamp <- stamp
     }
     cache$manifest
   }
 })
 root_has_identity_typing <- function() !is.null(root_identity_typing_manifest())
-root_has_terminal_review <- function() isTRUE(
-  root_identity_typing_manifest()$review_schema %in% c("uniform.terminal_typing/27", "uniform.terminal_typing/33"))
-root_has_v33_review <- function() identical(
-  root_identity_typing_manifest()$review_schema, "uniform.terminal_typing/33")
+root_has_terminal_review <- function() {
+  manifest <- root_identity_typing_manifest()
+  identical(manifest$review_schema, "uniform.terminal_typing/27") || uses_current_cell_vocabulary(manifest)
+}
+root_has_v33_review <- function() uses_current_cell_vocabulary(root_identity_typing_manifest())
 root_has_selected_endocrine <- function() identical(
   root_identity_typing_manifest()$component_selection$schema, "uniform.component_selection/2")
 
@@ -2000,7 +2001,7 @@ identity_structure_text <- function() paste0(
   "area inside that structure class, and its marker both positive and highest by fold over level among the cell's ",
   "positive typing markers: CD31 for blood vessel, B3TUBB for nerve, PDPN for lymphatic. Structure overlap is ",
   "retained for cells that keep another identity. Cell counts and structure union areas are separate measures. ",
-  if (root_has_separate_differentiation())
+  if (root_has_v33_review() || root_has_separate_differentiation())
     "In this generation, Neural and endothelial identities require the qualifying structure call. "
   else
     "This earlier identity generation also permits marker-based Neural and Endothelial assignments outside that structure step. ",
@@ -2016,8 +2017,8 @@ identity_typing_help_ui <- function() shiny::tagList(
     "they have no core or peri-islet analysis region."),
   shiny::tags$p(identity_structure_text()),
   if (root_has_v33_review()) shiny::tags$p(paste(
-    "Stromal and fibroblast assignments require cell-localized mesenchymal evidence from VIM or CD34.",
-    "Cells with measurable but conflicting or nonspecific evidence retain an unresolved identity.",
+    "Stromal and fibroblast assignments require VIM or CD34 localized to the cell.",
+    "A broad lineage is counted when its current rule is met. Subtype counts require the evidence specified for that subtype.",
     "Eligible cell outlines contribute to the physical denominator. Nuclear endpoints require a usable nucleus."))
   else shiny::tags$p("Canary evidence resolves competing compartments and lineages before their marker rules name ",
     "the cell. Conflict QC labels remain in the source audit and are hidden from app views and downloads. ",
@@ -2349,6 +2350,8 @@ phenotype_filter_conflict_columns <- function(df) {
 #' The retired labels for the current root: on a root that names cells by their top marker, "ECAD+" is one of those
 #' labels (v17), not the frozen typing's retired E-cadherin-positive class.
 phenotype_retired <- function() {
+  if (isTRUE(tryCatch(root_has_v33_review(), error = function(e) FALSE)))
+    return(setdiff(PHENOTYPE_RETIRED, c("Immune", "Endocrine")))
   if (isTRUE(tryCatch(root_has_top_marker_labels(), error = function(e) FALSE))) {
     setdiff(PHENOTYPE_RETIRED, TOP_MARKER_BASE)
   } else {

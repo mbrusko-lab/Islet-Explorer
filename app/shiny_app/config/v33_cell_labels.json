@@ -1,0 +1,66 @@
+{
+  "schema": "pancfloyd.public_cell_labels/1",
+  "figure_classes": [
+    "Acinar",
+    "Ductal",
+    "Endocrine",
+    "Immune",
+    "Vascular",
+    "Stromal",
+    "Neural"
+  ],
+  "terminal_to_native": {
+    "Acinar cell": "Exocrine Acinar",
+    "Ductal cell": "Exocrine Ductal",
+    "Alpha cell": "Endocrine Alpha",
+    "Beta cell": "Endocrine Beta",
+    "Delta cell": "Endocrine Delta",
+    "CHGA+ hormone-negative": "Endocrine CHGA⁺ hormone-negative",
+    "B cell": "B Cell",
+    "CD4 Tcell": "T Cell CD4⁺",
+    "CD8a Tcell": "T Cell CD8a⁺",
+    "Macrophage_LGALS3+": "Macrophage Gal3⁺",
+    "Macrophage_LGALS3-": "Macrophage Gal3⁻",
+    "Endothelium Blood Vessel": "Endothelium Blood Vessel",
+    "Endothelium Lymphatic": "Endothelium Lymphatic",
+    "Neural": "Neural",
+    "Stromal": "Stromal",
+    "Fibroblast": "Fibroblast"
+  },
+  "dispositions": [
+    "Panel undetected",
+    "Unresolved identity"
+  ],
+  "native_qc": [
+    "Excluded - cell QC"
+  ],
+  "retired_compartment_labels": [
+    "Hematopoietic",
+    "Mesenchymal"
+  ],
+  "terminal_to_broad": {
+    "Acinar cell": "Acinar",
+    "Ductal cell": "Ductal",
+    "Alpha cell": "Endocrine",
+    "Beta cell": "Endocrine",
+    "Delta cell": "Endocrine",
+    "CHGA+ hormone-negative": "Endocrine",
+    "B cell": "Immune",
+    "CD4 Tcell": "Immune",
+    "CD8a Tcell": "Immune",
+    "Macrophage_LGALS3+": "Immune",
+    "Macrophage_LGALS3-": "Immune",
+    "Endothelium Blood Vessel": "Vascular",
+    "Endothelium Lymphatic": "Vascular",
+    "Neural": "Neural",
+    "Stromal": "Stromal",
+    "Fibroblast": "Stromal"
+  },
+  "broad_only_to_native": {
+    "Immune": "Immune",
+    "Endocrine": "Endocrine",
+    "Vascular": "Vascular",
+    "Stromal": "Stromal",
+    "Neural": "Neural"
+  }
+}

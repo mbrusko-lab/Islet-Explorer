@@ -142,7 +142,8 @@ class LiveTrajectoryFeatures(unittest.TestCase):
     def test_no_qc_or_retired_class_is_an_input(self):
         labels = (sorted(trajectory.QC_CLASSES | trajectory.RETIRED_PHENOTYPES)
                   + ["Conflict B/T", "Conflict_Endocrine/Exocrine", "conflict T/Myeloid", "Conflict"])
-        columns = ["islet_id", "n_endocrine_core", "n_core_Beta cell", "core_Beta cell", "peri_Beta cell",
+        columns = ["islet_id", "core_area_um2", "core_complete", "n_endocrine_core",
+                   "n_core_Beta cell", "core_Beta cell", "peri_Beta cell",
                    "core_Exocrine", "peri_Exocrine", "core_Ductal", "peri_Ductal", "core_Macrophage"]
         columns += [f"{region}_{label}" for label in labels for region in ("core", "peri")]
         self.assertEqual(trajectory.composition_features(columns),

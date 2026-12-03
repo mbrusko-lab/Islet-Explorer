@@ -78,7 +78,7 @@ test_that("destiny graph inputs follow the current typing format", {
   expect_setequal(names(env$UNCLASSIFIED_RAW_TO_KEY),
                   c("Tissue", "Unclassified", "Doublet suspected", "Hematopoietic CD45+",
                     "Hematopoietic CD45-", "T cell"))
-  columns <- c("n_endocrine_core", "n_core_Beta cell", "core_Beta cell", "peri_Beta cell",
+  columns <- c("core_area_um2", "core_complete", "n_endocrine_core", "n_core_Beta cell", "core_Beta cell", "peri_Beta cell",
                "core_CHGA+ hormone-negative", "peri_CHGA+ hormone-negative",
                "core_Exocrine", "peri_Exocrine", "core_Acinar cell", "peri_Acinar cell",
                "core_Ductal cell", "peri_Ductal cell", "core_Stromal", "peri_Stromal",

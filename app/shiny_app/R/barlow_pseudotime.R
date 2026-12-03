@@ -81,6 +81,7 @@ trajectory_feature_allowed <- function(region, labels) {
 #' are returned as stored; barlow_trajectory_inputs() sums them by Gal3 sign.
 barlow_trajectory_features <- function(columns) {
   features <- grep("^(core|peri)_", columns, value = TRUE)
+  features <- features[!features %in% c("core_area_um2", "core_complete")]
   features[trajectory_feature_allowed(sub("_.*$", "", features), sub("^(core|peri)_", "", features))]
 }
 

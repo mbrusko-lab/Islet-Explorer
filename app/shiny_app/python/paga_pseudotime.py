@@ -126,6 +126,7 @@ def composition_features(columns):
     sums them by Gal3 sign.
     """
     return [c for c in columns if c.startswith(("core_", "peri_"))
+            and c not in {"core_area_um2", "core_complete"}
             and trajectory_feature_allowed(*c.split("_", 1))]
 
 

@@ -74,7 +74,7 @@ test_that("trajectory ratios offer and compute endocrine subtypes only for core"
 
 test_that("destiny graph inputs follow the current typing format", {
   env <- trajectory_input_env()
-  qc <- c(names(env$UNCLASSIFIED_RAW_TO_KEY), "Conflict B/T", "Conflict_Endocrine/Exocrine")
+  qc <- c(names(env$UNCLASSIFIED_RAW_TO_KEY), "Unresolved identity", "Conflict B/T", "Conflict_Endocrine/Exocrine")
   expect_setequal(names(env$UNCLASSIFIED_RAW_TO_KEY),
                   c("Tissue", "Unclassified", "Doublet suspected", "Hematopoietic CD45+",
                     "Hematopoietic CD45-", "T cell"))

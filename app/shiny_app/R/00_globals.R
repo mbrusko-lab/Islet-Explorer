@@ -1940,6 +1940,8 @@ root_identity_typing_manifest <- local({
 root_has_identity_typing <- function() !is.null(root_identity_typing_manifest())
 root_has_terminal_review <- function() isTRUE(
   root_identity_typing_manifest()$review_schema %in% c("uniform.terminal_typing/27", "uniform.terminal_typing/33"))
+root_has_v33_review <- function() identical(
+  root_identity_typing_manifest()$review_schema, "uniform.terminal_typing/33")
 root_has_selected_endocrine <- function() identical(
   root_identity_typing_manifest()$component_selection$schema, "uniform.component_selection/2")
 
@@ -1976,6 +1978,10 @@ IDENTITY_HORMONE_TEXT <- paste0(
   "cell type; current release checks require those unresolved definitions to be resolved.")
 
 identity_hormone_text <- function() {
+  if (root_has_v33_review()) return(paste(
+    "Endocrine subtypes use INS, GCG, SST and CHGA within an accepted endocrine object.",
+    "A cell loses endocrine identity when CD45 and at least one of CD3ε, CD4, CD8α, CD20, CD68 or CD163 are both positive and brighter than its strongest endocrine marker.",
+    "An object and its expansion zone are removed when the disqualified cells provided its endocrine signal. Independent endocrine evidence preserves the object."))
   if (root_has_terminal_review()) return(paste(
     "Endocrine subtypes use INS, GCG, SST and CHGA within accepted endocrine objects.",
     "Cells in clusters are evaluated for competing immune-lineage evidence."))
@@ -2009,7 +2015,11 @@ identity_typing_help_ui <- function() shiny::tagList(
   shiny::tags$p(identity_hormone_text(), " Singles retain their cell identity but are counted as objects only; ",
     "they have no core or peri-islet analysis region."),
   shiny::tags$p(identity_structure_text()),
-  shiny::tags$p("Canary evidence resolves competing compartments and lineages before their marker rules name ",
+  if (root_has_v33_review()) shiny::tags$p(paste(
+    "Stromal and fibroblast assignments require cell-localized mesenchymal evidence from VIM or CD34.",
+    "Cells with measurable but conflicting or nonspecific evidence retain an unresolved identity.",
+    "Eligible cell outlines contribute to the physical denominator. Nuclear endpoints require a usable nucleus."))
+  else shiny::tags$p("Canary evidence resolves competing compartments and lineages before their marker rules name ",
     "the cell. Conflict QC labels remain in the source audit and are hidden from app views and downloads. ",
     if (root_has_terminal_review())
       "Cells with structural markers alone enter Stromal. Cells with no typing marker above threshold enter Panel undetected. Competing markers without a supported identity are excluded. Cells that "

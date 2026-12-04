@@ -91,3 +91,28 @@ test_that("empty measurements and unavailable drill-downs have distinct displays
   expect_equal(env$drilldown_region_counts(data.frame(phenotype = "Beta cell")),
                data.frame(Region = "All", Cells = 1L))
 })
+
+test_that("selected contours require a unique exact object and peri parent", {
+  env <- new.env(parent = globalenv())
+  for (expr in parse(.find_source("R/segmentation_helpers.R"))) {
+    if (is.call(expr) && identical(expr[[1]], as.name("<-")) &&
+        identical(expr[[2]], as.name("selected_object_contour"))) eval(expr, env)
+  }
+  layer <- data.frame(name = c("Cluster_11", "Cluster_1"),
+                      qupath_object_id = c("uuid-11", "uuid-1"), object_class = "EndocrineCluster")
+  info <- list(islet_key = "Cluster_1", qupath_object_id = "uuid-1", object_class = "EndocrineCluster")
+  pick <- env$selected_object_contour
+  expect_identical(pick(layer, info)$qupath_object_id, "uuid-1")
+  expect_equal(nrow(pick(layer[1, ], info)), 0)
+  expect_equal(nrow(pick(rbind(layer, layer[2, ]), info)), 0)
+  expect_equal(nrow(pick(layer, modifyList(info, list(object_class = "Islet")))), 0)
+  expect_equal(nrow(pick(layer, modifyList(info, list(islet_key = "Cluster_11")))), 0)
+  peri <- transform(layer, name = paste0(name, "_exp20um"), parent_core_uuid = qupath_object_id)
+  expect_identical(pick(peri, info, TRUE)$name, "Cluster_1_exp20um")
+  peri$parent_core_uuid[2] <- "uuid-11"
+  expect_equal(nrow(pick(peri, info, TRUE)), 0)
+  legacy <- layer["name"]
+  expect_identical(pick(legacy, list(islet_key = "Cluster_1"))$name, "Cluster_1")
+  expect_equal(nrow(pick(legacy[1, , drop = FALSE], list(islet_key = "Cluster_1"))), 0)
+  expect_equal(nrow(pick(legacy, list())), 0)
+})

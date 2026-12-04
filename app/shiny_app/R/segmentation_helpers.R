@@ -547,9 +547,9 @@ select_islet_from_key <- function(case_id, islet_key, prepared, selected_islet, 
     }
   }
 
-  if (nrow(spatial_match) == 0) {
+  if (nrow(spatial_match) != 1L) {
     islet_log_validation_failure("islet_key_invalid")
-    note(paste("Spatial data not found for", islet_key, "in case", case_id)); return(FALSE)
+    note(paste("Cannot identify a unique contour for", islet_key, "in case", case_id)); return(FALSE)
   }
 
   centroid_x <- spatial_match$centroid_x_um[1]
@@ -570,6 +570,8 @@ select_islet_from_key <- function(case_id, islet_key, prepared, selected_islet, 
   selected_islet(list(
     case_id      = case_id,
     islet_key    = islet_key,
+    qupath_object_id = spatial_match$qupath_object_id[1L],
+    object_class = spatial_match$object_class[1L],
     centroid_x   = centroid_x,
     centroid_y   = centroid_y,
     donor_status = donor_status_val,
@@ -577,6 +579,30 @@ select_islet_from_key <- function(case_id, islet_key, prepared, selected_islet, 
     donor_gender = donor_gender
   ))
   TRUE
+}
+
+# Select one registered contour from the donor's spatial window.
+selected_object_contour <- function(layer, info, peri = FALSE) {
+  if (!NROW(layer)) return(layer)
+  key <- info$islet_key
+  if (length(key) != 1L || is.na(key) || !nzchar(key)) return(layer[0L, , drop = FALSE])
+  suffix <- if (peri) "_exp20um" else ""
+  uuid <- info$qupath_object_id
+  if (length(uuid) == 1L && !is.na(uuid) && nzchar(uuid)) {
+    uuid_field <- if (peri) "parent_core_uuid" else "qupath_object_id"
+    matches <- if (uuid_field %in% names(layer)) layer[[uuid_field]] == uuid else
+      layer$id == paste0(uuid, suffix)
+    if ("name" %in% names(layer)) matches <- matches & layer$name == paste0(key, suffix)
+  } else {
+    # Older inventories identify each intra or peri boundary by its full name.
+    keys <- if ("name" %in% names(layer)) layer$name else layer$id
+    matches <- keys == paste0(key, suffix)
+  }
+  cls <- info$object_class
+  if (length(cls) == 1L && !is.na(cls) && nzchar(cls) && "object_class" %in% names(layer))
+    matches <- matches & layer$object_class == cls
+  rows <- which(matches)
+  layer[if (length(rows) == 1L) rows else integer(), , drop = FALSE]
 }
 
 # Reusable GeoJSON base plot builder
@@ -600,11 +626,6 @@ build_segmentation_base_plot <- function(info, buffer_um = 150,
   xlim_range <- c(centroid_x_px - buffer_px, centroid_x_px + buffer_px)
   ylim_range <- c(centroid_y_px - buffer_px, centroid_y_px + buffer_px)
 
-  colors <- c(
-    "Islet" = "#0066CC", "IsletExpanded" = "#00CCCC",
-    "Nerve" = "#CC00CC", "Capillary" = "#CC0000", "Lymphatic" = "#00AA00"
-  )
-
   # Determine which layer classes to skip based on toggle params
   skip_classes <- character(0)
   if (!show_peri_boundary) skip_classes <- c(skip_classes, "IsletExpanded")
@@ -618,41 +639,22 @@ build_segmentation_base_plot <- function(info, buffer_um = 150,
     ) +
     ggplot2::coord_sf(xlim = xlim_range, ylim = rev(ylim_range), expand = FALSE)
 
-  # Filter Islet and IsletExpanded polygons to only the selected islet
-  # (the bounding box query picks up neighboring islets)
-  if (!is.null(polygons$Islet) && nrow(polygons$Islet) > 0 && !is.null(info$islet_key)) {
-    islet_names <- if ("name" %in% names(polygons$Islet)) polygons$Islet$name
-                   else if ("id" %in% names(polygons$Islet)) polygons$Islet$id
-                   else NULL
-    if (!is.null(islet_names)) {
-      match_idx <- which(islet_names == info$islet_key)
-      if (length(match_idx) == 0) match_idx <- grep(info$islet_key, islet_names, fixed = TRUE)
-      if (length(match_idx) > 0) {
-        polygons$Islet <- polygons$Islet[match_idx[1], , drop = FALSE]
-      }
-    }
-  }
-  if (!is.null(polygons$IsletExpanded) && nrow(polygons$IsletExpanded) > 0 && !is.null(info$islet_key)) {
-    exp_names <- if ("name" %in% names(polygons$IsletExpanded)) polygons$IsletExpanded$name
-                 else if ("id" %in% names(polygons$IsletExpanded)) polygons$IsletExpanded$id
-                 else NULL
-    if (!is.null(exp_names)) {
-      exp_key <- paste0(info$islet_key, "_exp20um")
-      match_idx <- which(exp_names == exp_key)
-      if (length(match_idx) == 0) match_idx <- grep(info$islet_key, exp_names, fixed = TRUE)
-      if (length(match_idx) > 0) {
-        polygons$IsletExpanded <- polygons$IsletExpanded[match_idx[1], , drop = FALSE]
-      }
-    }
-  }
+  # The technical "Islet" layer contains both islets and clusters.
+  polygons$Islet <- selected_object_contour(polygons$Islet, info)
+  if (!NROW(polygons$Islet)) return(NULL)
+  polygons$IsletExpanded <- selected_object_contour(polygons$IsletExpanded, info, peri = TRUE)
+  cls <- polygons$Islet$object_class[1L]
+  if (is.null(cls) || is.na(cls)) cls <- info$object_class
+  intra_label <- if (identical(as.character(cls), "EndocrineCluster")) "Intra-cluster boundary" else
+    if (identical(as.character(cls), "Islet")) "Intra-islet boundary" else "Intra boundary"
 
   # Display names for legend
   display_names <- c(
-    "Islet" = "Islet", "IsletExpanded" = "Peri outer boundary (20 µm)", "EndocrineSingle" = "Single endocrine cell",
+    "Islet" = intra_label, "IsletExpanded" = "Peri outer boundary (20 µm)", "EndocrineSingle" = "Single endocrine cell",
     "Nerve" = "Nerve", "Capillary" = "Capillary", "Lymphatic" = "Lymphatic"
   )
   display_colors <- c(
-    "Islet" = "#0066CC", "Peri outer boundary (20 µm)" = "#00CCCC", "Single endocrine cell" = "#E69F00",
+    stats::setNames("#0066CC", intra_label), "Peri outer boundary (20 µm)" = "#00CCCC", "Single endocrine cell" = "#E69F00",
     "Nerve" = "#CC00CC", "Capillary" = "#CC0000", "Lymphatic" = "#00AA00"
   )
 

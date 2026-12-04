@@ -73,7 +73,7 @@ test_that("display names put the broad name first, with every marker sign a supe
                c("Macrophage Gal3\u207a", "Endocrine CHGA\u207a hormone-negative",
                  "Endocrine Beta", "T Cell CD8a\u207a", "T Cell CD4\u207a",
                  "Unclassified", "B Cell", "Macrophage",
-                 "Immune", "Exocrine", "Macrophage (all)", "SMA\u207a", NA))
+                 "Unclassified", "Exocrine", "Macrophage (all)", "SMA\u207a", NA))
   ch <- env$phenotype_choices_named(c("Beta cell", "CD68-CD163+Macrophage_LGALS3-CD4+"))
   expect_equal(unname(ch), c("Beta cell", "Macrophage_LGALS3-"))
   expect_equal(names(ch), c("Endocrine Beta", "Macrophage Gal3\u207b"))
@@ -306,7 +306,7 @@ test_that("top-marker labels form their own group, last, with a superscript and 
 test_that("v16: CD45+ is the CD45 rule's class in the Immune group; CD45+ (top marker) stays a top marker", {
   env <- .label_env()
   expect_equal(env$TOP_MARKER_LABELS, c(env$TOP_MARKER_BASE, "CD45+ (top marker)"))
-  expect_equal(env$phenotype_group(c("CD45+", "Immune")), c("Top marker only", "Immune"))     # v15
+  expect_equal(env$phenotype_group(c("CD45+", "Immune")), c("Top marker only", "Unclassified"))     # v15
   env$root_cd45_is_rule_label <- function() TRUE                                              # v16
   expect_equal(env$phenotype_group(c("CD45+", "CD45+ (top marker)", "VIM+")),
                c("Immune", "Top marker only", "Top marker only"))

@@ -105,7 +105,7 @@ function verify(state,expected) {
   assert.equal(state.selection,expected.selection);
   if(expected.metric)assert.equal(state.metric,expected.metric);
   const typeNames={diameter:'Against Diameter',status:'By Donor Status'};
-  const measure=expected.layer==='Microenvironment'?state.selection.split('|')[0]:state.selection_label;
+  const measure=state.selection_label;
   const suffix={Percentage:'proportion',Counts:'count',Density:'density'}[expected.metric];
   for(const c of state.cards) {
     assert.equal(c.heading,`${state.layer} — ${typeNames[c.type]}`);
@@ -140,7 +140,7 @@ async function run(name,expected) {
     const clean=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
     const which=document.getElementById('plot-which');
     if(!which || which.value!==expected.selection)return false;
-    const measure=expected.layer==='Microenvironment'?expected.selection.split('|')[0]:expected.label;
+    const measure=expected.label;
     const metric={Percentage:'proportion',Counts:'count',Density:'density'}[expected.metric];
     return ['plot-plt','plot-dist'].every(id=>{const el=document.getElementById(id),title=clean(el?._fullLayout?.title?.text);
       return el && !el.classList.contains('recalculating') && title.includes(measure) && (!metric || title.includes(metric));});
@@ -178,14 +178,14 @@ try {
     await run(`${width}-cell-populations-swapped`,{layer:'Cell Populations',metric:'Density',selection:populations[1].value,label:populations[1].label});
     await dataPanel(true);await choose('plot-mode','Microenvironment');
     const structures=await page.$eval('#plot-which',e=>Object.values(e.selectize.options)
-      .filter(o=>/\|islet_core$/.test(o.value)).slice(0,2).map(o=>o.value));
+      .filter(o=>/\|islet_core$/.test(o.value)).slice(0,2).map(o=>({value:o.value,label:o[e.selectize.settings.labelField]})));
     assert(structures.length>=2,'Two structural measures required');
     for(const structure of structures) {
-      await dataPanel(true);await choose('plot-which',structure);
-      await run(`${width}-${structure.replace(/[^a-zA-Z0-9]+/g,'_')}`,{layer:'Microenvironment',selection:structure});
+      await dataPanel(true);await choose('plot-which',structure.value);
+      await run(`${width}-${structure.value.replace(/[^a-zA-Z0-9]+/g,'_')}`,{layer:'Microenvironment',selection:structure.value,label:structure.label});
     }
     await choose('plot-left_type','diameter');await choose('plot-right_type','status');
-    await run(`${width}-microenvironment-restored-types`,{layer:'Microenvironment',selection:structures[1]});
+    await run(`${width}-microenvironment-restored-types`,{layer:'Microenvironment',selection:structures[1].value,label:structures[1].label});
   }
   report.input_events=await page.evaluate(()=>window.plotTitleEvents);
   report.visible_errors=await page.$$eval('.shiny-output-error',els=>els.filter(e=>e.getClientRects().length).map(e=>e.textContent));

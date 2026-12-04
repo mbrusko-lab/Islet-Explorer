@@ -23,7 +23,7 @@ plot_main_ui <- function(id, extra_panel = NULL) {
           object_classes_help(),
           tags$p(tags$strong("Data layer."),
                  " Cell Populations shows the cell make-up of each endocrine object. Microenvironment shows the proportion",
-                 " of a region's area covered by Nerve, Capillary or Lymphatic structure objects."),
+                 " of a region's area covered by the selected marker-defined structure, such as CD31, CD34, Podoplanin, βIII-tubulin or Collagen IV."),
           tags$p(tags$strong("Regions."),
                  " Intra counts cells centered inside the object's outline. Peri (0–20 µm) counts cells centered outside it, within tissue and outside other endocrine objects. The combined measure pools both regions."),
           tags$p(tags$strong("Metrics."),

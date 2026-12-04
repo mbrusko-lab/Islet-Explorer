@@ -21,9 +21,9 @@ test_that("drilldown shows classified phenotypes and retains independent marker 
   env$phenotype_text <- identity
   env$PHENOTYPE_COLORS <- c("Beta cell" = "red", "CD4 Tcell" = "blue", "Tissue" = "gray")
   cells <- data.frame(phenotype = c("Beta cell", "Conflict B/T", "T cell", "CD4 Tcell", "Tissue",
-                                   "Unresolved identity", "Unclassified", "Panel undetected"),
-                      X_centroid = 1:8, Y_centroid = 6:13, INS = 11:18,
-                      cell_region = c("core", "core", rep("peri", 6)))
+                                   "Unresolved identity", "Unclassified", "Panel undetected", "Endocrine", "Immune"),
+                      X_centroid = 1:10, Y_centroid = 6:15, INS = 11:20,
+                      cell_region = c("core", "core", rep("peri", 8)))
   original <- cells
   info <- list(islet_key = "Islet_1")
   categorical <- env$render_islet_drilldown_plot(info, cells)
@@ -33,7 +33,7 @@ test_that("drilldown shows classified phenotypes and retains independent marker 
   expect_setequal(levels(summary$data$phenotype), c("Beta cell", "CD4 Tcell"))
   expect_equal(sum(summary$data$count), 2)
   continuous <- env$render_islet_drilldown_plot(info, cells, color_by = "INS")
-  expect_equal(continuous$layers[[1]]$data$marker_val, c(11, 13:18))
+  expect_equal(continuous$layers[[1]]$data$marker_val, c(11, 13:20))
   core <- env$render_islet_drilldown_plot(info, cells, show_peri = FALSE)
   expect_identical(core$layers[[1]]$data$phenotype, "Beta cell")
   expect_identical(cells, original)

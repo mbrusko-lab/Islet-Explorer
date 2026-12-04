@@ -27,8 +27,8 @@ test_that("all unsupported phenotype aliases project to a single hidden class", 
               "Panel undetected", "Panel undected", "No subtype", "Unresolved identity",
               "Unresolved — mixed signals", "Unclassified (all)", "Unclassified — Insufficient typing evidence",
               "Unresolved_identity", "Missing cell identity", "Other supported lineage",
-              "Multiple eligible intra cells", "No eligible intra cells")
-  visible <- c("Beta cell", "CD4 Tcell", "Endocrine", "Immune", "Endocrine, subtype undetermined")
+              "Multiple eligible intra cells", "No eligible intra cells", "Immune", "Endocrine", "Endocrine, subtype undetermined")
+  visible <- c("Beta cell", "CD4 Tcell", "Vascular")
   e$root_has_v33_review <- function() TRUE
   labels <- c(hidden, visible, NA_character_)
   expect_identical(e$unclassified_collapse(labels), c(rep("Unclassified", length(hidden)), visible, NA_character_))
@@ -43,6 +43,28 @@ test_that("all unsupported phenotype aliases project to a single hidden class", 
   expect_identical(shown$phenotype, visible)
   expect_identical(shown$source_row, match(visible, labels))
   expect_identical(frame$phenotype, labels)
+})
+
+test_that("broad-only endocrine and immune measurements stay in the correct lineage totals", {
+  e <- .unclassified_env()
+  e$root_phenotype_labels <- function() c("Beta cell", "Alpha cell", "Endocrine", "CD4 Tcell", "Immune")
+  expect_setequal(e$phenotype_members("All endocrine cells"), c("Beta cell", "Alpha cell", "Endocrine"))
+  expect_setequal(unname(unlist(e$phenotype_grouped_choices(c(e$root_phenotype_labels(), "All endocrine cells")))),
+                  c("Beta cell", "Alpha cell", "CD4 Tcell", "All endocrine cells"))
+  d <- data.frame(`prop_Beta cell` = .1, `prop_Alpha cell` = .2, prop_Endocrine = .05, prop_Immune = .02,
+                  peri_prop_Beta_cell = .03, peri_prop_Alpha_cell = .02, peri_prop_Endocrine = .01,
+                  peri_prop_Immune = .04, immune_count_core = 4, immune_count_peri = 5,
+                  immune_frac_core = .08, immune_frac_peri = .10, n_endocrine_core = 7, check.names = FALSE)
+  project <- function(input) e$unclassified_collapse_comp(e$add_phenotype_aggregate_columns(input))
+  output <- project(d)
+  expect_false(any(c("prop_Endocrine", "prop_Immune", "peri_prop_Endocrine", "peri_prop_Immune") %in% names(output)))
+  expect_equal(output[["prop_All endocrine cells"]], .35)
+  expect_equal(output$peri_prop_All_endocrine_cells, .06)
+  original_totals <- c("immune_count_core", "immune_count_peri", "immune_frac_core", "immune_frac_peri", "n_endocrine_core")
+  expect_identical(output[original_totals], d[original_totals])
+  expect_identical(project(output), output)
+  output$peri_prop_Endocrine <- .09
+  expect_equal(project(output)$peri_prop_All_endocrine_cells, .14)
 })
 
 test_that("All T cells retains pan-T source measurements while individual hidden identities stay private", {

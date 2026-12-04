@@ -63,9 +63,8 @@ test_that("only Plot and Trajectory have workbook cards", {
   expect_null(env$workbook_view_ui("workbook", "spatial"))
   expect_match(as.character(env$workbook_view_ui("workbook", "trajectory")), "Shared trajectory by donor", fixed = TRUE)
   panel <- as.character(env$workbook_view_ui("workbook", "plot"))
-  expect_match(panel, "CHGA⁺ hormone-negative cells by donor", fixed = TRUE)
-  expect_false(grepl("unclassified|unresolved", panel, ignore.case = TRUE))
-  for (id in c("donor_chga_hormone_negative", "download_endpoints", "download_contrasts")) {
+  expect_match(panel, "Unclassified and CHGA⁺ hormone-negative cells by donor", fixed = TRUE)
+  for (id in c("donor_unclassified", "donor_chga_hormone_negative", "download_endpoints", "download_contrasts")) {
     expect_match(panel, paste0('id="workbook-', id, '"'), fixed = TRUE)
   }
   expect_false(grepl("<select|<table|Disease-group contrasts are in", panel))
@@ -81,7 +80,7 @@ test_that("donor coloring generates a single legend entry per donor across filte
   expect_identical(env$workbook_donor_palette(rep(rev(ids[1:4]),8)),pal[rev(ids[1:4])])
 })
 
-test_that("the CHGA donor plot retains classified values, donor positions and palette colors", {
+test_that("both donor plots retain counts, separate scales, matched donor positions and palette colors", {
   env <- workbook_test_env()
   env$plotly_islet_config <- function(p, ...) p
   d <- data.frame(case_id = rep(c("112", "6505", "6521", "6533"), 2),
@@ -90,46 +89,31 @@ test_that("the CHGA donor plot retains classified values, donor positions and pa
     numerator = c(0, 1, 2, 8, 5, 2, 1, 3), denominator = 100L)
   d$percent <- d$numerator / d$denominator * 100
   colors <- c(ND = "#123456", "Aab+" = "#654321", T1D = "#456789")
-  shown <- env$workbook_chga_rows(d)
-  expect_identical(shown, d[5:8, , drop = FALSE])
-  plot <- plotly::plotly_build(env$workbook_donor_endpoint_plot(d, colors))$x
+  plots <- lapply(unique(d$endpoint), function(k) {
+    plotly::plotly_build(env$workbook_donor_endpoint_plot(d, k, colors))$x
+  })
   coordinates <- function(p, axis) {
     vals <- unlist(lapply(p$data, function(t) as.numeric(t[[axis]])), use.names = FALSE)
     names(vals) <- unlist(lapply(p$data, function(t) as.character(t$key)), use.names = FALSE)
     vals
   }
-  expect_length(unique(coordinates(plot, "x")), 4L)
-  expect_equal(unname(coordinates(plot, "y")), shown$percent)
-  expect_equal(plot$layout$yaxis$range, c(0, 5))
-  expect_match(plot$data[[1]]$text, "5 / 100 cells", fixed = TRUE)
-  expect_identical(vapply(plot$data, function(t) t$marker$color, character(1)), unname(colors))
-})
-
-test_that("the donor values and contrasts downloads only include the displayed CHGA endpoint", {
-  env <- workbook_test_env()
-  endpoints <- data.frame(case_id = "112", donor_status = "ND",
-    endpoint = c("unclassified", "chga_hormone_negative"), numerator = c(200, 7), denominator = 1000,
-    percent = c(20, 0.7))
-  contrasts <- data.frame(endpoint = endpoints$endpoint, group_a = "ND", group_b = "T1D", estimate_pp = c(5, 1))
-  env$workbook_analysis <- function() list(endpoints = endpoints, contrasts = contrasts)
-  env$plotly_islet_config <- function(p, ...) p
-  shiny::testServer(env$workbook_view_server, args = list(section = "plot", donor_colors = function() c(ND = "black")), {
-    donor <- utils::read.csv(output$download_endpoints)
-    comparison <- utils::read.csv(output$download_contrasts)
-    expect_equal(donor$endpoint, "chga_hormone_negative")
-    expect_equal(donor$numerator, 7)
-    expect_equal(comparison$endpoint, "chga_hormone_negative")
-    expect_equal(comparison$estimate_pp, 1)
-  })
+  expect_identical(coordinates(plots[[1]], "x"), coordinates(plots[[2]], "x"))
+  expect_length(unique(coordinates(plots[[1]], "x")), 4L)
+  expect_equal(unname(coordinates(plots[[1]], "y")), d$percent[1:4])
+  expect_equal(unname(coordinates(plots[[2]], "y")), d$percent[5:8])
+  expect_equal(plots[[1]]$layout$yaxis$range, c(0, 8))
+  expect_equal(plots[[2]]$layout$yaxis$range, c(0, 5))
+  expect_match(plots[[1]]$data[[1]]$text, "0 / 100 cells", fixed = TRUE)
+  expect_identical(vapply(plots[[1]]$data, function(t) t$marker$color, character(1)), unname(colors))
 })
 
 test_that("empty and zero donor panels have finite positive percentage spans", {
   env <- workbook_test_env()
   env$plotly_islet_config <- function(p, ...) p
   colors <- c(ND = "#123456", "Aab+" = "#654321", T1D = "#456789")
-  d <- data.frame(case_id = "112", donor_status = "ND", endpoint = "chga_hormone_negative",
+  d <- data.frame(case_id = "112", donor_status = "ND", endpoint = "unclassified",
     percent = 0, denominator = 100L, numerator = 0L)
-  build <- function(d) plotly::plotly_build(env$workbook_donor_endpoint_plot(d, colors))$x
+  build <- function(d) plotly::plotly_build(env$workbook_donor_endpoint_plot(d, "unclassified", colors))$x
   zero <- build(d)
   expect_equal(as.numeric(zero$data[[1]]$y), 0)
   expect_equal(zero$layout$yaxis$range, c(0, 1))
@@ -139,4 +123,20 @@ test_that("empty and zero donor panels have finite positive percentage spans", {
     expect_equal(p$layout$yaxis$range, c(0, 1))
     expect_equal(p$layout$annotations[[1L]]$text, "No measured donor values")
   }
+})
+
+test_that("donor comparisons and their joint adjustment follow the displayed definitions", {
+  env <- workbook_test_env()
+  d <- data.frame(endpoint = "unclassified", donor_status = rep(c("ND", "Aab+", "T1D"), each = 3),
+                  percent = c(2, 6, 3, 10, 6, 9, 1, 3, 2))
+  template <- data.frame(endpoint = rep(c("chga_hormone_negative", "unclassified"), each = 3),
+    group_a = rep(c("Aab+", "T1D", "T1D"), 2), group_b = rep(c("ND", "ND", "Aab+"), 2),
+    p_value = c(.2, .3, .5, 1, 1, 1))
+  result <- env$workbook_public_contrasts(template, d)
+  expected <- t.test(c(10, 6, 9), c(2, 6, 3))
+  expect_equal(result$estimate_pp[4], mean(c(10, 6, 9)) - mean(c(2, 6, 3)))
+  expect_equal(result$p_value[4], expected$p.value)
+  expect_equal(c(result$ci_low_pp[4], result$ci_high_pp[4]), as.vector(expected$conf.int))
+  expect_equal(result$p_value[1:3], template$p_value[1:3])
+  expect_equal(result$p_adj, p.adjust(result$p_value, method = "BH"))
 })

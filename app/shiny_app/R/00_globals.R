@@ -783,7 +783,9 @@ unclassified_collapse <- function(labels) {
     grepl("^(unclassified|unresolved)\\b", key, perl = TRUE) |
     key %in% c(tolower(names(UNCLASSIFIED_RAW_TO_KEY)), "all unclassified cells", "no subtype",
                "panel undetected", "panel undected", "other supported lineage", "missing cell identity",
-               "multiple eligible intra cells", "no eligible intra cells"))
+               "multiple eligible intra cells", "no eligible intra cells", "endocrine", "immune",
+               "endocrine, subtype undetermined", "endocrine subtype undetermined",
+               "immune, subtype undetermined", "immune subtype undetermined"))
   labels[labels %in% source[hidden]] <- "Unclassified"
   labels
 }
@@ -1017,7 +1019,10 @@ is_phenotype_aggregate <- function(x) as.character(x) %in% PHENOTYPE_GROUP_AGGRE
 phenotype_aggregate_members <- function(aggregate, labels) {
   group <- names(PHENOTYPE_GROUP_AGGREGATES)[match(aggregate, PHENOTYPE_GROUP_AGGREGATES)]
   labels <- unique(as.character(labels))
-  # The historical pan-T call supplies lineage evidence for this total.
+  # The source lineage totals include cells whose identity is resolved only to the lineage.
+  if (identical(aggregate, "All endocrine cells")) {
+    return(intersect(labels, c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative", "Endocrine")))
+  }
   if (identical(aggregate, "All T cells")) {
     return(intersect(labels, c("CD8a Tcell", "CD4 Tcell", "T cell", "CD8 T cell", "CD4 T cell")))
   }
@@ -1050,7 +1055,8 @@ phenotype_aggregates_for <- function(labels) {
 add_phenotype_aggregate_columns <- function(comp) {
   if (is.null(comp) || !is.data.frame(comp)) return(comp)
   labels <- sub("^prop_", "", grep("^prop_", names(comp), value = TRUE))
-  if ("peri_prop_T_cell" %in% names(comp)) labels <- union(labels, "T cell")
+  broad_fields <- c("T cell" = "peri_prop_T_cell", "Endocrine" = "peri_prop_Endocrine")
+  labels <- union(labels, names(broad_fields)[broad_fields %in% names(comp)])
   safe <- function(l) gsub("+", "plus", gsub(" ", "_", l, fixed = TRUE), fixed = TRUE)
   total <- function(cols) {
     cols <- intersect(cols, names(comp))
@@ -1066,9 +1072,10 @@ add_phenotype_aggregate_columns <- function(comp) {
     peri <- total(paste0("peri_prop_", safe(members)))
     core_name <- paste0("prop_", agg)
     peri_name <- paste0("peri_prop_", safe(agg))
-    # Older prepared tables can retain the complete lineage total after its pan-T source column was removed.
-    keep_core <- identical(agg, "All T cells") && core_name %in% names(comp) && !("prop_T cell" %in% names(comp))
-    keep_peri <- identical(agg, "All T cells") && peri_name %in% names(comp) && !("peri_prop_T_cell" %in% names(comp))
+    # A previously projected table retains its full lineage totals after individual broad-only columns are hidden.
+    broad_member <- switch(agg, "All T cells" = "T cell", "All endocrine cells" = "Endocrine", NULL)
+    keep_core <- !is.null(broad_member) && core_name %in% names(comp) && !(paste0("prop_", broad_member) %in% names(comp))
+    keep_peri <- !is.null(broad_member) && peri_name %in% names(comp) && !(paste0("peri_prop_", safe(broad_member)) %in% names(comp))
     if (!is.null(core) && !keep_core) comp[[core_name]] <- core
     if (!is.null(peri) && !keep_peri) comp[[peri_name]] <- peri
   }
@@ -1452,8 +1459,7 @@ phenotype_rules_modal_ui <- function() {
           "Single is then counted, not analyzed, and its cell treated as a tissue cell). Insulin, glucagon and ",
           "somatostatin are mutually exclusive: the strongest names the cell only when it is at least twice the ",
           "next, otherwise the cell is excluded. A CHGA+ cell with no hormone above the image's level is Endocrine ",
-          "CHGA⁺ hormone-negative. Nerve, ",
-          "capillary and lymphatic structures are areas (the Plot tab's Microenvironment layer), not cell types. ",
+          "CHGA⁺ hormone-negative. The Plot tab’s Microenvironment layer measures areas covered by marker-defined structures. ",
           positivity_text("Immune rules count a marker at 0.10 or above on the cohort scale."), " ",
           if (root_has_marker_profile_labels()) paste0("A T Cell is named T Cell CD8a⁺ or T Cell CD4⁺ by ",
             if (root_has_background_positivity()) "which of the two stands further above its own level"
@@ -1599,12 +1605,9 @@ feature_display_label <- function(col) {
   # Microenvironment encoding: "Capillary|islet_core"
   if (grepl("|", col, fixed = TRUE)) {
     parts  <- strsplit(col, "|", fixed = TRUE)[[1]]
-    region <- switch(parts[2],
-                     islet_core  = "intra",
-                     islet_band  = "peri",
-                     islet_union = "intra+peri",
-                     gsub("_", " ", parts[2], fixed = TRUE))
-    return(paste0(parts[1], " (", region, ")"))
+    region <- unname(MICROENVIRONMENT_REGIONS[parts[2]])
+    if (is.na(region)) return(col)
+    return(paste0(microenvironment_label(parts[1]), " area (% of region area), ", tolower(region)))
   }
 
   region <- if (startsWith(col, "combined_prop_")) "intra+peri"
@@ -1896,7 +1899,8 @@ identity_hormone_text <- function() {
 identity_structure_text <- function() paste0(
   "Structure-qualified cell calls require the centroid inside the relevant structure, more than half the cell's ",
   "area inside that structure class, and its marker both positive and highest by fold over level among the cell's ",
-  "positive typing markers: CD31 for blood vessel, B3TUBB for nerve, PDPN for lymphatic. Structure overlap is ",
+  "positive typing markers. The CD31, βIII-tubulin (B3TUBB) and Podoplanin (PDPN) structures support ",
+  "Endothelium Blood Vessel, Neural and Endothelium Lymphatic cell identities, respectively. Structure overlap is ",
   "retained for cells that keep another identity. Cell counts and structure union areas are separate measures. ",
   if (root_has_v33_review() || root_has_separate_differentiation())
     "In this generation, Neural and endothelial identities require the qualifying structure call. "
@@ -2105,7 +2109,7 @@ cell_typing_help <- function() {
       else if (root_has_background_positivity()) "the marker furthest above its own level" else "its highest marker",
       " (", phenotype_text(if (root_cd45_is_rule_label()) CD45_TOP_MARKER_LABEL else "CD45+"), ", ",
       phenotype_text("VIM+"), ", ...; Top marker only)")
-    else "Exocrine (the residual class)", ". Nerve, capillary and lymphatic structures are areas, not cell types. The ",
+    else "Exocrine (the residual class)", ". The Microenvironment layer measures areas covered by marker-defined structures. The ",
     "hormones are mutually exclusive: a cell whose strongest hormone is under twice the next one is excluded. Cells ",
     "left without a subtype (", if (root_has_marker_profile_labels()) "T Cell with equal CD8a and CD4"
     else "T Cell without CD4 or CD8", if (root_cd45_is_rule_label()) ")" else ", other leukocytes)",
@@ -2250,8 +2254,6 @@ phenotype_filter_conflict_columns <- function(df) {
 #' The retired labels for the current root: on a root that names cells by their top marker, "ECAD+" is one of those
 #' labels (v17), not the frozen typing's retired E-cadherin-positive class.
 phenotype_retired <- function() {
-  if (isTRUE(tryCatch(root_has_v33_review(), error = function(e) FALSE)))
-    return(setdiff(PHENOTYPE_RETIRED, c("Immune", "Endocrine")))
   if (isTRUE(tryCatch(root_has_top_marker_labels(), error = function(e) FALSE))) {
     setdiff(PHENOTYPE_RETIRED, TOP_MARKER_BASE)
   } else {

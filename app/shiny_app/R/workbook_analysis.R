@@ -20,6 +20,50 @@ WORKBOOK_COLUMNS <- list(
 
 .workbook_cache <- new.env(parent = emptyenv())
 
+# Rebuild the display endpoint from the registered, physically eligible cell inventory.
+# Whole-tissue cells occur once per donor here, including cells outside endocrine objects.
+workbook_public_endpoints <- function(endpoints, cell_path) {
+  con <- islet_duckdb_connection()
+  relation <- islet_parquet_relation(cell_path, con)
+  counts <- DBI::dbGetQuery(con, paste(
+    "SELECT CAST(case_id AS VARCHAR) AS case_id, phenotype, count(*) AS cells",
+    "FROM", relation, "WHERE edge_adjusted_physical_eligible GROUP BY 1, 2"))
+  counts$unclassified <- ifelse(phenotype_is_unclassified(counts$phenotype), counts$cells, 0)
+  census <- stats::aggregate(cbind(cells, unclassified) ~ case_id, counts, sum)
+  rows <- which(endpoints$endpoint == "unclassified")
+  i <- match(endpoints$case_id[rows], census$case_id)
+  if (anyNA(i) || anyDuplicated(i) || length(i) != nrow(census) ||
+      !all(endpoints$denominator[rows] == census$cells[i])) {
+    stop("The whole-tissue cell inventory and registered donor denominators disagree.")
+  }
+  endpoints$numerator[rows] <- census$unclassified[i]
+  endpoints$percent[rows] <- 100 * census$unclassified[i] / census$cells[i]
+  endpoints
+}
+
+# Follow the registered donor contrast design. Both endpoints share one six-test BH family.
+workbook_public_contrasts <- function(contrasts, endpoints) {
+  d <- endpoints[endpoints$endpoint == "unclassified" & is.finite(endpoints$percent), , drop = FALSE]
+  for (i in which(contrasts$endpoint == "unclassified")) {
+    a <- d$percent[d$donor_status == contrasts$group_a[i]]
+    b <- d$percent[d$donor_status == contrasts$group_b[i]]
+    if (min(length(a), length(b)) < 2L) stop("A registered donor comparison has fewer than two values per group.")
+    estimate <- mean(a) - mean(b)
+    if (stats::var(a) + stats::var(b) > 0) {
+      test <- stats::t.test(a, b, var.equal = FALSE)
+      interval <- test$conf.int
+      p <- test$p.value
+    } else {
+      interval <- rep(estimate, 2L)
+      p <- as.numeric(estimate == 0)
+    }
+    contrasts[i, c("estimate_pp", "ci_low_pp", "ci_high_pp", "p_value", "n_group_a", "n_group_b")] <-
+      list(estimate, interval[1], interval[2], p, length(a), length(b))
+  }
+  contrasts$p_adj <- stats::p.adjust(contrasts$p_value, method = "BH")
+  contrasts
+}
+
 workbook_analysis <- function(root = data_path()) {
   manifest <- file.path(root, "manifest.json")
   if (!file.exists(manifest)) {
@@ -116,6 +160,14 @@ workbook_analysis <- function(root = data_path()) {
           !identical(ready$nd_comparator_uuid, ready$root_uuid) || trajectory$object_class[root_rows] != "Islet") {
         stop("The marked root conflicts with the registered geometric reference or ND islet rule.", call. = FALSE)
       }
+    }
+    uniform_path <- file.path(root, "uniform_release.json")
+    if (file.exists(uniform_path) && uses_current_cell_vocabulary(jsonlite::read_json(uniform_path))) {
+      if (!identical(registry$cell_distance$relative_path, "spatial/cell_distance.parquet")) {
+        stop("Missing registered whole-tissue cell inventory for the donor endpoints.")
+      }
+      tables$endpoints <- workbook_public_endpoints(tables$endpoints, file.path(root, registry$cell_distance$relative_path))
+      tables$contrasts <- workbook_public_contrasts(tables$contrasts, tables$endpoints)
     }
     tables$trajectory_scores <- trajectory
     tables$selected_resolution <- selected[[1L]]
@@ -245,18 +297,31 @@ workbook_view_ui <- function(id, section) {
     ))
   }
   if (section == "plot") {
+    panel <- function(name, title, denominator) {
+      shiny::tags$section(style = "display:flex; flex-direction:column; min-width:0;",
+        shiny::div(style = "flex:1 0 auto;",
+          shiny::h5(title, style = "font-size:16px; font-weight:600;"),
+          shiny::p(denominator)
+        ),
+        plotly::plotlyOutput(ns(paste0("donor_", name)), height = "320px", width = "100%")
+      )
+    }
     return(shiny::column(12, shiny::div(
       class = "card", style = "padding:15px; margin:15px 0; overflow:visible;",
       shiny::tags$header(
         style = "display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 16px;",
-        shiny::h4("CHGA⁺ hormone-negative cells by donor"),
+        shiny::h4("Unclassified and CHGA⁺ hormone-negative cells by donor"),
         shiny::div(style = "display:flex; gap:6px; flex-wrap:wrap;",
           workbook_download(ns, "endpoints", "Download donor values"),
           workbook_download(ns, "contrasts", "Download contrasts")
         )
       ),
-      shiny::p("Percent of typed intra endocrine cells (α, β, δ and CHGA⁺ hormone-negative) in each donor’s islets and clusters."),
-      plotly::plotlyOutput(ns("donor_chga_hormone_negative"), height = "320px", width = "100%")
+      shiny::div(style = paste("display:grid; gap:12px 20px;",
+        "grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));"),
+        panel("unclassified", "Unclassified", "Percent of all physically eligible tissue cells in each donor. Includes panel-undetected and unresolved cells and cells assigned only to the Endocrine or Immune lineage."),
+        panel("chga_hormone_negative", "CHGA⁺ hormone-negative",
+          "Percent of typed intra endocrine cells (α, β, δ and CHGA⁺ hormone-negative) in each donor’s islets and clusters.")
+      )
     )))
   }
   NULL
@@ -271,23 +336,18 @@ workbook_plotly <- function(p, name) {
     plotly_islet_config(name)
 }
 
-workbook_chga_rows <- function(table) {
-  table[table$endpoint %in% "chga_hormone_negative", , drop = FALSE]
-}
-
-workbook_donor_endpoint_plot <- function(endpoints, colors) {
-  endpoints <- workbook_chga_rows(endpoints)
+workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
   groups <- c("ND", "Aab+", "T1D")
-  measured <- endpoints$percent[is.finite(endpoints$percent)]
+  measured <- endpoints$percent[endpoints$endpoint %in% endpoint & is.finite(endpoints$percent)]
   top <- max(c(0, measured))
   ticks <- pretty(c(0, if (top > 0) top else 1), n = 4)
   p <- plotly::plot_ly()
   for (i in seq_along(groups)) {
     group <- groups[i]
     donors <- endpoints[endpoints$donor_status == group, , drop = FALSE]
-    # Reserve a position for every donor, including donors with a zero numerator.
+    # Reuse donor positions on both panels, including donors with a zero numerator.
     ids <- sort(unique(as.integer(donors$case_id)))
-    d <- donors[is.finite(donors$percent), , drop = FALSE]
+    d <- donors[donors$endpoint %in% endpoint & is.finite(donors$percent), , drop = FALSE]
     if (!nrow(d)) next
     offsets <- if (length(ids) > 1L) seq(-0.32, 0.32, length.out = length(ids)) else 0
     x <- i + offsets[match(as.integer(d$case_id), ids)]
@@ -303,11 +363,13 @@ workbook_donor_endpoint_plot <- function(endpoints, colors) {
     p <- plotly::layout(p, annotations = list(list(text = "No measured donor values", x = 0.5, y = 0.5,
       xref = "paper", yref = "paper", showarrow = FALSE)))
   }
-  p <- workbook_plotly(p, "donor_chga_hormone_negative")
-  plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55),
+  p <- plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55),
+    font = list(family = "Arial", color = "#000000"), paper_bgcolor = "white", plot_bgcolor = "white",
+    hoverlabel = list(bgcolor = "white", font = list(family = "Arial", color = "#000000")),
     xaxis = list(title = "Disease group", range = c(0.5, 3.5), tickmode = "array",
       tickvals = seq_along(groups), ticktext = c("ND", "AAb+", "T1D"), showgrid = FALSE, zeroline = FALSE),
     yaxis = list(title = "Cells (%)", range = c(0, max(ticks)), tickmode = "array", tickvals = ticks[ticks >= 0]))
+  plotly_islet_config(p, paste0("donor_", endpoint), theme_mode = "light")
 }
 
 workbook_view_server <- function(id, section, donor_colors) {
@@ -331,7 +393,7 @@ workbook_view_server <- function(id, section, donor_colors) {
               return(invisible(NULL))
             }
             if (key %in% c("endpoints", "contrasts")) {
-              utils::write.csv(workbook_chga_rows(w[[key]]), file, row.names = FALSE, na = "")
+              utils::write.csv(w[[key]], file, row.names = FALSE, na = "")
               return(invisible(NULL))
             }
             registry <- jsonlite::read_json(data_path("manifest.json"), simplifyVector = FALSE)$artifacts
@@ -376,8 +438,11 @@ workbook_view_server <- function(id, section, donor_colors) {
         )
       })
     } else if (section == "plot") {
+      output$donor_unclassified <- plotly::renderPlotly({
+        workbook_donor_endpoint_plot(analysis()$endpoints, "unclassified", donor_colors())
+      })
       output$donor_chga_hormone_negative <- plotly::renderPlotly({
-        workbook_donor_endpoint_plot(analysis()$endpoints, donor_colors())
+        workbook_donor_endpoint_plot(analysis()$endpoints, "chga_hormone_negative", donor_colors())
       })
     }
   })

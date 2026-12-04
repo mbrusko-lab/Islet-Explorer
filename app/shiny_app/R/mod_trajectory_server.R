@@ -103,25 +103,37 @@ trajectory_input_summary <- function(features) {
 
 #' One provenance line naming the graph inputs a pseudotime was fitted on, by region, in display names.
 #' `features` are the fitted input names ("core_Beta cell", "peri_Exocrine", ...) the engine reports.
-trajectory_inputs_text <- function(features) {
+trajectory_inputs_text <- function(features, include_source = FALSE) {
   features <- as.character(features %||% character(0))
   features <- features[!is.na(features) & grepl("^(core|peri|combined)_", features)]
   labels <- sub("^(core|peri|combined)_", "", features)
-  features <- features[!phenotype_is_unclassified(sub("__.*$", "", labels))]
+  keep <- !phenotype_is_unclassified(sub("__.*$", "", labels))
+  features <- features[keep]
+  labels <- labels[keep]
   if (!length(features)) return("Trajectory inputs: not reported by the pseudotime engine")
-  if (all(startsWith(features, "peri_")) && any(endsWith(features, "__count"))) {
-    return(paste("Size-adjusted non-exocrine peri (0–20 µm) inputs on the 15-neighbor cosine graph", paste(features, collapse = ", "), sep = " | "))
+  with_source <- function(caption) {
+    if (include_source) c(caption, paste("Source column:", paste(features, collapse = ", "))) else caption
+  }
+  label <- phenotype_text(sub("__.*$", "", labels))
+  suffix <- sub("^.*__", "", labels)
+  overlap <- grepl("__", labels, fixed = TRUE) & suffix %in% names(MICROENVIRONMENT_OVERLAP_CLASSES)
+  label[overlap] <- paste(label[overlap],
+    microenvironment_label(MICROENVIRONMENT_OVERLAP_CLASSES[suffix[overlap]]), "overlap")
+  counts <- endsWith(labels, "__count")
+  label[counts] <- paste(label[counts], "count")
+  if (all(startsWith(features, "peri_")) && any(counts)) {
+    return(with_source(paste("Size-adjusted non-exocrine peri (0–20 µm) inputs on the 15-neighbor cosine graph",
+                             paste(label, collapse = ", "), sep = " | ")))
   }
   region <- sub("_.*$", "", features)
-  label <- phenotype_text(sub("^(core|peri|combined)_", "", features))
   part <- function(key, title) {
     if (!any(region == key)) return(NULL)
     sprintf("%s (%d): %s", title, sum(region == key), paste(label[region == key], collapse = ", "))
   }
-  paste0("Trajectory inputs: log1p(count or summed overlap / intra endocrine cells) per class | ",
+  with_source(paste0("Trajectory inputs: log1p(count or summed overlap / intra endocrine cells) per class | ",
          paste(c(part("core", "intra"), part("peri", "peri (0–20 µm)"), part("combined", "intra + peri (0–20 µm)")), collapse = " | "),
          " | endocrine classes in the intra region only, exocrine in the peri region only,",
-         " macrophages grouped by Gal3")
+         " macrophages grouped by Gal3"))
 }
 
 apply_pt_scale <- function(df, pt_scale) {
@@ -432,7 +444,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                         if (length(tr$root_islet_id)) paste0(" | Root: ", tr$root_islet_id, " | ", tr$root_method)),
         reference = tr$reference_provenance,
         features = trajectory_inputs_text(
-          if (is.null(tr) || !is.null(tr$error)) NULL else tr$pseudotime_features),
+          if (is.null(tr) || !is.null(tr$error)) NULL else tr$pseudotime_features, include_source = TRUE),
         scale = sprintf("Pseudotime scale: %s",
                         if (identical(input$pt_scale %||% "rank", "raw"))
                           "raw diffusion pseudotime" else "rank-normalized within fitted cohort"),
@@ -1670,7 +1682,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         out <- if (is.null(d)) data.frame() else d[, intersect(columns, names(d)), drop = FALSE]
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — PAGA force-directed layout",
-          trajectory_inputs_text(attr(d, "features")),
+          trajectory_inputs_text(attr(d, "features"), include_source = TRUE),
           "Pseudotime is raw DPT on the fitted tissue features. The legacy age_guided_pseudotime column contains the same scores.",
           sprintf("Neighbors: cosine, %d NN | Leiden resolution %g | layout %s",
                   15L, 1.0, attr(d, "layout_key") %||% "(n/a)"),

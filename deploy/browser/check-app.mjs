@@ -199,7 +199,7 @@ try {
         ? Object.values(selector.selectize.options).map(option => option.label)
         : [...(selector?.options || [])].map(option => option.textContent.trim());
       const retired = ['Endocrine', 'Acinar', 'Endothelial', 'T cell', 'Immune',
-        'Unknown', 'ECAD+', 'Structural', 'APCs'];
+        'Unknown', 'ECAD+', 'Structural', 'APCs', 'Hematopoietic', 'Mesenchymal', 'Panel undetected'];
       // The QuPath hormone-positivity fractions were withdrawn on 2026-10-14 (not comparable across the
       // cohort), so Cell Populations is the default layer and carries its % / Counts / Density selector.
       const hormoneLabels = ['Insulin+ positivity fraction', 'Glucagon+ positivity fraction',
@@ -213,7 +213,7 @@ try {
       const wanted = ['Data Controls help', 'View Controls help', 'Left plot help', 'Right plot help',
         'Composition By Donor help'];
       return labels.length > 0 && !labels.some(label => hormoneLabels.includes(label)) &&
-        !labels.some(label => retired.includes(label)) && metrics.length === 3 &&
+        !labels.some(label => retired.includes(label) || /unclassified|unresolved|subtype undetermined/i.test(label)) && metrics.length === 3 &&
         wanted.every(title => helpTitles.includes(title)) &&
         !plotTab.querySelector('details.card-help[open]') &&
         !document.querySelector('#plot-dynamic_selector .help-block, #plot-metric_selector .help-block, #plot-dynamic_selector .phenotype-hint');
@@ -560,7 +560,7 @@ try {
             totals.set(trace.x[i], (totals.get(trace.x[i]) || 0) + trace.y[i]);
           }
         }
-        const hidden = /unclassified|unresolved|missing cell identity|panel undet|other supported lineage|eligible intra cells/i;
+        const hidden = /unclassified|unresolved|subtype undetermined|missing cell identity|panel undet|other supported lineage|eligible intra cells/i;
         return { passed: bars.length > 0 && !bars.some(trace => hidden.test(trace.name)) &&
           totals.size > 0 && [...totals.values()].every(total => Math.abs(total - 1) < 0.00001),
           available: true, donors: totals.size, traces: bars.length };

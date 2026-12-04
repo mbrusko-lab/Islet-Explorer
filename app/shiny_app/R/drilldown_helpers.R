@@ -347,6 +347,7 @@ render_islet_drilldown_plot <- function(info, cells, color_by = "phenotype", sho
   } else if (color_by %in% colnames(cells)) {
     # Continuous coloring by marker expression (using fill)
     cells$marker_val <- suppressWarnings(as.numeric(cells[[color_by]]))
+    measure <- drilldown_measure_label(color_by)
 
     p <- base_plot +
       ggplot2::geom_point(
@@ -355,8 +356,8 @@ render_islet_drilldown_plot <- function(info, cells, color_by = "phenotype", sho
         shape = 21, colour = "grey30", stroke = 0.3, size = 3.0, alpha = 0.9,
         inherit.aes = FALSE
       ) +
-      ggplot2::scale_fill_viridis_c(option = "inferno", name = color_by, na.value = "gray80") +
-      ggplot2::labs(title = paste(info$islet_key, "-", color_by))
+      ggplot2::scale_fill_viridis_c(option = "inferno", name = measure, na.value = "gray80") +
+      ggplot2::labs(title = paste(info$islet_key, "-", measure))
   } else {
     # Fallback: just plot cells in gray
     p <- base_plot +

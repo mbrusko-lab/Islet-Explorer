@@ -167,7 +167,8 @@ test_that("donor composition pools measured identities and retains each region's
   expect_equal(env$donor_composition_order(core, "beta"), c("1", "2"))
   env$root_has_v33_review <- function() TRUE
   current <- env$donor_composition_table(comp, pairs, "core")
-  expect_equal(current$cells[current$phenotype == "Immune"], c(1, 10))
+  expect_false("Immune" %in% current$phenotype)
+  expect_equal(current$total_cells, c(40, 20))
 })
 
 test_that("donor composition excludes hidden identities and counts displayed leaves once", {

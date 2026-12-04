@@ -2,7 +2,7 @@
 
 The registered peri-only cosine graph covers 1,683 objects across 20 donors. Eligibility requires at least one typed intra β cell and at least two typed intra endocrine cells. Among the 1,897 eligible objects, 84 had no retained peri measurements and 130 had fewer than two positive adjusted inputs.
 
-The nine non-exocrine peri (0–20 µm) cell types contribute their counts and their measured overlap with nerve, lymphatic and blood-vessel structures. Each positive value is evaluated against positive measurements from other donors with similar object area, intra cell count, typed intra endocrine count and peri cell count. The resulting profiles give 31 informative inputs from 36 candidate measurements. The 15-neighbor cosine graph uses distinct normalized profile directions and ten diffusion components. The Spatial composition embedding covers all 4,635 composition-eligible objects.
+The nine non-exocrine peri (0–20 µm) cell types contribute their counts and their measured overlap with βIII-tubulin, Podoplanin and CD31 structures. Each positive value is evaluated against positive measurements from other donors with similar object area, intra cell count, typed intra endocrine count and peri cell count. The resulting profiles give 31 informative inputs from 36 candidate measurements. The 15-neighbor cosine graph uses distinct normalized profile directions and ten diffusion components. The Spatial composition embedding covers all 4,635 composition-eligible objects.
 
 ### Diffusion pseudotime root
 

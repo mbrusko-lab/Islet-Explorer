@@ -418,6 +418,27 @@ validate_reviewed_object_cohort <- function(source_root, prepared, endocrine, ou
 #' root (uniform_release.json present) must be released as schema 5: under schema 1 the app would run with
 #' the frozen 15-donor behaviour (no uniform typing text, no object-count card, no composition-embedding
 #' method text) and never say so.
+release_workbook_files <- function(source_root) {
+  tables <- paste0("workbook_", c("object_scores", "donor_scores", "model", "leiden_stability",
+                                 "endpoints", "contrasts", "cluster_composition", "marker_profiles"), ".csv")
+  proof <- "workbook_ready.json"
+  present <- list.files(source_root, pattern = "^workbook_.*[.]csv$")
+  if (!length(present) && !file.exists(file.path(source_root, proof))) return(character())
+  if (!setequal(present, tables) || !file.exists(file.path(source_root, proof))) {
+    stop("Incomplete cohort workbook tables or missing provenance receipt.", call. = FALSE)
+  }
+  receipt <- jsonlite::read_json(file.path(source_root, proof), simplifyVector = FALSE)
+  if (anyDuplicated(names(receipt$files)) || !setequal(names(receipt$files), tables)) {
+    stop("Cohort workbook receipt does not identify all eight tables.", call. = FALSE)
+  }
+  for (filename in tables) {
+    if (!identical(sha256_file(file.path(source_root, filename)), receipt$files[[filename]])) {
+      stop("Cohort workbook table differs from its receipt: ", filename, call. = FALSE)
+    }
+  }
+  c(tables, proof)
+}
+
 release_passthrough_files <- function(schema, source_root) {
   schema <- as.character(schema)
   if (!(schema %in% RELEASE_SCHEMAS)) {
@@ -439,7 +460,7 @@ release_passthrough_files <- function(schema, source_root) {
   }
   list(required = c("adata_ins_root.h5ad", "barlow_islet_features.csv", "islet_spatial_lookup.csv",
                     "donor_metadata.csv", "uniform_release.json", "endocrine_objects_by_donor.csv",
-                    "protein_phenotype_rules.csv"),
+                    "protein_phenotype_rules.csv", release_workbook_files(source_root)),
        optional = c("macrophage_intra_reportability.csv", "phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
                     "endocrine_object_audit.json"))
 }

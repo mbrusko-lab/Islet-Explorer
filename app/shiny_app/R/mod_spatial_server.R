@@ -127,7 +127,6 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                            phenotype_palette_name = reactive("High Contrast"), prepared_all = prepared) {
 
   moduleServer(id, function(input, output, session) {
-    workbook_view_server("workbook", "spatial", donor_colors_reactive)
     # The macrophage markers (owner, 2026-10-27) sit under the Macrophage heading of each grouped phenotype list
     # (Data controls, composition & enrichment, distance profile); they set the app-wide setting.
     bind_macrophage_marker_inputs(input, session, c("mac_markers_filter", "mac_markers_enrich", "mac_markers_dist"),

@@ -166,7 +166,6 @@ spatial_ui <- function(id) {
     fluidRow(column(12, uiOutput(ns("segmentation_viewer_panel")))),
 
     # ==== ROW 2+: Neighborhood Analysis bar + cards ====
-    uiOutput(ns("neighborhood_cards")),
-    workbook_view_ui(ns("workbook"), "spatial")
+    uiOutput(ns("neighborhood_cards"))
   )
 }

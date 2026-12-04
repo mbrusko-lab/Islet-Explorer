@@ -58,18 +58,13 @@ test_that("published full graph is reused only at its registered settings", {
   expect_null(env$workbook_default_graph(1,10,NULL))
 })
 
-test_that("marker dotplots keep positive zero and unavailable visibly distinct", {
+test_that("only Plot and Trajectory have workbook cards", {
   env <- workbook_test_env()
-  env$phenotype_text <- function(x) ifelse(x=="Panel undetected","Unclassified",x)
-  env$plotly_islet_config <- function(p,...) p
-  d <- data.frame(phenotype="Unclassified",source_phenotype="Panel undetected",marker=c("Ki67","CD45","INS"),
-                  positive=c(0L,2L,0L),callable=c(0L,10L,8L),percent=c(NA_real_,20,0))
-  tr <- plotly::plotly_build(env$workbook_dotplot(d,"marker"))$x$data
-  expect_equal(length(tr),2L)
-  expect_equal(as.numeric(tr[[1L]]$marker$color),asinh(c(20,0)))
-  expect_equal(tr[[2L]]$marker$symbol,"x")
-  expect_true(any(grepl("Unclassified.*Callable: 10",tr[[1L]]$text)))
-  expect_true(any(grepl("Unavailable",tr[[2L]]$text)))
+  env$workbook_analysis <- function() list()
+  expect_null(env$workbook_view_ui("workbook", "spatial"))
+  expect_match(as.character(env$workbook_view_ui("workbook", "trajectory")), "Shared trajectory by donor", fixed = TRUE)
+  expect_match(as.character(env$workbook_view_ui("workbook", "plot")), "Unclassified and CHGA⁺ hormone-negative cells by donor", fixed = TRUE)
+  expect_true(all(c("marker_profiles", "cluster_composition") %in% names(env$WORKBOOK_COLUMNS)))
 })
 
 test_that("donor coloring generates a single legend entry per donor across filters", {

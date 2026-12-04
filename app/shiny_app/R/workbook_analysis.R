@@ -216,20 +216,7 @@ workbook_view_ui <- function(id, section) {
       workbook_download(ns, "contrasts", "Download contrasts")
     )))
   }
-  shiny::tagList(
-    workbook_card(
-      "Cell composition by Leiden cluster",
-      shiny::p("Color shows the percentage of measured intra cells in each fitted cluster. Dot area shows the fraction of contributing donors with that phenotype. Zero support uses the smallest mark. The shared color scale expands percentages below 10% using an inverse-hyperbolic-sine transform. Hover for cell and donor counts. The camera saves a PNG."),
-      shiny::uiOutput(ns("cluster_dot_ui")), shiny::uiOutput(ns("cluster_size_key")),
-      shiny::p("CHGA⁺ hormone-negative cells are also shown as a percentage of the four typed intra endocrine populations. CHGA contributes to the fitted embedding, so these differences are descriptive."),
-      shiny::tableOutput(ns("chga_clusters")), workbook_download(ns, "cluster_composition", "Download cluster dotplot data")
-    ),
-    workbook_card(
-      "Marker positivity by phenotype",
-      shiny::p("Color shows the percentage positive among callable cells of that phenotype. Dot area scales with the logarithm of one plus the callable cell count so low-abundance phenotypes remain visible. A cross marks an unavailable measurement. The color scale matches the composition dotplot. Hover for positive and callable counts. Ki67 uses cells with a callable nuclear measurement. The camera saves a PNG."),
-      shiny::uiOutput(ns("marker_dot_ui")), shiny::uiOutput(ns("marker_size_key")), workbook_download(ns, "marker_profiles", "Download marker dotplot data")
-    )
-  )
+  NULL
 }
 
 workbook_plotly <- function(p, name) {
@@ -245,79 +232,12 @@ workbook_p_text <- function(x) {
   ifelse(is.na(x), NA_character_, ifelse(x == 0, "0", formatC(x, digits = 3L, format = "g", flag = "#")))
 }
 
-workbook_dotplot <- function(data, kind) {
-  cluster <- identical(kind, "cluster")
-  text <- function(x) htmltools::htmlEscape(as.character(x))
-  if (cluster) {
-    x <- as.character(data$leiden_cluster)
-    value <- data$numerator
-    total <- data$denominator
-    size <- 100 * data$n_donors / ifelse(data$n_donors_total > 0, data$n_donors_total, NA_real_)
-    hover <- paste0(
-      "Leiden ", text(x), "<br>", text(phenotype_text(data$source_phenotype)), "<br>Intra cells: ", value, " / ", total,
-      "<br>Donors with phenotype: ", data$n_donors, " / ", data$n_donors_total
-    )
-    axis <- "Leiden cluster"
-    size_scale <- 100
-  } else {
-    x <- as.character(data$marker)
-    value <- data$positive
-    total <- data$callable
-    size <- log1p(total)
-    hover <- paste0(text(phenotype_text(data$source_phenotype)), "<br>", text(x), "<br>Positive: ", value, "<br>Callable: ", total)
-    axis <- "Marker"
-    size_scale <- max(c(1, size), na.rm = TRUE)
-  }
-  pct <- data$percent
-  use <- total > 0 & is.finite(pct)
-  rows <- data.frame(
-    x = x, y = phenotype_text(data$source_phenotype), pct = pct,
-    size = 23 * sqrt(pmax(size, 0) / size_scale),
-    hover = paste0(hover, "<br>", ifelse(use, sprintf("%.3g%%", pct), "Unavailable"))
-  )
-  ticks <- c(0, 0.5, 1, 2, 5, 10, 25, 50, 100)
-  p <- plotly::plot_ly()
-  if (any(use)) {
-    p <- plotly::add_trace(p,
-      x = rows$x[use], y = rows$y[use], type = "scatter", mode = "markers",
-      text = rows$hover[use], hoverinfo = "text", showlegend = FALSE,
-      marker = list(
-        size = pmax(3, rows$size[use]), color = asinh(rows$pct[use]), cmin = 0, cmax = asinh(100), colorscale = "Viridis", showscale = TRUE,
-        colorbar = list(title = if (cluster) "% intra cells" else "% positive", tickvals = asinh(ticks), ticktext = as.character(ticks)), line = list(color = "#808080", width = 0.5)
-      )
-    )
-  }
-  if (any(!use)) {
-    p <- plotly::add_trace(p,
-      x = rows$x[!use], y = rows$y[!use], type = "scatter", mode = "markers",
-      text = rows$hover[!use], hoverinfo = "text", name = "Unavailable", marker = list(size = 7, color = "#aaa", symbol = "x")
-    )
-  }
-  p <- workbook_plotly(p, paste0("workbook_", kind, "_dotplot"))
-  category_order <- if (cluster) as.character(sort(unique(as.integer(x)))) else unique(x)
-  plotly::layout(p,
-    xaxis = list(type = "category", title = axis, automargin = TRUE, categoryorder = "array", categoryarray = category_order),
-    yaxis = list(type = "category", title = "", automargin = TRUE), margin = list(l = 160, r = 60, t = 12, b = 65)
-  )
-}
-
-workbook_size_key <- function(title, labels, diameters) {
-  tags <- shiny::tags
-  tags$div(style = "display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-left:3%;",
-    tags$strong(title),
-    lapply(seq_along(labels), function(i) {
-      dot <- sprintf("display:inline-block;border-radius:50%%;background:#666;width:%.1fpx;height:%.1fpx;", diameters[i], diameters[i])
-      tags$span(style = "display:inline-flex;align-items:center;gap:5px;", tags$span(style = dot), labels[i])
-    }))
-}
-
 workbook_view_server <- function(id, section, donor_colors) {
   shiny::moduleServer(id, function(input, output, session) {
     analysis <- shiny::reactive(shiny::req(workbook_analysis()))
     tables <- switch(section,
       trajectory = c("object_scores", "donor_scores"),
-      plot = c("endpoints", "contrasts"),
-      spatial = c("cluster_composition", "marker_profiles")
+      plot = c("endpoints", "contrasts")
     )
     for (name in tables) {
       local({
@@ -401,42 +321,6 @@ workbook_view_server <- function(id, section, donor_colors) {
             "Group A" = d$group_a, "Group B" = d$group_b, "Difference (pp)" = signif(d$estimate_pp, 4),
             "Lower 95% (pp)" = signif(d$ci_low_pp, 4), "Upper 95% (pp)" = signif(d$ci_high_pp, 4),
             "Adjusted P" = workbook_p_text(d$p_adj), check.names = FALSE
-          )
-        },
-        digits = 4,
-        na = "Unavailable"
-      )
-    } else if (section == "spatial") {
-      for (kind in c("cluster", "marker")) {
-        local({
-          type <- kind
-          table_key <- if (type == "cluster") "cluster_composition" else "marker_profiles"
-          output[[paste0(type, "_dot_ui")]] <- shiny::renderUI({
-            h <- 150 + 30 * length(unique(analysis()[[table_key]]$phenotype))
-            plotly::plotlyOutput(session$ns(paste0(type, "_dot")), height = paste0(max(350, h), "px"))
-          })
-          output[[paste0(type, "_dot")]] <- plotly::renderPlotly(workbook_dotplot(analysis()[[table_key]], type))
-        })
-      }
-      output$cluster_size_key <- shiny::renderUI({
-        workbook_size_key("Donors with phenotype", c("25%", "50%", "100%"), 23 * sqrt(c(0.25, 0.5, 1)))
-      })
-      output$marker_size_key <- shiny::renderUI({
-        largest <- max(analysis()$marker_profiles$callable, na.rm = TRUE)
-        ticks <- c(100, 10000, 1000000)
-        ticks <- unique(c(ticks[ticks < largest], largest))
-        workbook_size_key("Callable cells", format(ticks, big.mark = ",", scientific = FALSE, trim = TRUE),
-                          23 * sqrt(log1p(ticks) / log1p(largest)))
-      })
-      output$chga_clusters <- shiny::renderTable(
-        {
-          d <- analysis()$cluster_composition
-          names_source <- if ("source_phenotype" %in% names(d)) d$source_phenotype else d$phenotype
-          d <- d[grepl("CHGA", names_source, fixed = TRUE), , drop = FALSE]
-          data.frame(
-            "Leiden cluster" = d$leiden_cluster, "CHGA⁺ hormone-negative cells" = d$numerator,
-            "Four typed endocrine populations (cells)" = d$endocrine_denominator,
-            "CHGA⁺ hormone-negative (%)" = signif(d$percent_of_typed_endocrine, 4), check.names = FALSE
           )
         },
         digits = 4,

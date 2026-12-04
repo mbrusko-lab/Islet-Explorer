@@ -159,5 +159,5 @@ test_that("drilldown guides fit the map on both narrow and wide displays", {
     expect_lt(guide_height, height)
     expect_equal(ggplot2::ggplot_build(display)$data[[1]]$fill, ggplot2::ggplot_build(plot)$data[[1]]$fill)
   }
-  expect_identical(plot$scales$get_scales("fill")$labels, identity)
+  expect_identical(plot$scales$get_scales("fill")$get_labels(cell_types), cell_types)
 })

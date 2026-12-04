@@ -202,7 +202,8 @@ class LiveTrajectoryFeatures(unittest.TestCase):
                 self.assertEqual(result["input_policy"], trajectory.TRAJECTORY_INPUT_POLICY)
                 self.assertEqual(len(result["features"]), 56)
                 self.assertIsNone(ctx["layout"], "DPT must not build the optional PAGA layout")
-                pd.testing.assert_frame_equal(ctx["sub"], values, check_dtype=False)
+                eligible = values.loc[values["n_core_Beta cell"] >= 1].reset_index(drop=True)
+                pd.testing.assert_frame_equal(ctx["sub"], eligible, check_dtype=False)
                 results.append((result, ctx["root"], ctx["A"].obsp["connectivities"].copy()))
             self.assertEqual(results[0][0]["islet_id"], results[1][0]["islet_id"])
             self.assertEqual(results[0][0]["features"], results[1][0]["features"])
@@ -223,7 +224,10 @@ class LiveTrajectoryFeatures(unittest.TestCase):
             result, ctx = fit(frame, directory, "features")
         self.assertNotIn("error", result)
         self.assertEqual(result["n_without_inputs"], 0)  # Both were ineligible before graph input selection.
-        self.assertEqual(len(result["islet_id"]), len(frame) - 2)
+        eligible = (frame["n_core_Beta cell"] >= 1) & (frame["n_endocrine_core"] > 0)
+        self.assertListEqual(result["islet_id"], frame.loc[eligible, "islet_id"].tolist())
+        beta_absent = (frame["n_core_Beta cell"] == 0) & (frame["n_endocrine_core"] > 0)
+        self.assertTrue(beta_absent.any())
         self.assertFalse({"1_Islet_4", "1_Islet_9"} & set(result["islet_id"]))
         self.assertTrue(np.isfinite(result["pseudotime"]).all())
 

@@ -46,8 +46,7 @@ traj_pt_extent <- function(pt, jitter_frac = 0.012) {
 # cannot happen, and is regression-tested.
 traj_pseudotime_column <- function(obs, cell_range = c(TRAJ_MIN_CELLS, Inf)) {
   lo <- cell_range[1]; hi <- cell_range[2]
-  # Every object with at least TRAJ_MIN_CELLS core cells is fitted, whatever its class; the rest get no
-  # pseudotime. scanpy DPT is primary. The destiny implementation is the fallback if scanpy
+  # The fit uses eligible islets and clusters with at least one typed intra β cell. scanpy DPT is primary. The destiny implementation is the fallback if scanpy
   # is unreachable from reticulate. PAGA/ForceAtlas2 is the two-dimensional graph
   # card; it is not the pseudotime algorithm itself.
   bp <- compute_scanpy_pseudotime(lo, hi)
@@ -247,7 +246,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     traj_load_attempted <- reactiveVal(FALSE)
     # The fixed cohort includes eligible objects from both physical classes.
     applied_cell_range <- function() c(TRAJ_MIN_CELLS, Inf)
-    cohort_label <- function() "eligible Islets and Clusters"
+    cohort_label <- function() "eligible islets and clusters with at least one typed intra β cell"
 
     # ---------- Lazy H5AD loader ----------
     observe({
@@ -749,7 +748,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
         title = paste("Source:", basename(src)),
-        sprintf("Endocrine objects: %s total | %s fitted (eligible intra and peri region) | %s%s%s",
+        sprintf("Endocrine objects: %s total | %s fitted (at least one typed intra β cell and a measured peri region) | %s%s%s",
           format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","), tr$pseudotime_engine,
           if (nzchar(input_summary)) paste0(" | ",input_summary) else "",
           if (nwithout > 0) sprintf(" | %s with no cell of an input class, not fitted",
@@ -834,7 +833,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       registered <- workbook_analysis()
       if (!is.null(registered)) {
         visible <- prepared()$comp
-        cohort <- registered$object_scores
+        cohort <- registered$trajectory_scores
         fitted <- trajectory_link_key(cohort$case_id, cohort$object_key)
         keys <- union(keys, intersect(fitted, trajectory_link_key(visible$`Case ID`, visible$islet_key)))
       }
@@ -1000,7 +999,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       analysis <- workbook_analysis()
       if (is.null(analysis)) return(NULL)
       visible <- prepared()$comp
-      obj <- analysis$object_scores
+      obj <- analysis$trajectory_scores
       obj$link_key <- trajectory_link_key(obj$case_id,obj$object_key)
       obj <- obj[obj$link_key %in% trajectory_link_key(visible$`Case ID`,visible$islet_key),,drop=FALSE]
       display <- c("donor_status"="Disease group","donor"="Donor ID","leiden"="Final Leiden cluster",
@@ -1028,7 +1027,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     registered_left <- reactive(registered_umap(input$workbook_umap_left %||% "donor_status"))
     registered_right <- reactive(registered_umap(input$workbook_umap_right %||% "frac_beta"))
     output$traj_umap_coverage <- renderText({
-      if (!is.null(workbook_analysis())) return(sprintf("Composition UMAP: %s fitted objects in the current selection.", format(nrow(registered_left()$data),big.mark=",")))
+      if (!is.null(workbook_analysis())) return(sprintf("Composition UMAP: %s trajectory-fitted objects with intra β cells in the current selection.", format(nrow(registered_left()$data),big.mark=",")))
       df <- traj_data_clean()
       if (is.null(df)) return("")
       n <- sum(is.finite(df$umap_1) & is.finite(df$umap_2))
@@ -1534,7 +1533,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       div(style = paste0("padding: 7px 9px; border-radius: 4px; font-size: 11px;",
                          " line-height: 1.45; color: var(--islet-info-fg); background: var(--islet-info-bg);",
                          " border-left: 3px solid #4477AA;"),
-        sprintf("%s islets, %d Leiden clusters (resolution 1), cosine 15-NN, %s layout. ",
+        sprintf("%s islets and clusters with detected intra β cells, %d Leiden clusters (resolution 1), cosine 15-NN, %s layout. ",
                 format(nrow(d), big.mark = ","), attr(d, "n_clusters") %||% NA_integer_,
                 if (identical(attr(d, "layout_key"), "X_draw_graph_fa"))
                   "ForceAtlas2" else sub("^X_draw_graph_", "", attr(d, "layout_key") %||% "")),
@@ -1566,15 +1565,15 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       # order and stable point keys. Only the color vector differs.
       missing_colour <- if (numeric_colour && display$colour_by %in% TRAJ_DONOR_FIELDS)
         !is.finite(d$.colour) else rep(FALSE, nrow(d))
-      point_size <- plotly_point_px(input$paga_point_size %||% 1.6)
-      p <- islet_umap_plotly(d[!missing_colour, , drop = FALSE], "fa_1", "fa_2", ".colour",
+      point_size <- plotly_point_px(input$paga_point_size %||% 1.0)
+      p <- islet_umap_plotly(d[!missing_colour, , drop = FALSE], "display_fa_1", "display_fa_2", ".colour",
                             pal, ".hover", key = ".key", source = ns(output_id),
                             colorbar_title = display$title, size = point_size)
       if (any(missing_colour)) {
         # Keep every fitted islet selectable while reserving the gradient for measured values.
         m <- d[missing_colour, , drop = FALSE]
-        p$x$data <- c(list(list(type = "scatter", mode = "markers", x = signif(m$fa_1, 5),
-                               y = signif(m$fa_2, 5), key = m$.key, text = m$.hover, hoverinfo = "text",
+        p$x$data <- c(list(list(type = "scatter", mode = "markers", x = signif(m$display_fa_1, 5),
+                               y = signif(m$display_fa_2, 5), key = m$.key, text = m$.hover, hoverinfo = "text",
                                showlegend = FALSE, marker = list(color = "#9d9d9d", size = point_size))),
                       p$x$data)
       }
@@ -1590,24 +1589,28 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         })
       }
       fonts <- plotly_islet_fonts()
-      limits <- attr(d, "paga_axis_limits")
+      xr <- grDevices::extendrange(d$display_fa_1, f = 0.025)
+      yr <- grDevices::extendrange(d$display_fa_2, f = 0.025)
       root <- which(d$is_dpt_root %in% TRUE)
+      side <- if (length(root) == 1L && d$display_fa_1[root] < mean(xr)) -1 else 1
       root_label <- if (length(root) == 1L) list(list(
-        text = "DPT root", x = signif(d$fa_1[root], 5), y = signif(d$fa_2[root], 5),
-        xref = "x", yref = "y", showarrow = TRUE, arrowhead = 2, arrowcolor = "#757575",
-        ax = if (d$fa_1[root] < median(d$fa_1)) 37 else -37,
-        ay = if (d$fa_2[root] < median(d$fa_2)) -24 else 24,
-        font = list(size = 13, color = "#212121"), bgcolor = "#ffffff",
-        bordercolor = "#757575", borderpad = 2, captureevents = FALSE))
+        text = "DPT root", x = signif(d$display_fa_1[root], 5), y = signif(d$display_fa_2[root], 5),
+        xref = "x", yref = "y", axref = "x", ayref = "y", showarrow = TRUE,
+        ax = if (side < 0) xr[1] - 0.065 * diff(xr) else xr[2] + 0.065 * diff(xr),
+        ay = signif(d$display_fa_2[root], 5), arrowhead = 2, arrowwidth = 1.3,
+        arrowcolor = "#808080", standoff = point_size / 2 + 2, font = list(size = 13, color = islet_ink()),
+        bgcolor = "rgba(0,0,0,0)", borderpad = 2, captureevents = FALSE))
       p <- p %>% layout(
         uirevision = paste0("paga-cohort-", cohort_label()),
         font = fonts$global,
         title = list(text = display$title, font = fonts$title),
-        margin = list(l = 30, r = 10, t = 45, b = 110, autoexpand = FALSE),
-        xaxis = list(range = limits$fa_1, title = list(text = "Layout Dimension 1", font = fonts$axis_title), domain = c(0, 1),
+        margin = list(l = if (side < 0) 92 else 38, r = if (side > 0) 92 else 38,
+                      t = 40, b = 110, autoexpand = FALSE),
+        xaxis = list(range = xr, title = list(text = "Layout Dimension 1", font = fonts$axis_title), domain = c(0, 1),
                      zeroline = FALSE, showgrid = FALSE, showticklabels = FALSE, ticks = "",
                      showline = FALSE, constrain = "domain"),
-        yaxis = list(range = limits$fa_2, title = list(text = "Layout Dimension 2", font = fonts$axis_title),
+        yaxis = list(range = yr, side = if (side < 0) "right" else "left",
+                     title = list(text = "Layout Dimension 2", font = fonts$axis_title),
                      zeroline = FALSE, showgrid = FALSE, showticklabels = FALSE, ticks = "",
                      showline = FALSE, scaleanchor = "x", scaleratio = 1, constrain = "domain"),
         legend = list(title = list(text = display$title, font = fonts$legend_title, side = "top"),
@@ -1615,10 +1618,20 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                       x = 0.5, xanchor = "center", y = -0.3, yanchor = "bottom",
                       itemsizing = "constant", tracegroupgap = 2)
       ) %>% plotly_islet_config(paste0("trajectory_", output_id))
-      # Keep the annotation's dark ink on its opaque white label in either plot theme.
-      p <- plotly::layout(p, annotations = root_label)
+      # A pixel-sized, open outline keeps low pseudotime visible on either theme.
+      # A shape leaves the original point as the only selectable object.
+      root_ring <- if (length(root) == 1L) {
+        radius <- point_size / 2 + 2
+        list(list(type = "circle", xref = "x", yref = "y", xsizemode = "pixel", ysizemode = "pixel",
+                  xanchor = root_label[[1]]$x, yanchor = root_label[[1]]$y,
+                  x0 = -radius, x1 = radius, y0 = -radius, y1 = radius,
+                  line = list(color = "#909090", width = 1.4), fillcolor = "rgba(0,0,0,0)",
+                  editable = FALSE, layer = "above"))
+      }
+      p <- plotly::layout(p, annotations = root_label, shapes = root_ring)
       p <- trajectory_link_plot(p, ns)
-      paired_plotly_guides(p, c(ns("paga_layout"), ns("paga_layout_right")))
+      p <- paired_plotly_guides(p, c(ns("paga_layout"), ns("paga_layout_right")))
+      if (length(root) == 1L) paga_gutter_callout(p, side) else p
     }
     output$paga_layout <- renderPlotly({
       paga_figure(input$paga_color_by %||% "pseudotime", "paga_layout")
@@ -1635,7 +1648,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       content = function(file) {
         d <- paga_annotated()
         columns <- c("islet_id", "object_uuid", "case_id", "donor_status", "total_cells_core", "is_dpt_root", "leiden", "fa_1", "fa_2",
-                     "base_fa_1", "base_fa_2", "pseudotime",
+                     "display_fa_1", "display_fa_2", "base_fa_1", "base_fa_2", "pseudotime",
                      "age_guided_pseudotime", "layout_age_weight", "age_guidance_method",
                      unname(TRAJ_DONOR_FIELDS), "C_peptide_censored")
         out <- if (is.null(d)) data.frame() else d[, intersect(columns, names(d)), drop = FALSE]
@@ -1646,12 +1659,12 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
           sprintf("Neighbors: cosine, %d NN | Leiden resolution %g | layout %s",
                   15L, 1.0, attr(d, "layout_key") %||% "(n/a)"),
           paste("DPT root:", attr(d, "root_islet_id"), "|", attr(d, "root_method")),
-          sprintf("Fitted cohort: %s, any object class", cohort_label()),
+          sprintf("Fitted cohort: %s", cohort_label()),
           paste("Color by — left:", input$paga_color_by %||% "pseudotime",
                 "| right:", input$paga_color_right %||% "donor_status"),
-          "Both panels share these fitted coordinates; coloring does not refit or subset the cohort",
+          "Both panels share display_fa_1 / display_fa_2. Nearby marks are separated by up to 2% of the longest fitted axis span per object. The root stays at its fitted position.",
           "fa_1 / fa_2 are unitless layout coordinates; only relative position is meaningful",
-          paste("Rows:", nrow(out), "islets")
+          paste("Rows:", nrow(out), "islets and clusters")
         ))
       }
     )

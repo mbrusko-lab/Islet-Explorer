@@ -248,7 +248,14 @@ def _context(min_cells, max_cells, object_classes=None):
         _FEATURES = pd.read_csv(path)
     b = _FEATURES
     n = b["total_cells_core"]
-    sel = n >= mc
+    if "n_core_Beta cell" in b:
+        beta_detected = pd.to_numeric(b["n_core_Beta cell"], errors="coerce").ge(1)
+    elif "core_Beta cell" in b:
+        # Legacy exports stored log1p(beta count / intra endocrine cells).
+        beta_detected = pd.to_numeric(b["core_Beta cell"], errors="coerce").gt(0)
+    else:
+        return {"error": "The trajectory requires an intra beta-cell count or a measured beta-cell abundance."}
+    sel = (n >= mc) & beta_detected
     if "paired_regions_measured" in b:
         sel &= b["paired_regions_measured"].eq(True)
     for field in ("n_endocrine_core", "total_cells_peri"):

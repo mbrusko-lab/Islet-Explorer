@@ -148,6 +148,87 @@ compute_paga_layout <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, obje
   df
 }
 
+# Move only overlapping display markers. Distances in the fit, pseudotime and the
+# original ForceAtlas2 coordinates remain available for every object and export.
+paga_display_positions <- function(d) {
+  d$display_fa_1 <- d$fa_1
+  d$display_fa_2 <- d$fa_2
+  if (nrow(d) < 2L) return(d)
+  index <- order(d$fa_1, d$islet_id, method = "radix")
+  origin <- cbind(d$fa_1[index], d$fa_2[index])
+  span <- max(diff(range(origin[, 1L])), diff(range(origin[, 2L])))
+  if (!is.finite(span) || span == 0) return(d)
+  gap <- 0.0105 * span
+  max_move <- 0.02 * span
+  # Pairs farther apart than this cannot collide within the displacement bound.
+  reach <- gap + 2 * max_move
+  n <- nrow(origin)
+  counts <- findInterval(origin[, 1L] + reach, origin[, 1L]) - seq_len(n)
+  left <- rep.int(seq_len(n), counts)
+  if (!length(left)) return(d)
+  right <- left + sequence(counts)
+  within <- rowSums((origin[right, , drop = FALSE] - origin[left, , drop = FALSE])^2) <= reach^2
+  left <- left[within]
+  right <- right[within]
+  fixed <- which(d$is_dpt_root[index] %in% TRUE)
+  xy <- origin
+  for (step in seq_len(100L)) {
+    delta <- xy[right, , drop = FALSE] - xy[left, , drop = FALSE]
+    distance <- sqrt(rowSums(delta^2))
+    active <- distance < gap - gap * 0.001
+    if (!any(active)) break
+    a <- left[active]
+    b <- right[active]
+    distance <- distance[active]
+    direction <- delta[active, , drop = FALSE] / pmax(distance, .Machine$double.eps)
+    tied <- distance == 0
+    if (any(tied)) {
+      # Stable directions for exactly coincident marks, independent of input row order.
+      angle <- ((a[tied] * 0.61803398875 + b[tied] * 0.41421356237) %% 1) * 2 * pi
+      direction[tied, ] <- cbind(cos(angle), sin(angle))
+    }
+    push <- direction * (0.52 * (gap - distance))
+    ids <- c(a, b)
+    shifts <- rowsum(rbind(-push, push), ids, reorder = FALSE)
+    moved <- as.integer(rownames(shifts))
+    offset <- xy - origin
+    offset[moved, ] <- offset[moved, , drop = FALSE] + shifts / sqrt(tabulate(ids, nbins = n)[moved])
+    offset <- offset * pmin(1, max_move / pmax(sqrt(rowSums(offset^2)), .Machine$double.eps))
+    offset[fixed, ] <- 0
+    xy <- origin + offset
+  }
+  d$display_fa_1[index] <- xy[, 1L]
+  d$display_fa_2[index] <- xy[, 2L]
+  d
+}
+
+# Keep the label outside the visible x-axis while the head tracks the root in
+# data coordinates. After zoom, hide the callout when the root is out of view.
+paga_gutter_callout <- function(p, side) {
+  htmlwidgets::onRender(p, "function(el, x, side) {
+    if (el._pagaCallout) el.removeListener('plotly_afterplot', el._pagaCallout);
+    function place() {
+      var axes = el._fullLayout;
+      var notes = el.layout && el.layout.annotations;
+      if (!axes || !notes || !notes[0] || notes[0].text !== 'DPT root') return;
+      if (!axes.xaxis || !axes.yaxis || !(axes.xaxis._length > 0)) return;
+      var xr = axes.xaxis.range, yr = axes.yaxis.range;
+      var note = notes[0], span = xr[1] - xr[0];
+      var visible = note.x >= xr[0] && note.x <= xr[1] && note.y >= yr[0] && note.y <= yr[1];
+      var gap = Math.max(34, Math.min(47, axes.xaxis._length * 0.065));
+      var tail = (side > 0 ? xr[1] : xr[0]) + side * span * gap / axes.xaxis._length;
+      var update = {};
+      if ((note.visible !== false) !== visible) update['annotations[0].visible'] = visible;
+      if (visible && Math.abs(tail - note.ax) > Math.abs(span) * 0.00001)
+        update['annotations[0].ax'] = tail;
+      if (Object.keys(update).length) Plotly.relayout(el, update);
+    }
+    el._pagaCallout = place;
+    el.on('plotly_afterplot', place);
+    place();
+  }", data = side)
+}
+
 # Old R callers may still pass age_weight. All display paths report the fitted
 # tissue graph. Keep the historical CSV column names for existing analyses.
 paga_result <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, object_classes = NULL, age_weight = 0) {
@@ -160,5 +241,5 @@ paga_result <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, object_class
   base$age_guidance_method <- "none"
   attr(base, "layout_age_weight") <- 0
   attr(base, "age_guidance_method") <- "none"
-  base
+  paga_display_positions(base)
 }

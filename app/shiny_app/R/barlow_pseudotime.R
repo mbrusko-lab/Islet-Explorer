@@ -201,19 +201,29 @@ barlow_peripheral_root <- function(dm, eigenvalues, back, sub) {
 
 #' Refit the destiny fallback for the selected range and cache the object-level DPT.
 barlow_region_eligible <- function(d) {
+  if ("n_core_Beta cell" %in% names(d)) {
+    beta <- as.numeric(d[["n_core_Beta cell"]])
+    detected <- is.finite(beta) & beta >= 1
+  } else if ("core_Beta cell" %in% names(d)) {
+    # Legacy count exports may store only log1p(intra beta count / intra endocrine count).
+    beta <- as.numeric(d[["core_Beta cell"]])
+    detected <- is.finite(beta) & beta > 0
+  } else {
+    return(rep(FALSE, nrow(d)))
+  }
   keep <- if ("paired_regions_measured" %in% names(d)) (d$paired_regions_measured %in% TRUE) else rep(TRUE, nrow(d))
   for (field in intersect(c("n_endocrine_core", "total_cells_peri"), names(d))) {
     keep <- keep & is.finite(d[[field]]) & d[[field]] > 0
   }
   if ("core_complete" %in% names(d)) keep <- keep & (d$core_complete %in% TRUE)
-  keep
+  keep & detected
 }
 
 compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, object_classes = NULL) {
   mc <- suppressWarnings(as.numeric(min_cells))
   if (!is.finite(mc) || mc < 1) mc <- 1
   xc <- suppressWarnings(as.numeric(max_cells))
-  key <- paste0(BARLOW_ROOT_METHOD, "_pt_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
+  key <- paste0(BARLOW_ROOT_METHOD, "_intra_beta_pt_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
   if (!is.null(.barlow_cache[[key]])) return(.barlow_cache[[key]])
 
   d <- barlow_features()

@@ -3,7 +3,8 @@ WORKBOOK_COLUMNS <- list(
   object_scores = c(
     "object_uuid", "case_id", "donor_status", "object_key", "object_class", "pseudotime_raw",
     "leiden_cluster", "umap1", "umap2", "area_um2", "frac_alpha", "frac_beta", "frac_delta", "frac_chga",
-    "paga_x", "paga_y", "paga_cluster", "is_dpt_root", "pseudotime_rank", "total_cells_core", "total_cells_peri"
+    "paga_x", "paga_y", "paga_cluster", "is_dpt_root", "pseudotime_rank", "total_cells_core", "total_cells_peri",
+    "fitted", "n_intra_beta", "n_typed_intra_endocrine"
   ),
   donor_scores = c("case_id", "donor_status", "age_years", "sex", "n_objects", "median_score"),
   model = c("term", "estimate", "ci_low", "ci_high", "p_value", "omitted_donor"),
@@ -70,14 +71,34 @@ workbook_analysis <- function(root = data_path()) {
         stop("The cohort tables are drawn from different analyses.", call. = FALSE)
       }
     }
-    root_rows <- which(as.logical(objects$is_dpt_root))
-    if (length(root_rows) != 1L || !identical(as.character(objects$object_uuid[root_rows]), ready$root_uuid) ||
-      !identical(paste(objects$case_id[root_rows], objects$object_key[root_rows], sep="_"),ready$root_islet_id) ||
-      objects$donor_status[root_rows] != "ND" || objects$pseudotime_raw[root_rows] != 0 ||
-      as.integer(ready$n_fitted) != nrow(objects) || as.numeric(ready$selected_resolution) != selected[[1L]] ||
-      !length(ready$features) || any(!is.finite(as.matrix(objects[c("umap1", "umap2", "paga_x", "paga_y", "pseudotime_raw")])))) {
+    fitted <- as.logical(objects$fitted)
+    roots <- as.logical(objects$is_dpt_root)
+    counts <- objects$n_intra_beta
+    endocrine <- objects$n_typed_intra_endocrine
+    if (anyNA(fitted) || anyNA(roots) || any(!is.finite(counts) | counts < 0 | counts != floor(counts)) ||
+        any(!is.finite(endocrine) | endocrine < 1 | counts > endocrine) ||
+        any(abs(objects$frac_beta - counts / endocrine) > 1e-7) ||
+        !all(fitted == (counts > 0)) || any(roots & !fitted) ||
+        !identical(as.integer(ready$n_composition_objects), nrow(objects)) ||
+        any(!is.finite(as.matrix(objects[c("umap1", "umap2")])))) {
+      stop("The registered composition roster or intra β-cell eligibility is inconsistent.", call. = FALSE)
+    }
+    graph_fields <- c("pseudotime_raw", "pseudotime_rank", "paga_x", "paga_y", "paga_cluster")
+    if (any(!is.na(objects[!fitted, graph_fields, drop = FALSE]))) {
+      stop("An excluded object has registered trajectory values.", call. = FALSE)
+    }
+    trajectory <- objects[fitted, , drop = FALSE]
+    root_rows <- which(roots[fitted])
+    continuous <- as.matrix(trajectory[setdiff(graph_fields, "paga_cluster")])
+    if (!nrow(trajectory) || any(!is.finite(continuous)) || anyNA(trajectory$paga_cluster) ||
+        length(root_rows) != 1L || !identical(as.character(trajectory$object_uuid[root_rows]), ready$root_uuid) ||
+        !identical(paste(trajectory$case_id[root_rows], trajectory$object_key[root_rows], sep = "_"), ready$root_islet_id) ||
+        trajectory$donor_status[root_rows] != "ND" || trajectory$pseudotime_raw[root_rows] != 0 ||
+        !identical(as.integer(ready$n_fitted), nrow(trajectory)) ||
+        as.numeric(ready$selected_resolution) != selected[[1L]] || !length(ready$features)) {
       stop("The fitted object census or root disagrees with the graph provenance.", call. = FALSE)
     }
+    tables$trajectory_scores <- trajectory
     tables$selected_resolution <- selected[[1L]]
     tables$ready <- ready
   }
@@ -95,7 +116,7 @@ workbook_default_graph <- function(min_cells, max_cells, object_classes, layout 
   if (is.null(w)) {
     return(NULL)
   }
-  d <- w$object_scores
+  d <- w$trajectory_scores
   out <- data.frame(islet_id = paste(d$case_id, d$object_key, sep = "_"), pseudotime = as.numeric(d$pseudotime_raw))
   attr(out, "features") <- as.character(unlist(w$ready$features, use.names = FALSE))
   attr(out, "root_method") <- as.character(w$ready$root_method)
@@ -197,7 +218,7 @@ workbook_view_ui <- function(id, section) {
     return(shiny::tagList(
       workbook_card(
         "Shared trajectory by donor",
-        shiny::p("Each distribution contains the fitted islets and clusters from one donor. The point marks the median raw diffusion score. Scores measure cross-sectional tissue similarity from the selected ND reference object."),
+        shiny::p("Each distribution contains one donor’s fitted islets and clusters with at least one typed intra β cell. The point marks the median raw diffusion score. Scores measure cross-sectional tissue similarity from the selected ND reference object."),
         plotly::plotlyOutput(ns("donors"), height = "470px"),
         workbook_download(ns, "object_scores", "Download fitted objects"), workbook_download(ns, "donor_scores", "Download donor summaries")
       )
@@ -292,7 +313,12 @@ workbook_view_server <- function(id, section, donor_colors) {
           content = function(file) {
             # Keep analytic rows, source identifiers, unknown denominators and full numeric precision.
             registry <- jsonlite::read_json(data_path("manifest.json"), simplifyVector = FALSE)$artifacts
-            shiny::req(analysis()[[key]])
+            w <- analysis()
+            shiny::req(w[[key]])
+            if (key == "object_scores") {
+              utils::write.csv(w$trajectory_scores, file, row.names = FALSE, na = "")
+              return(invisible(NULL))
+            }
             source <- data_path(registry[[paste0("workbook_", key)]]$relative_path)
             if (!file.copy(source, file, overwrite = TRUE)) stop("The requested analysis file could not be copied.")
           }, contentType = "text/csv"
@@ -302,7 +328,7 @@ workbook_view_server <- function(id, section, donor_colors) {
     if (section == "trajectory") {
       output$donors <- plotly::renderPlotly({
         d <- analysis()$donor_scores
-        objects <- analysis()$object_scores
+        objects <- analysis()$trajectory_scores
         status <- c("ND", "Aab+", "T1D")
         d <- d[order(match(d$donor_status, status), suppressWarnings(as.integer(d$case_id))), , drop = FALSE]
         p <- plotly::plot_ly()

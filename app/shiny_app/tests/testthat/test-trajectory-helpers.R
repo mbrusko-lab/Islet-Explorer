@@ -282,3 +282,19 @@ test_that("terminal review panel and exclusion labels never enter trajectory fea
   for (region in c("core", "peri"))
     expect_identical(env$trajectory_feature_allowed(region, c("Panel undetected", "Panel undected", "Conflicting markers - excluded")), rep(FALSE, 3))
 })
+
+test_that("a trajectory requires a typed intra beta cell inside a measured object", {
+  env <- new.env(parent = globalenv())
+  sys.source(.find_source("R/barlow_pseudotime.R"), env)
+  d <- data.frame(core_complete = c(TRUE, TRUE, TRUE, FALSE, TRUE, TRUE),
+    n_endocrine_core = 2, total_cells_peri = c(1, 1, 1, 1, 0, 1), check.names = FALSE)
+  d[["n_core_Beta cell"]] <- c(1, 0, NA, 2, 1, 2)
+  d[["n_peri_Beta cell"]] <- 5
+  d[["core_Beta cell"]] <- log1p(c(1, 1, 1, 2, 1, 2) / 2)
+  expect_identical(env$barlow_region_eligible(d), c(TRUE, FALSE, FALSE, FALSE, FALSE, TRUE))
+  d[["n_core_Beta cell"]] <- NULL
+  d[["core_Beta cell"]][2:3] <- c(0, NA)
+  expect_identical(env$barlow_region_eligible(d), c(TRUE, FALSE, FALSE, FALSE, FALSE, TRUE))
+  d[["core_Beta cell"]] <- NULL
+  expect_false(any(env$barlow_region_eligible(d)))
+})

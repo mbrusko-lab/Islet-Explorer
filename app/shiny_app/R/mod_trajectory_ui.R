@@ -24,11 +24,8 @@ trajectory_ui <- function(id) {
         tags$p("Data controls choose what is fitted and plotted. Click the panel's title to open or close it. The",
                " heatmap and PAGA cards keep their own selectors."),
         tags$p(tags$strong("Fitted objects."),
-               if (root_has_v33_review())
-                 " A complete Islet or Cluster needs at least one measured intra cell assigned to α, β, δ or CHGA⁺ hormone-negative and at least one measured peri cell."
-               else " A complete Islet or Cluster needs a QC-passing endocrine cell in its intra region and a QC-passing cell in its peri region (0–20 µm).",
-               " An object needs a nonzero trajectory input",
-               " to receive pseudotime. The class selector on the Plot and Spatial tabs applies only there."),
+               " The graph includes complete islets and clusters with at least one typed intra β cell and at least one measured peri cell.",
+               " Counts and structural overlap are scaled by all typed intra endocrine cells in the object. The class selector on the Plot and Spatial tabs applies only there."),
         tags$p(tags$strong("Y axis."),
                " Marker expression is the mean of the object's intra cells on the cohort marker scale (0-1). Cell-type",
                " ratio is log(1 + cells / intra endocrine cells) for the chosen phenotype and region.",
@@ -222,6 +219,7 @@ trajectory_ui <- function(id) {
                                " 15 neighbors, Leiden resolution 1). Each point is an object; the axes are layout",
                                " coordinates with no units, so only relative position means anything. It is built on",
                                " request, on the same objects as the pseudotime. Both panels show that same fit, each with its own color choice."),
+                        tags$p("Nearby markers are shifted by up to 2% of the longest fitted axis span for readability. Both panels use the same shifts, and the CSV includes the fitted and displayed positions."),
                         tags$p("The DPT root arrow identifies the observed ND object at the donor-supported end of multiscale diffusion space.",
                                " Baseline diffusion pseudotime is zero at this object in both panels."),
                         tags$p("Choose a donor characteristic under Color by to see its recorded value across the layout. Each islet inherits its donor’s value. For numeric gradients, gray points have a missing, inapplicable, or censored value; hover for details."),
@@ -234,7 +232,7 @@ trajectory_ui <- function(id) {
           fluidRow(
             column(3,
               sliderInput(ns("paga_point_size"), "Point size",
-                          min = 0.3, max = 4.0, value = 1.6, step = 0.1)
+                          min = 0.3, max = 4.0, value = 1.0, step = 0.1)
             ),
             column(9, uiOutput(ns("paga_note")))
           ),
@@ -242,12 +240,12 @@ trajectory_ui <- function(id) {
             column(6,
               selectInput(ns("paga_color_by"), "Color by", choices = PAGA_COLOR_CHOICES,
                           selected = "pseudotime", width = "100%"),
-              plotlyOutput(ns("paga_layout"), height = 520)
+              plotlyOutput(ns("paga_layout"), height = 710)
             ),
             column(6,
               selectInput(ns("paga_color_right"), "Color by", choices = PAGA_COLOR_CHOICES,
                           selected = "donor_status", width = "100%"),
-              plotlyOutput(ns("paga_layout_right"), height = 520)
+              plotlyOutput(ns("paga_layout_right"), height = 710)
             )
           ),
           div(style = "text-align: right; margin-top: 8px;",

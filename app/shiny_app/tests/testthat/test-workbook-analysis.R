@@ -32,7 +32,7 @@ test_that("partially registered workbook fails without silently falling back", {
 
 test_that("published full graph is reused only at its registered settings", {
   env <- workbook_test_env()
-  w <- list(object_scores=data.frame(object_uuid=c("id1","id2"),case_id=c("112","6505"),object_key=c("Islet_1","Cluster_1"),
+  w <- list(trajectory_scores=data.frame(object_uuid=c("id1","id2"),case_id=c("112","6505"),object_key=c("Islet_1","Cluster_1"),
             pseudotime_raw=c(0,.24),donor_status=c("ND","Aab+"),paga_cluster=c(1,2),leiden_cluster=c(10,15),
             paga_x=c(2,7),paga_y=c(0,12),is_dpt_root=c(TRUE,FALSE),total_cells_core=c(24,1)),
             ready=list(root_method="donor-balanced",root_uuid="id1",root_islet_id="112_Islet_1",features=c("A","B"),

@@ -18,6 +18,12 @@ The feature-colored UMAP scales each measure over the displayed objects. It uses
 
 The root is ND donor 6516’s Islet_19, with 48 β cells among 114 typed intra endocrine cells. Of the 204 objects with the highest scores, 195 are clusters. Their full group of 204 has a median of two typed intra endocrine cells per object. All 204 objects with the lowest scores are islets, with a median of 144.5 typed intra endocrine cells. A high β fraction can therefore describe an object with very few β cells. The score measures cross-sectional tissue similarity. Refitting after omitting donor 112, 6533 or 6549 reverses the correlation with full-fit ranks among shared objects.
 
+### Unequal sampling in the v33 β-positive graph
+
+Among eligible islets, 441 of 448 ND, 382 of 462 AAb+ and 49 of 226 T1D islets retained a typed intra β cell. Donor 6533 contributed 24 of the 49 T1D islets. The graph also includes 726 ND, 393 AAb+ and 48 T1D β-positive clusters. Object yield affects which tissue profiles enter the graph. Each donor contributes one median raw score to the disease comparison. The group medians of those donor values were 0.763 (ND), 0.750 (AAb+) and 0.677 (T1D). An exact permutation of donor labels preserved the 7, 7 and 6 donors per group and reapplied the ND-root rule for each allocation. The three-group rank test gave *p* = 0.479.
+
+In 64 sensitivity refits, each group contributed 49 islets and 48 clusters. Each refit retained all 97 T1D objects, sampled ND and AAb+ objects without replacement across donors and selected an ND root anew. In 56 refits the ordering correlated negatively with the original score among the same objects (median signed Spearman ρ = −0.580 across 64 refits). This sensitivity limits a directional disease-progression interpretation of the fitted tissue-similarity axis.
+
 ### Donor demographics and clinical history
 
 Both PAGA panels can color fitted islets by donor field. Donor measurements come from the released nPOD donor table, joined by case ID. The trajectory and PAGA CSV downloads include those fields and the C-peptide censor flag. Age, clinical history, and laboratory measurements are annotations on the fitted trajectory.

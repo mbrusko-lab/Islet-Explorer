@@ -45,20 +45,45 @@ test_that("all unsupported phenotype aliases project to a single hidden class", 
   expect_identical(frame$phenotype, labels)
 })
 
-test_that("object metrics and displayed aggregates omit hidden identities while preserving source totals", {
+test_that("All T cells retains pan-T source measurements while individual hidden identities stay private", {
   e <- .unclassified_env()
   raw <- data.frame(total_cells_core = c(100, 100),
                     `prop_CD4 Tcell` = c(.1, NA), `prop_CD8a Tcell` = c(.2, NA),
                     `prop_T cell` = c(.3, NA), prop_Unclassified = c(.05, NA),
-                    peri_prop_Unresolved_identity = c(.12, NA),
+                    `prop_Hematopoietic CD45+` = c(.05, NA),
+                    peri_prop_CD4_Tcell = c(.01, NA), peri_prop_CD8a_Tcell = c(.02, NA),
+                    peri_prop_T_cell = c(.03, NA), peri_prop_Unresolved_identity = c(.12, NA),
                     enrich_z_Panel_undetected = c(-.8, NA), min_dist_Tissue = c(4, NA),
                     peri_count_All_unclassified_cells = c(10, NA), check.names = FALSE)
   original <- raw
-  shown <- e$add_phenotype_aggregate_columns(e$unclassified_collapse_comp(raw))
-  expect_named(shown, c("total_cells_core", "prop_CD4 Tcell", "prop_CD8a Tcell", "prop_All T cells"))
-  expect_equal(shown[["prop_All T cells"]], c(.3, NA))
+  e$root_phenotype_labels <- function() c("CD4 Tcell", "CD8a Tcell", "T cell", "Hematopoietic CD45+", "Unresolved identity")
+  expect_setequal(e$phenotype_members("All T cells"), c("CD4 Tcell", "CD8a Tcell", "T cell"))
+  sys.source(.find_source("R/spatial_islet_immune.R"), e)
+  source <- c("T cell", "CD4 Tcell", "CD8a Tcell", "Hematopoietic CD45+", "Beta cell")
+  profile <- list(tissue = data.frame(case_id = "1", phenotype = source, n = c(1, 2, 2, 4, 1)),
+                  bins = data.frame(case_id = "1", donor_status = "ND", bin = "0-20",
+                                    phenotype = source, n = c(1, 2, 3, 2, 2)))
+  tcell <- e$immune_gradient(profile, e$phenotype_members("All T cells"))
+  expect_equal(tcell$count, 6)
+  expect_equal(tcell$tissue_share, .5)
+  immune <- e$immune_gradient(profile, e$IMMUNE_LABELS)
+  expect_equal(immune$count, 8)
+  expect_equal(immune$tissue_share, .9)
+  expect_length(e$phenotype_members("T cell"), 0L)
+  expect_false("T cell" %in% e$phenotype_selectable(e$root_phenotype_labels()))
+  projected <- function(comp) e$unclassified_collapse_comp(e$add_phenotype_aggregate_columns(comp))
+  shown <- projected(raw)
+  expect_named(shown, c("total_cells_core", "prop_CD4 Tcell", "prop_CD8a Tcell", "peri_prop_CD4_Tcell",
+                        "peri_prop_CD8a_Tcell", "prop_All T cells", "peri_prop_All_T_cells"))
+  expect_equal(shown[["prop_All T cells"]], c(.6, NA))
+  expect_equal(shown$peri_prop_All_T_cells, c(.06, NA))
+  expect_identical(projected(shown), shown)
+  # Rebuild only the region whose original pan-T source field is available.
+  shown$peri_prop_T_cell <- c(.12, NA)
+  refreshed <- projected(shown)
+  expect_equal(refreshed[["prop_All T cells"]], c(.6, NA))
+  expect_equal(refreshed$peri_prop_All_T_cells, c(.15, NA))
   expect_identical(shown$total_cells_core, raw$total_cells_core)
-  expect_identical(e$unclassified_collapse_comp(shown), shown)
   expect_identical(raw, original)
 })
 

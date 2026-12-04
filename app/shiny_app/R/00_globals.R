@@ -804,7 +804,7 @@ phenotype_members <- function(labels) {
   if (is.null(raw)) raw <- c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative", "Endocrine",
                             "CD8a Tcell", "CD4 Tcell", "T cell", "Macrophage", MACROPHAGE_LABELS, MACROPHAGE_LEGACY_LABELS,
                             names(UNCLASSIFIED_RAW_TO_KEY))
-  raw <- unique(as.character(raw[!phenotype_is_conflict(raw) & !phenotype_is_unclassified(raw)]))
+  raw <- unique(as.character(raw[!phenotype_is_conflict(raw)]))
   out <- character(0)
   selected <- labels[!is.na(labels) & !phenotype_is_conflict(labels) & !phenotype_is_unclassified(labels)]
   for (l in unique(macrophage_profile(selected))) {
@@ -1017,6 +1017,10 @@ is_phenotype_aggregate <- function(x) as.character(x) %in% PHENOTYPE_GROUP_AGGRE
 phenotype_aggregate_members <- function(aggregate, labels) {
   group <- names(PHENOTYPE_GROUP_AGGREGATES)[match(aggregate, PHENOTYPE_GROUP_AGGREGATES)]
   labels <- unique(as.character(labels))
+  # The historical pan-T call supplies lineage evidence for this total.
+  if (identical(aggregate, "All T cells")) {
+    return(intersect(labels, c("CD8a Tcell", "CD4 Tcell", "T cell", "CD8 T cell", "CD4 T cell")))
+  }
   labels <- labels[!is.na(labels) & !phenotype_is_conflict(labels) & !phenotype_is_unclassified(labels) &
                    phenotype_group(labels) %in% group & !is_phenotype_aggregate(labels)]
   labels
@@ -1046,6 +1050,7 @@ phenotype_aggregates_for <- function(labels) {
 add_phenotype_aggregate_columns <- function(comp) {
   if (is.null(comp) || !is.data.frame(comp)) return(comp)
   labels <- sub("^prop_", "", grep("^prop_", names(comp), value = TRUE))
+  if ("peri_prop_T_cell" %in% names(comp)) labels <- union(labels, "T cell")
   safe <- function(l) gsub("+", "plus", gsub(" ", "_", l, fixed = TRUE), fixed = TRUE)
   total <- function(cols) {
     cols <- intersect(cols, names(comp))
@@ -1061,8 +1066,11 @@ add_phenotype_aggregate_columns <- function(comp) {
     peri <- total(paste0("peri_prop_", safe(members)))
     core_name <- paste0("prop_", agg)
     peri_name <- paste0("peri_prop_", safe(agg))
-    if (!is.null(core)) comp[[core_name]] <- core
-    if (!is.null(peri)) comp[[peri_name]] <- peri
+    # Older prepared tables can retain the complete lineage total after its pan-T source column was removed.
+    keep_core <- identical(agg, "All T cells") && core_name %in% names(comp) && !("prop_T cell" %in% names(comp))
+    keep_peri <- identical(agg, "All T cells") && peri_name %in% names(comp) && !("peri_prop_T_cell" %in% names(comp))
+    if (!is.null(core) && !keep_core) comp[[core_name]] <- core
+    if (!is.null(peri) && !keep_peri) comp[[peri_name]] <- peri
   }
   comp
 }

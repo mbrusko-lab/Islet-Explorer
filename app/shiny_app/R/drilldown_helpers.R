@@ -418,7 +418,10 @@ render_drilldown_summary <- function(cells, palette = PHENOTYPE_COLORS) {
       ggplot2::coord_flip() +
       ggplot2::labs(x = NULL, y = "Cell count") +
       theme_islet() +
-      ggplot2::theme(legend.position = "bottom")
+      # Use the entire card width, including the long phenotype axis labels.
+      ggplot2::guides(colour = ggplot2::guide_legend(ncol = 1)) +
+      ggplot2::theme(legend.position = "bottom", legend.location = "plot",
+                     legend.justification.bottom = "left", legend.title.position = "top")
   } else {
     ggplot2::ggplot(counts, ggplot2::aes(x = phenotype, y = count, fill = phenotype)) +
       ggplot2::geom_col() +

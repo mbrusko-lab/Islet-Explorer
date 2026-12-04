@@ -107,6 +107,9 @@ trajectory_inputs_text <- function(features) {
   features <- as.character(features %||% character(0))
   features <- features[!is.na(features) & grepl("^(core|peri|combined)_", features)]
   if (!length(features)) return("Trajectory inputs: not reported by the pseudotime engine")
+  if (all(startsWith(features, "peri_")) && any(endsWith(features, "__count"))) {
+    return(paste("Size-adjusted non-exocrine peri (0–20 µm) inputs on the 15-neighbor cosine graph", paste(features, collapse = ", "), sep = " | "))
+  }
   region <- sub("_.*$", "", features)
   label <- phenotype_text(sub("^(core|peri|combined)_", "", features))
   part <- function(key, title) {
@@ -254,7 +257,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     traj_load_attempted <- reactiveVal(FALSE)
     # The fixed cohort includes eligible objects from both physical classes.
     applied_cell_range <- function() c(TRAJ_MIN_CELLS, Inf)
-    cohort_label <- function() "eligible islets and clusters with at least one typed intra β cell"
+    cohort_label <- function() workbook_analysis()$ready$trajectory_eligibility %||% "eligible islets and clusters with at least one typed intra β cell"
 
     # ---------- Lazy H5AD loader ----------
     observe({
@@ -758,10 +761,10 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
         title = paste("Source:", basename(src)),
-        sprintf("Endocrine objects: %s total | %s fitted (at least one typed intra β cell and a measured peri region) | %s%s%s",
-          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","), tr$pseudotime_engine,
+        sprintf("Endocrine objects: %s total | %s fitted | %s | %s%s%s",
+          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","), cohort_label(), tr$pseudotime_engine,
           if (nzchar(input_summary)) paste0(" | ",input_summary) else "",
-          if (nwithout > 0) sprintf(" | %s with no cell of an input class, not fitted",
+          if (nwithout > 0) sprintf(" | %s with insufficient graph inputs",
                                     format(nwithout, big.mark = ",")) else "")
       )
     })
@@ -1653,7 +1656,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     output$dl_paga_csv <- downloadHandler(
       filename = function() sprintf(
         "paga_layout_%s_%s.csv",
-        sprintf("min%dcells", TRAJ_MIN_CELLS),
+        if (identical(workbook_analysis()$ready$graph_policy, "peri_nonexocrine_size_adjusted_cosine")) "peri_cosine_min2endo" else sprintf("min%dcells", TRAJ_MIN_CELLS),
         format(Sys.time(), "%Y%m%d_%H%M%S")),
       content = function(file) {
         d <- paga_annotated()

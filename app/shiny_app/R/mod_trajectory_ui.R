@@ -8,6 +8,8 @@ trajectory_linked_plotly <- function(output_id, height) {
 
 trajectory_ui <- function(id) {
   ns <- NS(id)
+  ready <- workbook_analysis()$ready
+  peri_fit <- identical(ready$graph_policy, "peri_nonexocrine_size_adjusted_cosine")
   linked_help <- tags$p(tags$strong("Linked plots."),
     " Hover over an object in either UMAP or the pseudotime scatter to highlight it in all three. Click to select it",
     " and open its segmentation map; Clear selection (Data controls) releases it. An object selected on the Plot",
@@ -24,8 +26,8 @@ trajectory_ui <- function(id) {
         tags$p("Data controls choose what is fitted and plotted. Click the panel's title to open or close it. The",
                " heatmap and PAGA cards keep their own selectors."),
         tags$p(tags$strong("Fitted objects."),
-               " The graph includes complete islets and clusters with at least one typed intra β cell and at least one measured peri cell.",
-               " Counts and structural overlap are scaled by all typed intra endocrine cells in the object. The class selector on the Plot and Spatial tabs applies only there."),
+               if (peri_fit) ready$trajectory_eligibility else " The graph includes complete islets and clusters with at least one typed intra β cell and at least one measured peri cell.",
+               if (peri_fit) ready$trajectory_description else " Counts and structural overlap are scaled by all typed intra endocrine cells in the object. The class selector on the Plot and Spatial tabs applies only there."),
         tags$p(tags$strong("Comparing donors."),
                " Each eligible object contributes its tissue profile to the graph. Sections with more eligible objects can have more influence on the ordering.",
                " The geometric rule compares the donors represented near each end before consulting disease status. For disease-group comparisons, each donor contributes one median score.",
@@ -128,11 +130,13 @@ trajectory_ui <- function(id) {
                    " Each row shows how that disease status's islets are distributed across pseudotime; hover for the",
                    " islet count and the status contribution within each bin."),
             tags$p(tags$strong("Pseudotime."),
+                   if (peri_fit) paste("Nine non-exocrine peri (0–20 µm) cell types contribute counts and measured overlap with nerve, lymphatic and blood-vessel structures.",
+                     "Each positive measurement is compared with detections in similarly sized objects from other donors, adjusting for object area, intra cell count, typed intra endocrine count and peri cell count.") else paste0(
                    " Diffusion pseudotime (scanpy DPT) on each object's cell make-up, after Barlow et al. 2024:",
                    " log(1 + cells / endocrine cells) for each cell class. The endocrine classes are counted in the",
                    " intra only and exocrine cells in the peri region (0–20 µm) only; macrophages enter as Gal3\u207a",
                    " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across intra and peri before normalization.",
-                   " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way. Unclassified cells are not inputs, and conflicting-marker and cell-QC exclusions never enter the app.",
+                   " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way. Unclassified cells are not inputs, and conflicting-marker and cell-QC exclusions never enter the app."),
                    " Inputs that do not vary are dropped. Objects are linked to their 15 nearest neighbors by cosine",
                    " distance. The two farthest profiles in multiscale diffusion space define the endpoints.",
                    " The nearest 5% of profiles at each end form its neighborhood. The end represented by more distinct donors supplies the reference neighborhood.",

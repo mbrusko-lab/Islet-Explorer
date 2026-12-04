@@ -75,10 +75,20 @@ workbook_analysis <- function(root = data_path()) {
     roots <- as.logical(objects$is_dpt_root)
     counts <- objects$n_intra_beta
     endocrine <- objects$n_typed_intra_endocrine
+    expected_fitted <- counts > 0
+    if (identical(ready$graph_policy, "peri_nonexocrine_size_adjusted_cosine")) {
+      eligible <- counts > 0 & endocrine >= 2
+      if (!all(c("reason","n_positive_peri_inputs") %in% names(objects)) ||
+          sum(eligible) != ready$n_cell_eligible || anyNA(objects$reason) ||
+          anyNA(objects$n_positive_peri_inputs[eligible])) {
+        stop("Invalid peri-only trajectory eligibility.", call. = FALSE)
+      }
+      expected_fitted <- eligible & objects$n_positive_peri_inputs >= 2 & objects$reason == "scored"
+    }
     if (anyNA(fitted) || anyNA(roots) || any(!is.finite(counts) | counts < 0 | counts != floor(counts)) ||
         any(!is.finite(endocrine) | endocrine < 1 | counts > endocrine) ||
         any(abs(objects$frac_beta - counts / endocrine) > 1e-7) ||
-        !all(fitted == (counts > 0)) || any(roots & !fitted) ||
+        !all(fitted == expected_fitted) || any(roots & !fitted) ||
         !identical(as.integer(ready$n_composition_objects), nrow(objects)) ||
         any(!is.finite(as.matrix(objects[c("umap1", "umap2")])))) {
       stop("The registered composition roster or intra β-cell eligibility is inconsistent.", call. = FALSE)

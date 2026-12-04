@@ -20,7 +20,6 @@ test_that("registered object keys, endocrine units and chosen Leiden resolution 
   comp$qupath_object_id[1] <- "a"
   expect_error(env$workbook_umap_data(comp,w),"UUID")
   expect_equal(env$workbook_default_resolution(c("leiden_0.3","leiden_0.5","leiden_0.8","leiden_1.0"),w),"leiden_0.8")
-  expect_true(as.numeric(env$workbook_p_text(1.2e-9))>0)
 })
 
 test_that("partially registered workbook fails without silently falling back", {
@@ -63,7 +62,12 @@ test_that("only Plot and Trajectory have workbook cards", {
   env$workbook_analysis <- function() list()
   expect_null(env$workbook_view_ui("workbook", "spatial"))
   expect_match(as.character(env$workbook_view_ui("workbook", "trajectory")), "Shared trajectory by donor", fixed = TRUE)
-  expect_match(as.character(env$workbook_view_ui("workbook", "plot")), "Unclassified and CHGA⁺ hormone-negative cells by donor", fixed = TRUE)
+  panel <- as.character(env$workbook_view_ui("workbook", "plot"))
+  expect_match(panel, "Unclassified and CHGA⁺ hormone-negative cells by donor", fixed = TRUE)
+  for (id in c("donor_unclassified", "donor_chga_hormone_negative", "download_endpoints", "download_contrasts")) {
+    expect_match(panel, paste0('id="workbook-', id, '"'), fixed = TRUE)
+  }
+  expect_false(grepl("<select|<table|Disease-group contrasts are in", panel))
   expect_true(all(c("marker_profiles", "cluster_composition") %in% names(env$WORKBOOK_COLUMNS)))
 })
 
@@ -74,4 +78,32 @@ test_that("donor coloring generates a single legend entry per donor across filte
   pal <- env$workbook_donor_palette(rep(ids,length.out=5005))
   expect_identical(names(pal),ids)
   expect_identical(env$workbook_donor_palette(rep(rev(ids[1:4]),8)),pal[rev(ids[1:4])])
+})
+
+test_that("both donor plots retain counts, shared scales, donor positions and palette colors", {
+  env <- workbook_test_env()
+  env$plotly_islet_config <- function(p, ...) p
+  d <- data.frame(case_id = rep(c("112", "6505", "6521", "6533"), 2),
+    donor_status = rep(c("ND", "Aab+", "Aab+", "T1D"), 2),
+    endpoint = rep(c("unclassified", "chga_hormone_negative"), each = 4),
+    numerator = c(0, 1, 2, 8, 5, 2, 1, 3), denominator = 100L)
+  d$percent <- d$numerator / d$denominator * 100
+  colors <- c(ND = "#123456", "Aab+" = "#654321", T1D = "#456789")
+  plots <- lapply(unique(d$endpoint), function(k) {
+    plotly::plotly_build(env$workbook_donor_endpoint_plot(d, k, colors))$x
+  })
+  coordinates <- function(p, axis) {
+    vals <- unlist(lapply(p$data, function(t) as.numeric(t[[axis]])), use.names = FALSE)
+    names(vals) <- unlist(lapply(p$data, function(t) as.character(t$key)), use.names = FALSE)
+    vals
+  }
+  expect_identical(coordinates(plots[[1]], "x"), coordinates(plots[[2]], "x"))
+  expect_length(unique(coordinates(plots[[1]], "x")), 4L)
+  expect_equal(unname(coordinates(plots[[1]], "y")), d$percent[1:4])
+  expect_equal(unname(coordinates(plots[[2]], "y")), d$percent[5:8])
+  expect_identical(plots[[1]]$layout$yaxis$range, plots[[2]]$layout$yaxis$range)
+  expect_equal(plots[[1]]$layout$yaxis$range[1], 0)
+  expect_true(all(plots[[1]]$layout$yaxis$range[2] >= d$percent))
+  expect_match(plots[[1]]$data[[1]]$text, "0 / 100 cells", fixed = TRUE)
+  expect_identical(vapply(plots[[1]]$data, function(t) t$marker$color, character(1)), unname(colors))
 })

@@ -204,16 +204,31 @@ workbook_view_ui <- function(id, section) {
     ))
   }
   if (section == "plot") {
-    return(shiny::column(12, workbook_card(
-      "Unclassified and CHGA⁺ hormone-negative cells by donor",
-      shiny::selectInput(ns("endpoint"), "Cell population", c(
-        "Unclassified" = "unclassified",
-        "CHGA⁺ hormone-negative" = "chga_hormone_negative"
-      )),
-      shiny::textOutput(ns("endpoint_denominator")), plotly::plotlyOutput(ns("donor_endpoints"), height = "360px"),
-      shiny::p("Disease-group contrasts are in percentage points, with 95% intervals and multiplicity-adjusted P values."),
-      shiny::tableOutput(ns("contrasts")), workbook_download(ns, "endpoints", "Download donor values"),
-      workbook_download(ns, "contrasts", "Download contrasts")
+    panel <- function(name, title, denominator) {
+      shiny::tags$section(
+        shiny::div(style = "min-height:74px;",
+          shiny::h5(title, style = "font-size:16px; font-weight:600;"),
+          shiny::p(denominator)
+        ),
+        plotly::plotlyOutput(ns(paste0("donor_", name)), height = "320px", width = "100%")
+      )
+    }
+    return(shiny::column(12, shiny::div(
+      class = "card", style = "padding:15px; margin:15px 0; overflow:visible;",
+      shiny::tags$header(
+        style = "display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 16px;",
+        shiny::h4("Unclassified and CHGA⁺ hormone-negative cells by donor"),
+        shiny::div(style = "display:flex; gap:6px; flex-wrap:wrap;",
+          workbook_download(ns, "endpoints", "Download donor values"),
+          workbook_download(ns, "contrasts", "Download contrasts")
+        )
+      ),
+      shiny::div(style = paste("display:grid; gap:12px 20px;",
+        "grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));"),
+        panel("unclassified", "Unclassified", "Percent of all physically eligible tissue cells in each donor."),
+        panel("chga_hormone_negative", "CHGA⁺ hormone-negative",
+          "Percent of typed intra endocrine cells (α, β, δ and CHGA⁺ hormone-negative) in each donor’s islets and clusters.")
+      )
     )))
   }
   NULL
@@ -228,8 +243,33 @@ workbook_plotly <- function(p, name) {
     plotly_islet_config(name)
 }
 
-workbook_p_text <- function(x) {
-  ifelse(is.na(x), NA_character_, ifelse(x == 0, "0", formatC(x, digits = 3L, format = "g", flag = "#")))
+workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
+  groups <- c("ND", "Aab+", "T1D")
+  measured <- endpoints$percent[is.finite(endpoints$percent)]
+  top <- max(c(0, measured))
+  ticks <- pretty(c(0, if (top > 0) top else 1), n = 4)
+  p <- plotly::plot_ly()
+  for (i in seq_along(groups)) {
+    group <- groups[i]
+    donors <- endpoints[endpoints$donor_status == group, , drop = FALSE]
+    # Reuse donor positions on both panels, including donors with a zero numerator.
+    ids <- sort(unique(as.integer(donors$case_id)))
+    d <- donors[donors$endpoint == endpoint, , drop = FALSE]
+    if (!nrow(d)) next
+    offsets <- if (length(ids) > 1L) seq(-0.32, 0.32, length.out = length(ids)) else 0
+    x <- i + offsets[match(as.integer(d$case_id), ids)]
+    p <- plotly::add_trace(p, type = "scatter", mode = "markers",
+      x = x, y = d$percent, key = as.character(d$case_id), name = group, showlegend = FALSE,
+      text = paste0("Donor ", d$case_id, " (", group, ")<br>", d$numerator, " / ", d$denominator,
+        " cells<br>", signif(d$percent, 4), "%"),
+      hoverinfo = "text", cliponaxis = FALSE,
+      marker = list(size = 10, color = unname(colors[group]), line = list(width = 0.6, color = "#333333")))
+  }
+  p <- workbook_plotly(p, paste0("donor_", endpoint))
+  plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55),
+    xaxis = list(title = "Disease group", range = c(0.5, 3.5), tickmode = "array",
+      tickvals = seq_along(groups), ticktext = c("ND", "AAb+", "T1D"), showgrid = FALSE, zeroline = FALSE),
+    yaxis = list(title = "Cells (%)", range = c(0, max(ticks)), tickmode = "array", tickvals = ticks[ticks >= 0]))
 }
 
 workbook_view_server <- function(id, section, donor_colors) {
@@ -289,43 +329,12 @@ workbook_view_server <- function(id, section, donor_colors) {
         )
       })
     } else if (section == "plot") {
-      output$endpoint_denominator <- shiny::renderText({
-        if ((input$endpoint %||% "unclassified") == "unclassified") {
-          "Percent of all physically eligible, unique tissue cells in each donor. Unclassified is the displayed name for the Panel undetected source code. Unresolved identity, supported broad lineage and QC exclusions have separate dispositions."
-        } else {
-          "Percent of all typed intra α, β, δ and CHGA⁺ hormone-negative cells in the donor’s islets and clusters."
-        }
+      output$donor_unclassified <- plotly::renderPlotly({
+        workbook_donor_endpoint_plot(analysis()$endpoints, "unclassified", donor_colors())
       })
-      output$donor_endpoints <- plotly::renderPlotly({
-        d <- analysis()$endpoints
-        d <- d[d$endpoint %in% (input$endpoint %||% "unclassified"), , drop = FALSE]
-        d$donor_status <- factor(d$donor_status, levels = c("ND", "Aab+", "T1D"))
-        p <- plotly::plot_ly(d,
-          x = ~donor_status, y = ~percent, type = "scatter", mode = "markers", color = ~donor_status,
-          colors = donor_colors(), marker = list(size = 10), text = ~ paste0(
-            "Donor ", case_id, "<br>", numerator, " / ", denominator,
-            " cells<br>", signif(percent, 4), "%"
-          ), hoverinfo = "text", showlegend = FALSE
-        )
-        p <- workbook_plotly(p, "cohort_donor_cell_percent")
-        plotly::layout(p,
-          xaxis = list(title = "Disease group", categoryorder = "array", categoryarray = c("ND", "Aab+", "T1D")),
-          yaxis = list(title = "Percent of denominator cells", rangemode = "tozero")
-        )
+      output$donor_chga_hormone_negative <- plotly::renderPlotly({
+        workbook_donor_endpoint_plot(analysis()$endpoints, "chga_hormone_negative", donor_colors())
       })
-      output$contrasts <- shiny::renderTable(
-        {
-          d <- analysis()$contrasts
-          d <- d[d$endpoint %in% (input$endpoint %||% "unclassified"), , drop = FALSE]
-          data.frame(
-            "Group A" = d$group_a, "Group B" = d$group_b, "Difference (pp)" = signif(d$estimate_pp, 4),
-            "Lower 95% (pp)" = signif(d$ci_low_pp, 4), "Upper 95% (pp)" = signif(d$ci_high_pp, 4),
-            "Adjusted P" = workbook_p_text(d$p_adj), check.names = FALSE
-          )
-        },
-        digits = 4,
-        na = "Unavailable"
-      )
     }
   })
 }

@@ -43,14 +43,9 @@ audit's own numbers — min-cells sweeping 5382 → 4246 → 689 islets, pairwis
 `df ≈ 12.1` (Satterthwaite, not `Inf`), and the donor-level AAb test at
 `p = 0.6703` against the islet-level `1.6e-15` it replaced.
 
-### Two traps if you write more testServer code here
+### Testing the Plot and Statistics modules
 
-- **`testServer` starts every unset input at `NULL`, and `NULL` is not always
-  "unfiltered".** `raw_df_base()` drops *every* `Aab+` islet when
-  `input$aab_flags` is empty. The live UI ships all five boxes ticked, so this
-  never bites a user — but a harness that omits it silently runs on a two-group
-  cohort while appearing to request three. `stats_audit.R` sets `aab_flags`
-  explicitly and asserts all three donor groups arrived before testing anything.
+- With the antibody checkboxes clear, every donor in the selected disease groups is eligible. The audit checks that all three groups reach Statistics.
 - **The two modules are chained**, so one `testServer` call cannot drive both:
   `statistics_server` consumes `plot_returns$raw_df_prezero`. Stage 1 drives
   `plot_server` and grabs `session$returned$raw_df_prezero()` as a plain data

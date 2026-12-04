@@ -35,8 +35,8 @@ plot_main_ui <- function(id, extra_panel = NULL) {
           cell_typing_help(),
           unclassified_help_ui(),
           tags$p(tags$strong("Filters."),
-                 " The default antibody rule excludes AAb+ donors positive for an unchecked assay. Alternatively, require a recorded positive for any or all selected antibodies. ND and T1D retain their disease groups.",
-                 " IAA covers the IAA and micro-IAA assays. The diameter range keeps objects within it; the bin width sets the diameter bins of the",
+                 " Selecting an autoantibody includes donors with a recorded positive for any checked assay. IAA includes IAA and micro-IAA.",
+                 " The diameter range keeps objects within it. The bin width sets the diameter bins of the",
                  " Against diameter summary. Exclude zero values applies to the card it names.")),
         # Four titled groups in equal columns (owner, 2026-10-21: a more organized control center).
         control_grid(
@@ -55,21 +55,8 @@ plot_main_ui <- function(id, extra_panel = NULL) {
                                choices = c("ND", "Aab+", "T1D"),
                                selected = c("ND", "Aab+", "T1D"),
                                inline = TRUE),
-            tags$label("Autoantibodies (Aab+ donors)", class = "control-label"),
-            selectInput(ns("aab_match"), "Antibody matching", choices = AAB_MATCH_MODES,
-                        selected = "exclude_unchecked"),
-            tags$small("IAA includes IAA or mIAA. With no antibodies selected, the AAb+ group is omitted. ND and T1D keep their recorded groups."),
-            uiOutput(ns("aab_warning")),
-            # One IAA assay (owner, 2026-10-26): the IAA box covers the IAA and micro-IAA (mIAA) columns,
-            # whichever the root carries (the nPOD table of the uniform root has mIAA); apply_plot_filters()
-            # expands the flag.
-            checkboxGroupInput(ns("aab_flags"), NULL,
-                               choices = c("GADA" = "AAb_GADA",
-                                           "IA2A" = "AAb_IA2A",
-                                           "ZnT8A" = "AAb_ZnT8A",
-                                           "IAA" = "AAb_IAA"),
-                               selected = c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA"),
-                               inline = TRUE),
+            checkboxGroupInput(ns("aab_flags"), "Autoantibodies",
+                               choices = AAB_ASSAYS, selected = character(0), inline = TRUE),
             uiOutput(ns("gender_filter_ui")),
             uiOutput(ns("age_filter_ui"))
           ),
@@ -154,7 +141,8 @@ plot_main_ui <- function(id, extra_panel = NULL) {
     # Every donor's whole cell make-up (R/donor_composition.R).
     column(12, donor_composition_card_ui(ns)),
     # Per-donor counts of each endocrine object class (uniform root only): the one place Singles are shown.
-    if (!is.null(load_object_counts())) column(12, object_counts_card_ui(ns))
+    if (!is.null(load_object_counts())) column(12, object_counts_card_ui(ns)),
+    workbook_view_ui(ns("workbook"), "plot")
   )
 }
 

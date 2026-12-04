@@ -133,10 +133,10 @@ trajectory_ui <- function(id) {
                    " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across intra and peri before normalization.",
                    " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way. Unclassified cells are not inputs, and conflicting-marker and cell-QC exclusions never enter the app.",
                    " Inputs that do not vary are dropped. Objects are linked to their 15 nearest neighbors by cosine",
-                   " distance. The starting reference uses profiles from donors without diabetes (ND).",
-                   " Each donor contributes profiles with a positive intra beta-cell fraction at or above",
-                   " that donor’s 75th percentile. The eligible ND object nearest the average of the donors’",
-                   " reference positions has raw pseudotime zero. Objects with identical graph inputs share a pseudotime."),
+                   " distance. The two farthest profiles in multiscale diffusion space define the endpoints.",
+                   " The 5% of profiles nearest each end are compared for support across distinct ND donors.",
+                   " The star marks one observed ND object near the equally weighted donor positions at the selected end.",
+                   " Objects with identical graph inputs share a score."),
             tags$p(tags$strong("Reading it."),
                    " Tied points are spread for visibility, including equal minima and maxima.",
                    " Hover shows the measured values. Clear Spread tied points to see exact positions.",
@@ -222,14 +222,9 @@ trajectory_ui <- function(id) {
                                " 15 neighbors, Leiden resolution 1). Each point is an object; the axes are layout",
                                " coordinates with no units, so only relative position means anything. It is built on",
                                " request, on the same objects as the pseudotime. Both panels show that same fit, each with its own color choice."),
-                        tags$p("The DPT root arrow marks the ND object selected from profiles with a high intra beta-cell fraction.",
+                        tags$p("The DPT root arrow identifies the observed ND object at the donor-supported end of multiscale diffusion space.",
                                " Baseline diffusion pseudotime is zero at this object in both panels."),
                         tags$p("Choose a donor characteristic under Color by to see its recorded value across the layout. Each islet inherits its donor’s value. For numeric gradients, gray points have a missing, inapplicable, or censored value; hover for details."),
-                        tags$p("At zero, both panels use the original PAGA positions and diffusion pseudotime.",
-                               " Age guidance shifts each donor’s islets together along the direction of increasing age",
-                               " estimated from donor centers. At full strength the donor medians follow age in years",
-                               " while islets from the same donor retain their relative positions.",
-                               " The guided score shifts each donor’s pseudotimes together and may extend outside 0–1."),
                         tags$p("Hover over an object to highlight it in both PAGA panels and the other linked plots. Click to open its segmentation map."),
                         unclassified_help_ui())),
           checkboxInput(ns("paga_show_layout"), "Build and show PAGA layout",
@@ -241,11 +236,7 @@ trajectory_ui <- function(id) {
               sliderInput(ns("paga_point_size"), "Point size",
                           min = 0.3, max = 4.0, value = 1.6, step = 0.1)
             ),
-            column(4,
-              sliderInput(ns("paga_age_weight"), "Donor age guidance",
-                          min = 0, max = 1, value = 0, step = 0.05)
-            ),
-            column(5, uiOutput(ns("paga_note")))
+            column(9, uiOutput(ns("paga_note")))
           ),
           fluidRow(
             column(6,

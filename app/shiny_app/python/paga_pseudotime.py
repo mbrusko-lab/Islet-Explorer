@@ -313,45 +313,58 @@ def _context(min_cells, max_cells, object_classes=None):
     return ctx
 
 
-ROOT_METHOD = "ND reference with donor-balanced, beta-rich core profiles"
+ROOT_METHOD = "Donor-supported ND root at a multiscale diffusion endpoint"
 
 
-def _nd_reference_root(dm, eigenvalues, inv, sub):
-    """Choose an observed ND object representative of beta-preserved ND tissue."""
+def _peripheral_root(dm, eigenvalues, inv, sub):
+    """Find a supported ND start near one end of the label-blind diffusion diameter."""
+    from scipy.spatial.distance import cdist
+
+    # Scanpy's stationary component is excluded from endpoint geometry. The
+    # scaled nonstationary coordinates measure multiscale diffusion distance.
     keep = np.isfinite(eigenvalues) & (eigenvalues < 0.9994)
     lambdas = eigenvalues[keep]
     coords = dm[:, keep] * (lambdas / (1 - lambdas))
     if not coords.shape[1] or not np.isfinite(coords).all():
         raise ValueError("No finite nonstationary diffusion coordinates for root selection.")
-
-    if not {"n_core_Beta cell", "n_endocrine_core"}.issubset(sub.columns):
-        raise ValueError("ND root selection requires measured core beta and endocrine counts.")
-    is_nd = sub["donor_status"].eq("ND").to_numpy(dtype=bool, na_value=False)
-    nd = sub.loc[is_nd, ["case_id", "islet_id", "n_core_Beta cell", "n_endocrine_core"]].copy()
+    members = sub[["case_id", "donor_status", "islet_id"]].copy()
+    members["profile"] = inv
+    nd = members.loc[members.donor_status == "ND"]
     if nd.empty:
         raise ValueError("No ND objects in this selection; no root available.")
-    nd["profile"] = np.asarray(inv)[is_nd]
-    beta = pd.to_numeric(nd["n_core_Beta cell"], errors="coerce")
-    endocrine = pd.to_numeric(nd["n_endocrine_core"], errors="coerce")
-    nd["beta_fraction"] = beta / endocrine.where(np.isfinite(endocrine) & (endocrine > 0))
-    nd = nd.loc[nd["beta_fraction"].between(0, 1) &
-                nd["case_id"].notna() & nd["case_id"].astype(str).str.strip().ne("")]
-    nd = nd.sort_values("islet_id", kind="stable")
-    profiles = nd.drop_duplicates(["case_id", "profile"])
-    quartiles = profiles.groupby("case_id")["beta_fraction"].quantile(0.75)
-    candidates = nd.loc[(nd["beta_fraction"] > 0) &
-                        (nd["beta_fraction"] >= nd["case_id"].map(quartiles))]
-    if candidates.empty:
-        raise ValueError("No measured beta-positive ND reference in this selection.")
-
-    # Each distinct profile contributes once within a donor, and each donor
-    # contributes one center regardless of how many objects were sampled.
-    reference = candidates.drop_duplicates(["case_id", "profile"])
-    positions = pd.DataFrame(coords[reference["profile"]])
-    donor_centers = positions.groupby(reference["case_id"].to_numpy()).mean()
-    center = donor_centers.mean().to_numpy()
-    distance = np.linalg.norm(coords[candidates["profile"]] - center, axis=1)
-    chosen = candidates.iloc[distance.argmin()]
+    # Chunk the exact diameter calculation so large cohorts need O(128n) working memory.
+    diameter = -1
+    for start in range(0, len(coords), 128):
+        distances = cdist(coords[start:start + 128], coords, metric="sqeuclidean")
+        i, j = np.unravel_index(distances.argmax(), distances.shape)
+        if distances[i, j] > diameter:
+            diameter = distances[i, j]
+            ends = (start + i, j)
+    if diameter <= 0:
+        raise ValueError("No distinct diffusion endpoints for root selection.")
+    k = max(1, int(np.ceil(.05 * len(coords))))
+    choices = []
+    for end in ends:
+        distance = np.linalg.norm(coords - coords[end], axis=1)
+        near = np.argsort(distance, kind="stable")[:k]
+        local_nd = nd.loc[nd.profile.isin(near)]
+        nearest_nd_by_donor = pd.Series(distance[nd.profile], index=nd.case_id).groupby(level=0).min()
+        # A donor with many sampled islets gets one vote. If both ends have the
+        # same support, prefer the end closer to ND donors, then the profile ID.
+        priority = (-local_nd.case_id.nunique(), nearest_nd_by_donor.median(), int(end))
+        choices.append((priority, near, local_nd, end))
+    _, near, local_nd, end = min(choices, key=lambda item: item[0])
+    if local_nd.empty:
+        # Restricted ranges can lack ND at both ends. Choose the closest eligible
+        # object to the selected end rather than an interior ND centroid.
+        center, candidates = coords[end], nd
+    else:
+        local = members.loc[members.profile.isin(near), ["profile", "case_id"]].drop_duplicates()
+        by_donor = pd.DataFrame(coords[local.profile]).groupby(local.case_id.to_numpy()).mean()
+        center, candidates = by_donor.mean().to_numpy(), local_nd
+    candidates = candidates.sort_values("islet_id", kind="stable")
+    index = np.argmin(np.linalg.norm(coords[candidates.profile] - center, axis=1))
+    chosen = candidates.iloc[index]
     return int(chosen.profile), str(chosen.islet_id), str(chosen.case_id)
 
 
@@ -361,15 +374,22 @@ def _ensure_dpt(ctx):
     sc, A, sub = ctx["sc"], ctx["A"], ctx["sub"]
     sc.tl.diffmap(A, n_comps=min(N_DIFFMAP_COMPS, A.n_obs - 2))
     try:
-        root, root_id, root_donor = _nd_reference_root(
+        root, root_id, root_donor = _peripheral_root(
             np.asarray(A.obsm["X_diffmap"], dtype=float),
             np.asarray(A.uns["diffmap_evals"], dtype=float), ctx["inv"], sub)
     except ValueError as exc:
         return {"error": str(exc)}
+    selected = np.flatnonzero(sub["islet_id"].astype(str).eq(root_id) &
+                              sub["case_id"].astype(str).eq(root_donor))
+    if len(selected) != 1 or int(ctx["inv"][selected[0]]) != root:
+        return {"error": "The selected ND endpoint does not map to exactly one observed object."}
+    object_index = int(selected[0])
+    root_uuid = str(sub.iloc[object_index]["qupath_object_id"]) if "qupath_object_id" in sub else None
     A.uns["iroot"] = root
     sc.tl.dpt(A)
     pt = A.obs["dpt_pseudotime"].to_numpy(dtype=float)[ctx["inv"]]
-    ctx.update(root=root, root_islet_id=root_id, root_donor=root_donor, pt=pt, flipped=False)
+    ctx.update(root=root, root_islet_id=root_id, root_donor=root_donor, root_uuid=root_uuid,
+               root_object_index=object_index, pt=pt, flipped=False)
     return pt
 
 
@@ -382,12 +402,14 @@ def compute_pseudotime(min_cells=DEFAULT_MIN_CORE_CELLS, max_cells=None, object_
     if isinstance(pt, dict):
         return pt
     sub = ctx["sub"]
-    return {"islet_id": sub["islet_id"].astype(str).tolist(),
+    identities = {"object_uuid": sub["qupath_object_id"].astype(str).tolist()} if "qupath_object_id" in sub else {}
+    return {**identities, "islet_id": sub["islet_id"].astype(str).tolist(),
             "pseudotime": pt.astype(float).tolist(),
             "features": list(ctx["features"]),
             "input_policy": TRAJECTORY_INPUT_POLICY,
             "root_islet_id": ctx["root_islet_id"], "root_donor": ctx["root_donor"],
-            "root_method": ROOT_METHOD,
+            "root_method": ROOT_METHOD, "root_uuid": ctx["root_uuid"],
+            "root_object_index": ctx["root_object_index"],
             "n_without_inputs": int(ctx["n_without_inputs"])}
 
 
@@ -485,7 +507,9 @@ def compute(min_cells=DEFAULT_MIN_CORE_CELLS, max_cells=None, object_classes=Non
             guided_pt = pt + age_weight * delta_pt
         except (ValueError, OSError) as exc:
             return {"error": str(exc)}
+    identities = {"object_uuid": sub["qupath_object_id"].astype(str).tolist()} if "qupath_object_id" in sub else {}
     return {
+        **identities,
         **age_info,
         "age_weight": age_weight,
         "guided_pseudotime": guided_pt.astype(float).tolist(),
@@ -504,6 +528,8 @@ def compute(min_cells=DEFAULT_MIN_CORE_CELLS, max_cells=None, object_classes=Non
         "min_cells": mc,
         "max_cells": xc,
         "root_index": root,
+        "root_uuid": ctx["root_uuid"],
+        "root_object_index": ctx["root_object_index"],
         "root_donor": ctx["root_donor"],
         "root_islet_id": ctx["root_islet_id"],
         "root_method": ROOT_METHOD,

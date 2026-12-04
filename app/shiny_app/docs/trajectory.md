@@ -2,29 +2,21 @@
 
 Each retained phenotype contributes its count and three sums of cell-outline overlap fractions, one each for nerve, lymphatic and blood-vessel structures. The fit pools each measurement across its eligible regions and applies log1p(total / max(intra endocrine count, 1)). The v28 data supply 16 phenotype counts and 48 overlap measurements. Earlier data with 14 counts supplied 42 overlap measurements. Area and peri protein expression are held out.
 
-Starting November 20, 2026, the size cutoff for DPT and PAGA is **at least four total intra cells** per Islet or EndocrineCluster. All measured intra cells count toward eligibility, including cells whose phenotype is excluded from the graph inputs. An object with only zero inputs has no diffusion position. The saved endocrine-composition UMAP and its Leiden labels require at least ten total intra cells and a defined endocrine composition. Its panels show the number of fitted objects with saved coordinates. The trajectory CSV includes objects without saved coordinates and reports each object's total intra count.
+The current cohort fit uses 16 cell-abundance and 46 nonconstant structural-overlap inputs. It includes complete islets and clusters with at least one named intra endocrine cell and one measured peri cell. The registered source records each object's eligibility and fitted score.
 
 ### Diffusion pseudotime root
 
-The root represents objects with a high intra beta-cell fraction in donors without diabetes (ND). For each fitted ND object with intra endocrine cells, the app divides the intra beta-cell count by the intra endocrine-cell count. Within each ND donor, it counts each distinct measured graph profile once and calculates the 75th percentile of those fractions, including zeros. A reference profile must have a positive fraction at or above that donor’s threshold.
+The two most distant profiles in multiscale diffusion space define the endpoints. The side with the most distinct ND donors among its nearest 5% of profiles supplies the reference. Ties are resolved by the median distance to each ND donor’s nearest profile, then profile index. Within that endpoint neighborhood, each donor contributes the mean of its unique local profiles across all disease groups. Those donor means receive equal weight. The nearest observed local ND object to this center supplies the root, with object ID resolving a tie. If a restricted fit has no ND profiles in either endpoint neighborhood, the nearest observed ND object to the chosen endpoint supplies its root.
 
-In multiscale diffusion coordinates, the app averages the reference profiles within each contributing donor, then averages those donor positions with equal weight. The eligible ND object nearest that position is the root. Object ID breaks distance ties. If the fitted cohort contains no eligible ND reference, pseudotime is unavailable.
+Raw diffusion pseudotime is zero at the root and increases with diffusion distance from it. The rank scale preserves that ordering. The registered full-cohort scatter and both PAGA panels use the same Scanpy fit. A star marks the observed reference object on the scatter. Both PAGA panels mark that object with an arrow. On older datasets with no registered graph and no available Scanpy fit, the scatter identifies its separately fitted destiny fallback. Disease status selects the ND reference donors. The ordering describes cross-sectional variation in tissue profiles.
 
-Raw diffusion pseudotime is zero at the root and increases with diffusion distance from it. The rank scale preserves that ordering. The main scatter and both PAGA panels use the same Scanpy fit. The arrow follows the root in both PAGA panels when age guidance moves its donor’s points. Disease status selects the ND reference donors. The ordering describes cross-sectional variation in tissue profiles.
-
-The cell-type ratio display offers individual endocrine subtypes for Intra only. In v33 the ratio and object trajectory use the number of intra cells assigned to α, β, δ or CHGA⁺ hormone-negative. The whole-section and regional Endocrine census also includes cells with verified endocrine identity and undetermined subtype. Immune counts and densities likewise include cells with verified immune identity and undetermined subtype. Peri only and Intra + Peri exclude endocrine subtypes because the released peri region can contain cells belonging to neighboring endocrine Singles. The scatter spreads tied coordinates by default. A group at the minimum or maximum spreads inward, and a constant measurement stays at its measured height. Hover, trends, UMAP colors, and the CSV use the measured values. Clear **Spread tied points (display only)** to restore exact coordinates.
+The cell-type ratio display offers individual endocrine subtypes for Intra only. In v33 the ratio and object trajectory use the number of intra cells assigned to α, β, δ or CHGA⁺ hormone-negative. The whole-section and regional Endocrine census also includes cells with verified endocrine identity and undetermined subtype. Immune counts and densities likewise include cells with verified immune identity and undetermined subtype. Peri only and Intra + Peri exclude endocrine subtypes because the released peri region can contain cells belonging to neighboring endocrine Singles. The scatter spreads tied coordinates by default and keeps the selected reference at its measured position. A group at the minimum or maximum spreads inward, and a constant measurement stays at its measured height. Hover, trends, UMAP colors, and the CSV use the measured values. Clear **Spread tied points (display only)** to restore exact coordinates.
 
 The feature-colored UMAP scales each measure over the displayed objects. It uses an inverse hyperbolic sine transform with the median nonzero absolute value as its scale. This preserves zeros and the ordering of values while making differences among smaller values easier to see. The legend and hover labels give the original measure values. A constant measure has one color and one labeled value. The PNG uses the same scale.
 
 ### Donor demographics and clinical history
 
 Both PAGA panels can color fitted islets by donor field. Donor measurements come from the released nPOD donor table, joined by case ID. The trajectory and PAGA CSV downloads include those fields and the C-peptide censor flag. Age, clinical history, and laboratory measurements are annotations on the fitted trajectory.
-
-### Donor age guidance in the PAGA panels
-
-The age slider ranges from 0 to 1. At 0, the panels show the original tissue-based layout and diffusion pseudotime. For positive weights, the app computes an age direction in the baseline layout from one age and one two-dimensional median position per donor. It projects islets onto that direction and finds each donor’s median projected position. The youngest and oldest donors receive targets at the ends of the range of donor medians; intermediate targets are linearly spaced by age in years.
-
-Each donor’s islets move together by the selected fraction of the distance from the original median to the target. At 0.5 the median is halfway there. These translations preserve within-donor spacing, while distances between donors can change. The PAGA score uses the same rule on the baseline diffusion pseudotimes and can extend outside 0–1. Its association with age is imposed by the slider. The underlying neighbor graph, root, Leiden clusters and baseline DPT remain available at every weight. Donors without recorded age keep their baseline values.
 
 ## Historical count-only trajectory
 
@@ -34,7 +26,7 @@ The accepted CODEX release uses four intra endocrine classes, peri Exocrine, and
 
 # Trajectory / Pseudotime — Accuracy Reference
 
-## Current graph inputs — November 18, 2026
+## Archived graph inputs — November 18, 2026
 
 Owner, 2026-11-18: "the trajectory/pseudotime needs to be updated to the current
 typing format. There should not be peri features for the endocrine classes,
@@ -102,7 +94,7 @@ matrix comparison) and `tests/testthat/test-trajectory-helpers.R`.
 The "Retired-feature correction (2026-10-14)" below describes the selector this
 replaces (every retained phenotype in both regions).
 
-## Current PAGA Presentation — November 3, 2026
+## Archived PAGA presentation — November 3, 2026
 
 The local successor displays one fitted PAGA graph in two side-by-side panels,
 with independent **Color By** dropdowns for Pseudotime, Donor Status, Leiden

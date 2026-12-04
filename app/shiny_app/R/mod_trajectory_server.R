@@ -72,9 +72,26 @@ traj_pseudotime_column <- function(obs, cell_range = c(TRAJ_MIN_CELLS, Inf)) {
   attr(out, "n_islets") <- sum(is.finite(out))
   attr(out, "features") <- attr(bp, "features")
   attr(out, "root_islet_id") <- attr(bp, "root_islet_id")
+  attr(out, "root_uuid") <- attr(bp, "root_uuid")
+  attr(out, "is_dpt_root") <- trajectory_root_mask(obs$qupath_object_id, ids, attr(bp, "root_uuid"), attr(bp, "root_islet_id"))
   attr(out, "root_method") <- attr(bp, "root_method")
   attr(out, "n_without_inputs") <- attr(bp, "n_without_inputs")
   out
+}
+
+trajectory_root_mask <- function(uuid, key, root_uuid, root_key) {
+  selected <- key %in% root_key
+  if (length(uuid) && length(root_uuid) && !is.na(root_uuid[1]) && nzchar(root_uuid[1])) {
+    selected <- selected & uuid %in% root_uuid[1]
+  }
+  if (sum(selected) == 1L) selected else rep(FALSE, length(key))
+}
+
+trajectory_input_summary <- function(features) {
+  features <- unique(features[!is.na(features) & nzchar(features)])
+  if (!length(features)) return("")
+  structural <- grepl("__(nerve|lymphatic|vessel)$", features)
+  sprintf("%d cell-abundance and %d structural-overlap inputs", sum(!structural), sum(structural))
 }
 
 #' One provenance line naming the graph inputs a pseudotime was fitted on, by region, in display names.
@@ -114,7 +131,7 @@ trajectory_marker_names <- function(adata) as.character(adata$var_names)
 # Keep the fitted score alongside the display scale in every object-level download.
 trajectory_umap_export <- function(displayed, metadata) {
   if (!is.data.frame(displayed) || !nrow(displayed)) return(NULL)
-  columns <- c("case_id", "islet_key", "combined_islet_id", "donor_status",
+  columns <- c("case_id", "islet_key", "combined_islet_id", "object_uuid", "is_dpt_root", "donor_status",
                "umap_1", "umap_2", "pt", "pt_raw", "pt_rank", "feature_name", "value",
                "cells_core", "total_cells", "islet_diam_um")
   out <- displayed[, intersect(columns, names(displayed)), drop = FALSE]
@@ -152,21 +169,16 @@ paga_display_data <- function(d, colour_by, feature_data = NULL, clinical_fields
   } else {
     d$.colour <- d[[colour_by]]
   }
-  guided <- isTRUE(attr(d, "layout_age_weight") > 0)
-  if (guided && identical(colour_by, "pseudotime")) {
-    d$.colour <- d$age_guided_pseudotime
-    title <- "Age-guided pseudotime"
-  }
   if (colour_by %in% c("donor_status", "leiden", "case_id")) d$.colour <- as.character(d$.colour)
   d$.hover <- paste0("Object: ", d$islet_id,
                      "<br>Donor: ", d$case_id, " (", d$donor_status, ")",
-                     if (guided) "<br>Baseline DPT: " else "<br>Pseudotime: ", round(d$pseudotime, 4),
-                     if (guided) paste0("<br>Age-guided pseudotime: ", round(d$age_guided_pseudotime, 4)) else "",
+                     "<br>Pseudotime: ", round(d$pseudotime, 4),
                      "<br>Leiden: ", d$leiden,
                      if (identical(colour_by, "feature")) paste0("<br>", title, ": ",
                        ifelse(is.finite(d$.colour), round(d$.colour, 4), "Unavailable")) else "")
   root <- which(d$is_dpt_root %in% TRUE)
-  if (length(root)) d$.hover[root] <- paste0(d$.hover[root], "<br>DPT root")
+  if (length(root) == 1L) d$.hover[root] <- paste0(d$.hover[root], "<br>DPT root",
+    if (length(attr(d,"root_uuid"))) paste0("<br>UUID: ",attr(d,"root_uuid")))
   if (colour_by %in% clinical_fields) {
     shown <- trajectory_donor_display(d, colour_by)
     d$.hover <- paste0(d$.hover, "<br>", htmltools::htmlEscape(title), ": ", htmltools::htmlEscape(shown))
@@ -297,7 +309,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       # the live axis is recomputed from the composition feature table.
       cols <- intersect(
         c("combined_islet_id", "base_islet_id", "donor_status", "Case ID",
-          "case_id", "imageid", "age", "gender", "total_cells", "total_cells_core"),
+          "case_id", "imageid", "age", "gender", "total_cells", "total_cells_core", "qupath_object_id"),
         colnames(obs)
       )
       obs2 <- as.data.frame(obs[, cols, drop = FALSE])
@@ -354,6 +366,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       pseudotime_features <- attr(pt, "features")
       pseudotime_without_inputs <- as.integer(attr(pt, "n_without_inputs") %||% 0L)
       obs$pseudotime <- as.numeric(pt)
+      obs$is_dpt_root <- attr(pt, "is_dpt_root") %||% rep(FALSE, nrow(obs))
 
       # Stable rank axis, computed ONCE over the full selected cell-range cohort.
       #
@@ -378,7 +391,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       list(obs = obs, obsm = tr$obsm, uns = tr$uns, var_names = tr$var_names,
            adata = ad, pseudotime_engine = pseudotime_engine,
-           root_islet_id = attr(pt, "root_islet_id"), root_method = attr(pt, "root_method"),
+           root_islet_id = attr(pt, "root_islet_id"), root_uuid = attr(pt,"root_uuid"), root_method = attr(pt, "root_method"),
            pseudotime_n = pseudotime_n, pseudotime_features = pseudotime_features,
            pseudotime_without_inputs = pseudotime_without_inputs, cell_range = rng)
     })
@@ -597,6 +610,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         case_id = as.character(obs_df$imageid),
         islet_key = islet_keys,
         combined_islet_id = as.character(obs_df$combined_islet_id),
+        object_uuid = as.character(obs_df$qupath_object_id %||% rep(NA_character_, nrow(obs_df))),
+        is_dpt_root = obs_df$is_dpt_root,
         pt = as.numeric(obs_df$pseudotime),
         pt_rank = if (!is.null(obs_df$pt_rank)) as.numeric(obs_df$pt_rank) else NA_real_,
         donor_status = donor_clean,
@@ -728,15 +743,15 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
           sprintf("Trajectory load error: %s%s", tr$error, install_hint)))
       }
       nfit <- tr$pseudotime_n %||% 0L
-      nfeat <- length(tr$pseudotime_features %||% character(0))
+      input_summary <- trajectory_input_summary(tr$pseudotime_features %||% character())
       nwithout <- tr$pseudotime_without_inputs %||% 0L
       src <- if (!is.null(traj_path) && file.exists(traj_path)) traj_path else cur
 
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
         title = paste("Source:", basename(src)),
-        sprintf("Endocrine objects: %s total | %s fitted (eligible intra and peri region)%s%s",
-          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","),
-          if (nfeat > 0) sprintf(" | %d composition inputs", nfeat) else "",
+        sprintf("Endocrine objects: %s total | %s fitted (eligible intra and peri region) | %s%s%s",
+          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","), tr$pseudotime_engine,
+          if (nzchar(input_summary)) paste0(" | ",input_summary) else "",
           if (nwithout > 0) sprintf(" | %s with no cell of an input class, not fitted",
                                     format(nwithout, big.mark = ",")) else "")
       )
@@ -1473,20 +1488,14 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     # =====================================================================
     # PAGA force-directed layout (Barlow et al. 2024, Fig 2B/2E)
     # =====================================================================
-    paga_age_weight <- debounce(reactive({
-      w <- input$paga_age_weight %||% 0
-      req(paga_valid_age_weight(w))
-      round(w, 2)
-    }), 250)
     paga_data <- reactive({
       req(isTRUE(input$paga_show_layout))
       cr <- applied_cell_range()
-      if (!paga_available()) return(NULL)
       withProgress(
         message = "Computing PAGA layout",
         detail = sprintf("Leiden + ForceAtlas2, %s", cohort_label()),
         value = 0.4,
-        paga_result(cr[1], cr[2], age_weight = paga_age_weight()))
+        paga_result(cr[1], cr[2]))
     })
 
     paga_annotated <- reactive({
@@ -1508,7 +1517,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
     output$paga_note <- renderUI({
       req(isTRUE(input$paga_show_layout))
-      if (!paga_available()) {
+      d <- paga_data()
+      if (is.null(d) && !paga_available()) {
         return(div(style = paste0("padding: 7px 9px; border-radius: 4px; font-size: 11px;",
                                   " line-height: 1.45; color: var(--islet-danger-fg); background: var(--islet-danger-bg);",
                                   " border-left: 3px solid #d9534f;"),
@@ -1516,10 +1526,9 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
           "reticulate's interpreter has no scanpy. Install it into the app venv ",
           "(", tags$code("pip install scanpy igraph leidenalg fa2-modified"), ")."))
       }
-      d <- paga_data()
       if (is.null(d)) {
         return(div(style = "font-size: 11px; color: var(--islet-fg-subtle); padding-top: 6px;",
-          if (paga_age_weight() > 0) "Age guidance unavailable for this cohort." else "No layout for this cell-count range."))
+          "No layout for this cell-count range."))
       }
       root <- which(d$is_dpt_root %in% TRUE)
       div(style = paste0("padding: 7px 9px; border-radius: 4px; font-size: 11px;",
@@ -1531,13 +1540,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                   "ForceAtlas2" else sub("^X_draw_graph_", "", attr(d, "layout_key") %||% "")),
         if (length(root) == 1L)
           sprintf("DPT root %s (%s). ", d$islet_id[root], d$donor_status[root]),
-        if (isTRUE(attr(d, "layout_age_weight") > 0))
-          sprintf("Age guidance %.2f. The Pseudotime color shows the guided score.", attr(d, "layout_age_weight"))
-        else "Age guidance 0. The Pseudotime color shows baseline DPT.",
-        if (isTRUE(attr(d, "layout_age_weight") > 0) && isTRUE(attr(d, "age_direction_fallback")))
-          " Donor centers give no age direction; shifts use layout dimension 1.",
-        if (isTRUE(attr(d, "layout_age_weight") > 0) && isTRUE(attr(d, "n_missing_age_donors") > 0))
-          sprintf(" %d donors lack a recorded age and retain their original positions.", attr(d, "n_missing_age_donors")))
+        "Pseudotime color shows raw diffusion distance from the root.")
     })
 
     paga_figure <- function(colour_by, output_id) {
@@ -1631,7 +1634,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         format(Sys.time(), "%Y%m%d_%H%M%S")),
       content = function(file) {
         d <- paga_annotated()
-        columns <- c("islet_id", "case_id", "donor_status", "total_cells_core", "is_dpt_root", "leiden", "fa_1", "fa_2",
+        columns <- c("islet_id", "object_uuid", "case_id", "donor_status", "total_cells_core", "is_dpt_root", "leiden", "fa_1", "fa_2",
                      "base_fa_1", "base_fa_2", "pseudotime",
                      "age_guided_pseudotime", "layout_age_weight", "age_guidance_method",
                      unname(TRAJ_DONOR_FIELDS), "C_peptide_censored")
@@ -1639,14 +1642,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — PAGA force-directed layout",
           trajectory_inputs_text(attr(d, "features")),
-          sprintf("Age guidance weight: %.2f | method: %s", attr(d, "layout_age_weight") %||% 0,
-                  attr(d, "age_guidance_method") %||% "none"),
-          sprintf("Donors with age: %s | missing age: %s | age range (years): %s to %s | FA1 direction fallback: %s",
-                  attr(d, "n_age_donors") %||% NA, attr(d, "n_missing_age_donors") %||% NA,
-                  attr(d, "age_min_years") %||% NA, attr(d, "age_max_years") %||% NA,
-                  attr(d, "age_direction_fallback") %||% NA),
-          paste("pseudotime is baseline DPT on the fitted inputs listed above.",
-                "The age_guided_pseudotime column shifts each donor’s scores and may extend outside 0–1."),
+          "Pseudotime is raw DPT on the fitted tissue features. The legacy age_guided_pseudotime column contains the same scores.",
           sprintf("Neighbors: cosine, %d NN | Leiden resolution %g | layout %s",
                   15L, 1.0, attr(d, "layout_key") %||% "(n/a)"),
           paste("DPT root:", attr(d, "root_islet_id"), "|", attr(d, "root_method")),

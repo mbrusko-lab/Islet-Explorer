@@ -93,16 +93,6 @@ cat(sprintf("Data: %d comp rows, %d targets rows\n\n",
 # ---------------------------------------------------------------------------
 # Stage 1 -- drive plot_server, return its pre-zero per-islet frame.
 # ---------------------------------------------------------------------------
-#
-# TRAP -- `aab_flags` MUST be set explicitly.
-# `raw_df_base()` drops EVERY Aab+ islet when `input$aab_flags` is NULL or empty
-# (`aabp <- aabp[0, ]`). The real UI ships a checkboxGroupInput with all five
-# selected, so this never bites a user -- but testServer starts every unset
-# input at NULL, so a harness that omits it silently tests a two-group cohort
-# (ND + T1D) while appearing to request three. This is the same class of trap
-# the audit itself was about: a hidden control still filtering upstream data.
-ALL_AAB <- c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA", "AAb_mIAA")
-
 get_plot_frame <- function(mode, which, min_cells = 1) {
   out <- NULL
   testServer(plot_server,
@@ -111,7 +101,7 @@ get_plot_frame <- function(mode, which, min_cells = 1) {
                          active_tab = reactive("Plot")), {
     session$setInputs(mode = mode, which = which, metric = "Percentage",
                       groups = c("ND", "Aab+", "T1D"), min_cells = min_cells,
-                      aab_flags = ALL_AAB,
+                      aab_flags = character(0),
                       show_points = TRUE, exclude_zero_top = FALSE)
     out <<- tryCatch(as.data.frame(session$returned$raw_df_prezero()),
                      error = function(e) NULL)
@@ -156,7 +146,7 @@ section("Defect 1 -- 'Min cells/islet' must not be a silent no-op")
 # ===========================================================================
 micro <- get_plot_frame("Microenvironment", "Capillary|islet_core")
 # Sanity gate FIRST: if the cohort silently lost a disease group, every check
-# below is testing something weaker than it claims (see the aab_flags trap).
+# below is testing something weaker than it claims.
 chk("all three donor groups reached the Statistics frame",
     !is.null(micro) && length(intersect(c("ND", "Aab+", "T1D"),
                                         unique(as.character(micro$donor_status)))) == 3,

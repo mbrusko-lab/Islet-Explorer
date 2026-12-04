@@ -260,35 +260,21 @@ test_that("PAGA clinical overlays preserve the fit and distinguish censored or m
                    c("Negative","Positive","Unavailable","Positive"))
 })
 
-test_that("the PAGA weight blends cached endpoints with shared viewport and baseline DPT", {
-  env <- new.env(parent = globalenv())
-  sys.source(.find_source("R/paga_layout.R"), envir = env)
-  base <- data.frame(islet_id = c("112_Islet_1", "6334_Islet_2"), case_id = c("112","6334"),
-                     donor_status = c("ND","T1D"), leiden = c("0","1"),
-                     fa_1 = c(-1, 1), fa_2 = c(1, 0), pseudotime = c(0, 1))
-  end <- list(islet_id = base$islet_id, fa_1 = c(-2, 3), fa_2 = c(0, 3), guided_pseudotime = c(-.2, 1.3))
-  zero <- env$paga_interpolate_layout(base, end, 0)
-  half <- env$paga_interpolate_layout(base, end, .5)
-  full <- env$paga_interpolate_layout(base, end, 1)
-  expect_identical(zero$fa_1, base$fa_1)
-  expect_identical(zero$fa_2, base$fa_2)
-  expect_identical(zero$age_guided_pseudotime, base$pseudotime)
-  expect_identical(full$fa_1, end$fa_1)
-  expect_equal(half$fa_2, c(.5, 1.5))
-  expect_equal(half$age_guided_pseudotime, c(-.1, 1.15))
-  expect_identical(half$pseudotime, base$pseudotime)
-  expect_identical(attr(zero, "paga_axis_limits"), attr(full, "paga_axis_limits"))
-  expect_true(all(c(base$fa_1,end$fa_1) >= attr(half, "paga_axis_limits")$fa_1[1]))
-  expect_identical(paga_display_data(half, "pseudotime")$data$.colour, half$age_guided_pseudotime)
-  expect_identical(paga_display_data(zero, "pseudotime")$data$.colour, base$pseudotime)
-  expect_match(paga_display_data(half, "pseudotime")$title, "Age-guided")
-  for (w in list(NA, Inf, -1, 1.1, 0.005, "0", c(0, 1))) expect_false(env$paga_valid_age_weight(w))
-  expect_null(env$paga_interpolate_layout(base, NULL, .05))
-  expect_identical(env$paga_interpolate_layout(base, NULL, 0)$fa_1, base$fa_1)
-  end$islet_id <- rev(end$islet_id)
-  expect_equal(env$paga_interpolate_layout(base, end, 1)$fa_1, rev(end$fa_1))
-  end$islet_id[1] <- "unregistered"
-  expect_error(env$paga_interpolate_layout(base, end, 1), "baseline")
+test_that("old age-guidance selections cannot alter the fitted graph", {
+  env <- trajectory_input_env()
+  sys.source(.find_source("R/paga_layout.R"), envir=env)
+  base <- data.frame(islet_id=c("112_Islet_1","6533_Cluster_1"), case_id=c("112","6533"), donor_status=c("ND","T1D"),
+                     leiden=c("1","2"), is_dpt_root=c(TRUE,FALSE), fa_1=c(-1,1), fa_2=c(2,0), pseudotime=c(0,0))
+  env$compute_paga_layout <- function(...) base
+  expect_identical(env$paga_result(), env$paga_result(age_weight=1))
+  result <- env$paga_result(age_weight=0.5)
+  expect_identical(result$fa_1,base$fa_1)
+  expect_identical(result$fa_2,base$fa_2)
+  expect_identical(result$age_guided_pseudotime,base$pseudotime)
+  expect_true(all(result$layout_age_weight==0))
+  shown <- paga_display_data(result, "pseudotime")$data
+  expect_identical(shown$.colour,base$pseudotime)
+  expect_identical(grepl("DPT root",shown$.hover), c(TRUE,FALSE))
 })
 
 test_that("terminal review panel and exclusion labels never enter trajectory features", {

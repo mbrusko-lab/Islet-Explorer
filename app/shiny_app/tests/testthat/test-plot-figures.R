@@ -306,3 +306,21 @@ test_that("the trajectory scatter sizes points by cell count on ggplot2's area s
   expect_true(all(unlist(first$x) >= -0.012 & unlist(first$x) <= 1.012))
   expect_false(any(unlist(first$x) %in% c(0, 1)))
 })
+
+test_that("only the named root stays at its measured position when ties are spread", {
+  env <- .plot_figures_env()
+  df <- .traj_df()
+  df$pt[1:3] <- 0
+  df$value[1:3] <- 0
+  df$is_dpt_root <- seq_len(nrow(df)) == 2L
+  df$object_uuid <- paste0("object-", seq_len(nrow(df)))
+  opts <- .traj_opts(df, trend = "none", spread_ties = TRUE)
+  built <- plotly::plotly_build(env$trajectory_scatter_figure(df, opts))
+  points <- .keyed(built$x$data)[[1]]
+  root <- which(points$marker$symbol == "star")
+  expect_length(root, 1L)
+  expect_equal(.keys(points)[root], df$link_key[2])
+  expect_equal(c(points$x[root], points$y[root]), c(0, 0), ignore_attr = TRUE)
+  expect_match(points$text[root], "UUID: object-2", fixed = TRUE)
+  expect_false(any(grepl("DPT root", points$text[-root], fixed = TRUE)))
+})

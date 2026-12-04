@@ -72,6 +72,8 @@ workbook_analysis <- function(root = data_path()) {
     }
     root_rows <- which(as.logical(objects$is_dpt_root))
     if (length(root_rows) != 1L || !identical(as.character(objects$object_uuid[root_rows]), ready$root_uuid) ||
+      !identical(paste(objects$case_id[root_rows], objects$object_key[root_rows], sep="_"),ready$root_islet_id) ||
+      objects$donor_status[root_rows] != "ND" || objects$pseudotime_raw[root_rows] != 0 ||
       as.integer(ready$n_fitted) != nrow(objects) || as.numeric(ready$selected_resolution) != selected[[1L]] ||
       !length(ready$features) || any(!is.finite(as.matrix(objects[c("umap1", "umap2", "paga_x", "paga_y", "pseudotime_raw")])))) {
       stop("The fitted object census or root disagrees with the graph provenance.", call. = FALSE)
@@ -97,9 +99,11 @@ workbook_default_graph <- function(min_cells, max_cells, object_classes, layout 
   out <- data.frame(islet_id = paste(d$case_id, d$object_key, sep = "_"), pseudotime = as.numeric(d$pseudotime_raw))
   attr(out, "features") <- as.character(unlist(w$ready$features, use.names = FALSE))
   attr(out, "root_method") <- as.character(w$ready$root_method)
+  attr(out, "root_uuid") <- w$ready$root_uuid
   attr(out, "root_islet_id") <- as.character(w$ready$root_islet_id)
   attr(out, "n_without_inputs") <- as.integer(w$ready$n_without_inputs)
   if (layout) {
+    out$object_uuid <- d$object_uuid
     out$case_id <- as.character(d$case_id)
     out$donor_status <- as.character(d$donor_status)
     out$leiden <- as.character(d$paga_cluster)
@@ -193,26 +197,14 @@ workbook_view_ui <- function(id, section) {
     return(shiny::tagList(
       workbook_card(
         "Shared trajectory by donor",
-        shiny::p("Each distribution contains the fitted islets and clusters from one donor. The point marks the median raw diffusion score. Scores measure cross-sectional tissue similarity to the donor-balanced, β-rich ND reference."),
+        shiny::p("Each distribution contains the fitted islets and clusters from one donor. The point marks the median raw diffusion score. Scores measure cross-sectional tissue similarity from the selected ND reference object."),
         plotly::plotlyOutput(ns("donors"), height = "470px"),
         workbook_download(ns, "object_scores", "Download fitted objects"), workbook_download(ns, "donor_scores", "Download donor summaries")
-      ),
-      workbook_card(
-        "Exploratory donor-median model",
-        shiny::p("One median per donor is modeled by disease group, age and sex. The full-cohort estimates and 95% intervals are in raw score units. Select a donor to inspect the fit after its omission."),
-        shiny::uiOutput(ns("model_omission")), shiny::uiOutput(ns("model_coverage")), shiny::tableOutput(ns("model_table")),
-        workbook_download(ns, "model", "Download all model fits")
-      ),
-      workbook_card(
-        "Leiden reproducibility",
-        shiny::p("Adjusted Rand agreement compares partitions of the same objects across random seeds and donor omissions. The selected resolution also requires clusters supported across donors."),
-        plotly::plotlyOutput(ns("stability"), height = "370px"), shiny::textOutput(ns("selected_resolution")),
-        workbook_download(ns, "leiden_stability", "Download resolution checks")
       )
     ))
   }
-  shiny::tagList(
-    workbook_card(
+  if (section == "plot") {
+    return(shiny::column(12, workbook_card(
       "Unclassified and CHGA⁺ hormone-negative cells by donor",
       shiny::selectInput(ns("endpoint"), "Cell population", c(
         "Unclassified" = "unclassified",
@@ -222,7 +214,9 @@ workbook_view_ui <- function(id, section) {
       shiny::p("Disease-group contrasts are in percentage points, with 95% intervals and multiplicity-adjusted P values."),
       shiny::tableOutput(ns("contrasts")), workbook_download(ns, "endpoints", "Download donor values"),
       workbook_download(ns, "contrasts", "Download contrasts")
-    ),
+    )))
+  }
+  shiny::tagList(
     workbook_card(
       "Cell composition by Leiden cluster",
       shiny::p("Color shows the percentage of measured intra cells in each fitted cluster. Dot area shows the fraction of contributing donors with that phenotype. Zero support uses the smallest mark. The shared color scale expands percentages below 10% using an inverse-hyperbolic-sine transform. Hover for cell and donor counts. The camera saves a PNG."),
@@ -320,11 +314,11 @@ workbook_size_key <- function(title, labels, diameters) {
 workbook_view_server <- function(id, section, donor_colors) {
   shiny::moduleServer(id, function(input, output, session) {
     analysis <- shiny::reactive(shiny::req(workbook_analysis()))
-    tables <- if (section == "trajectory") {
-      c("object_scores", "donor_scores", "model", "leiden_stability")
-    } else {
-      c("endpoints", "contrasts", "cluster_composition", "marker_profiles")
-    }
+    tables <- switch(section,
+      trajectory = c("object_scores", "donor_scores"),
+      plot = c("endpoints", "contrasts"),
+      spatial = c("cluster_composition", "marker_profiles")
+    )
     for (name in tables) {
       local({
         key <- name
@@ -374,62 +368,7 @@ workbook_view_server <- function(id, section, donor_colors) {
           yaxis = list(title = "Raw diffusion pseudotime")
         )
       })
-      output$model_omission <- shiny::renderUI({
-        choices <- stats::na.omit(unique(analysis()$model$omitted_donor))
-        shiny::selectInput(session$ns("omitted_donor"), "Model fit", choices = c(
-          "Full cohort" = "full",
-          stats::setNames(as.character(choices), paste("Omit donor", choices))
-        ), selected = "full")
-      })
-      output$model_coverage <- shiny::renderUI({
-        d <- analysis()$donor_scores
-        included <- is.finite(d$median_score) & is.finite(d$age_years) & !is.na(d$sex) & nzchar(d$sex)
-        missing <- d$case_id[!included]
-        shiny::p(sprintf(
-          "Full-model coverage: %d of %d donors.%s", sum(included), nrow(d),
-          if (length(missing)) paste(" Missing model inputs for", paste(missing, collapse = ", ")) else ""
-        ))
-      })
-      output$model_table <- shiny::renderTable(
-        {
-          d <- analysis()$model
-          excluded <- input$omitted_donor %||% "full"
-          keep <- if (excluded == "full") is.na(d$omitted_donor) | !nzchar(d$omitted_donor) else d$omitted_donor %in% excluded
-          d <- d[keep, , drop = FALSE]
-          data.frame(
-            Term = d$term, Estimate = signif(d$estimate, 4), "Lower 95%" = signif(d$ci_low, 4), "Upper 95%" = signif(d$ci_high, 4),
-            "P value" = workbook_p_text(d$p_value), check.names = FALSE
-          )
-        },
-        digits = 4,
-        na = "Unavailable"
-      )
-      output$stability <- plotly::renderPlotly({
-        d <- analysis()$leiden_stability
-        d$comparison <- ifelse(d$perturbation == "donor_omission", "Donor omitted", "Random seed")
-        p <- plotly::plot_ly(d,
-          x = ~ factor(resolution), y = ~ari, color = ~comparison, type = "box", boxpoints = "all",
-          text = ~ paste0(
-            "Resolution: ", resolution, "<br>", comparison, " ", replicate, "<br>Shared objects: ",
-            n_shared, "<br>Clusters: ", n_clusters, "<br>Adjusted Rand: ", signif(ari, 4)
-          ), hoverinfo = "text"
-        )
-        p <- workbook_plotly(p, "leiden_stability")
-        plotly::layout(p,
-          boxmode = "group", xaxis = list(title = "Leiden resolution", type = "category"),
-          yaxis = list(title = "Adjusted Rand agreement")
-        )
-      })
-      output$selected_resolution <- shiny::renderText({
-        d <- analysis()$object_scores
-        counts <- table(d$leiden_cluster)
-        support <- tapply(d$case_id, d$leiden_cluster, function(x) length(unique(x)))
-        paste0(
-          "Selected resolution ", analysis()$selected_resolution, ". ",
-          paste(sprintf("Cluster %s: %d objects from %d donors", names(counts), as.integer(counts), support[names(counts)]), collapse = ". "), "."
-        )
-      })
-    } else {
+    } else if (section == "plot") {
       output$endpoint_denominator <- shiny::renderText({
         if ((input$endpoint %||% "unclassified") == "unclassified") {
           "Percent of all physically eligible, unique tissue cells in each donor. Unclassified is the displayed name for the Panel undetected source code. Unresolved identity, supported broad lineage and QC exclusions have separate dispositions."
@@ -467,6 +406,7 @@ workbook_view_server <- function(id, section, donor_colors) {
         digits = 4,
         na = "Unavailable"
       )
+    } else if (section == "spatial") {
       for (kind in c("cluster", "marker")) {
         local({
           type <- kind

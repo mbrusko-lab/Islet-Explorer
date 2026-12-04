@@ -15,35 +15,26 @@
 
 # The insulin-autoantibody checkbox covers the two published assay names.
 AAB_ASSAYS <- c("GADA" = "AAb_GADA", "IA2A" = "AAb_IA2A", "ZnT8A" = "AAb_ZnT8A", "IAA" = "AAb_IAA")
-AAB_MATCH_MODES <- c("Exclude positives for unchecked antibodies" = "exclude_unchecked",
-                     "Positive for any selected" = "any", "Positive for all selected" = "all")
-
-aab_filter_rows <- function(data, selected, mode = "exclude_unchecked") {
-  if (length(mode) != 1L || !is.character(mode) || !mode %in% AAB_MATCH_MODES) stop("Unknown autoantibody matching rule.")
-  flags <- intersect(unname(AAB_ASSAYS), selected)
-  if ("AAb_mIAA" %in% selected) flags <- union(flags, "AAb_IAA")
-  non_aab <- data[!is.na(data$donor_status) & data$donor_status != "Aab+", , drop = FALSE]
-  aab <- data[data$donor_status %in% "Aab+", , drop = FALSE]
-  if (!length(flags) || !nrow(aab)) return(non_aab)
-  assays <- if (mode == "exclude_unchecked") setdiff(unname(AAB_ASSAYS), flags) else flags
-  positives <- integer(nrow(aab))
-  for (assay in assays) {
-    cols <- if (assay == "AAb_IAA") c("AAb_IAA", "AAb_mIAA") else assay
-    hit <- rep(FALSE, nrow(aab))
-    for (field in intersect(cols, names(aab))) hit <- hit | (as.logical(aab[[field]]) %in% TRUE)
-    positives <- positives + hit
-  }
-  keep <- switch(mode, exclude_unchecked = positives == 0L, any = positives > 0L, all = positives == length(flags))
-  dplyr::bind_rows(non_aab, aab[keep, , drop = FALSE])
+selected_aab_assays <- function(selected) {
+  selected[selected %in% "AAb_mIAA"] <- "AAb_IAA"
+  AAB_ASSAYS[AAB_ASSAYS %in% selected]
 }
 
-aab_filter_description <- function(selected, mode = "exclude_unchecked") {
-  flags <- intersect(unname(AAB_ASSAYS), selected)
-  if ("AAb_mIAA" %in% selected) flags <- union(flags, "AAb_IAA")
-  named <- names(AAB_ASSAYS)[unname(AAB_ASSAYS) %in% flags]
-  paste("AAb+ filter:", names(AAB_MATCH_MODES)[match(mode, AAB_MATCH_MODES)],
-        "| selected:", if (length(named)) paste(named, collapse = ", ") else "none (no AAb+ donors)",
-        "| IAA includes IAA or mIAA.")
+aab_filter_rows <- function(data, selected) {
+  if (!length(selected)) return(data)
+  fields <- unname(selected_aab_assays(selected))
+  if ("AAb_IAA" %in% fields) fields <- c(fields, "AAb_mIAA")
+  positive <- rep(FALSE, nrow(data))
+  for (field in intersect(fields, names(data))) {
+    positive <- positive | (as.logical(data[[field]]) %in% TRUE)
+  }
+  data[positive, , drop = FALSE]
+}
+
+aab_filter_description <- function(selected) {
+  if (!length(selected)) return("Autoantibody filter off")
+  assays <- names(selected_aab_assays(selected))
+  paste("Recorded positive for any selected autoantibody", paste(assays, collapse = ", "))
 }
 
 cohort_diameter_range <- function(prepared) {
@@ -64,6 +55,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
                         phenotype_palette_name = reactive("High Contrast"), prepared_all = prepared) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
+    workbook_view_server("workbook", "plot", donor_colors_reactive)
     # The macrophage markers (owner, 2026-10-27): in the Data controls under the measure, and under the Macrophage
     # group of the composition card's Include selector; both set the app-wide setting, which prepared() applies.
     bind_macrophage_marker_inputs(input, session, c("mac_markers", "mac_markers_include"), macrophage_markers)
@@ -262,21 +254,6 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       }
     })
 
-    output$aab_warning <- renderUI({
-      df <- raw_df_base()
-      if (!is.null(df) && nrow(df) > 0) {
-        aabp_donors <- df %>% dplyr::filter(donor_status == "Aab+")
-        if (nrow(aabp_donors) == 0 && "Aab+" %in% validated_groups()) {
-          div(style = "color: var(--islet-danger-fg); font-weight: bold; margin-bottom: 10px;",
-              "\u26a0 No matching donors.")
-        } else {
-          NULL
-        }
-      } else {
-        NULL
-      }
-    })
-
     # ---- Age & Sex filter UIs (visible only when demographics available) ----
     # (data column is `gender`; user-facing label is "Sex")
     # Use the unfiltered cohort once. Other Plot controls must not reset either handle.
@@ -321,7 +298,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     # Reactive data chain:  raw_df_base -> raw_df -> plot_df -> summary_df
     # ===========================================================================
 
-    # ---- The Data controls' object filters: diameter range, age, sex, autoantibodies (Aab+ donors only) ----
+    # ---- The Data controls' object filters: diameter range, age, sex, recorded autoantibody positivity ----
     # Shared by the plot cards (raw_df_base) and the Composition by donor card. `out` needs a donor_status column.
     apply_plot_filters <- function(out) {
       # Apply diameter range filter
@@ -353,7 +330,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         out <- out[as.character(out$gender) %in% input$gender_filter, , drop = FALSE]
       }
 
-      aab_filter_rows(out, input$aab_flags, input$aab_match %||% "exclude_unchecked")
+      aab_filter_rows(out, input$aab_flags)
     }
 
     # ---- raw_df_base: per-islet dataset aligned with current selections ----
@@ -1162,7 +1139,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
 
       desc <- c(desc, paste("Donor Groups:", paste(validated_groups(), collapse = ", ")))
 
-      desc <- c(desc, aab_filter_description(input$aab_flags, input$aab_match %||% "exclude_unchecked"))
+      desc <- c(desc, aab_filter_description(input$aab_flags))
 
       # Demographic + size filters. These CHANGE WHICH ISLETS ARE IN THE FILE,
       # so omitting them made two CSVs with different row sets look identical in

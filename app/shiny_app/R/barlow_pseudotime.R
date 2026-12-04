@@ -21,9 +21,9 @@
 #   "cosine distance and 15 nearest neighbors"  -> DiffusionMap(k = 15, distance = "cosine")
 #   "filtering out islets that had fewer than ten total cells"
 #                                      -> the app fits a new graph for its selected
-#                                         core-cell range (default four or more)
+#                                         intra-cell range subject to measured intra and peri eligibility
 #   "pseudotemporal distance from the centroid of non-T1D islets"
-#                                      -> app adaptation uses beta-rich ND reference profiles, weighted equally by donor
+#                                      -> app selects an observed ND object near a donor-supported diffusion endpoint
 #
 # NOT ported: their step of "temporarily omitting 25 islets positioned in the
 # middle of the map" to isolate the inflamed path. That is a hand-picked,
@@ -144,7 +144,7 @@ barlow_features <- function() {
   f
 }
 
-BARLOW_ROOT_METHOD <- "ND reference with donor-balanced, beta-rich intra profiles"
+BARLOW_ROOT_METHOD <- "Donor-supported ND root at a multiscale diffusion endpoint"
 
 barlow_root_distances <- function(ev, eigenvalues, root) {
   # destiny's DPT[root, ] uses these multiscale distances. Direct evaluation
@@ -153,43 +153,50 @@ barlow_root_distances <- function(ev, eigenvalues, root) {
   sqrt(rowSums(sweep(delta, 2, eigenvalues / (1 - eigenvalues), "*")^2))
 }
 
-barlow_nd_reference_root <- function(dm, eigenvalues, back, sub) {
-  needed <- c("case_id", "donor_status", "islet_id", "n_core_Beta cell", "n_endocrine_core")
-  missing <- setdiff(needed, names(sub))
-  if (length(missing)) stop("Missing ND reference columns: ", paste(missing, collapse = ", "))
+barlow_peripheral_root <- function(dm, eigenvalues, back, sub) {
+  keep <- is.finite(eigenvalues) & eigenvalues < 0.9994
+  coords <- sweep(dm[, keep, drop = FALSE], 2, eigenvalues[keep] / (1 - eigenvalues[keep]), "*")
+  if (!ncol(coords) || !all(is.finite(coords))) stop("No finite nonstationary diffusion coordinates")
   nd <- which(sub$donor_status == "ND")
   if (!length(nd)) stop("No ND objects for root selection")
-  keep <- is.finite(eigenvalues) & eigenvalues < 0.9994
-  if (!any(keep)) stop("No finite nonstationary diffusion coordinates")
-  coords <- sweep(dm[, keep, drop = FALSE], 2, eigenvalues[keep] / (1 - eigenvalues[keep]), "*")
-  if (!all(is.finite(coords))) stop("No finite nonstationary diffusion coordinates")
-
-  beta <- as.numeric(sub[["n_core_Beta cell"]][nd])
-  endocrine <- as.numeric(sub$n_endocrine_core[nd])
-  donor <- as.character(sub$case_id[nd])
-  fraction <- beta / endocrine
-  valid <- is.finite(endocrine) & endocrine > 0 & is.finite(fraction) & fraction >= 0 & fraction <= 1 &
-    !is.na(donor) & nzchar(trimws(donor))
-  reference <- data.frame(profile = back[nd][valid], donor = donor[valid], fraction = fraction[valid],
-                          islet_id = as.character(sub$islet_id[nd][valid]), stringsAsFactors = FALSE)
-  if (!nrow(reference)) stop("No ND reference with a measured intra beta fraction")
-
-  # Use each distinct profile once within its donor, including zeroes in the
-  # quartile. A donor whose profiles are all beta-free cannot supply a root.
-  reference <- reference[order(reference$islet_id, method = "radix"), , drop = FALSE]
-  profiles <- reference[!duplicated(reference[c("donor", "profile")]), , drop = FALSE]
-  cutoff <- vapply(split(profiles$fraction, profiles$donor), stats::quantile,
-                   numeric(1), probs = 0.75, names = FALSE)
-  candidates <- reference[reference$fraction > 0 & reference$fraction >= cutoff[reference$donor], , drop = FALSE]
-  if (!nrow(candidates)) stop("No measured beta-positive ND reference in this selection")
-  rich <- unique(candidates[c("donor", "profile")])
-  donor_centers <- lapply(split(rich$profile, rich$donor), function(i) colMeans(coords[i, , drop = FALSE]))
-  center <- colMeans(do.call(rbind, donor_centers))
-
-  # Keep object identities through the final tie break, even for a shared profile.
-  distances <- rowSums(sweep(coords[candidates$profile, , drop = FALSE], 2, center, "-")^2)
-  row <- which.min(distances)
-  list(profile = candidates$profile[row], islet_id = candidates$islet_id[row], donor = candidates$donor[row])
+  # Column-major blocks reproduce scipy cdist's first pair in row-major order.
+  # Only 128 rows of the pairwise distances are resident at once.
+  n <- nrow(coords)
+  if (n < 2L) stop("No distinct diffusion endpoints")
+  diameter <- 0
+  for (start in seq.int(1L, n, by = 128L)) {
+    block <- seq.int(start, min(n, start + 127L))
+    distances <- proxy::dist(coords, coords[block, , drop = FALSE], method = "Euclidean")
+    hit <- which.max(distances)
+    if (distances[hit] > diameter) {
+      diameter <- distances[hit]
+      pair <- arrayInd(hit, dim(distances))
+      ends <- c(block[pair[1L, 2L]], pair[1L, 1L])
+    }
+  }
+  if (diameter <= 0) stop("No distinct diffusion endpoints")
+  endpoint_distances <- lapply(ends, function(i) sqrt(rowSums(sweep(coords, 2, coords[i, ], "-")^2)))
+  k <- max(1L, ceiling(0.05 * nrow(coords)))
+  nearby <- lapply(endpoint_distances, function(distance) head(order(distance, method = "radix"), k))
+  local_nd <- lapply(nearby, function(ids) nd[back[nd] %in% ids])
+  support <- vapply(local_nd, function(i) length(unique(sub$case_id[i])), integer(1))
+  proximity <- vapply(endpoint_distances, function(distance) {
+    stats::median(tapply(distance[back[nd]], sub$case_id[nd], min))
+  }, numeric(1))
+  side <- order(-support, proximity, ends)[1]
+  idx <- local_nd[[side]]
+  if (!length(idx)) {
+    idx <- nd
+    center <- coords[ends[side], ]
+  } else {
+    local <- unique(data.frame(profile = back, donor = sub$case_id)[back %in% nearby[[side]], ])
+    donor_centers <- lapply(split(local$profile, local$donor), function(i) colMeans(coords[i, , drop = FALSE]))
+    center <- colMeans(do.call(rbind, donor_centers))
+  }
+  distance <- rowSums(sweep(coords[back[idx], , drop = FALSE], 2, center)^2)
+  row <- idx[order(distance, as.character(sub$islet_id[idx]), method = "radix")[1]]
+  list(profile = back[row], row = row, islet_id = as.character(sub$islet_id[row]),
+       donor = as.character(sub$case_id[row]), uuid = if ("qupath_object_id" %in% names(sub)) as.character(sub$qupath_object_id[row]))
 }
 
 #' Refit the destiny fallback for the selected range and cache the object-level DPT.
@@ -206,7 +213,7 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
   mc <- suppressWarnings(as.numeric(min_cells))
   if (!is.finite(mc) || mc < 1) mc <- 1
   xc <- suppressWarnings(as.numeric(max_cells))
-  key <- paste0("pt_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
+  key <- paste0(BARLOW_ROOT_METHOD, "_pt_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
   if (!is.null(.barlow_cache[[key]])) return(.barlow_cache[[key]])
 
   d <- barlow_features()
@@ -247,19 +254,20 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
   uniq <- !duplicated(dup_key)
   Mu <- M[uniq, , drop = FALSE]
   back <- match(dup_key, dup_key[uniq])
+  if (nrow(Mu) < 4L) return(NULL)
   res <- tryCatch({
     set.seed(1)  # destiny's eigendecomposition is randomized; pin it so the
                  # axis does not move between two runs at the same threshold.
-    dm <- destiny::DiffusionMap(Mu, k = 15, n_eigs = 10,
+    dm <- destiny::DiffusionMap(Mu, k = min(15L, nrow(Mu) - 1L), n_eigs = min(10L, nrow(Mu) - 2L),
                                 distance = "cosine", verbose = FALSE)
     ev <- as.matrix(destiny::eigenvectors(dm))
     if (nrow(ev) != nrow(Mu)) stop("destiny returned ", nrow(ev),
                                    " eigenvector rows for ", nrow(Mu), " inputs")
-    root <- barlow_nd_reference_root(ev, destiny::eigenvalues(dm), back, sub)
+    root <- barlow_peripheral_root(ev, destiny::eigenvalues(dm), back, sub)
+    if (sum(sub$islet_id == root$islet_id & sub$case_id == root$donor) != 1L)
+      stop("Selected ND endpoint does not map to one observed object")
     ptu <- barlow_root_distances(ev, destiny::eigenvalues(dm), root$profile)
     pt <- ptu[back]
-    root_id <- root$islet_id
-    root_donor <- root$donor
 
     data.frame(
       islet_id     = as.character(sub$islet_id),
@@ -274,8 +282,9 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
   })
   if (!is.null(res)) {
     attr(res, "root_method") <- BARLOW_ROOT_METHOD
-    attr(res, "root_donor") <- root_donor
-    attr(res, "root_islet_id") <- root_id
+    attr(res, "root_donor") <- root$donor
+    attr(res, "root_islet_id") <- root$islet_id
+    attr(res, "root_uuid") <- root$uuid
     attr(res, "features") <- colnames(M)
     attr(res, "n_without_inputs") <- n_without_inputs
   }

@@ -403,6 +403,14 @@ trajectory_scatter_figure <- function(df, o) {
                   "<br>Donor: ", df$case_id, "<br>Islet: ", df$islet_key,
                   "<br>Pseudotime: ", signif(pt, 7), "<br>Value: ", signif(value, 7),
                   "<br>Cells: ", df$total_cells)
+  root <- which(df$is_dpt_root %in% TRUE)
+  if (length(root) == 1L) {
+    # Anchor the reference at its measured coordinates even when other ties are spread.
+    x[root] <- pt[root]
+    y[root] <- value[root]
+    hover[root] <- paste0(hover[root], "<br>DPT root",
+      if ("object_uuid" %in% names(df) && !is.na(df$object_uuid[root])) paste0("<br>UUID: ", df$object_uuid[root]))
+  }
   point_size <- o$point_size %||% 3
   size <- if (identical(o$size_by, "islet_diam_um") && "islet_diam_um" %in% names(df) &&
               any(is.finite(suppressWarnings(as.numeric(df$islet_diam_um))))) {
@@ -412,10 +420,18 @@ trajectory_scatter_figure <- function(df, o) {
   } else plotly_point_px(point_size)
   # One trace in a fixed interleaved order, so no donor status is painted over another (islet_umap_plotly()).
   ord <- islet_umap_order(n)
+  symbols <- rep("circle", n)
+  if (length(root) == 1L) {
+    size <- rep_len(size, n)
+    size[root] <- max(13, size[root])
+    symbols[root] <- "star"
+    # Paint the selected reference last so its star remains visible among ties.
+    ord <- c(ord[ord != root], root)
+  }
   p <- plotly::plot_ly()
   p <- plotly::add_trace(p, type = "scatter", mode = "markers", x = x[ord], y = y[ord],
                          key = keys[ord], text = hover[ord], hoverinfo = "text", showlegend = FALSE,
-                         marker = list(color = col[ord], size = if (length(size) > 1) size[ord] else size,
+                         marker = list(color = col[ord], symbol = symbols[ord], size = if (length(size) > 1) size[ord] else size,
                                        opacity = o$alpha %||% 0.6, line = list(width = 0)))
   trend <- o$trend %||% "by_donor"
   if (identical(trend, "overall")) {

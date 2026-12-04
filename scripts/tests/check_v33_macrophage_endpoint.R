@@ -12,7 +12,7 @@ record <- new.env()
 shiny::testServer(plot_server,args=list(prepared=shiny::reactive(pd),selected_islet=shiny::reactiveVal(NULL)), {
   session$setInputs(mode="Cell Populations", which="prop_All macrophages", metric="Percentage",
                     groups=c("ND","Aab+","T1D"), age_range=c(0,150), gender_filter=unique(na.omit(as.character(pd$comp$gender))),
-                    aab_flags=c("AAb_GADA","AAb_IA2A","AAb_ZnT8A","AAb_IAA","AAb_mIAA"),
+                    aab_flags=character(0),
                     left_type="status", right_type="status", binwidth=50)
   session$flushReact()
   actual <- raw_df_base(); qc <- attr(actual,"intra_macrophage_qc")

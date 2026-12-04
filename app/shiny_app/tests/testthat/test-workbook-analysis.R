@@ -33,10 +33,10 @@ test_that("partially registered workbook fails without silently falling back", {
 
 test_that("published full graph is reused only at its registered settings", {
   env <- workbook_test_env()
-  w <- list(object_scores=data.frame(case_id=c("112","6505"),object_key=c("Islet_1","Cluster_1"),
+  w <- list(object_scores=data.frame(object_uuid=c("id1","id2"),case_id=c("112","6505"),object_key=c("Islet_1","Cluster_1"),
             pseudotime_raw=c(0,.24),donor_status=c("ND","Aab+"),paga_cluster=c(1,2),leiden_cluster=c(10,15),
             paga_x=c(2,7),paga_y=c(0,12),is_dpt_root=c(TRUE,FALSE),total_cells_core=c(24,1)),
-            ready=list(root_method="donor-balanced",root_islet_id="112_Islet_1",features=c("A","B"),
+            ready=list(root_method="donor-balanced",root_uuid="id1",root_islet_id="112_Islet_1",features=c("A","B"),
             n_without_inputs=0L,layout_key="X_draw_graph_fa"))
   env$workbook_analysis <- function() w
   pts <- env$workbook_default_graph(1,Inf,NULL,layout=TRUE)
@@ -44,6 +44,15 @@ test_that("published full graph is reused only at its registered settings", {
   expect_equal(pts$fa_1,c(2,7))
   expect_identical(pts$leiden,c("1","2"))
   expect_identical(attr(pts,"root_islet_id"),"112_Islet_1")
+  expect_identical(pts$object_uuid[pts$is_dpt_root],attr(pts,"root_uuid"))
+  sys.source(.find_source("R/paga_layout.R"),env)
+  env$paga_available <- function() FALSE
+  default_pt <- env$compute_scanpy_pseudotime(1, Inf)
+  default_layout <- env$paga_result(1, Inf, age_weight=1)
+  expect_identical(default_pt$pseudotime,default_layout$pseudotime)
+  expect_identical(attr(default_pt,"root_uuid"),attr(default_layout,"root_uuid"))
+  expect_identical(default_layout$fa_1,pts$fa_1)
+  expect_true(all(default_layout$layout_age_weight==0))
   expect_null(env$workbook_default_graph(1,Inf,"Islet"))
   expect_null(env$workbook_default_graph(10,Inf,NULL))
   expect_null(env$workbook_default_graph(1,10,NULL))

@@ -66,18 +66,9 @@ filtered summary/distribution data can be downloaded.
 
 ### Trajectory
 
-Explore the composition-derived islet trajectory. The release uses phenotype-composition
-features, scanpy diffusion pseudotime, and a PAGA-initialized ForceAtlas2 layout. Marker
-expression or a cell-type/endocrine-cell ratio can be displayed against raw or
-rank-normalized pseudotime.
+The v33 development trajectory shows 2,039 complete islets and clusters with at least one typed intra β cell and measured peri cells (0–20 µm). Each point represents an object. Its tissue profile includes cell abundances and nerve, lymphatic and blood-vessel overlaps. The selected marker changes the measurement displayed against the fitted score.
 
-The current fitted cohort comprises endocrine objects with at least ten core cells,
-regardless of Islet/Cluster class; the other tabs' endocrine-object selector does not
-change this definition. The selected marker changes the displayed measurement, not the
-pseudotime axis. Pseudotime is an ordering of compositional similarity, not
-elapsed time or evidence of a causal transition. Donor identity is an important source of
-variation, and the view should not be read as proof that every donor follows one uniform
-ND → Aab+ → T1D path.
+The two most distant diffusion profiles define the ends of the graph. With disease labels hidden, the fit selects the end represented by more donors in the nearest 5% of profiles and finds its representative object with equal weight per donor. The zero is the nearest ND anatomical islet to that representative in the same neighborhood. The scatter star and the arrows on both PAGA panels mark donor 6516’s Islet_19. The score measures cross-sectional tissue similarity. Each donor contributes one median to the disease-group comparison.
 
 The PAGA coordinates, UMAP coordinates, and multi-feature heatmap rows can be downloaded
 as CSV; publication-sized plots can be downloaded as PNG. Click an islet to open its

@@ -93,10 +93,19 @@ workbook_analysis <- function(root = data_path()) {
     if (!nrow(trajectory) || any(!is.finite(continuous)) || anyNA(trajectory$paga_cluster) ||
         length(root_rows) != 1L || !identical(as.character(trajectory$object_uuid[root_rows]), ready$root_uuid) ||
         !identical(paste(trajectory$case_id[root_rows], trajectory$object_key[root_rows], sep = "_"), ready$root_islet_id) ||
-        trajectory$donor_status[root_rows] != "ND" || trajectory$pseudotime_raw[root_rows] != 0 ||
+        trajectory$pseudotime_raw[root_rows] != 0 ||
         !identical(as.integer(ready$n_fitted), nrow(trajectory)) ||
         as.numeric(ready$selected_resolution) != selected[[1L]] || !length(ready$features)) {
       stop("The fitted object census or root disagrees with the graph provenance.", call. = FALSE)
+    }
+    if (trajectory$donor_status[root_rows] != "ND") stop("The graph requires an ND reference.", call. = FALSE)
+    if (!is.null(ready$root_policy)) {
+      geometric_id <- ready$geometric_reference_uuid
+      if (!identical(ready$root_policy, "nd_after_geometric_endpoint") ||
+          length(geometric_id) != 1L || !(geometric_id %in% trajectory$object_uuid) ||
+          !identical(ready$nd_comparator_uuid, ready$root_uuid) || trajectory$object_class[root_rows] != "Islet") {
+        stop("The marked root conflicts with the registered geometric reference or ND islet rule.", call. = FALSE)
+      }
     }
     tables$trajectory_scores <- trajectory
     tables$selected_resolution <- selected[[1L]]
@@ -119,6 +128,7 @@ workbook_default_graph <- function(min_cells, max_cells, object_classes, layout 
   d <- w$trajectory_scores
   out <- data.frame(islet_id = paste(d$case_id, d$object_key, sep = "_"), pseudotime = as.numeric(d$pseudotime_raw))
   attr(out, "features") <- as.character(unlist(w$ready$features, use.names = FALSE))
+  for (field in c("root_policy", "geometric_reference_uuid", "nd_comparator_uuid")) attr(out, field) <- w$ready[[field]]
   attr(out, "root_method") <- as.character(w$ready$root_method)
   attr(out, "root_uuid") <- w$ready$root_uuid
   attr(out, "root_islet_id") <- as.character(w$ready$root_islet_id)
@@ -218,7 +228,7 @@ workbook_view_ui <- function(id, section) {
     return(shiny::tagList(
       workbook_card(
         "Shared trajectory by donor",
-        shiny::p("Each distribution contains one donor’s fitted islets and clusters with at least one typed intra β cell. The point marks the median raw diffusion score. Scores measure cross-sectional tissue similarity from the selected ND reference object."),
+        shiny::p("Each distribution contains one donor’s fitted islets and clusters with at least one typed intra β cell. The point marks the median raw diffusion score. Scores measure cross-sectional tissue similarity from the marked ND islet."),
         plotly::plotlyOutput(ns("donors"), height = "470px"),
         workbook_download(ns, "object_scores", "Download fitted objects"), workbook_download(ns, "donor_scores", "Download donor summaries")
       )

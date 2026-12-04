@@ -144,7 +144,90 @@ barlow_features <- function() {
   f
 }
 
-BARLOW_ROOT_METHOD <- "Donor-supported ND root at a multiscale diffusion endpoint"
+BARLOW_ROOT_POLICY <- "nd_after_geometric_endpoint"
+BARLOW_ROOT_METHOD <- "Nearest ND anatomical islet to the donor-weighted representative of the selected diffusion endpoint"
+
+barlow_geometric_references <- function(dm, eigenvalues, back, sub) {
+  sub <- as.data.frame(sub)
+  required <- c("case_id", "islet_id", "qupath_object_id")
+  if (!all(required %in% names(sub)) || anyNA(sub[required]))
+    stop("Geometry-first selection requires donor, islet ID and a unique native object UUID.")
+  uuid <- as.character(sub$qupath_object_id)
+  donor <- as.character(sub$case_id)
+  if (anyDuplicated(uuid) || any(!nzchar(uuid)) || any(!nzchar(donor)))
+    stop("Geometry-first selection requires unique native object UUIDs and identified donors.")
+  if (!is.matrix(dm) || ncol(dm) != length(eigenvalues) || length(back) != nrow(sub))
+    stop("Object rows and diffusion coordinate dimensions must agree.")
+  n <- nrow(dm)
+  if (n < 2L || !is.numeric(back) || anyNA(back) || any(back != floor(back)) ||
+      !setequal(back, seq_len(n)))
+    stop("Each distinct diffusion profile must link to a native object.")
+  keep <- is.finite(eigenvalues) & eigenvalues < .9994
+  coords <- sweep(dm[, keep, drop = FALSE], 2L, eigenvalues[keep] / (1 - eigenvalues[keep]), "*")
+  if (!ncol(coords) || !all(is.finite(coords))) stop("No finite nonstationary diffusion coordinates.")
+  profile_uuid <- vapply(split(uuid, factor(back, levels = seq_len(n))),
+                         function(x) sort(x, method = "radix")[1L], character(1), USE.NAMES = FALSE)
+  uuid_order <- order(profile_uuid, method = "radix")
+  ordered <- coords[uuid_order, , drop = FALSE]
+  diameter <- 0
+  for (start in seq.int(1L, n, by = 128L)) {
+    block <- seq.int(start, min(n, start + 127L))
+    distances <- proxy::dist(ordered, ordered[block, , drop = FALSE], method = "Euclidean")
+    hit <- which.max(distances)
+    if (distances[hit] > diameter) {
+      diameter <- distances[hit]
+      pair <- arrayInd(hit, dim(distances))
+      ends <- uuid_order[c(block[pair[1L, 2L]], pair[1L, 1L])]
+    }
+  }
+  if (diameter == 0) stop("No distinct diffusion endpoints.")
+  ends <- ends[order(profile_uuid[ends], method = "radix")]
+  k <- ceiling(.05 * n)
+  candidate <- function(row) {
+    list(profile = back[row], row = row, uuid = uuid[row], islet_id = as.character(sub$islet_id[row]),
+         donor = donor[row])
+  }
+  radial <- function(profile) sqrt(rowSums(sweep(coords, 2L, coords[profile, ], "-")^2))
+  windows <- endpoints <- list()
+  for (j in seq_along(ends)) {
+    name <- c("A", "B")[j]
+    tip <- ends[j]
+    distance <- radial(tip)
+    window <- head(order(distance, profile_uuid, method = "radix"), k)
+    local <- which(back %in% window)
+    donor_counts <- table(donor[local])
+    weights <- 1 / as.numeric(donor_counts[donor[local]])
+    by_profile <- vapply(window, function(i) sum(weights[back[local] == i]), numeric(1))
+    local_dist <- as.matrix(stats::dist(coords[window, , drop = FALSE]))
+    costs <- as.vector(local_dist %*% (by_profile / length(donor_counts)))
+    profile <- window[order(costs, profile_uuid[window], method = "radix")[1L]]
+    rows <- which(back == profile)
+    medoid <- candidate(rows[order(uuid[rows], method = "radix")[1L]])
+    windows[[name]] <- window
+    endpoints[[name]] <- list(tip_uuid = profile_uuid[tip], n_profiles_in_window = k,
+      n_objects_in_window = length(local), n_donors_in_window = length(donor_counts),
+      median_nearest_donor_distance = stats::median(tapply(distance[back], donor, min)), medoid = medoid)
+  }
+  support <- vapply(endpoints, "[[", integer(1), "n_donors_in_window")
+  proximity <- vapply(endpoints, "[[", numeric(1), "median_nearest_donor_distance")
+  tips <- vapply(endpoints, "[[", character(1), "tip_uuid")
+  selected <- names(endpoints)[order(-support, proximity, tips, method = "radix")[1L]]
+  medoid <- endpoints[[selected]]$medoid
+  # Diagnosis enters only after selecting the side and freezing both observed representatives.
+  comparator <- NULL
+  if (all(c("donor_status", "object_class") %in% names(sub))) {
+    nd <- which(sub$donor_status == "ND" & sub$object_class == "Islet" & back %in% windows[[selected]])
+    if (length(nd)) {
+      d <- radial(medoid$profile)[back[nd]]
+      chosen <- order(d, uuid[nd], method = "radix")[1L]
+      comparator <- candidate(nd[chosen])
+      comparator$distance_to_medoid <- d[chosen]
+      comparator$in_selected_window <- comparator$profile %in% windows[[selected]]
+    }
+  }
+  list(selected_endpoint = selected, selected_medoid = medoid, nearest_nd = comparator,
+       geometric_reference_uuid = medoid$uuid, nd_comparator_uuid = comparator$uuid, endpoints = endpoints)
+}
 
 barlow_root_distances <- function(ev, eigenvalues, root) {
   # destiny's DPT[root, ] uses these multiscale distances. Direct evaluation
@@ -153,50 +236,14 @@ barlow_root_distances <- function(ev, eigenvalues, root) {
   sqrt(rowSums(sweep(delta, 2, eigenvalues / (1 - eigenvalues), "*")^2))
 }
 
-barlow_peripheral_root <- function(dm, eigenvalues, back, sub) {
-  keep <- is.finite(eigenvalues) & eigenvalues < 0.9994
-  coords <- sweep(dm[, keep, drop = FALSE], 2, eigenvalues[keep] / (1 - eigenvalues[keep]), "*")
-  if (!ncol(coords) || !all(is.finite(coords))) stop("No finite nonstationary diffusion coordinates")
-  nd <- which(sub$donor_status == "ND")
-  if (!length(nd)) stop("No ND objects for root selection")
-  # Column-major blocks reproduce scipy cdist's first pair in row-major order.
-  # Only 128 rows of the pairwise distances are resident at once.
-  n <- nrow(coords)
-  if (n < 2L) stop("No distinct diffusion endpoints")
-  diameter <- 0
-  for (start in seq.int(1L, n, by = 128L)) {
-    block <- seq.int(start, min(n, start + 127L))
-    distances <- proxy::dist(coords, coords[block, , drop = FALSE], method = "Euclidean")
-    hit <- which.max(distances)
-    if (distances[hit] > diameter) {
-      diameter <- distances[hit]
-      pair <- arrayInd(hit, dim(distances))
-      ends <- c(block[pair[1L, 2L]], pair[1L, 1L])
-    }
-  }
-  if (diameter <= 0) stop("No distinct diffusion endpoints")
-  endpoint_distances <- lapply(ends, function(i) sqrt(rowSums(sweep(coords, 2, coords[i, ], "-")^2)))
-  k <- max(1L, ceiling(0.05 * nrow(coords)))
-  nearby <- lapply(endpoint_distances, function(distance) head(order(distance, method = "radix"), k))
-  local_nd <- lapply(nearby, function(ids) nd[back[nd] %in% ids])
-  support <- vapply(local_nd, function(i) length(unique(sub$case_id[i])), integer(1))
-  proximity <- vapply(endpoint_distances, function(distance) {
-    stats::median(tapply(distance[back[nd]], sub$case_id[nd], min))
-  }, numeric(1))
-  side <- order(-support, proximity, ends)[1]
-  idx <- local_nd[[side]]
-  if (!length(idx)) {
-    idx <- nd
-    center <- coords[ends[side], ]
-  } else {
-    local <- unique(data.frame(profile = back, donor = sub$case_id)[back %in% nearby[[side]], ])
-    donor_centers <- lapply(split(local$profile, local$donor), function(i) colMeans(coords[i, , drop = FALSE]))
-    center <- colMeans(do.call(rbind, donor_centers))
-  }
-  distance <- rowSums(sweep(coords[back[idx], , drop = FALSE], 2, center)^2)
-  row <- idx[order(distance, as.character(sub$islet_id[idx]), method = "radix")[1]]
-  list(profile = back[row], row = row, islet_id = as.character(sub$islet_id[row]),
-       donor = as.character(sub$case_id[row]), uuid = if ("qupath_object_id" %in% names(sub)) as.character(sub$qupath_object_id[row]))
+# A completed graph may have no eligible root. Keep that outcome distinct from
+# an unavailable backend, so a different graph cannot silently supply the zero.
+trajectory_missing_root <- function(geometric_uuid, reason) {
+  result <- data.frame(islet_id = character(), pseudotime = numeric())
+  attr(result, "root_policy") <- BARLOW_ROOT_POLICY
+  attr(result, "geometric_reference_uuid") <- geometric_uuid
+  attr(result, "root_unavailable") <- reason
+  result
 }
 
 #' Refit the destiny fallback for the selected range and cache the object-level DPT.
@@ -273,9 +320,14 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
     ev <- as.matrix(destiny::eigenvectors(dm))
     if (nrow(ev) != nrow(Mu)) stop("destiny returned ", nrow(ev),
                                    " eigenvector rows for ", nrow(Mu), " inputs")
-    root <- barlow_peripheral_root(ev, destiny::eigenvalues(dm), back, sub)
-    if (sum(sub$islet_id == root$islet_id & sub$case_id == root$donor) != 1L)
-      stop("Selected ND endpoint does not map to one observed object")
+    refs <- barlow_geometric_references(ev, destiny::eigenvalues(dm), back, sub)
+    root <- refs$nearest_nd
+    if (is.null(root)) {
+      result <- trajectory_missing_root(refs$geometric_reference_uuid,
+                                        "No eligible ND anatomical islet in the selected endpoint neighborhood.")
+      .barlow_cache[[key]] <- result
+      return(result)
+    }
     ptu <- barlow_root_distances(ev, destiny::eigenvalues(dm), root$profile)
     pt <- ptu[back]
 
@@ -291,6 +343,9 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
     NULL
   })
   if (!is.null(res)) {
+    attr(res, "root_policy") <- BARLOW_ROOT_POLICY
+    attr(res, "geometric_reference_uuid") <- refs$geometric_reference_uuid
+    attr(res, "nd_comparator_uuid") <- refs$nd_comparator_uuid
     attr(res, "root_method") <- BARLOW_ROOT_METHOD
     attr(res, "root_donor") <- root$donor
     attr(res, "root_islet_id") <- root$islet_id

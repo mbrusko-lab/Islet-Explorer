@@ -67,11 +67,13 @@ traj_pseudotime_column <- function(obs, cell_range = c(TRAJ_MIN_CELLS, Inf)) {
                   sub("^Islet_Islet_", "Islet_", as.character(obs$base_islet_id)))
   }
   out <- bp$pseudotime[match(ids, bp$islet_id)]
-  attr(out, "engine") <- engine
+  attr(out, "engine") <- attr(bp, "root_unavailable") %||% engine
   attr(out, "n_islets") <- sum(is.finite(out))
   attr(out, "features") <- attr(bp, "features")
   attr(out, "root_islet_id") <- attr(bp, "root_islet_id")
-  attr(out, "root_uuid") <- attr(bp, "root_uuid")
+  for (field in c("root_policy", "geometric_reference_uuid", "nd_comparator_uuid", "root_uuid")) {
+    attr(out, field) <- attr(bp, field)
+  }
   attr(out, "is_dpt_root") <- trajectory_root_mask(obs$qupath_object_id, ids, attr(bp, "root_uuid"), attr(bp, "root_islet_id"))
   attr(out, "root_method") <- attr(bp, "root_method")
   attr(out, "n_without_inputs") <- attr(bp, "n_without_inputs")
@@ -84,6 +86,12 @@ trajectory_root_mask <- function(uuid, key, root_uuid, root_key) {
     selected <- selected & uuid %in% root_uuid[1]
   }
   if (sum(selected) == 1L) selected else rep(FALSE, length(key))
+}
+
+trajectory_reference_provenance <- function(metadata) {
+  if (!length(metadata$root_policy)) return(NULL)
+  paste("Root policy", metadata$root_policy, "| geometric representative UUID", metadata$geometric_reference_uuid,
+        "| ND islet UUID", metadata$nd_comparator_uuid, "| root UUID", metadata$root_uuid)
 }
 
 trajectory_input_summary <- function(features) {
@@ -390,6 +398,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       list(obs = obs, obsm = tr$obsm, uns = tr$uns, var_names = tr$var_names,
            adata = ad, pseudotime_engine = pseudotime_engine,
+           reference_provenance = trajectory_reference_provenance(attributes(pt)),
            root_islet_id = attr(pt, "root_islet_id"), root_uuid = attr(pt,"root_uuid"), root_method = attr(pt, "root_method"),
            pseudotime_n = pseudotime_n, pseudotime_features = pseudotime_features,
            pseudotime_without_inputs = pseudotime_without_inputs, cell_range = rng)
@@ -415,6 +424,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       list(
         method = paste0("Pseudotime method: ", engine,
                         if (length(tr$root_islet_id)) paste0(" | Root: ", tr$root_islet_id, " | ", tr$root_method)),
+        reference = tr$reference_provenance,
         features = trajectory_inputs_text(
           if (is.null(tr) || !is.null(tr$error)) NULL else tr$pseudotime_features),
         scale = sprintf("Pseudotime scale: %s",
@@ -1437,7 +1447,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         pr <- trajectory_provenance()
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — multi-feature expression along pseudotime",
-          pr$method,
+          pr$method, pr$reference,
           pr$features,
           pr$scale,
           pr$range,
@@ -1458,7 +1468,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         out <- trajectory_umap_export(td, donor_metadata())
         if (!is.null(workbook_analysis())) {
           o <- registered_left()$data
-          keys <- c("object_uuid","case_id","object_key","object_class","donor_status","pseudotime_raw","pseudotime_rank","umap1","umap2","leiden_cluster","area_um2","frac_alpha","frac_beta","frac_delta","frac_chga")
+          keys <- c("object_uuid","case_id","object_key","object_class","donor_status","is_dpt_root","pseudotime_raw","pseudotime_rank","umap1","umap2","leiden_cluster","area_um2","frac_alpha","frac_beta","frac_delta","frac_chga")
           latest <- o[keys]
           latest$combined_islet_id <- paste(o$case_id,o$object_key,sep="_")
           latest$islet_key <- o$object_key;latest$pt_rank <- o$pseudotime_rank
@@ -1473,7 +1483,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — UMAP coordinates and per-islet trajectory values",
           "Each row is a displayed object. pseudotime is the selected display scale, pseudotime_raw is the fitted diffusion score and pt_rank is its rank in the full fitted cohort. Blank UMAP coordinates indicate no saved position.",
-          pr$method,
+          pr$method, pr$reference,
           pr$features,
           pr$scale,
           pr$measure,
@@ -1659,6 +1669,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
           sprintf("Neighbors: cosine, %d NN | Leiden resolution %g | layout %s",
                   15L, 1.0, attr(d, "layout_key") %||% "(n/a)"),
           paste("DPT root:", attr(d, "root_islet_id"), "|", attr(d, "root_method")),
+          trajectory_reference_provenance(attributes(d)),
           sprintf("Fitted cohort: %s", cohort_label()),
           paste("Color by — left:", input$paga_color_by %||% "pseudotime",
                 "| right:", input$paga_color_right %||% "donor_status"),

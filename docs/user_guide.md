@@ -314,11 +314,9 @@ The word *density* is reused in several places with different denominators. Each
 
 ## Trajectory Tab
 
-Visualizes one composition-derived diffusion-pseudotime ordering. For the fitted cohort
-of endocrine objects with at least ten core cells, the app uses log-normalized core plus 20 µm peri-islet cell-type
-composition, a cosine 15-nearest-neighbor graph, and the ND islet nearest the ND centroid
-as the root. The implementation uses scanpy DPT; destiny is the explicit axis fallback when
-scanpy is unavailable. PAGA/ForceAtlas2 supplies the separate two-dimensional graph card.
+The v33 trajectory measures cross-sectional tissue similarity among 2,039 complete islets and clusters with a typed intra β cell and measured peri cells (0–20 µm). The cosine 15-nearest-neighbor graph uses 61 cell-abundance and structural-overlap inputs normalized by the typed intra α, β, δ and CHGA⁺ hormone-negative cell count.
+
+The two most distant diffusion profiles define the ends. With diagnosis hidden, the nearest 5% of profiles at each end are compared for donor support. Within the end represented by more donors, an observed object represents the neighborhood by minimizing mean diffusion distance with equal weight per donor. The zero is the nearest ND anatomical islet to that representative in the same neighborhood. In the registered Scanpy fit the representative is donor 6538’s Islet_34 and the zero is donor 6516’s Islet_19. The scatter identifies its fitting engine, including any destiny fallback used with an unregistered dataset.
 
 ### Layout
 
@@ -345,19 +343,9 @@ each marker across pseudotime bins. The owner's acquisition restriction means CO
 intensity is not an approved quantitative between-donor hypothesis endpoint; see
 [the measurement review](ins_measurement_review_20261026.md).
 
-4. **UMAP Cards** — The islet-level UMAP (on a uniform root, the endocrine-composition layout the
-   Spatial tab shows, for the same ten-cell objects) is shown once by donor status and once by the
-   selected Y measure. These coordinates provide a fixed reference and are not the PAGA
-   layout.
+4. **UMAP Cards** — Both panels use the saved Spatial composition coordinates. The Trajectory panels display fitted objects. The Spatial composition embedding includes all 4,635 composition-eligible objects.
 
-5. **PAGA Force-Directed Layout** — Two side-by-side views of the same graph,
-   initialized from PAGA and drawn with ForceAtlas2. Each **Color By** dropdown is
-   independent: Pseudotime, Donor Status, Donor, Selected Feature or Leiden Cluster.
-   The defaults are Pseudotime on the left and Donor Status on the right. Changing
-   coloring does not refit or move the graph. Legends and color bars sit below each
-   view. Hover and click are linked to the other trajectory plots and the
-   segmentation map. The CSV records both coloring choices. Coordinates are
-   unitless; interpret relative neighborhood structure, not axis magnitude.
+5. **PAGA Force-Directed Layout** — Two views show the same ForceAtlas2 layout with independent color choices. The defaults are Pseudotime on the left and Donor Status on the right. Hover and click link to the other trajectory plots and the segmentation map. A margin arrow points to the zero at its fitted coordinates. The CSV provides the fitted and displayed coordinates for both panels.
 
 6. **Click Interaction** — Click a pseudotime point to:
    - Highlight the selected islet
@@ -367,8 +355,7 @@ intensity is not an approved quantitative between-donor hypothesis endpoint; see
 ### Controls
 
 - **Y axis**: Switch between a protein marker mean (31-marker panel) and
-  `log1p(cells of the selected type / endocrine cells in the islet core)`; ratio counts
-  can use core, peri, or core + peri cells.
+  log1p(cells of the selected type / typed intra endocrine cells). Ratio counts can use intra, peri (0–20 µm), or both, with endocrine subtypes counted in the intra region.
 - **Trend lines**: None, Overall (single LOESS), or By Donor Status (ND/Aab+/T1D separate LOESS curves)
 - **Color points by**: Donor Status (default), Donor ID, or Leiden cluster at any of 4 resolutions (0.3 / 0.5 / 0.8 / 1.0)
 - **Pseudotime scale**: Rank-normalized (default) spreads the fitted cohort uniformly;
@@ -378,15 +365,11 @@ intensity is not an approved quantitative between-donor hypothesis endpoint; see
   - *Cell Count* sizes points by `sqrt(total_cells)` — small islets (3-10 cells) appear as tiny dots, large islets (100+ cells) as large dots. This honestly represents measurement quality.
 - **Point transparency**: 0 (fully opaque) to 0.95 (highly transparent). Default 0.4. Moving the slider right increases transparency.
 - **Point size**: Base point size slider (0.5-5.0)
-- **Fitted objects** (fixed, no control): every endocrine object with 10 or more core
-  cells, whatever its class (Islet or Cluster), following Barlow et al.'s
-  threshold. The Endocrine objects selector of the other tabs is hidden here.
+- **Fitted objects** — At least one typed intra β cell and measured peri cells are required. The other tabs’ endocrine object selectors apply only to their own plots.
 
 ### Cell-Count-Weighted Trends
 
-Trend lines use `log1p(cell count)` weights. Inspect the cell count in each point's tooltip;
-the current fitted cohort includes only objects with at least ten core cells. Weighting and
-the cohort definition are analytical choices, not evidence of biological progression.
+Trend lines use log1p(cell count) weights. Each point’s tooltip gives its cell count.
 
 ### Interpretation Limits
 

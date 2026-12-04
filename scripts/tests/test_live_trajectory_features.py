@@ -55,7 +55,7 @@ def feature_table(labels, n=120, seed=19):
     """A feature table as assemble_uniform.py writes it: ratios and counts per label and region."""
     rng = np.random.default_rng(seed)
     frame = pd.DataFrame({"islet_id": [f"1_Islet_{i}" for i in range(n)], "case_id": 1,
-                          "donor_status": np.where(np.arange(n) % 3 == 0, "ND", "T1D"),
+                          "qupath_object_id": [f"uuid_{i:03}" for i in range(n)], "donor_status": "ND",
                           "object_class": "Islet", "total_cells_core": 40, "total_cells_peri": 60})
     endocrine = [label for label in labels if label in trajectory.ENDOCRINE_CLASSES]
     counts = {}

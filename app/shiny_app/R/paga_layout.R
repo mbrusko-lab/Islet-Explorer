@@ -73,6 +73,11 @@ compute_scanpy_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
                     islet_log_event("scanpy_dpt_failed")
                     NULL
                   })
+  if (!is.null(res$error) && identical(res$root_policy, BARLOW_ROOT_POLICY) && is.null(res$nd_comparator_uuid)) {
+    out <- trajectory_missing_root(res$geometric_reference_uuid, res$error)
+    .scanpy_pt_cache[[key]] <- list(failed = FALSE, data = out)
+    return(out)
+  }
   if (is.null(res) || !is.null(res$error)) {
     islet_log_event("scanpy_dpt_failed")
     .scanpy_pt_cache[[key]] <- list(failed = TRUE)
@@ -84,6 +89,7 @@ compute_scanpy_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
   # The graph inputs actually fitted, for the provenance lines of the exports.
   attr(out, "features") <- as.character(unlist(res$features))
   attr(out, "root_islet_id") <- as.character(res$root_islet_id)
+  for (field in c("root_policy", "geometric_reference_uuid", "nd_comparator_uuid")) attr(out, field) <- res[[field]]
   attr(out, "root_method") <- as.character(res$root_method)
   attr(out, "root_uuid") <- as.character(res$root_uuid)
   attr(out, "n_without_inputs") <- as.integer(res$n_without_inputs %||% 0L)
@@ -104,7 +110,10 @@ compute_paga_layout <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, obje
     if (!is.null(registered)) return(registered)
   }
   key <- paste0("paga_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
-  if (!is.null(.paga_cache[[key]])) return(.paga_cache[[key]])
+  if (!is.null(.paga_cache[[key]])) {
+    cached <- .paga_cache[[key]]
+    return(if (is.data.frame(cached)) cached else NULL)
+  }
   if (!paga_available()) return(NULL)
   m <- .paga_module()
   if (is.null(m)) return(NULL)
@@ -137,6 +146,7 @@ compute_paga_layout <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, obje
   attr(df, "layout_key") <- as.character(res$layout_key)
   attr(df, "root_donor") <- as.character(res$root_donor)
   attr(df, "root_islet_id") <- as.character(res$root_islet_id)
+  for (field in c("root_policy", "geometric_reference_uuid", "nd_comparator_uuid")) attr(df, field) <- res[[field]]
   attr(df, "root_method") <- as.character(res$root_method)
   attr(df, "root_uuid") <- as.character(res$root_uuid)
   if (length(res$object_uuid) == nrow(df)) df$object_uuid <- as.character(res$object_uuid)

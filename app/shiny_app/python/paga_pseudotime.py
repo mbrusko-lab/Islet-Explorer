@@ -298,14 +298,10 @@ def _context(min_cells, max_cells, object_classes=None):
     # app fell back to destiny, which overflowed R's C stack. Identical profiles get identical pseudotime anyway.
     U, inv = np.unique(np.round(X, 9), axis=0, return_inverse=True)
     inv = np.asarray(inv).reshape(-1)
-    status = sub["donor_status"].astype(str).to_numpy()
-    has_nd = np.zeros(len(U), bool)
-    has_nd[inv[status == "ND"]] = True
     first = np.full(len(U), -1)
     for i in range(len(inv) - 1, -1, -1):
         first[inv[i]] = i
-    obs = pd.DataFrame({"has_nd": has_nd,
-                        "case_id": sub["case_id"].astype(str).to_numpy()[first],
+    obs = pd.DataFrame({"case_id": sub["case_id"].astype(str).to_numpy()[first],
                         "n_objects": np.bincount(inv, minlength=len(U))},
                        index=pd.Index([str(i) for i in range(len(U))], name="profile_id"))
     A = ad.AnnData(X=U, obs=obs)
@@ -320,83 +316,123 @@ def _context(min_cells, max_cells, object_classes=None):
     return ctx
 
 
-ROOT_METHOD = "Donor-supported ND root at a multiscale diffusion endpoint"
+ROOT_POLICY = "nd_after_geometric_endpoint"
+ROOT_METHOD = "Nearest ND anatomical islet to the donor-weighted representative of the selected diffusion endpoint"
 
 
-def _peripheral_root(dm, eigenvalues, inv, sub):
-    """Find a supported ND start near one end of the label-blind diffusion diameter."""
+def _geometric_references(dm, eigenvalues, inv, sub):
+    """Select the native reference using geometry and donor support, then find the closest ND islet within that endpoint neighborhood."""
     from scipy.spatial.distance import cdist
 
-    # Scanpy's stationary component is excluded from endpoint geometry. The
-    # scaled nonstationary coordinates measure multiscale diffusion distance.
+    required = ["case_id", "islet_id", "qupath_object_id"]
+    if any(c not in sub for c in required) or sub[required].isna().any().any():
+        raise ValueError("Geometry-first selection requires donor, islet ID and a unique native object UUID.")
+    uuid = sub["qupath_object_id"].astype(str).to_numpy()
+    donor = sub["case_id"].astype(str).to_numpy()
+    if pd.Index(uuid).has_duplicates or np.any(uuid == "") or np.any(donor == ""):
+        raise ValueError("Geometry-first selection requires unique native object UUIDs and identified donors.")
+    dm, eigenvalues, inv = np.asarray(dm, dtype=float), np.asarray(eigenvalues, dtype=float), np.asarray(inv)
+    if dm.ndim != 2 or eigenvalues.shape != (dm.shape[1],) or inv.shape != (len(sub),):
+        raise ValueError("Object rows and diffusion coordinate dimensions must agree.")
+    n = dm.shape[0]
+    if n < 2 or inv.dtype.kind not in "iu" or not np.array_equal(np.unique(inv), np.arange(n)):
+        raise ValueError("Each distinct diffusion profile must link to a native object.")
     keep = np.isfinite(eigenvalues) & (eigenvalues < 0.9994)
-    lambdas = eigenvalues[keep]
-    coords = dm[:, keep] * (lambdas / (1 - lambdas))
-    if not coords.shape[1] or not np.isfinite(coords).all():
-        raise ValueError("No finite nonstationary diffusion coordinates for root selection.")
-    members = sub[["case_id", "donor_status", "islet_id"]].copy()
-    members["profile"] = inv
-    nd = members.loc[members.donor_status == "ND"]
-    if nd.empty:
-        raise ValueError("No ND objects in this selection; no root available.")
-    # Chunk the exact diameter calculation so large cohorts need O(128n) working memory.
-    diameter = -1
-    for start in range(0, len(coords), 128):
-        distances = cdist(coords[start:start + 128], coords, metric="sqeuclidean")
-        i, j = np.unravel_index(distances.argmax(), distances.shape)
-        if distances[i, j] > diameter:
-            diameter = distances[i, j]
-            ends = (start + i, j)
-    if diameter <= 0:
-        raise ValueError("No distinct diffusion endpoints for root selection.")
-    k = max(1, int(np.ceil(.05 * len(coords))))
-    choices = []
-    for end in ends:
-        distance = np.linalg.norm(coords - coords[end], axis=1)
-        near = np.argsort(distance, kind="stable")[:k]
-        local_nd = nd.loc[nd.profile.isin(near)]
-        nearest_nd_by_donor = pd.Series(distance[nd.profile], index=nd.case_id).groupby(level=0).min()
-        # A donor with many sampled islets gets one vote. If both ends have the
-        # same support, prefer the end closer to ND donors, then the profile ID.
-        priority = (-local_nd.case_id.nunique(), nearest_nd_by_donor.median(), int(end))
-        choices.append((priority, near, local_nd, end))
-    _, near, local_nd, end = min(choices, key=lambda item: item[0])
-    if local_nd.empty:
-        # Restricted ranges can lack ND at both ends. Choose the closest eligible
-        # object to the selected end rather than an interior ND centroid.
-        center, candidates = coords[end], nd
-    else:
-        local = members.loc[members.profile.isin(near), ["profile", "case_id"]].drop_duplicates()
-        by_donor = pd.DataFrame(coords[local.profile]).groupby(local.case_id.to_numpy()).mean()
-        center, candidates = by_donor.mean().to_numpy(), local_nd
-    candidates = candidates.sort_values("islet_id", kind="stable")
-    index = np.argmin(np.linalg.norm(coords[candidates.profile] - center, axis=1))
-    chosen = candidates.iloc[index]
-    return int(chosen.profile), str(chosen.islet_id), str(chosen.case_id)
+    coord = dm[:, keep] * (eigenvalues[keep] / (1 - eigenvalues[keep]))
+    if not coord.shape[1] or not np.isfinite(coord).all():
+        raise ValueError("No finite nonstationary diffusion coordinates.")
+    # Coordinate ties have a stable native identifier even when several objects share a profile.
+    profile_uuid = pd.Series(uuid).groupby(inv, sort=True).min().to_numpy()
+    uuid_order = np.argsort(profile_uuid, kind="stable")
+    ordered = coord[uuid_order]
+    diameter = 0.0
+    ends = None
+    for start in range(0, n, 128):
+        block = cdist(ordered[start:start + 128], ordered, metric="sqeuclidean")
+        i, j = np.unravel_index(block.argmax(), block.shape)
+        if block[i, j] > diameter:
+            diameter = block[i, j]
+            ends = uuid_order[[start + i, j]]
+    if ends is None:
+        raise ValueError("No distinct diffusion endpoints.")
+    k = int(np.ceil(.05 * n))
+
+    def candidate(row):
+        return {"profile": int(inv[row]), "row": int(row), "uuid": str(uuid[row]),
+                "islet_id": str(sub.iloc[row]["islet_id"]), "donor": str(donor[row])}
+
+    ends_by_name, windows, priorities = {}, {}, {}
+    for name, tip in zip(("A", "B"), sorted(ends, key=profile_uuid.__getitem__)):
+        distance = np.linalg.norm(coord - coord[tip], axis=1)
+        window = np.lexsort((profile_uuid, distance))[:k]
+        local = np.flatnonzero(np.isin(inv, window))
+        local_donors, donor_index, counts = np.unique(donor[local], return_inverse=True, return_counts=True)
+        # Each represented donor contributes equally, irrespective of the number of objects.
+        weights = np.bincount(inv[local], weights=1.0 / counts[donor_index], minlength=n)[window]
+        costs = cdist(coord[window], coord[window]) @ (weights / len(local_donors))
+        medoid_profile = window[np.lexsort((profile_uuid[window], costs))[0]]
+        candidates = np.flatnonzero(inv == medoid_profile)
+        row = candidates[np.argmin(uuid[candidates])]
+        proximity = float(pd.Series(distance[inv]).groupby(donor).min().median())
+        ends_by_name[name] = {"tip_uuid": str(profile_uuid[tip]), "n_profiles_in_window": k,
+                              "n_objects_in_window": len(local), "n_donors_in_window": len(local_donors),
+                              "median_nearest_donor_distance": proximity, "medoid": candidate(row)}
+        priorities[name] = (-len(local_donors), proximity, str(profile_uuid[tip]))
+        windows[name] = window
+    selected = min(priorities, key=priorities.get)
+    medoid = ends_by_name[selected]["medoid"]
+    # Diagnosis is first consulted here, after both neighborhoods, medoids and the selected side are frozen.
+    comparator = None
+    if {"donor_status", "object_class"}.issubset(sub):
+        eligible = sub["donor_status"].eq("ND") & sub["object_class"].eq("Islet")
+        nd = np.flatnonzero(eligible.fillna(False).to_numpy(dtype=bool) & np.isin(inv, windows[selected]))
+        if len(nd):
+            d = np.linalg.norm(coord[inv[nd]] - coord[medoid["profile"]], axis=1)
+            chosen = np.lexsort((uuid[nd], d))[0]
+            comparator = candidate(nd[chosen])
+            comparator["distance_to_medoid"] = float(d[chosen])
+            comparator["in_selected_window"] = bool(comparator["profile"] in windows[selected])
+    return {"selected_endpoint": selected, "selected_medoid": medoid, "nearest_nd": comparator,
+            "geometric_reference_uuid": medoid["uuid"], "nd_comparator_uuid": comparator["uuid"] if comparator else None,
+            "endpoints": ends_by_name}
+
+
+def compute_reference_candidates(min_cells=DEFAULT_MIN_CORE_CELLS, max_cells=None, object_classes=None):
+    """Return both geometric reference candidates for the selected graph without orienting its DPT."""
+    ctx = _context(min_cells, max_cells, object_classes)
+    if "error" in ctx:
+        return ctx
+    a = ctx["A"]
+    if "X_diffmap" not in a.obsm:
+        ctx["sc"].tl.diffmap(a, n_comps=min(N_DIFFMAP_COMPS, a.n_obs - 2))
+    try:
+        return _geometric_references(a.obsm["X_diffmap"], a.uns["diffmap_evals"], ctx["inv"], ctx["sub"])
+    except ValueError as exc:
+        return {"error": str(exc)}
 
 
 def _ensure_dpt(ctx):
     if ctx.get("pt") is not None:
         return ctx["pt"]
-    sc, A, sub = ctx["sc"], ctx["A"], ctx["sub"]
-    sc.tl.diffmap(A, n_comps=min(N_DIFFMAP_COMPS, A.n_obs - 2))
+    sc, A = ctx["sc"], ctx["A"]
+    if "X_diffmap" not in A.obsm:
+        sc.tl.diffmap(A, n_comps=min(N_DIFFMAP_COMPS, A.n_obs - 2))
     try:
-        root, root_id, root_donor = _peripheral_root(
-            np.asarray(A.obsm["X_diffmap"], dtype=float),
-            np.asarray(A.uns["diffmap_evals"], dtype=float), ctx["inv"], sub)
+        references = _geometric_references(A.obsm["X_diffmap"], A.uns["diffmap_evals"], ctx["inv"], ctx["sub"])
     except ValueError as exc:
         return {"error": str(exc)}
-    selected = np.flatnonzero(sub["islet_id"].astype(str).eq(root_id) &
-                              sub["case_id"].astype(str).eq(root_donor))
-    if len(selected) != 1 or int(ctx["inv"][selected[0]]) != root:
-        return {"error": "The selected ND endpoint does not map to exactly one observed object."}
-    object_index = int(selected[0])
-    root_uuid = str(sub.iloc[object_index]["qupath_object_id"]) if "qupath_object_id" in sub else None
-    A.uns["iroot"] = root
+    root = references["nearest_nd"]
+    ctx["reference"] = {"root_policy": ROOT_POLICY,
+                        "geometric_reference_uuid": references["geometric_reference_uuid"],
+                        "nd_comparator_uuid": references["nd_comparator_uuid"]}
+    if root is None:
+        return {**ctx["reference"], "root_uuid": None,
+                "error": "No eligible ND anatomical islet in the selected endpoint neighborhood."}
+    A.uns["iroot"] = root["profile"]
     sc.tl.dpt(A)
     pt = A.obs["dpt_pseudotime"].to_numpy(dtype=float)[ctx["inv"]]
-    ctx.update(root=root, root_islet_id=root_id, root_donor=root_donor, root_uuid=root_uuid,
-               root_object_index=object_index, pt=pt, flipped=False)
+    ctx.update(root=root["profile"], root_islet_id=root["islet_id"], root_donor=root["donor"], root_uuid=root["uuid"],
+               root_object_index=root["row"], pt=pt, flipped=False)
     return pt
 
 
@@ -410,7 +446,7 @@ def compute_pseudotime(min_cells=DEFAULT_MIN_CORE_CELLS, max_cells=None, object_
         return pt
     sub = ctx["sub"]
     identities = {"object_uuid": sub["qupath_object_id"].astype(str).tolist()} if "qupath_object_id" in sub else {}
-    return {**identities, "islet_id": sub["islet_id"].astype(str).tolist(),
+    return {**identities, **ctx["reference"], "islet_id": sub["islet_id"].astype(str).tolist(),
             "pseudotime": pt.astype(float).tolist(),
             "features": list(ctx["features"]),
             "input_policy": TRAJECTORY_INPUT_POLICY,
@@ -517,6 +553,7 @@ def compute(min_cells=DEFAULT_MIN_CORE_CELLS, max_cells=None, object_classes=Non
     identities = {"object_uuid": sub["qupath_object_id"].astype(str).tolist()} if "qupath_object_id" in sub else {}
     return {
         **identities,
+        **ctx["reference"],
         **age_info,
         "age_weight": age_weight,
         "guided_pseudotime": guided_pt.astype(float).tolist(),

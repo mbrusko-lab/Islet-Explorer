@@ -297,7 +297,7 @@ CELL_DIST_MARKER_COLORS <- c(
   if (identical(mode, "marker")) {
     pc <- paste0(item, "_pos")
     if (!(pc %in% colnames(base))) return(base[0, , drop = FALSE])
-    base[base[[pc]] == 1, , drop = FALSE]
+    base[!is.na(base[[pc]]) & base[[pc]] == 1, , drop = FALSE]
   } else {
     # a merged macrophage category or an aggregate covers its data labels (phenotype_members())
     base[base$phenotype %in% .cd_members(phenotype_keep(item)), , drop = FALSE]
@@ -379,7 +379,7 @@ CELL_DIST_MARKER_COLORS <- c(
   if (identical(mode, "marker")) {
     pcs <- paste0(items, "_pos"); pcs <- pcs[pcs %in% colnames(base)]
     if (length(pcs) == 0) return(NULL)
-    sel <- visible[rowSums(visible[, pcs, drop = FALSE]) > 0, , drop = FALSE]
+    sel <- visible[rowSums(visible[, pcs, drop = FALSE], na.rm = TRUE) > 0, , drop = FALSE]
   } else {
     sel <- visible[visible$phenotype %in% .cd_members(items), , drop = FALSE]
   }

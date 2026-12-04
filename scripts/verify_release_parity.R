@@ -483,6 +483,93 @@ parity_served_prepared <- function(env, root, mode) {
   env$load_shared_prepared_data(root)
 }
 
+# Each independent R process creates its own data reader and database connection.
+parity_spatial_job <- function(job, source, release, statuses) {
+  if (job$kind=="histogram") {
+    expected <- source$.query_cell_distance_hist_memory(job$mode, job$items, statuses, job$norm, 120L, job$distance)
+    observed <- release$.query_cell_distance_hist_duckdb(job$mode, job$items, statuses, job$norm, 120L, job$distance)
+    kind <- "hist"
+  } else {
+    expected <- source$.query_cell_distance_composition_memory(job$mode, job$items, statuses, job$norm, job$distance)
+    observed <- release$.query_cell_distance_composition_duckdb(job$mode, job$items, statuses, job$norm, job$distance)
+    kind <- "comp"
+  }
+  parity_query_result(expected,observed,kind)$rows
+}
+
+parity_spatial_batch <- function(jobs, source, release, statuses) {
+  lapply(jobs,function(job) {
+    tryCatch(list(id=job$id, rows=parity_spatial_job(job,source,release,statuses)),
+             error=function(e)list(id=job$id,error=conditionMessage(e)))
+  })
+}
+
+parity_spatial_groups <- function(modes, distances, statuses, workers, repo, source_root, release_root,
+                                  source_env, release_env) {
+  jobs <- list()
+  for (mode in names(modes)) {
+    items <- modes[[mode]]
+    items <- items[!is.na(items) & nzchar(items)]
+    for (norm in c("prop","count")) for (dist in distances) {
+      for (item in c("__all__",items)) {
+        id <- length(jobs)+1L
+        jobs[[id]] <- list(id=id,kind="histogram",mode=mode,items=item,norm=norm,distance=dist)
+      }
+      id <- length(jobs)+1L
+      jobs[[id]] <- list(id=id,kind="composition",mode=mode,items=items,norm=norm,distance=dist)
+    }
+  }
+  if (workers==1L) {
+    results <- parity_spatial_batch(jobs,source_env,release_env,statuses)
+  } else {
+    dir <- tempfile("spatial-parity-")
+    dir.create(dir)
+    on.exit(unlink(dir,recursive=TRUE),add=TRUE)
+    groups <- split(jobs,rep(seq_len(min(workers,length(jobs))),length.out=length(jobs)))
+    processes <- list()
+    on.exit(for (process in processes) if (process$is_alive()) process$kill(),add=TRUE)
+    for (i in seq_along(groups)) {
+      path <- file.path(dir,paste0(i,".rds"))
+      saveRDS(list(jobs=groups[[i]],statuses=statuses,source=source_root,release=release_root,repo=repo),path)
+      processes[[i]] <- processx::process$new(file.path(R.home("bin"),"Rscript"),
+        c(file.path(repo,"scripts","verify_release_parity.R"),"--spatial-batch",path),
+        stdout=paste0(path,".log"),stderr="2>&1")
+    }
+    results <- list()
+    for (i in seq_along(processes)) {
+      process <- processes[[i]]
+      process$wait()
+      path <- file.path(dir,paste0(i,".rds"))
+      if (process$get_exit_status()!=0L) stop(paste(readLines(paste0(path,".log"),warn=FALSE),collapse="\n"))
+      results <- c(results,readRDS(paste0(path,".result")))
+    }
+  }
+  ids <- vapply(results,function(x)x$id,integer(1))
+  if (!identical(sort(ids),seq_along(jobs))) parity_fail("spatial_query_coverage_mismatch")
+  results <- results[order(ids)]
+  checks <- list()
+  for (mode in names(modes)) for (norm in c("prop","count")) for (kind in c("histogram","composition")) {
+    selected <- vapply(jobs,function(job)job$mode==mode && job$norm==norm && job$kind==kind,logical(1))
+    rows <- results[selected]
+    failures <- vapply(rows,function(row)!is.null(row$error),logical(1))
+    name <- paste("spatial",kind,mode,norm,sep="_")
+    if (any(failures)) { checks[[name]] <- list(error=rows[failures][[1L]]$error); next }
+    checks[[name]] <- list(distances=length(distances),rows=sum(vapply(rows,function(r)as.numeric(r$rows),numeric(1))))
+    if (kind=="histogram") checks[[name]]$selections <- length(rows)/length(distances)
+  }
+  checks
+}
+
+parity_spatial_worker <- function(path) {
+  suppressPackageStartupMessages({library(dplyr);library(tidyr);library(readxl)})
+  data.table::setDTthreads(2L)
+  config <- readRDS(path)
+  source <- parity_runtime(config$repo,config$source)
+  release <- parity_runtime(config$repo,config$release)
+  on.exit(release$islet_disconnect_backend(),add=TRUE)
+  saveRDS(parity_spatial_batch(config$jobs,source,release,config$statuses),paste0(path,".result"))
+}
+
 parity_run <- function(options, repo) {
   split_identity <- parity_split_identity_requested(options)
   source_root <- normalizePath(options$source_root %||% file.path(repo, "data"), mustWork = TRUE)
@@ -698,32 +785,14 @@ parity_run <- function(options, repo) {
       if (!release_env$cell_distance_has_islet_distance()) parity_fail("islet_distance_availability_mismatch")
       distance_columns <- c(distance_columns, "signed_dist_islet")
     }
-    for (mode in names(modes)) {
-      items <- modes[[mode]]
-      items <- items[!is.na(items) & nzchar(items)]
-      for (norm in c("prop", "count")) {
-        record(paste0("spatial_histogram_", mode, "_", norm), {
-          rows <- 0L
-          for (dist_col in distance_columns) for (item in c("__all__", items)) {
-            result <- parity_query_result(
-              source_env$.query_cell_distance_hist_memory(mode, item, statuses, norm, 120L, dist_col),
-              release_env$.query_cell_distance_hist_duckdb(mode, item, statuses, norm, 120L, dist_col), "hist")
-            rows <- rows + result$rows
-          }
-          list(selections = length(items) + 1L, distances = length(distance_columns), rows = rows)
-        })
-        record(paste0("spatial_composition_", mode, "_", norm), {
-          rows <- 0L
-          for (dist_col in distance_columns) {
-            result <- parity_query_result(
-              source_env$.query_cell_distance_composition_memory(mode, items, statuses, norm, dist_col),
-              release_env$.query_cell_distance_composition_duckdb(mode, items, statuses, norm, dist_col), "comp")
-            rows <- rows + result$rows
-          }
-          list(distances = length(distance_columns), rows = rows)
-        })
-      }
-    }
+    workers <- suppressWarnings(as.integer(options$spatial_workers %||% 1L))
+    if (!is.finite(workers) || workers < 1L || workers > 32L) parity_fail("invalid_spatial_workers")
+    checks <- parity_spatial_groups(modes,distance_columns,statuses,workers,repo,source_root,release_root,
+                                    source_env,release_env)
+    for (name in names(checks)) record(name, {
+      if (!is.null(checks[[name]]$error)) parity_fail(checks[[name]]$error)
+      checks[[name]]
+    })
   }
 
   record("geometry_representative_bounding_boxes", {
@@ -803,7 +872,7 @@ parity_main <- function(args = commandArgs(trailingOnly = TRUE)) {
   for (i in seq.int(1L, length(args), by = 2L)) {
     key <- sub("^--", "", args[[i]])
     if (!(key %in% c("source-root", "image-root", "release-root", "output-prefix",
-                     "app-commit", "data-commit"))) {
+                     "app-commit", "data-commit", "spatial-workers"))) {
       stop("Unsupported parity argument.", call. = FALSE)
     }
     options[[gsub("-", "_", key, fixed = TRUE)]] <- args[[i + 1L]]
@@ -828,4 +897,6 @@ parity_main <- function(args = commandArgs(trailingOnly = TRUE)) {
   invisible(report)
 }
 
-if (sys.nframe() == 0L) parity_main()
+if (sys.nframe() == 0L && identical(commandArgs(trailingOnly=TRUE)[1L],"--spatial-batch")) {
+  parity_spatial_worker(commandArgs(trailingOnly=TRUE)[2L])
+} else if (sys.nframe() == 0L) parity_main()

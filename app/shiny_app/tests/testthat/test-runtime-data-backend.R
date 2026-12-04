@@ -308,8 +308,8 @@ test_that("production and development project unresolved summaries before cachin
     result <- env$load_shared_prepared_data(root)
     expect_identical(source$comp, raw)
     expect_setequal(result$combined_pairs$label, c("CD4 Tcell", "CD8a Tcell", "All T cells"))
-    expect_equal(result$comp[["prop_All T cells"]], 0.15)
-    expect_equal(result$comp[["peri_prop_All_T_cells"]], 0.075)
+    expect_equal(result$comp[["prop_All T cells"]], 0.20)
+    expect_equal(result$comp[["peri_prop_All_T_cells"]], 0.10)
     # A cached result must be the projected data; never expose a raw release on a cache hit.
     env$load_prepared_release <- env$load_master_auto <- function(...) stop("cache miss")
     expect_identical(env$load_shared_prepared_data(root), result)

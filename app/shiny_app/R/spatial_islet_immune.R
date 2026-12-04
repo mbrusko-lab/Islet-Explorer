@@ -186,7 +186,8 @@ donor_tissue_share <- function(profile, labels) {
 #' donor's tissue share of them (1 = the donor's own tissue level). Donors with none in their tissue are dropped.
 immune_gradient <- function(profile, labels) {
   if (is.null(profile)) return(NULL)
-  # labels are the immutable source members of the selected biological population.
+  # The fixed immune inventory includes historical pan-lineage calls; expand its macrophage aliases as well.
+  labels <- unique(c(labels, .phenotype_members(labels)))
   ref <- donor_tissue_share(profile, labels)
   b <- profile$bins
   key <- paste(b$case_id, b$bin, sep = "\r")

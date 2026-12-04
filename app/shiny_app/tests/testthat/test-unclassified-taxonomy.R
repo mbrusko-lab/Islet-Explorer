@@ -59,10 +59,11 @@ test_that("All T cells retains pan-T source measurements while individual hidden
   e$root_phenotype_labels <- function() c("CD4 Tcell", "CD8a Tcell", "T cell", "Hematopoietic CD45+", "Unresolved identity")
   expect_setequal(e$phenotype_members("All T cells"), c("CD4 Tcell", "CD8a Tcell", "T cell"))
   sys.source(.find_source("R/spatial_islet_immune.R"), e)
-  source <- c("T cell", "CD4 Tcell", "CD8a Tcell", "Hematopoietic CD45+", "Beta cell")
-  profile <- list(tissue = data.frame(case_id = "1", phenotype = source, n = c(1, 2, 2, 4, 1)),
+  source <- c("T cell", "CD4 Tcell", "CD8a Tcell", "Hematopoietic CD45+", "Beta cell", "CD68+CD163-Macrophage_LGALS3+CD4-")
+  e$root_phenotype_labels <- function() source
+  profile <- list(tissue = data.frame(case_id = "1", phenotype = source, n = c(1, 2, 2, 3, 1, 1)),
                   bins = data.frame(case_id = "1", donor_status = "ND", bin = "0-20",
-                                    phenotype = source, n = c(1, 2, 3, 2, 2)))
+                                    phenotype = source, n = c(1, 2, 3, 1, 2, 1)))
   tcell <- e$immune_gradient(profile, e$phenotype_members("All T cells"))
   expect_equal(tcell$count, 6)
   expect_equal(tcell$tissue_share, .5)

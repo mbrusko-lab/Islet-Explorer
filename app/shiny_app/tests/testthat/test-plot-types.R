@@ -122,11 +122,11 @@ test_that("combined x choices use combined nonzero coverage and require cell tot
   pairs <- data.frame(stem = "B_cell", label = "B cell", core_col = "prop_B cell", peri_col = "peri_prop_B_cell")
   choices <- env$plot_x_measure_choices(names(comp), pairs, comp)
   expect_null(choices[["Intra proportion"]])
-  expect_null(choices[["Peri-islet proportion"]])
-  expect_equal(unname(choices[["Intra+Peri proportion"]]), "combined_prop_B_cell")
-  expect_match(names(choices[["Intra+Peri proportion"]]), "intra\\+peri %")
+  expect_null(choices[["Peri (0–20 µm) proportion"]])
+  expect_equal(unname(choices[["Intra + peri (0–20 µm) proportion"]]), "combined_prop_B_cell")
+  expect_match(names(choices[["Intra + peri (0–20 µm) proportion"]]), "%, intra + peri 0–20 µm", fixed = TRUE)
   comp$total_cells_core <- NULL
-  expect_null(env$plot_x_measure_choices(names(comp), pairs, comp)[["Intra+Peri proportion"]])
+  expect_null(env$plot_x_measure_choices(names(comp), pairs, comp)[["Intra + peri (0–20 µm) proportion"]])
 })
 
 test_that("donor composition pools cells over objects and closes each bar with No subtype", {
@@ -334,7 +334,7 @@ test_that("a measure nonzero in under 1% of objects is not offered", {
   choices <- env$plot_composition_selection_choices(names(comp), pairs, comp = comp)
   expect_equal(unname(choices[["Intra — Phenotype Proportions"]]), "prop_Beta cell")
   expect_null(choices[["Peri-Islet — Phenotype Proportions"]])
-  expect_equal(unname(choices[["Intra+Peri — Phenotype Proportions"]]), "combined_prop_Beta_cell")
+  expect_equal(unname(choices[["Intra + peri (0–20 µm) — Phenotype Proportions"]]), "combined_prop_Beta_cell")
 })
 
 # Density against diameter (owner, 2026-11-24: the 2-D histogram contours were "poorly constructed" and "not scaled

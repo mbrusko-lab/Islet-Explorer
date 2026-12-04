@@ -38,8 +38,8 @@ PLOT_STATUS_LEVELS <- c("ND", "Aab+", "T1D")
 #' and core+peri proportion (%). Combined values use the paired columns and their cell totals.
 plot_x_measure_choices <- function(comp_cols, pairs = NULL, comp = NULL) {
   object <- c("Diameter (\u00b5m)" = "islet_diam_um", "Intra cells" = "total_cells_core",
-              "Peri cells" = "total_cells_peri", "Intra immune proportion (%)" = "immune_frac_core",
-              "Peri immune proportion (%)" = "immune_frac_peri")
+              "Peri cells (0–20 µm)" = "total_cells_peri", "Intra immune proportion (%)" = "immune_frac_core",
+              "Immune proportion (%), peri (0–20 µm)" = "immune_frac_peri")
   object <- object[object %in% comp_cols]
   core <- peri <- combined <- character(0)
   if (!is.null(pairs) && nrow(pairs)) {
@@ -68,8 +68,8 @@ plot_x_measure_choices <- function(comp_cols, pairs = NULL, comp = NULL) {
            function(g) stats::setNames(g, paste0(names(g), suffix)))
   }
   out <- c(list("Object" = object), region(core, "Intra proportion", " (intra %)"),
-           region(peri, "Peri proportion", " (peri %)"),
-           region(combined, "Intra+Peri proportion", " (intra+peri %)"))
+           region(peri, "Peri (0–20 µm) proportion", " (%, peri 0–20 µm)"),
+           region(combined, "Intra + peri (0–20 µm) proportion", " (%, intra + peri 0–20 µm)"))
   out[lengths(out) > 0]
 }
 

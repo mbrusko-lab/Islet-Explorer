@@ -648,11 +648,11 @@ build_segmentation_base_plot <- function(info, buffer_um = 150,
 
   # Display names for legend
   display_names <- c(
-    "Islet" = "Islet", "IsletExpanded" = "Peri Boundary", "EndocrineSingle" = "Single endocrine cell",
+    "Islet" = "Islet", "IsletExpanded" = "Peri outer boundary (20 µm)", "EndocrineSingle" = "Single endocrine cell",
     "Nerve" = "Nerve", "Capillary" = "Capillary", "Lymphatic" = "Lymphatic"
   )
   display_colors <- c(
-    "Islet" = "#0066CC", "Peri Boundary" = "#00CCCC", "Single endocrine cell" = "#E69F00",
+    "Islet" = "#0066CC", "Peri outer boundary (20 µm)" = "#00CCCC", "Single endocrine cell" = "#E69F00",
     "Nerve" = "#CC00CC", "Capillary" = "#CC0000", "Lymphatic" = "#00AA00"
   )
 
@@ -777,7 +777,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
       tagList(
         h5("Layers", style = "margin-top: 0; font-size: 15px;"),
         checkboxInput("drilldown_show_cells", "Single Cells", value = TRUE),
-        checkboxInput("drilldown_show_peri_boundary", "Peri Boundary", value = TRUE),
+        checkboxInput("drilldown_show_peri_boundary", "Peri outer boundary (20 µm)", value = TRUE),
         checkboxInput("drilldown_show_structures", "Structures", value = TRUE),
         hr(style = "margin: 8px 0;"),
         conditionalPanel(
@@ -787,7 +787,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
           selectInput("drilldown_palette", "Phenotype Palette",
                       choices = c("Original", "High Contrast", "Colorblind Safe", "Maximum Distinction"),
                       selected = selected_palette),
-          checkboxInput("drilldown_show_peri", "Show peri cells", value = TRUE)
+          checkboxInput("drilldown_show_peri", "Show peri cells (0–20 µm)", value = TRUE)
         )
       )
     } else {

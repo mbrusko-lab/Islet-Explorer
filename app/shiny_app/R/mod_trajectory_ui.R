@@ -26,7 +26,7 @@ trajectory_ui <- function(id) {
         tags$p(tags$strong("Fitted objects."),
                if (root_has_v33_review())
                  " A complete Islet or Cluster needs at least one measured intra cell assigned to α, β, δ or CHGA⁺ hormone-negative and at least one measured peri cell."
-               else " A complete Islet or Cluster needs a QC-passing endocrine cell in its intra region and a QC-passing cell in its peri region.",
+               else " A complete Islet or Cluster needs a QC-passing endocrine cell in its intra region and a QC-passing cell in its peri region (0–20 µm).",
                " An object needs a nonzero trajectory input",
                " to receive pseudotime. The class selector on the Plot and Spatial tabs applies only there."),
         tags$p(tags$strong("Y axis."),
@@ -129,7 +129,7 @@ trajectory_ui <- function(id) {
             tags$p(tags$strong("Pseudotime."),
                    " Diffusion pseudotime (scanpy DPT) on each object's cell make-up, after Barlow et al. 2024:",
                    " log(1 + cells / endocrine cells) for each cell class. The endocrine classes are counted in the",
-                   " intra only and exocrine cells in the 20 \u00b5m peri region only; macrophages enter as Gal3\u207a",
+                   " intra only and exocrine cells in the peri region (0–20 µm) only; macrophages enter as Gal3\u207a",
                    " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across intra and peri before normalization.",
                    " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way. Panel undetected cells are not inputs, and conflicting-marker and cell-QC exclusions never enter the app.",
                    " Inputs that do not vary are dropped. Objects are linked to their 15 nearest neighbors by cosine",

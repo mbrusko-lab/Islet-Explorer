@@ -413,7 +413,7 @@ render_drilldown_summary <- function(cells, palette = PHENOTYPE_COLORS) {
     ggplot2::ggplot(counts, ggplot2::aes(x = phenotype, y = count, fill = phenotype, colour = region)) +
       ggplot2::geom_col(position = "stack", linewidth = 0.5) +
       ggplot2::scale_fill_manual(values = pal, guide = "none") +
-      ggplot2::scale_colour_manual(values = c("core" = "grey20", "peri" = "white"), labels = c(core = "Intra", peri = "Peri"), name = "Region") +
+      ggplot2::scale_colour_manual(values = c("core" = "grey20", "peri" = "white"), labels = c(core = "Intra", peri = "Peri (0–20 µm)"), name = "Region") +
       ggplot2::scale_x_discrete(labels = phenotype_text) +
       ggplot2::coord_flip() +
       ggplot2::labs(x = NULL, y = "Cell count") +

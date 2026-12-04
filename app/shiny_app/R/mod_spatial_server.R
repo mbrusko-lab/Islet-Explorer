@@ -20,7 +20,7 @@ SPATIAL_UMAP_COLOR_CHOICES <- list(
   "Clinical" = c("HbA1c (%)" = "HbA1c_percent", "C-peptide (ng/mL)" = "C_peptide_ng_mL",
                  "T1D duration (years)" = "t1d_duration_years", "Admission glucose (mg/dL)" = "admission_glucose_mg_dL",
                  "Peak glucose (mg/dL)" = "peak_glucose_mg_dL"),
-  "Object" = c("Peri immune proportion" = "immune_frac_peri", "Intra immune proportion" = "immune_frac_core",
+  "Object" = c("Immune proportion, peri (0–20 µm)" = "immune_frac_peri", "Intra immune proportion" = "immune_frac_core",
                "Diameter (\u00b5m)" = "islet_diam_um", "Intra cells" = "total_cells_core")
 )
 
@@ -1033,7 +1033,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
         out <- if (is.null(df)) NULL else phenotype_filter_conflict_columns(df[, keep_cols, drop = FALSE])
 
         write_islet_csv(file, out, islet_csv_header(
-          "Spatial Neighborhood — per-islet metrics",
+          "Spatial neighborhood measurements for islets and clusters",
           paste("Donor groups:", paste(input$groups %||% "(all)", collapse = ", ")),
           paste("Endocrine objects:", paste(sort(unique(as.character(prepared()$comp$object_class %||% "Islet"))), collapse = ", ")),
           paste("Phenotypes:", if (is.null(sel_phenos) || length(sel_phenos) == 0)
@@ -1176,7 +1176,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       switch(input$enrich_region %||% "peri",
              peri = if (identical(input$enrich_baseline %||% "cohort", "own")) "Enrichment z (own tissue)"
                     else "Enrichment z (cohort)",
-             core = "Proportion (intra)", "Proportion (peri)")
+             core = "Proportion (intra)", "Proportion, peri (0–20 µm)")
     }
 
     # Card B CSV: the per-donor values and the summary the two plots render.
@@ -1272,7 +1272,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
             div(class = "card", style = card_style,
               card_title("Immune Cell Prevalence",
                 tags$p("Each donor's proportion of the selected endocrine objects with at least the chosen number of",
-                       " immune cells in the intra region and the 20 µm peri region. Immune cells are every T Cell, B Cell,",
+                       " immune cells in the intra region and the peri region (0–20 µm). Immune cells are every T Cell, B Cell,",
                        " Macrophage and other leukocyte, subtyped or not. Bars are donor means ± SEM and each",
                        " point is a donor, so every donor counts once; the p value is a Kruskal-Wallis test on the",
                        " donor proportions."),
@@ -1289,7 +1289,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           column(4,
             div(class = "card", style = card_style,
               card_title("Immune cells and beta-cell content",
-                tags$p("For each donor, the mean immune proportion of the 20 µm peri region around its Insulin-containing",
+                tags$p("For each donor, the mean immune proportion of the peri region (0–20 µm) around its Insulin-containing",
                        " Islets and around its Insulin-deficient Islets, joined by a line. An object is insulin-deficient",
                        " when beta cells are under the chosen proportion of its intra region's Endocrine Beta, Alpha, Delta and CHGA⁺",
                        " hormone-negative cells; the two groups are the endocrine objects of the Data controls. A donor",
@@ -1335,7 +1335,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           div(class = "card", style = card_style,
             div(style = ctrl_row,
               card_title("Phenotype composition & enrichment",
-                tags$p("The selected phenotypes in the intra region or the 20 \u00b5m peri region. The left chart summarizes",
+                tags$p("The selected phenotypes in the intra region or the peri region (0–20 µm). The left chart summarizes",
                        " each donor status across its donors; the heatmap shows each donor, grouped by status, so the",
                        " spread behind each bar is visible. Each donor's value is the mean over its objects."),
                 tags$p(tags$strong("Enrichment z"),
@@ -1353,9 +1353,9 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                        " Fit every donor value shows the full range. The heatmap and CSV retain the full values.",
                        " The phenotype checkboxes and Region / Summary choices apply to both plots.")),
               radioButtons(ns("enrich_region"), "Region",
-                           c("Peri (enrichment z)" = "peri",
+                           c("Peri (0–20 µm), enrichment z" = "peri",
                              "Intra (proportion)" = "core",
-                             "Peri (proportion)" = "peri_prop"),
+                             "Peri (0–20 µm), proportion" = "peri_prop"),
                            selected = "peri", inline = TRUE),
               conditionalPanel(
                 condition = paste0("input['", ns("enrich_region"), "'] == 'peri'"),
@@ -1416,7 +1416,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                        paste0(" Density curves use Gaussian smoothing (", CD_DENSITY_BW_UM,
                               " µm bandwidth) across the border. The CSV includes observed counts and smoothed values."),
                        "The dashed line is the border and the",
-                       " dotted line the outer edge of the 20 \u00b5m peri region."))
+                       " dotted line the outer edge of the peri region (0–20 µm)."))
             ),
             tagList(
               div(class = "distance-profile-controls",
@@ -1597,7 +1597,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
         write_islet_csv(file, out, islet_csv_header(
           "Spatial — Immune Cell Prevalence per donor",
           paste("Object meeting the threshold: at least", input$insulitis_threshold %||% 15,
-                "immune cells (every immune label) in the intra region and the 20 um peri region"),
+                "immune cells (every immune label) in the intra region and the peri region (0–20 µm)"),
           paste("Donor groups:", paste(input$groups %||% "(all)", collapse = ", ")),
           paste("Endocrine objects:", paste(sort(unique(as.character(prepared()$comp$object_class %||% "Islet"))), collapse = ", ")),
           paste("Kruskal-Wallis p (donor proportions):",
@@ -1643,7 +1643,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
         xaxis = list(title = list(text = ""), tickfont = fonts$axis_tick, categoryorder = "array",
                      categoryarray = kinds, tickvals = kinds, ticktext = sub(" Islets$", "<br>Islets", kinds),
                      tickangle = 0),
-        yaxis = list(title = list(text = "Immune proportion of the 20 µm peri region", font = fonts$axis_title),
+        yaxis = list(title = list(text = "Immune proportion of the peri region (0–20 µm)", font = fonts$axis_title),
                      tickfont = fonts$axis_tick, rangemode = "tozero"),
         legend = list(title = list(text = "Status", font = fonts$legend_title, side = "top"),
                       orientation = "h", x = 0.5, xanchor = "center", y = -0.25, yanchor = "top",
@@ -1776,7 +1776,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           "Spatial — cell distribution around endocrine objects, per donor",
           paste("Cells:", unname(gradient_labels()[input$gradient_phenotype %||% "all"])),
           "Distance: from the nearest endocrine object's border (negative = inside, binned as Intra)",
-          "Own tissue: the donor's cells outside every endocrine object and its 20 um peri region",
+          "Own tissue: the donor's cells outside every endocrine object and its peri region (0–20 µm)",
           paste("Donor groups:", paste(input$groups %||% "(all)", collapse = ", "))))
       }
     )

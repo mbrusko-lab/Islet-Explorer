@@ -34,8 +34,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         dplyr::pull(class) %>% unique() %>% na.omit() %>% sort()
       list(
         "Intra" = setNames(paste0(classes, "|islet_core"), classes),
-        "Peri" = setNames(paste0(classes, "|islet_band"), classes),
-        "Intra + Peri" = setNames(paste0(classes, "|islet_union"), classes)
+        "Peri (0–20 µm)" = setNames(paste0(classes, "|islet_band"), classes),
+        "Intra + peri (0–20 µm)" = setNames(paste0(classes, "|islet_union"), classes)
       )
     }
 
@@ -207,24 +207,24 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         if (startsWith(w, "combined_prop_")) {
           tagList(
             radioButtons(ns("metric"), "Metric",
-                         choices = c("% of all (intra+peri) cells"      = "Percentage",
-                                     "Cells per islet (intra+peri)"     = "Counts",
-                                     "Cells per mm² of intra+peri area" = "Density"),
+                         choices = c("% of cells in intra + peri (0–20 µm)"      = "Percentage",
+                                     "Cells per object, intra + peri (0–20 µm)"     = "Counts",
+                                     "Cells per mm², intra + peri (0–20 µm)" = "Density"),
                          selected = "Percentage", inline = TRUE)
           )
         } else if (startsWith(w, "peri_prop_")) {
           tagList(
             radioButtons(ns("metric"), "Metric",
-                         choices = c("% of peri cells"          = "Percentage",
-                                     "Cells per islet (peri)"   = "Counts",
-                                     "Cells per mm² of peri area" = "Density"),
+                         choices = c("% of cells in peri (0–20 µm)"          = "Percentage",
+                                     "Cells per object, peri (0–20 µm)"   = "Counts",
+                                     "Cells per mm², peri (0–20 µm)" = "Density"),
                          selected = "Percentage", inline = TRUE)
           )
         } else {
           tagList(
             radioButtons(ns("metric"), "Metric",
                          choices = c("% of intra cells"            = "Percentage",
-                                     "Cells per islet (intra)"     = "Counts",
+                                     "Cells per object, intra"     = "Counts",
                                      "Cells per mm² of intra area" = "Density"),
                          selected = "Percentage", inline = TRUE)
           )
@@ -555,16 +555,16 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
                              islet_band  = "peri",
                              islet_union = "intra+peri",
                              "region")
-        paste0(class_name, " area (% of ", region_lbl, " area)")
+        paste0(class_name, " area (% of region area), ", public_region_text(region_lbl))
       } else {
         region_tag <- if (startsWith(wsel, "combined_prop_")) "intra+peri"
                        else if (startsWith(wsel, "peri_prop_")) "peri"
                        else "intra"
         switch(metric,
-          "Counts"     = paste0("Cells per islet (", region_tag, ")"),
-          "Density"    = paste0("Cells per mm\u00b2 (", region_tag, " area)"),
-          "Percentage" = if (region_tag == "intra+peri") "% of all (intra+peri) cells"
-                         else if (region_tag == "peri")    "% of peri cells"
+          "Counts"     = paste0("Cells per object, ", public_region_text(region_tag)),
+          "Density"    = paste0("Cells per mm\u00b2, ", public_region_text(region_tag)),
+          "Percentage" = if (region_tag == "intra+peri") "% of cells in intra + peri (0–20 µm)"
+                         else if (region_tag == "peri")    "% of cells in peri (0–20 µm)"
                          else                              "% of intra cells"
         )
       }
@@ -575,8 +575,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       metric_name <- switch(validated_metric(), Counts = "count", Density = "density", "proportion")
       # extract_phenotype_from_column() turns the sanitised peri / combined stems ("Beta_cell",
       # "CHGAplus_hormone-negative") back into the phenotype's label.
-      if (startsWith(wsel, "combined_prop_")) paste(phenotype_text(extract_phenotype_from_column(wsel)), "intra+peri", metric_name)
-      else if (startsWith(wsel, "peri_prop_")) paste(phenotype_text(extract_phenotype_from_column(wsel)), "peri", metric_name)
+      if (startsWith(wsel, "combined_prop_")) paste(phenotype_text(extract_phenotype_from_column(wsel)), "intra + peri (0–20 µm)", metric_name)
+      else if (startsWith(wsel, "peri_prop_")) paste(phenotype_text(extract_phenotype_from_column(wsel)), "peri (0–20 µm)", metric_name)
       else if (startsWith(wsel, "prop_")) paste(phenotype_text(extract_phenotype_from_column(wsel)), metric_name)
       else wsel
     }

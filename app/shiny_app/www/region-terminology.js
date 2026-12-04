@@ -2,19 +2,20 @@
 (function () {
   "use strict";
   const terms = [
-      [/Peri regions? band/g, "Peri region"], [/peri regions? band/g, "peri region"],
-      [/Peri band/g, "Peri region"], [/peri band/g, "peri region"], [/20 ?[µμ]m band/g, "20 µm peri region"],
-      [/Peri-[Ii]slet band/g, "Peri region"], [/peri-islet band/g, "peri region"],
-      [/Peri-[Ii]slet/g, "Peri"], [/peri-islet/g, "peri"], [/Intra-[Ii]slet/g, "Intra"], [/intra-islet/g, "intra"],
-      [/Islet core/g, "Intra region"], [/islet core/g, "intra region"], [/CORES?/g, "INTRA"],
+      [/Islet core/g, "Intra-islet"], [/islet core/g, "intra-islet"],
+      [/Cluster core/g, "Intra-cluster"], [/cluster core/g, "intra-cluster"], [/CORES?/g, "INTRA"],
       [/Cores/g, "Intra regions"], [/cores/g, "intra regions"], [/Core/g, "Intra"], [/core/g, "intra"],
       [/RIMS?/g, "PERI"], [/Rims/g, "Peri regions"], [/rims/g, "peri regions"], [/Rim/g, "Peri"], [/rim/g, "peri"]
   ].map(function (pair) {
     return [new RegExp("(?<![\\p{L}\\p{N}])" + pair[0].source + "(?![\\p{L}\\p{N}])", "gu"), pair[1]];
   });
   function regionText(value) {
-    if (!/core|rim|peri|intra-islet|20 ?[µμ]m band/i.test(value)) return value;
-    return terms.reduce((text, pair) => text.replace(pair[0], pair[1]), value);
+    if (!/core|rim|peri|20 ?[µμu]m band/i.test(value) || /^\s*(#\s*)?Source column:/.test(value)) return value;
+    const text = terms.reduce((result, pair) => result.replace(pair[0], pair[1]), value);
+    if (/^20 ?[µμu]m band$/.test(text)) return "peri (0–20 µm)";
+    return text
+      .replace(/^20 ?[µμu]m ([Pp]eri(?:-islet|-cluster)?)(?: region| band)?$/, "$1 (0–20 µm)")
+      .replace(/^((?:[Ii]ntra\s*\+\s*)?[Pp]eri(?:-islet|-cluster)?)(?: regions? band| band| region)?( only)?$/, "$1 (0–20 µm)$2");
   }
   if (typeof module !== "undefined" && module.exports) module.exports = regionText;
   if (typeof document === "undefined") return;

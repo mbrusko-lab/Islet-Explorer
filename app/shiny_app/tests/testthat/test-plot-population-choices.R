@@ -26,14 +26,14 @@ test_that("Plot Cell Populations applies the short phenotype list to every regio
 
   expect_named(choices, c(
     "Intra — Phenotype Proportions",
-    "Peri — Phenotype Proportions",
-    "Intra+Peri — Phenotype Proportions"
+    "Peri (0–20 µm) — Phenotype Proportions",
+    "Intra + peri (0–20 µm) — Phenotype Proportions"
   ))
   expect_setequal(names(choices[["Intra — Phenotype Proportions"]]),
                   c("Beta cell", "Macrophage"))
-  expect_setequal(names(choices[["Peri — Phenotype Proportions"]]),
+  expect_setequal(names(choices[["Peri (0–20 µm) — Phenotype Proportions"]]),
                   c("Beta cell", "Macrophage"))
-  expect_setequal(names(choices[["Intra+Peri — Phenotype Proportions"]]),
+  expect_setequal(names(choices[["Intra + peri (0–20 µm) — Phenotype Proportions"]]),
                   c("Beta cell", "Macrophage"))
   expect_false(any(c("Unknown", "APCs", "Ins_any", "Glu_any", "Stt_any") %in%
                    c(unlist(lapply(choices, names)), unlist(choices, use.names = FALSE))))

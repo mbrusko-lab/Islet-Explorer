@@ -309,7 +309,7 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
 # `traj_ratio_zero_fraction()` surfaces this per selection so a flat line of
 # points at zero reads as "these cells are absent", not as a broken axis.
 
-BARLOW_RATIO_REGIONS <- c("Intra + Peri" = "both", "Intra only" = "core", "Peri only" = "peri")
+BARLOW_RATIO_REGIONS <- c("Intra + peri (0–20 µm)" = "both", "Intra only" = "core", "Peri (0–20 µm) only" = "peri")
 
 # Endocrine subtypes describe core composition. The all-endocrine core
 # numerator duplicates the denominator. Keep these display rules local to

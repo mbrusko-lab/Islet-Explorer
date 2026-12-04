@@ -556,6 +556,7 @@ write_islet_csv <- function(file, df, header = character(0)) {
     if (length(renamed) || any(grepl("_source_label(_original)*$", names(df)))) header <- c(header,
       "Unclassified names are display groups; source-label columns and source-column mappings preserve their inputs. Rows and measured values are not merged or recomputed at export; source data are unchanged.")
   }
+  header <- c(header, public_region_measurement_note(df))
   con <- base::file(file, open = "w", encoding = "UTF-8")
   on.exit(close(con), add = TRUE)
   if (length(header) > 0) {

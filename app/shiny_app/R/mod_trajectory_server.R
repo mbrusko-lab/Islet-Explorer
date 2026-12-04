@@ -90,7 +90,7 @@ trajectory_inputs_text <- function(features) {
     sprintf("%s (%d): %s", title, sum(region == key), paste(label[region == key], collapse = ", "))
   }
   paste0("Trajectory inputs: log1p(count or summed overlap / intra endocrine cells) per class | ",
-         paste(c(part("core", "intra"), part("peri", "20 µm peri region"), part("combined", "intra + peri")), collapse = " | "),
+         paste(c(part("core", "intra"), part("peri", "peri (0–20 µm)"), part("combined", "intra + peri (0–20 µm)")), collapse = " | "),
          " | endocrine classes in the intra region only, exocrine in the peri region only,",
          " macrophages by Gal3; Panel undetected and excluded cells are not inputs")
 }
@@ -385,7 +385,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     selected_measure_label <- reactive({
       if (identical(input$traj_y_mode %||% "ratio", "ratio")) {
         region <- switch(input$traj_ratio_region %||% "core",
-                         core = "intra", peri = "peri", "intra + 20 µm peri")
+                         core = "intra", peri = "peri (0–20 µm)", "intra + peri (0–20 µm)")
         sprintf("%s — log1p(cells / endocrine cells, %s)",
                 phenotype_text(input$traj_ratio_type %||% "(none)"), region)
       } else {
@@ -787,7 +787,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         selected_feature <- phenotype_text(input$traj_ratio_type %||% "Selected cell type")
         reg <- input$traj_ratio_region %||% "core"
         metric_label <- sprintf("\u2014 log1p(cells per intra endocrine cell, %s)",
-                                switch(reg, core = "intra", peri = "peri", "intra + 20 \u00b5m peri"))
+                                switch(reg, core = "intra", peri = "peri (0–20 µm)", "intra + peri (0–20 µm)"))
       } else {
         selected_feature <- input$traj_feature %||% "Selected feature"
         metric_label <- "\u2014 normalized expression (mean per islet, 0\u20131)"

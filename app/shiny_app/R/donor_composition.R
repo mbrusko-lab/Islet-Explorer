@@ -8,7 +8,7 @@
 # autoantibody, age, sex and
 # diameter filters; zero and outlier exclusions are per measure and do not apply.
 
-DONOR_COMPOSITION_REGIONS <- c("Intra" = "core", "Peri region" = "peri", "Intra + peri" = "both")
+DONOR_COMPOSITION_REGIONS <- c("Intra" = "core", "Peri (0–20 µm)" = "peri", "Intra + peri (0–20 µm)" = "both")
 DONOR_COMPOSITION_ORDERS <- c("Donor status, then beta-cell proportion" = "beta",
                               "Donor status, then donor ID" = "id")
 DONOR_COMPOSITION_OTHER <- unname(UNCLASSIFIED_KEYS[["subtype"]])

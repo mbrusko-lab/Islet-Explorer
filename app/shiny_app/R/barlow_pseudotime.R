@@ -389,6 +389,7 @@ BARLOW_RATIO_REGIONS <- c("Intra + peri (0–20 µm)" = "both", "Intra only" = "
 # numerator duplicates the denominator. Keep these display rules local to
 # trajectory ratios; the underlying compartment counts remain available.
 barlow_ratio_choices <- function(types, region) {
+  types <- types[!phenotype_is_unclassified(types)]
   if (length(region) != 1L || !region %in% BARLOW_RATIO_REGIONS) return(character())
   excluded <- "All endocrine cells"
   if (region != "core") excluded <- c(excluded, TRAJECTORY_ENDOCRINE_CLASSES, "Endocrine")

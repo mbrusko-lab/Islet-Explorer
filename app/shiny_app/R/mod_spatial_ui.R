@@ -28,8 +28,7 @@ spatial_ui <- function(id) {
           tags$p(tags$strong("Show cells"),
                  " limits the tissue scatter to cells in endocrine-object intra regions, or intra regions and their peri region (0–20 µm)."),
           cell_typing_help(),
-          phenotype_marker_definitions_ui(),
-          if (!root_has_identity_typing()) unclassified_help_ui()),
+          phenotype_marker_definitions_ui()),
         control_grid(
           control_group("Objects",
             # Non-namespaced: synced with the Plot tab's copy (app.R).
@@ -79,8 +78,7 @@ spatial_ui <- function(id) {
               tags$p("The scatter shows tissue background and cells assigned to the checked endocrine object classes.",
                      " Unchecking a class hides its intra region and peri cells. Drag to zoom; double-click or Reset",
                      " Zoom to return. Show cells (Data controls) limits the plot to cells in endocrine-object intra regions,",
-                     " or intra regions and their peri (0–20 µm)."),
-              unclassified_help_ui())),
+                     " or intra regions and their peri (0–20 µm)."))),
             actionButton(ns("scatter_reset_zoom"), "Reset Zoom",
                          style = "font-size: 12px; padding: 2px 10px;",
                          class = "btn-sm btn-outline-secondary")
@@ -112,8 +110,7 @@ spatial_ui <- function(id) {
                    " composition states are disease-associated, and whether a cluster belongs to a few donors. The",
                    " number above each bar is the cluster's donor count, and hover names its largest donor."),
             tags$p("The clusters are those of the Islet-Level UMAPs below, at the resolution chosen in the Data",
-                   " controls."),
-            unclassified_help_ui())),
+                   " controls."))),
           uiOutput(ns("leiden_not_available")),
           tags$h5("Composition", class = "control-subtitle"),
           tags$div(style = "flex: 1 1 0; min-height: 240px;",
@@ -146,8 +143,7 @@ spatial_ui <- function(id) {
                  " Hover over an object in either UMAP to ring it in both. Click it to select it and open its",
                  " segmentation map and single cells below; Clear selection (Data controls) releases it. An object",
                  " selected on the",
-                 " Plot or Trajectory tab is ringed here too."),
-          unclassified_help_ui())),
+                 " Plot or Trajectory tab is ringed here too."))),
         fluidRow(
           column(6,
             selectInput(ns("umap_color_left"), "Color by", choices = SPATIAL_UMAP_COLOR_CHOICES,

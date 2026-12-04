@@ -48,8 +48,8 @@ older 15-donor counts and the legacy 19-rule CSV are not the current data contra
 The frozen comparison roots are historical references. In the selected-component
 release, endocrine cell totals use exactly Beta, Alpha, Delta and CHGA+
 hormone-negative. Anatomical Islet/Cluster/Single objects are distinct from cell
-identities. Cells without a supported assignment remain visible as Unclassified
-in overall counts, plots and downloads; they do not enter endocrine cell totals.
+identities. Phenotype controls, plots and downloads show reported cell identities.
+Original regional totals include every eligible cell.
 An object with no named endocrine core cells retains its structure and counts,
 but its endocrine composition is unavailable. A positive region from the
 original image classifier does not imply a positive corrected mean for every

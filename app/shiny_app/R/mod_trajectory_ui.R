@@ -136,7 +136,7 @@ trajectory_ui <- function(id) {
                    " log(1 + cells / endocrine cells) for each cell class. The endocrine classes are counted in the",
                    " intra only and exocrine cells in the peri region (0–20 µm) only; macrophages enter as Gal3\u207a",
                    " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across intra and peri before normalization.",
-                   " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way. Unclassified cells are not inputs, and conflicting-marker and cell-QC exclusions never enter the app."),
+                   " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way."),
                    " Inputs that do not vary are dropped. Objects are linked to their 15 nearest neighbors by cosine",
                    " distance. The two farthest profiles in multiscale diffusion space define the endpoints.",
                    " The nearest 5% of profiles at each end form its neighborhood. The end represented by more distinct donors supplies the reference neighborhood.",

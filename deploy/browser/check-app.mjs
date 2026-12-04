@@ -537,6 +537,35 @@ try {
         return { passed: !choices.includes('EndocrineSingle') && choices.length === 2 && traces > 0, choices, traces };
       });
     });
+    await check('classified_single_proportions_by_donor', async () => {
+      const selector = '#plot-object_count_measure';
+      const hasComposition = await page.$eval(selector, el => Boolean(el.selectize?.options.singles_by_type));
+      if (!hasComposition) return { passed: true, available: false };
+      await page.$eval(selector, el => el.selectize.setValue('singles_by_type'));
+      await page.waitForFunction(() => {
+        const plot = document.querySelector('#plot-object_counts_plot');
+        const layout = plot?._fullLayout;
+        return layout && !plot.classList.contains('recalculating') && (layout.yaxis?.tickformat === '.0%' ||
+          /No classified endocrine Singles|Singles counts are unavailable/.test(layout.title?.text || ''));
+      });
+      return page.evaluate(() => {
+        const graph = document.querySelector('#plot-object_counts_plot');
+        if (/No classified endocrine Singles|Singles counts are unavailable/.test(graph._fullLayout.title?.text || '')) {
+          return { passed: true, available: false };
+        }
+        const bars = graph.data.filter(trace => trace.type === 'bar');
+        const totals = new Map();
+        for (const trace of bars) {
+          for (let i = 0; i < trace.y.length; i++) {
+            totals.set(trace.x[i], (totals.get(trace.x[i]) || 0) + trace.y[i]);
+          }
+        }
+        const hidden = /unclassified|unresolved|missing cell identity|panel undet|other supported lineage|eligible intra cells/i;
+        return { passed: bars.length > 0 && !bars.some(trace => hidden.test(trace.name)) &&
+          totals.size > 0 && [...totals.values()].every(total => Math.abs(total - 1) < 0.00001),
+          available: true, donors: totals.size, traces: bars.length };
+      });
+    });
     // Owner, 2026-10-19: the class selector sits in the Data controls (Plot and Spatial copies); one set of point
     // controls draws points on both Plot cards; the Panc Floyd logo heads the page in the theme's copy.
     await check('plot_controls_selector_and_logo', async () => {

@@ -906,7 +906,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     # Include the root's disjoint phenotype categories, with each region's established default selection.
     composition_include_choices <- reactive({
       labels <- prepared()$combined_pairs$label
-      phenotype_selectable(unique(c(phenotype_partition_labels(labels), DONOR_COMPOSITION_OTHER)))
+      phenotype_partition_labels(labels)
     })
     # Only the region resets the choice (toggling an object class must not); a new macrophage marker choice keeps it,
     # with the macrophage categories included together. An empty choice stays empty when markers change.
@@ -964,9 +964,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           desc,
           "cells: the donor's cells of the phenotype, pooled over its selected objects; total_cells: all its cells there",
           "proportion = 100 * cells / total_cells; proportion_selected = 100 * cells / shown_cells (the plotted percentage)",
-          "shown_cells sums the included phenotypes per donor; only included categories are exported",
-          if (root_has_terminal_review()) "Unclassified cells count toward total_cells and are a displayed category" else "Unclassified subclasses are mutually exclusive; the parent is not an extra population",
-          "Hidden QC-conflict cells remain in total_cells but are excluded from displayed categories; original proportions may sum to less than 100%"))
+          "shown_cells sums the included phenotypes per donor. Only included categories are exported.",
+          "total_cells includes all eligible cells in the region. Original proportions may sum to less than 100%."))
       }
     )
 
@@ -1112,7 +1111,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       filename = function() paste0("endocrine_objects_per_donor_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
       content = function(file) {
         d <- object_counts_data()
-        write_islet_csv(file, d, islet_csv_header(
+        write_islet_csv(file, object_counts_export(d), islet_csv_header(
           "Plot — endocrine objects per donor",
           paste("Donor status:", paste(validated_groups(), collapse = ", ")),
           single_census_header(d),

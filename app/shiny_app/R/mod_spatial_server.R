@@ -1061,7 +1061,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       # The shared retired-phenotype gate: every neighborhood selector, the
       # composition filter, both composition plots and the CSV exports read
       # phenotype_options(), so filtering here keeps them all on the 12 labels.
-      recs <- Filter(function(r) phenotype_is_kept(r$label) && !phenotype_is_unclassified(r$label), recs)
+      recs <- Filter(function(r) phenotype_is_kept(r$label), recs)
       if (length(recs) == 0) return(list())
       recs <- recs[order(sapply(recs, function(r) r$label))]
       names(recs) <- sapply(recs, function(r) r$label)
@@ -1206,7 +1206,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       card_style <- "padding: 15px; margin-bottom: 15px; overflow: visible; height: 100%; box-sizing: border-box;"
       card_title <- function(txt, ...) div(style = "display: flex; align-items: center; gap: 4px; margin: 0 0 8px 0; align-self: center;",
         h5(card_heading_text(txt), style = "font-size: 15px; font-weight: 600; margin: 0;"),
-        card_help(paste(txt, "help"), ..., unclassified_help_ui()))
+        card_help(paste(txt, "help"), ...))
       ctrl_row   <- "display: flex; gap: 6px 18px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 4px;"
       dl_csv <- function(id, label = "Download CSV") div(style = "margin-top: 6px;",
         downloadButton(ns(id), label, style = "font-size: 12px; padding: 3px 10px;"))
@@ -1286,10 +1286,8 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                        " Download CSV exports the plotted table (density or",
                        " composition) with its settings in a # header."),
                 tags$p(tags$strong("Group by"),
-                       if (root_has_terminal_review()) " Phenotype lists retained cell types, including Unclassified (the endocrine"
-                       else " Phenotype lists retained cell types, including the Unclassified family (the endocrine",
-                       " and exocrine classes are left out);",
-                       " Marker+ lists every panel marker, all 31 being measured in every donor, a cell counting as",
+                       " Phenotype lists cell types other than endocrine and exocrine. Marker+ lists all 31 panel markers.",
+                       " A cell counts as",
                        if (root_has_background_positivity()) paste0(" positive when its log value exceeds the image's",
                          " own background peak by three background widths; E-cadherin when at the epithelial edge or",
                          " above (the lower edge of the image's E-cadherin-expressing population) and panCK above a",

@@ -25,7 +25,6 @@ test_that("only the four endocrine types are series", {
   env <- .object_counts_env()
   expect_identical(unname(env$SINGLE_TYPE_COLUMNS), c("singles_Beta_cell", "singles_Alpha_cell",
     "singles_Delta_cell", "singles_CHGAplus_hormone-negative"))
-  expect_length(env$SINGLE_TYPE_COLORS, length(env$SINGLE_TYPE_COLUMNS))
 })
 
 test_that("counts and densities use the analysed Singles, which the four types add up to", {
@@ -37,6 +36,7 @@ test_that("counts and densities use the analysed Singles, which the four types a
   expect_equal(sum(unlist(d[, env$SINGLE_TYPE_COLUMNS])), d$singles)
   p <- plotly::plotly_build(env$object_counts_plot(d, "singles_by_type", NULL))
   expect_identical(vapply(p$x$data, function(t) t$name, ""), names(env$SINGLE_TYPE_COLUMNS))
+  expect_length(unique(vapply(p$x$data, function(t) t$marker$color, "")), length(env$SINGLE_TYPE_COLUMNS))
 })
 
 test_that("Singles are unavailable, never shown with QC-failed or untyped cells", {

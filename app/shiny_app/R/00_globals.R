@@ -389,13 +389,13 @@ plotly_islet_fonts <- function() {
 # Resulting PNG is `width * scale` x `height * scale` px (default 2800x1800).
 plotly_islet_config <- function(p, filename_root = "islet_explorer_plot",
                                 width = 1400, height = 900, scale = 2,
-                                uniform_text_mode = "hide") {
+                                uniform_text_mode = "hide", theme_mode = islet_theme_mode()) {
   p <- plotly::layout(p,
     hoverlabel  = list(font = list(size = ISLET_FONT_SIZES$hover)),
     uniformtext = list(minsize = ISLET_FONT_SIZES$dense_min,
                        mode    = uniform_text_mode)
   )
-  if (identical(islet_theme_mode(), "dark")) p <- plotly_islet_dark(p)
+  if (identical(theme_mode, "dark")) p <- plotly_islet_dark(p)
   # The camera button is replaced by one that exports on a white background whatever the screen theme
   # (www/islet-theme.js isletDownloadLightPng); same file name, size and scale as before.
   opts <- jsonlite::toJSON(list(format = "png", filename = filename_root, width = width, height = height,
@@ -505,56 +505,17 @@ islet_warm_png <- function() {
 # @param header  Character vector of provenance lines (the "# " is added here).
 write_islet_csv <- function(file, df, header = character(0)) {
   if (is.data.frame(df)) {
-    # Labels are a presentation projection, not an aggregation operation. In
-    # particular, z scores, distances and fitted features must never be summed
-    # here just because two old labels now belong to the same display leaf.
-    prefix_pattern <- "^(combined_prop_|peri_prop_|peri_count_|enrich_z_|min_dist_|prop_|core_|peri_|count_|n_)"
-    decode <- function(x) {
-      x <- as.character(x)
-      encoded <- !is.na(x) & grepl(prefix_pattern, x, perl = TRUE)
-      label <- x
-      label[encoded] <- gsub("_", " ", gsub("plus", "+", sub(prefix_pattern, "", x[encoded], perl = TRUE),
-                                            fixed = TRUE), fixed = TRUE)
-      list(label = label, prefix = ifelse(encoded, sub(paste0("(", prefix_pattern, ").*$"), "\\1", x, perl = TRUE), ""))
-    }
-    project <- function(x) {
-      parts <- decode(x)
-      key <- unclassified_collapse(parts$label)
-      hit <- !is.na(key) & key %in% c(unname(UNCLASSIFIED_KEYS), UNCLASSIFIED_PARENT, "Panel undected")
-      out <- as.character(x)
-      out[hit] <- paste0(parts$prefix[hit], phenotype_text(key[hit]))
-      out
-    }
     before <- c(nrow(df), ncol(df))
     df <- phenotype_filter_conflict_columns(df)
     label_columns <- intersect(c("phenotype", "cell_type", "Phenotype", "Cell type", "item", "feature_name"), names(df))
     for (column in label_columns) {
-      df <- df[!phenotype_is_conflict(decode(df[[column]])$label), , drop = FALSE]
+      label <- sub("^(?:(?:combined_prop|peri_prop|peri_count|enrich_z|min_dist|prop|core|intra|peri|count|n)_)+",
+                   "", as.character(df[[column]]), perl = TRUE)
+      df <- df[!(phenotype_is_conflict(label) | phenotype_is_unclassified(label)), , drop = FALSE]
     }
     omitted <- before - c(nrow(df), ncol(df))
     if (any(omitted > 0)) header <- c(header, sprintf(
-      "Display projection: omitted %d Conflict-labeled rows and %d Conflict phenotype columns; source records are unchanged.",
-      omitted[1], omitted[2]))
-    for (column in label_columns) {
-      original <- as.character(df[[column]])
-      projected <- project(original)
-      if (!identical(projected, original)) {
-        source_column <- paste0(column, "_source_label")
-        while (source_column %in% names(df)) source_column <- paste0(source_column, "_original")
-        df[[source_column]] <- original
-        df[[column]] <- projected
-      }
-    }
-    original_names <- names(df)
-    display_names <- project(original_names)
-    if (anyDuplicated(display_names)) stop(
-      "Unclassified export headers overlap; prepare mutually exclusive display metrics before export. Values were not combined.",
-      call. = FALSE)
-    renamed <- which(display_names != original_names)
-    if (length(renamed)) header <- c(header, paste0("Source column: ", original_names[renamed], " -> ", display_names[renamed]))
-    names(df) <- display_names
-    if (length(renamed) || any(grepl("_source_label(_original)*$", names(df)))) header <- c(header,
-      "Unclassified names are display groups; source-label columns and source-column mappings preserve their inputs. Rows and measured values are not merged or recomputed at export; source data are unchanged.")
+      "The display filter omitted %d rows and %d phenotype columns.", omitted[1], omitted[2]))
   }
   header <- c(header, public_region_measurement_note(df))
   con <- base::file(file, open = "w", encoding = "UTF-8")
@@ -800,8 +761,7 @@ macrophage_collapse <- function(labels, markers = character(0)) {
   labels
 }
 
-# Presentation-only leaves: raw identity records remain unchanged. The parent has
-# its own key so it cannot be confused with the literal raw Unclassified label.
+# Source aliases for historical releases. Current and historical dispositions share one display class.
 UNCLASSIFIED_KEYS <- c(
   tissue = "Unclassified insufficient typing evidence",
   reassessed = "Unclassified insufficient evidence after reassessment",
@@ -812,13 +772,19 @@ UNCLASSIFIED_RAW_TO_KEY <- stats::setNames(
   unname(UNCLASSIFIED_KEYS[c("tissue", "reassessed", "subtype", "subtype", "subtype", "competing")]),
   c("Tissue", "Unclassified", "Hematopoietic CD45+", "Hematopoietic CD45-", "T cell", "Doublet suspected"))
 
-#' Project raw labels to mutually exclusive Unclassified leaves; other labels and NA stay unchanged.
-#' No subtype is a derived alias, not another source population to add to its members.
+#' Normalize source labels, historical display labels and encoded phenotype metric names.
 unclassified_collapse <- function(labels) {
   labels <- as.character(labels)
-  hit <- !is.na(labels) & labels %in% names(UNCLASSIFIED_RAW_TO_KEY)
-  labels[hit] <- unname(UNCLASSIFIED_RAW_TO_KEY[labels[hit]])
-  labels[!is.na(labels) & labels == "No subtype"] <- UNCLASSIFIED_KEYS[["subtype"]]
+  source <- unique(labels)
+  key <- trimws(tolower(gsub("_", " ", source, fixed = TRUE)))
+  key <- chartr("\u207a\u207b", "+-", key)
+  key <- gsub("cd45plus", "cd45+", key, fixed = TRUE)
+  hidden <- !is.na(key) & (
+    grepl("^(unclassified|unresolved)\\b", key, perl = TRUE) |
+    key %in% c(tolower(names(UNCLASSIFIED_RAW_TO_KEY)), "all unclassified cells", "no subtype",
+               "panel undetected", "panel undected", "other supported lineage", "missing cell identity",
+               "multiple eligible intra cells", "no eligible intra cells"))
+  labels[labels %in% source[hidden]] <- "Unclassified"
   labels
 }
 
@@ -827,67 +793,9 @@ phenotype_collapse <- function(labels, markers = character(0)) {
   unclassified_collapse(macrophage_collapse(labels, markers))
 }
 
-#' Merge Unclassified object metrics from their original members, without adding aliases twice.
-#' Proportions/counts sum, enrichment is recomputed from observed/expected counts, distance is the nearest member.
+#' Remove hidden phenotype metrics from the app's working copy of an object table.
 unclassified_collapse_comp <- function(comp) {
-  if (is.null(comp) || !is.data.frame(comp)) return(comp)
-  original <- comp
-  safe <- function(x) gsub("+", "plus", gsub(" ", "_", x, fixed = TRUE), fixed = TRUE)
-  families <- c("prop_", "peri_prop_", "peri_count_", "enrich_z_", "min_dist_")
-  field <- function(prefix, labels) paste0(prefix, if (prefix == "prop_") labels else safe(labels))
-  num <- function(col) if (col %in% names(original)) suppressWarnings(as.numeric(original[[col]])) else rep(NA_real_, nrow(original))
-  total <- function(cols) {
-    values <- do.call(cbind, lapply(cols, num))
-    out <- rowSums(values, na.rm = TRUE)
-    out[rowSums(is.finite(values)) == 0] <- NA_real_
-    out
-  }
-  labels <- sub("^prop_", "", grep("^prop_", names(original), value = TRUE))
-  for (key in c(unname(UNCLASSIFIED_KEYS), UNCLASSIFIED_PARENT)) {
-    parent <- identical(key, UNCLASSIFIED_PARENT)
-    if (parent) {
-      original <- comp
-      labels <- sub("^prop_", "", grep("^prop_", names(original), value = TRUE))
-    }
-    raw <- if (parent) unname(UNCLASSIFIED_KEYS) else names(UNCLASSIFIED_RAW_TO_KEY)[UNCLASSIFIED_RAW_TO_KEY == key]
-    aliases <- c(key, if (identical(key, UNCLASSIFIED_KEYS[["subtype"]])) "No subtype")
-    members <- intersect(raw, labels)
-    if (!length(members)) members <- intersect(aliases, labels)[1L]
-    members <- members[!is.na(members)]
-    if (!length(members)) next
-    # An existing projection is sufficient when no raw source columns remain.
-    # If both are present, prefer raw members and replace the projection.
-    for (prefix in c("prop_", "peri_prop_", "peri_count_")) {
-      cols <- intersect(field(prefix, members), names(original))
-      if (length(cols)) comp[[field(prefix, key)]] <- total(cols)
-    }
-    zcols <- field("enrich_z_", members)
-    if (any(zcols %in% names(original))) {
-      observed <- expected <- rep(0, nrow(original))
-      complete <- rep(TRUE, nrow(original))
-      for (member in members) {
-        z <- num(field("enrich_z_", member)); n <- num(field("peri_count_", member))
-        valid <- is.finite(z) & is.finite(n) & n >= 0
-        root <- (-z + sqrt(pmax(z^2 + 4 * n, 0))) / 2
-        expected <- expected + ifelse(valid, root^2, 0)
-        observed <- observed + ifelse(valid, n, 0)
-        complete <- complete & valid
-      }
-      comp[[field("enrich_z_", key)]] <- ifelse(complete & expected > 0,
-        (observed - expected) / sqrt(expected), NA_real_)
-    }
-    distances <- intersect(field("min_dist_", members), names(original))
-    if (length(distances)) {
-      values <- lapply(distances, num)
-      nearest <- do.call(pmin, c(values, na.rm = TRUE))
-      nearest[!is.finite(nearest)] <- NA_real_
-      comp[[field("min_dist_", key)]] <- nearest
-    }
-    drop <- if (parent) character(0) else unlist(lapply(families, field, labels = c(raw, aliases)), use.names = FALSE)
-    destinations <- vapply(families, field, character(1), labels = key)
-    comp <- comp[, setdiff(names(comp), setdiff(drop, destinations)), drop = FALSE]
-  }
-  comp
+  phenotype_filter_conflict_columns(comp)
 }
 
 #' The data labels behind each label: a key's macrophage labels, a group aggregate's members, else the label itself.
@@ -896,13 +804,12 @@ phenotype_members <- function(labels) {
   if (is.null(raw)) raw <- c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative", "Endocrine",
                             "CD8a Tcell", "CD4 Tcell", "T cell", "Macrophage", MACROPHAGE_LABELS, MACROPHAGE_LEGACY_LABELS,
                             names(UNCLASSIFIED_RAW_TO_KEY))
-  raw <- unique(as.character(raw[!phenotype_is_conflict(raw)]))
+  raw <- unique(as.character(raw[!phenotype_is_conflict(raw) & !phenotype_is_unclassified(raw)]))
   out <- character(0)
-  for (l in unique(macrophage_profile(labels[!is.na(labels) & !phenotype_is_conflict(labels)]))) {
+  selected <- labels[!is.na(labels) & !phenotype_is_conflict(labels) & !phenotype_is_unclassified(labels)]
+  for (l in unique(macrophage_profile(selected))) {
     out <- c(out, if (is_phenotype_aggregate(l)) {
       phenotype_aggregate_members(l, raw)
-    } else if (l %in% unname(UNCLASSIFIED_KEYS) || identical(l, "No subtype")) {
-      raw[unclassified_collapse(raw) == unclassified_collapse(l)]
     } else if (identical(l, "Macrophage")) {
       raw[is_macrophage_label(raw)]
     } else if (l %in% MACROPHAGE_LABELS) {
@@ -1038,7 +945,6 @@ remap_macrophage_selection <- function(prev, choices) {
 # e.g. T Cell CD4+", endocrine too, with "Cell" capitalized; "yes all superscripts" for every + and - of a label. The
 # data labels, input values and column names do not change; phenotype_text() gives the display name on every root.
 PHENOTYPE_DISPLAY_NAMES <- c(
-  "Panel undetected" = "Unclassified", "Panel undected" = "Unclassified",
   "Macrophage_LGALS3+" = "Macrophage Gal3+", "Macrophage_LGALS3-" = "Macrophage Gal3-",
   "Beta cell" = "Endocrine Beta", "Alpha cell" = "Endocrine Alpha", "Delta cell" = "Endocrine Delta",
   "CHGA+ hormone-negative" = "Endocrine CHGA+ hormone-negative", "Endocrine" = "Endocrine",
@@ -1046,12 +952,7 @@ PHENOTYPE_DISPLAY_NAMES <- c(
   # the frozen typing's CSV forms (PHENOTYPE_ALIASES)
   "CD8 T cell" = "T Cell CD8+", "CD4 T cell" = "T Cell CD4+",
   # the group aggregates (PHENOTYPE_GROUP_AGGREGATES)
-  "All endocrine cells" = "Endocrine (all)", "All T cells" = "T Cell (all)", "All macrophages" = "Macrophage (all)",
-  "All unclassified cells" = "Unclassified (all)",
-  "Unclassified insufficient typing evidence" = "Unclassified \u2014 Insufficient typing evidence",
-  "Unclassified insufficient evidence after reassessment" = "Unclassified \u2014 Insufficient evidence after reassessment",
-  "Unclassified lineage or subtype unresolved" = "Unclassified \u2014 Lineage or subtype unresolved",
-  "Unclassified competing lineage or compartment signals" = "Unclassified \u2014 Competing lineage/compartment signals")
+  "All endocrine cells" = "Endocrine (all)", "All T cells" = "T Cell (all)", "All macrophages" = "Macrophage (all)")
 
 #' The display text of phenotype labels (PHENOTYPE_DISPLAY_NAMES; a marker-profile macrophage label becomes
 #' "Macrophage Gal3+"), every marker's + and - as superscripts (U+207A, U+207B): a + always, a - that
@@ -1089,11 +990,9 @@ phenotype_label_html <- function(x) lapply(phenotype_text(x), function(t) {
 # None per group and for the whole list (phenotype_group_checkboxes(), www/phenotype-groups.js), a single choice as
 # option groups (phenotype_grouped_choices()), with the group's aggregate ("All macrophages") where a selector can
 # plot one. Labels a root lacks simply do not appear.
-PHENOTYPE_GROUP_ORDER <- c("Endocrine", "T Cell", "B Cell", "Macrophage", "Immune", "Unclassified", "Other", "Top marker only")
-# A group's aggregate: every cell of the group, its general class included ("Endocrine", "T cell"), which every total
-# counts. The Unclassified parent also applies to roots without macrophage profiles.
+PHENOTYPE_GROUP_ORDER <- c("Endocrine", "T Cell", "B Cell", "Macrophage", "Immune", "Other", "Top marker only")
 PHENOTYPE_GROUP_AGGREGATES <- c("Endocrine" = "All endocrine cells", "T Cell" = "All T cells",
-                                "Macrophage" = "All macrophages", "Unclassified" = "All unclassified cells")
+                                "Macrophage" = "All macrophages")
 
 #' The group of each phenotype label (an aggregate belongs to its own group); "Other" for the rest.
 phenotype_group <- function(x) {
@@ -1107,7 +1006,7 @@ phenotype_group <- function(x) {
   # "Immune": the older roots' general class (retired from selectors) and, from v16, the CD45 rule's "CD45+".
   out[x %in% c("Immune", "Hematopoietic CD45+", if (root_cd45_is_rule_label()) CD45_RULE_LABEL)] <- "Immune"
   if (root_has_top_marker_labels()) out[x %in% top_marker_labels()] <- "Top marker only"
-  out[unclassified_collapse(x) %in% c(unname(UNCLASSIFIED_KEYS), UNCLASSIFIED_PARENT)] <- "Unclassified"
+  out[phenotype_is_unclassified(x)] <- "Unclassified"
   out
 }
 
@@ -1118,20 +1017,8 @@ is_phenotype_aggregate <- function(x) as.character(x) %in% PHENOTYPE_GROUP_AGGRE
 phenotype_aggregate_members <- function(aggregate, labels) {
   group <- names(PHENOTYPE_GROUP_AGGREGATES)[match(aggregate, PHENOTYPE_GROUP_AGGREGATES)]
   labels <- unique(as.character(labels))
-  # Biological totals use source membership, independently of display groups.
-  # The unresolved raw T-cell label belongs to the Unclassified display leaf,
-  # but remains a T cell; neither CD45 residual is thereby added to this total.
-  if (identical(aggregate, "All T cells")) return(labels[labels %in%
-    c("CD8a Tcell", "CD4 Tcell", "T cell", "CD8 T cell", "CD4 T cell")])
-  labels <- labels[!is.na(labels) & !phenotype_is_conflict(labels) &
-           phenotype_group(labels) %in% group & !is_phenotype_aggregate(labels)]
-  if (identical(aggregate, UNCLASSIFIED_PARENT)) {
-    labels <- unlist(lapply(unname(UNCLASSIFIED_KEYS), function(key) {
-      candidates <- labels[unclassified_collapse(labels) == key]
-      raw <- intersect(candidates, names(UNCLASSIFIED_RAW_TO_KEY))
-      if (length(raw)) raw else if (key %in% candidates) key else head(candidates, 1L)
-    }), use.names = FALSE)
-  }
+  labels <- labels[!is.na(labels) & !phenotype_is_conflict(labels) & !phenotype_is_unclassified(labels) &
+                   phenotype_group(labels) %in% group & !is_phenotype_aggregate(labels)]
   labels
 }
 
@@ -1145,11 +1032,11 @@ phenotype_partition_labels <- function(labels) {
   labels
 }
 
-#' Group aggregates with two or more members; Unclassified is available on every root.
+#' Group aggregates supported by at least two visible members.
 phenotype_aggregates_for <- function(labels) {
+  if (!root_has_marker_profile_labels()) return(character(0))
   keep <- vapply(PHENOTYPE_GROUP_AGGREGATES, function(a) length(phenotype_aggregate_members(a, labels)) >= 2,
                  logical(1))
-  if (!root_has_marker_profile_labels()) keep[names(keep) != "Unclassified"] <- FALSE
   unname(PHENOTYPE_GROUP_AGGREGATES[keep])
 }
 
@@ -1174,13 +1061,8 @@ add_phenotype_aggregate_columns <- function(comp) {
     peri <- total(paste0("peri_prop_", safe(members)))
     core_name <- paste0("prop_", agg)
     peri_name <- paste0("peri_prop_", safe(agg))
-    # Compute this total before projecting raw T cell into the shared subtype
-    # leaf. Afterwards that leaf also contains CD45 residuals, so neither it nor
-    # the remaining CD4/CD8 columns can reconstruct the original biological sum.
-    keep_core <- identical(agg, "All T cells") && core_name %in% names(comp) && !("prop_T cell" %in% names(comp))
-    keep_peri <- identical(agg, "All T cells") && peri_name %in% names(comp) && !("peri_prop_T_cell" %in% names(comp))
-    if (!is.null(core) && !keep_core) comp[[core_name]] <- core
-    if (!is.null(peri) && !keep_peri) comp[[peri_name]] <- peri
+    if (!is.null(core)) comp[[core_name]] <- core
+    if (!is.null(peri)) comp[[peri_name]] <- peri
   }
   comp
 }
@@ -1196,7 +1078,6 @@ phenotype_groups_split <- function(labels, include_aggregates = TRUE) {
   out <- lapply(PHENOTYPE_GROUP_ORDER, function(k) {
     i <- which(g == k)
     if (k == "Macrophage") i[order(!is_phenotype_aggregate(labels[i]), sign_order[i])]
-    else if (k == "Unclassified") i[order(match(labels[i], c(UNCLASSIFIED_PARENT, unname(UNCLASSIFIED_KEYS))))]
     else if (k == "Top marker only") i[order(match(labels[i], TOP_MARKER_ORDER))]
     else i[order(!is_phenotype_aggregate(labels[i]))]
   })
@@ -2001,9 +1882,7 @@ identity_hormone_text <- function() {
     "with their original INS, GCG, SST and CHGA thresholds and independently checked hormone evidence. ",
     "Beta, Alpha and Delta use the unique highest scaled positive hormone; CHGA-positive cells without ",
     "a positive hormone are CHGA⁺ hormone-negative. These four named types alone define endocrine totals. ",
-    "Other cells use supported non-endocrine rules. Previously unresolved object-class calls without ",
-    "a supported identity retain the raw Unclassified label, shown in the Insufficient evidence after reassessment ",
-    "subclass, outside endocrine totals and within total cell counts.")
+    "Other cells use supported non-endocrine rules. Total cell counts include all eligible cells.")
 }
 
 identity_structure_text <- function() paste0(
@@ -2035,9 +1914,9 @@ identity_typing_help_ui <- function() shiny::tagList(
   else shiny::tags$p("Canary evidence resolves competing compartments and lineages before their marker rules name ",
     "the cell. Conflict QC labels remain in the source audit and are hidden from app views and downloads. ",
     if (root_has_terminal_review())
-      "Cells with structural markers alone enter Stromal. Cells with no typing marker above threshold are displayed as Unclassified. Competing markers without a supported identity are excluded. Cells that "
+      "Cells with structural markers alone enter Stromal. Competing markers without a supported identity are excluded. Cells that "
     else if (root_has_selected_endocrine())
-      "The Unclassified display family preserves the distinct raw Tissue, Unclassified, unresolved-lineage and Doublet suspected evidence. Cells are not named after a top marker. Cells that "
+      "Phenotype assignments require lineage-specific evidence. Cells that "
     else
       "Cells with insufficient evidence retain their starting object or Tissue class; they are not named after a top marker. Cells that ",
     "fail measurement or nucleus eligibility checks are outside the analyzed cell universe."))
@@ -2071,8 +1950,7 @@ identity_phenotype_definitions_ui <- function() {
     shiny::tags$h6(style = "margin-top: 12px; font-weight: 700;", "Phenotype definitions"),
     shiny::tags$p("These definitions follow compartment and lineage assignment; a positive marker alone does not imply its cell type."),
     shiny::tags$ul(style = "padding-left: 18px; margin-bottom: 6px;",
-      lapply(names(defs), function(n) shiny::tags$li(shiny::tags$strong(phenotype_text(n)), ": ", defs[[n]]))),
-    if (!root_has_terminal_review()) unclassified_help_ui())
+      lapply(names(defs), function(n) shiny::tags$li(shiny::tags$strong(phenotype_text(n)), ": ", defs[[n]]))))
 }
 
 #' The cell labels a uniform root assigns (uniform_release.json "labels"); NULL for other roots.
@@ -2299,8 +2177,7 @@ phenotype_hint_ui <- function(name, prefix = "Markers:",
 # "Endocrine", "T cell" and "Immune" are general classes whose subtypes are listed (Beta / Alpha / Delta cell;
 # CD8a / CD4 Tcell; T cell and Macrophage), so they are not offered beside them (owner, 2026-10-17: "There should
 # not be a phenotype listed that is a general class when there are subtypes"). In the uniform root they hold the
-# cells left without a subtype. The current T cell and CD45 residuals now feed the
-# Unclassified lineage/subtype leaf; other historical retired classes stay hidden.
+# cells left without a subtype. Resolved broad labels in the current vocabulary are retained.
 # Conflict labels are different: hidden rows stay in scientific source totals, but are removed from displayed
 # categories rather than folded into "No subtype". Displayed-category proportions use the displayed cells.
 # This is an app presentation policy; it does not retype source cells or recompute the frozen embedding.
@@ -2332,11 +2209,9 @@ phenotype_is_conflict <- function(x) {
   !is.na(x) & grepl("^Conflict($|[[:space:]_])", x, ignore.case = TRUE)
 }
 
-# Unclassified categories are reported in help only. They remain in source
-# data and in read-only whole-cohort counts, but never appear as user choices.
+#' Presentation policy shared by plots, selectors, tables and downloads.
 phenotype_is_unclassified <- function(x) {
-  value <- unclassified_collapse(as.character(x))
-  !is.na(value) & value %in% c(unname(UNCLASSIFIED_KEYS), UNCLASSIFIED_PARENT)
+  unclassified_collapse(x) %in% "Unclassified"
 }
 
 phenotype_selectable <- function(x) {
@@ -2350,17 +2225,18 @@ phenotype_keep <- function(x) unique(as.character(x[phenotype_is_kept(x)]))
 #' TRUE for rows whose phenotype is still in use. NA-safe.
 phenotype_is_kept <- function(x) {
   x <- as.character(x)
-  !is.na(x) & nzchar(x) & !phenotype_is_conflict(x) & !(x %in% phenotype_retired())
+  !is.na(x) & nzchar(x) & !phenotype_is_conflict(x) & !phenotype_is_unclassified(x) & !(x %in% phenotype_retired())
 }
 
-#' Remove Conflict phenotype columns from an app-facing wide table or download.
-#' Row counts, source labels and source provenance are unchanged by this projection.
+#' Remove hidden categories from app-facing metric columns, preserving source audit fields.
 phenotype_filter_conflict_columns <- function(df) {
   if (is.null(df) || !is.data.frame(df)) return(df)
-  prefix <- "^(combined_prop_|peri_prop_|peri_count_|enrich_z_|min_dist_|prop_|core_|peri_|count_|n_)"
-  labels <- sub(prefix, "", names(df), perl = TRUE)
-  phenotype_field <- grepl(prefix, names(df), perl = TRUE) | grepl("^Conflict($|[[:space:]])", names(df))
-  df[, !(phenotype_field & phenotype_is_conflict(labels)), drop = FALSE]
+  fields <- names(df)
+  prefix <- "^(?:(?:combined_prop|peri_prop|peri_count|enrich_z|min_dist|prop|core|intra|peri|count|n)_)+"
+  labels <- sub(prefix, "", fields, perl = TRUE)
+  phenotype_field <- fields != labels | !grepl("_", fields, fixed = TRUE)
+  hidden <- phenotype_is_conflict(labels) | phenotype_is_unclassified(labels)
+  df[, !(phenotype_field & hidden), drop = FALSE]
 }
 
 #' The retired labels for the current root: on a root that names cells by their top marker, "ECAD+" is one of those
@@ -2508,6 +2384,7 @@ phenotype_marker_definitions_ui <- function() {
       defs[["Exocrine"]] <- defs[["Exocrine (rule)"]]
     } else defs <- defs[setdiff(names(defs), "Top marker only")]
     defs <- defs[setdiff(names(defs), "Exocrine (rule)")]
+    defs <- defs[!phenotype_is_unclassified(names(defs))]
     return(shiny::tagList(
       shiny::tags$h6(style = "margin-top: 12px; font-weight: 700;", "Phenotype definitions"),
       shiny::tags$p(style = "color: var(--islet-fg-muted);",

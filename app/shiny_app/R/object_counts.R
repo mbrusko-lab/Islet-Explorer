@@ -11,7 +11,7 @@ OBJECT_COUNT_MEASURES <- c(
   "Islets (count)" = "islets",
   "Clusters (count)" = "clusters",
   "Singles (count)" = "singles",
-  "Singles by cell type (count)" = "singles_by_type")
+  "Singles by cell type (proportion)" = "singles_by_type")
 
 # Singles are counted from their analysed cell only, as every other count in the app is: a Single whose cell fails the
 # geometry QC (no nucleus, a nucleus filling the cell, a duplicate, too small or not solid) or is Excluded (strongest
@@ -21,7 +21,6 @@ OBJECT_COUNT_MEASURES <- c(
 SINGLE_TYPE_COLUMNS <- c("Beta cell" = "singles_Beta_cell", "Alpha cell" = "singles_Alpha_cell",
                          "Delta cell" = "singles_Delta_cell",
                          "CHGA+ hormone-negative" = "singles_CHGAplus_hormone-negative")
-SINGLE_TYPE_COLORS <- c("#1f77b4", "#d62728", "#2ca02c", "#ff7f0e")
 SINGLE_MEASURES <- c("singles", "singles_per_mm2", "singles_by_type")
 
 #' Restrict the Singles columns to analysed Singles. Returns the rows with `singles` = singles_analysed and its
@@ -44,25 +43,43 @@ analysed_singles <- function(d) {
   d
 }
 
-V33_SINGLE_TYPE_COLUMNS <- c(
-  "Beta cell" = "singles_Beta_cell", "Alpha cell" = "singles_Alpha_cell",
-  "Delta cell" = "singles_Delta_cell", "CHGA+ hormone-negative" = "singles_CHGAplus_hormone-negative",
-  "Endocrine, subtype undetermined" = "singles_Endocrine_subtype_undetermined",
+ENDOCRINE_SINGLE_COLUMNS <- c(SINGLE_TYPE_COLUMNS,
+  "Endocrine, subtype undetermined" = "singles_Endocrine_subtype_undetermined")
+
+# These source fields reconcile the full census, including objects without a classified endocrine cell.
+V33_SINGLE_TYPE_COLUMNS <- c(ENDOCRINE_SINGLE_COLUMNS,
   "Other supported lineage" = "singles_other_supported_lineage", "Unresolved identity" = "singles_unresolved_identity",
-  "Unclassified" = "singles_panel_undetected", "Missing cell identity" = "singles_missing_identity",
+  "Panel undetected" = "singles_panel_undetected", "Missing cell identity" = "singles_missing_identity",
   "Multiple eligible intra cells" = "singles_multiple_eligible_cells", "No eligible intra cells" = "singles_no_eligible_cells")
 
 current_single_census <- function(d) "single_census_schema" %in% names(d)
 
+single_display_columns <- function(d) {
+  columns <- ENDOCRINE_SINGLE_COLUMNS
+  if (!current_single_census(d)) columns <- SINGLE_TYPE_COLUMNS
+  columns[columns %in% names(d)]
+}
+
+object_counts_export <- function(d) {
+  if (is.null(d)) return(NULL)
+  columns <- single_display_columns(d)
+  hidden <- c(setdiff(V33_SINGLE_TYPE_COLUMNS, ENDOCRINE_SINGLE_COLUMNS), "singles_excluded", "singles_not_analysed")
+  d <- d[setdiff(names(d), hidden)]
+  d$singles_classified_endocrine <- rowSums(d[unname(columns)])
+  denominator <- d$singles_classified_endocrine
+  denominator[!is.finite(denominator) | denominator == 0] <- NA_real_
+  for (col in columns) d[[paste0("proportion_", col)]] <- d[[col]] / denominator
+  d
+}
+
 single_census_header <- function(d) {
+  denominator <- "Each cell-type proportion is a fraction of the donor's classified endocrine Singles. A blank proportion means there were none."
   if (current_single_census(d)) return(c(
     "Each retained Single object is counted once. Only Islets and Clusters enter the endocrine object selector.",
-    "Exactly one eligible intra cell supplies the named identity, broad lineage, unresolved identity, Unclassified or missing identity.",
-    "No eligible intra cells and multiple eligible intra cells are separate object categories. Singles have no peri region.",
+    denominator, "Each classified endocrine Single has exactly one eligible intra cell. Singles have no peri region.",
     "Columns for eligible cells and eligible nuclei count objects with that support. Nuclear eligibility is measured independently of cell identity."))
   c("Islet: >= 2 whole cells and >= 35 um; Cluster: >= 2 cells, smaller; Single: one endocrine cell",
-    "Singles are counted only; they are not analysis objects",
-    "In this historical release, Singles counts and densities cover cells passing the legacy QC and endocrine typing rules.")
+    "Single cell types come from the historical single-cell census.", denominator)
 }
 
 read_object_counts <- function(path, manifest) {
@@ -115,10 +132,11 @@ object_counts_card_ui <- function(ns) {
       style = "margin-bottom: 20px; padding: 15px; border: 1px solid var(--islet-border-strong); border-radius: 8px;",
     div(style = "display: flex; align-items: center; justify-content: space-between; margin-top: 0;",
       card_title_help("Endocrine objects per donor", style = "margin: 0; color: var(--islet-fg);", help = list(
-        tags$p("Counts Islets, Clusters and Singles per donor or per mm² of section tissue. The donor status filter applies.",
-          if (root_has_v33_review()) paste("Each retained Single counts once. One eligible intra cell supplies its identity.",
-            "Singles with zero or multiple eligible intra cells are counted separately. The CSV also gives eligible nuclear support.")
-          else "Singles by cell type uses the historical single-cell census. The endocrine object selector applies to other plots."))),
+        tags$p("Counts Islets, Clusters and Singles per donor or per mm² of section tissue. The donor status filter applies."),
+        tags$p("In the cell-type chart, each bar shows the percentage of a donor’s classified endocrine Singles belonging to each type.",
+          "A donor with no classified endocrine Singles has no bar.",
+          if (root_has_v33_review()) "Exactly one eligible intra cell supplies each classified Single’s endocrine identity."
+          else "Cell types come from the historical single-cell census."))),
       downloadButton(ns("dl_object_counts"), "CSV", class = "btn-sm btn-outline-secondary",
                      style = "font-size: 11px; padding: 2px 8px;")
     ),
@@ -137,27 +155,31 @@ object_counts_plot <- function(d, measure, colors) {
     d <- d[order(d$donor_status, d$case_id), , drop = FALSE]
     donors <- sprintf("%s (%s)", d$case_id, d$donor_status)
     p <- plotly::plot_ly()
-    columns <- SINGLE_TYPE_COLUMNS
-    pal <- SINGLE_TYPE_COLORS
-    if (current_single_census(d)) {
-      columns <- V33_SINGLE_TYPE_COLUMNS
-      pal <- c("#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#c49cce", "#8c564b",
-               "#6b7280", "#aaa37d", "#dbdbdb", "#e89533", "#485467")
+    columns <- single_display_columns(d)
+    total <- rowSums(d[unname(columns)])
+    shown <- is.finite(total) & total > 0
+    if (!any(shown)) return(plotly_islet_empty("No classified endocrine Singles for the selected donors"))
+    palette <- stats::setNames(c("#1f77b4", "#d62728", "#2ca02c", "#9467bd", "#c49cce"), names(ENDOCRINE_SINGLE_COLUMNS))
+    for (type in names(columns)) {
+      count <- d[[columns[[type]]]][shown]
+      if (!any(count > 0)) next
+      p <- plotly::add_bars(p, x = donors[shown], y = count / total[shown], name = phenotype_text(type),
+                            marker = list(color = palette[[type]]), text = sprintf("%d of %d", count, total[shown]),
+                            textposition = "none",
+                            hovertemplate = paste0("%{x}<br>", phenotype_text(type),
+                              " %{y:.1%}<br>%{text} classified endocrine Singles<extra></extra>"))
     }
-    for (i in seq_along(columns)) {
-      if (current_single_census(d) && all(d[[columns[i]]] == 0)) next
-      if (!(columns[i] %in% names(d))) next
-      p <- plotly::add_bars(p, x = donors, y = d[[columns[i]]], name = phenotype_text(names(columns)[i]),
-                            marker = list(color = pal[i]),
-                            hovertemplate = paste0("%{x}<br>", phenotype_text(names(columns)[i]), ": %{y}<extra></extra>"))
-    }
-    p <- plotly::layout(p, barmode = "stack",
+    p <- plotly::layout(p, barmode = "stack", font = c(fonts$global, list(family = "Arial", color = "#000000")),
+                        paper_bgcolor = "white", plot_bgcolor = "white",
+                        hoverlabel = list(bgcolor = "white", font = list(family = "Arial", color = "#000000")),
                         xaxis = list(title = list(text = "Donor (status)", font = fonts$axis_title),
                                      tickfont = fonts$axis_tick, categoryorder = "array", categoryarray = donors,
+                                     range = c(-0.5, length(donors) - 0.5),
                                      tickangle = -45, automargin = TRUE),
-                        yaxis = list(title = list(text = "Singles", font = fonts$axis_title),
-                                     tickfont = fonts$axis_tick),
+                        yaxis = list(title = list(text = "Proportion of classified endocrine Singles", font = fonts$axis_title),
+                                     tickfont = fonts$axis_tick, tickformat = ".0%", range = c(0, 1), automargin = TRUE),
                         legend = list(font = fonts$legend_text))
+    return(plotly_islet_config(p, "endocrine_objects_per_donor", theme_mode = "light"))
   } else {
     set.seed(1)
     x <- as.integer(d$donor_status) + stats::runif(nrow(d), -0.12, 0.12)

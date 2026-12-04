@@ -6,7 +6,7 @@ trajectory_input_env <- function() {
   env <- new.env(parent = globalenv())
   need <- c("TRAJ_MIN_CELLS", "object_class_key", "object_class_arg", "PHENOTYPE_RETIRED", "phenotype_is_conflict", "UNCLASSIFIED_KEYS", "UNCLASSIFIED_RAW_TO_KEY",
             "MACROPHAGE_LABELS", "MACROPHAGE_LABEL_PATTERN", "MACROPHAGE_KEY_PATTERN", "is_macrophage_label",
-            "macrophage_profile", "unclassified_collapse", "PHENOTYPE_DISPLAY_NAMES", "phenotype_text")
+            "macrophage_profile", "unclassified_collapse", "phenotype_is_unclassified", "UNCLASSIFIED_PARENT", "PHENOTYPE_DISPLAY_NAMES", "phenotype_text")
   for (expr in parse(.find_source("R/00_globals.R"))) {
     if (is.call(expr) && identical(expr[[1]], as.name("<-")) && as.character(expr[[2]])[1] %in% need) {
       eval(expr, envir = env)
@@ -120,10 +120,10 @@ test_that("the provenance line names the fitted inputs by region", {
   inputs_text <- trajectory_inputs_text
   environment(inputs_text) <- trajectory_input_env()      # the app's display names
   text <- inputs_text(c("core_Beta cell", "peri_Exocrine", "core_Macrophage_LGALS3+",
-                        "peri_Macrophage_LGALS3+"))
+                        "peri_Macrophage_LGALS3+", "core_Unresolved identity", "peri_Unclassified__vessel"))
   expect_match(text, "intra (2): Endocrine Beta, Macrophage Gal3⁺", fixed = TRUE)
   expect_match(text, "peri (0–20 µm) (2): Exocrine, Macrophage Gal3⁺", fixed = TRUE)
-  expect_match(text, "Unclassified", fixed = TRUE)
+  expect_false(grepl("Unclassified|Unresolved", text, ignore.case = TRUE))
   expect_match(inputs_text(NULL), "not reported", fixed = TRUE)
 })
 

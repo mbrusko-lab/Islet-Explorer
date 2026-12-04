@@ -51,28 +51,28 @@ test_that("additive choices contain leaves once while single-metric choices reta
   expect_false(any(c("Macrophage", "T cell", "Conflict B/T") %in% single))
 })
 
-test_that("root-bound parent queries include residual source members once without exposing them as leaves", {
+test_that("root-bound parent queries include each visible member once", {
   env <- .label_env()
   raw <- c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative", "T cell", "CD4 Tcell", "CD8a Tcell",
            env$MACROPHAGE_LABELS[1:2], "Conflict T/Myeloid")
   env$root_phenotype_labels <- function() raw
   expect_setequal(env$phenotype_members("All endocrine cells"), raw[1:4])
-  expect_setequal(env$phenotype_members(c("All T cells", "CD4 Tcell", "T cell")), raw[5:7])
+  expect_setequal(env$phenotype_members(c("All T cells", "CD4 Tcell", "T cell")), raw[6:7])
   expect_setequal(env$phenotype_members(c("Macrophage", "All macrophages", env$MACROPHAGE_LABELS[1])), raw[8:9])
   expect_length(env$phenotype_members("Conflict T/Myeloid"), 0)
-  expect_true("T cell" %in% env$phenotype_keep(raw))
+  expect_false("T cell" %in% env$phenotype_keep(raw))
   expect_false("Conflict T/Myeloid" %in% unlist(env$phenotype_grouped_choices(raw)))
 })
 
 test_that("display names put the broad name first, with every marker sign a superscript; values stay ASCII", {
   env <- .label_env()
-  expect_identical(env$phenotype_choices_named("Panel undected"), c("Unclassified" = "Panel undected"))
+  expect_length(env$phenotype_choices_named("Panel undected"), 0)
   expect_equal(env$phenotype_text(c("CD68+CD163-Macrophage_LGALS3+CD4-", "CHGA+ hormone-negative", "Beta cell",
                                     "CD8a Tcell", "CD4 Tcell", "T cell", "B cell", "Macrophage", "Immune", "Exocrine",
                                     "All macrophages", "SMA+", NA)),
                c("Macrophage Gal3\u207a", "Endocrine CHGA\u207a hormone-negative",
                  "Endocrine Beta", "T Cell CD8a\u207a", "T Cell CD4\u207a",
-                 "Unclassified \u2014 Lineage or subtype unresolved", "B Cell", "Macrophage",
+                 "Unclassified", "B Cell", "Macrophage",
                  "Immune", "Exocrine", "Macrophage (all)", "SMA\u207a", NA))
   ch <- env$phenotype_choices_named(c("Beta cell", "CD68-CD163+Macrophage_LGALS3-CD4+"))
   expect_equal(unname(ch), c("Beta cell", "Macrophage_LGALS3-"))
@@ -94,7 +94,7 @@ test_that("phenotypes are grouped, each group's aggregate first; one-label group
   expect_equal(names(env$phenotype_groups_split(labels)), c("Endocrine", "T Cell", "B Cell", "Macrophage", "Other"))
   aggs <- env$phenotype_aggregates_for(c(labels, "T cell"))
   expect_setequal(aggs, c("All endocrine cells", "All T cells", "All macrophages"))
-  expect_setequal(env$phenotype_aggregate_members("All T cells", c(labels, "T cell")), c("CD8a Tcell", "CD4 Tcell", "T cell"))
+  expect_setequal(env$phenotype_aggregate_members("All T cells", c(labels, "T cell")), c("CD8a Tcell", "CD4 Tcell"))
   ch <- env$phenotype_grouped_choices(c(aggs, labels), prefix = "Core \u2014 ")
   expect_equal(names(ch)[1], "Core \u2014 Endocrine")
   expect_true(is.list(ch[["Core \u2014 B Cell"]]))
@@ -122,7 +122,7 @@ test_that("aggregate columns sum the members' proportions of the same cells", {
                      check.names = FALSE)
   out <- env$add_phenotype_aggregate_columns(comp)
   expect_equal(out[["prop_All T cells"]], c(0.3, NA))
-  expect_equal(out[["peri_prop_All_T_cells"]], c(0.05, 0.1))
+  expect_equal(out[["peri_prop_All_T_cells"]], c(0.05, 0))
 })
 
 test_that("only Gal3 is selectable and old marker settings resolve to valid categories", {

@@ -1,17 +1,14 @@
 # ---------- Plot tab: Composition by donor card (owner, 2026-10-21) ----------
 # The plot cards show one phenotype at a time; this card shows every donor's whole make-up: the proportion of each
 # retained phenotype among all the cells of the donor's selected objects, pooled (cells of the phenotype summed over
-# the objects, over all their cells), in the core, the 20 um peri-islet band or both. Cells of the general classes
-# without a resolved lineage/subtype count in the total and form an Unclassified subclass, so
-# each bar sums to 100 % of the cells shown. Hidden QC-conflict cells are excluded from the displayed partition,
-# but remain in the original total_cells denominator. It follows the Data controls' object classes, donor status,
+# the objects, over all their cells), in the intra region, peri (0–20 µm) or both. Each bar sums to 100% of
+# the cells shown. The original total_cells denominator includes all eligible cells. It follows the Data controls' object classes, donor status,
 # autoantibody, age, sex and
 # diameter filters; zero and outlier exclusions are per measure and do not apply.
 
 DONOR_COMPOSITION_REGIONS <- c("Intra" = "core", "Peri (0–20 µm)" = "peri", "Intra + peri (0–20 µm)" = "both")
 DONOR_COMPOSITION_ORDERS <- c("Donor status, then beta-cell proportion" = "beta",
                               "Donor status, then donor ID" = "id")
-DONOR_COMPOSITION_OTHER <- unname(UNCLASSIFIED_KEYS[["subtype"]])
 
 # The Include selector preserves the established region defaults: the abundant endocrine types in the core
 # and Exocrine cells in the band start unchecked so the other populations remain visible.
@@ -25,6 +22,7 @@ donor_composition_default_include <- function(region, choices) {
 #' Proportions among the selected phenotypes. NULL includes every category; an empty vector includes none.
 #' The source count/denominator stays unchanged and `proportion_all` retains the original proportion.
 donor_composition_shown <- function(tab, include = NULL) {
+  tab <- tab[!phenotype_is_unclassified(tab$phenotype), , drop = FALSE]
   tab$proportion_all <- tab$proportion
   if (!is.null(include)) tab <- tab[tab$phenotype %in% include, , drop = FALSE]
   tab$shown_cells <- numeric(nrow(tab))
@@ -51,9 +49,12 @@ donor_composition_table <- function(comp, pairs, region = c("core", "peri", "bot
   empty <- data.frame(case_id = character(0), donor_status = character(0), phenotype = character(0),
                       cells = numeric(0), total_cells = numeric(0), proportion = numeric(0), n_objects = integer(0))
   if (is.null(comp) || !nrow(comp) || is.null(pairs) || !nrow(pairs)) return(empty)
-  # A group aggregate ("All macrophages") sums other labels; stacked beside them it would count their cells twice.
-  aggregate <- get0("is_phenotype_aggregate", mode = "function", ifnotfound = function(x) rep(FALSE, length(x)))
-  pairs <- pairs[!aggregate(pairs$label), , drop = FALSE]
+  leaves <- phenotype_partition_labels(pairs$label)
+  if (!length(leaves)) return(empty)
+  display_labels <- macrophage_profile(pairs$label)
+  keep <- display_labels %in% leaves
+  pairs <- pairs[keep, , drop = FALSE]
+  display_labels <- display_labels[keep]
   num <- function(col) { v <- if (col %in% names(comp)) suppressWarnings(as.numeric(comp[[col]])) else NA_real_
                          v[!is.finite(v)] <- 0; rep_len(v, nrow(comp)) }
   core_total <- num("total_cells_core")
@@ -61,16 +62,6 @@ donor_composition_table <- function(comp, pairs, region = c("core", "peri", "bot
   use_core <- region %in% c("core", "both")
   use_peri <- region %in% c("peri", "both")
   total <- (if (use_core) core_total else 0) + (if (use_peri) peri_total else 0)
-  # The saved pair inventory can omit labels whose sanitized peri names cannot
-  # be reversed (notably a slash in a Conflict label). Count hidden cells from
-  # the original regional columns, independently of that display inventory.
-  hidden <- numeric(nrow(comp))
-  for (prefix in c(if (use_core) "prop_", if (use_peri) "peri_prop_")) {
-    columns <- names(comp)[startsWith(names(comp), prefix)]
-    columns <- columns[phenotype_is_conflict(substring(columns, nchar(prefix) + 1L))]
-    region_total <- if (prefix == "prop_") core_total else peri_total
-    for (column in columns) hidden <- hidden + num(column) * region_total
-  }
   cells <- sapply(seq_len(nrow(pairs)), function(k) {
     (if (use_core) num(pairs$core_col[k]) * core_total else 0) +
       (if (use_peri) num(pairs$peri_col[k]) * peri_total else 0)
@@ -78,20 +69,11 @@ donor_composition_table <- function(comp, pairs, region = c("core", "peri", "bot
   cells <- matrix(cells, nrow = nrow(comp), dimnames = list(NULL, pairs$label))
   ids <- as.character(comp$`Case ID`)
   status <- as.character(comp$`Donor Status`)
-  display_labels <- unclassified_collapse(macrophage_profile(pairs$label))
-  kept <- display_labels %in% phenotype_partition_labels(pairs$label)
   rows <- lapply(split(seq_len(nrow(comp)), ids), function(i) {
     tot <- sum(total[i])
     n <- colSums(cells[i, , drop = FALSE])
-    leaves <- unique(display_labels[kept])
-    listed <- stats::setNames(vapply(leaves, function(leaf) sum(n[kept & display_labels == leaf]), numeric(1)), leaves)
-    # Residuals on older roots retain their original accounting. On the current
-    # root the three broad source labels are explicit members of this leaf.
-    residual <- max(tot - sum(listed) - sum(hidden[i]), 0)
-    if (DONOR_COMPOSITION_OTHER %in% names(listed)) {
-      listed[[DONOR_COMPOSITION_OTHER]] <- listed[[DONOR_COMPOSITION_OTHER]] + residual
-    } else listed <- c(listed, stats::setNames(residual, DONOR_COMPOSITION_OTHER))
-    out <- data.frame(phenotype = names(listed), cells = unname(listed), stringsAsFactors = FALSE)
+    counts <- vapply(leaves, function(leaf) sum(n[display_labels == leaf]), numeric(1))
+    out <- data.frame(phenotype = leaves, cells = unname(counts), stringsAsFactors = FALSE)
     out$case_id <- ids[i[1]]
     out$donor_status <- status[i[1]]
     out$total_cells <- tot
@@ -126,7 +108,6 @@ donor_composition_figure <- function(tab, order_ids, palette, status_cols, regio
   cells_by <- tapply(tab$cells, tab$phenotype, sum)
   phenos <- unique(tab$phenotype)
   phenos <- phenos[cells_by[phenos] > 0]
-  phenos <- c(setdiff(phenos, DONOR_COMPOSITION_OTHER), intersect(DONOR_COMPOSITION_OTHER, phenos))
   # Legend entries under their phenotype group (owner, 2026-10-27): a click on a group's title shows or hides it.
   group_of <- get0("phenotype_group", mode = "function", ifnotfound = function(x) rep("Phenotype", length(x)))
   order_groups <- get0("PHENOTYPE_GROUP_ORDER", ifnotfound = "Phenotype")
@@ -179,11 +160,8 @@ donor_composition_card_ui <- function(ns) {
         tags$p("Each donor's cell make-up: the proportion of each phenotype among all the cells of the donor's",
                " selected endocrine objects, pooled over the objects (a large object counts for more cells), in the",
                " chosen region. The squares above the bars give each donor's status."),
-        tags$p(if (root_has_terminal_review()) "Unclassified cells have no typing marker above threshold; they count in every total."
-               else "The Unclassified family has four mutually exclusive subclasses describing why a more specific identity was not assigned.",
-               " Hidden QC-conflict cells are excluded from these categories.",
-               " Each bar sums to 100% of the cells shown; hover also reports the proportion",
-               " of all original cells."),
+        tags$p("Each bar sums to 100% of the cells with selected identities. Hover shows each identity's",
+               " percentage among the selected cells and among all cells in the region."),
         tags$p(tags$strong("Include."), " Open Include Phenotypes and check the populations to compare. Each bar",
                " gives their proportions among the selected phenotypes. Endocrine types in the intra region and Exocrine",
                " cells in the peri region start unchecked because they otherwise obscure the other populations. Changing",
@@ -195,8 +173,7 @@ donor_composition_card_ui <- function(ns) {
         tags$p("The CSV contains the plotted, included categories. cells and total_cells retain the original",
                " counts; proportion retains the percentage of all original cells, while proportion_selected gives",
                " the plotted percentage of the selected phenotypes and shown_cells its denominator. Original",
-               " proportions need not sum to 100%."),
-        unclassified_help_ui())),
+               " proportions need not sum to 100%."))),
       downloadButton(ns("dl_composition_csv"), "CSV", class = "btn-sm btn-outline-secondary")
     ),
     div(class = "composition-toolbar", style = "display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin: 8px 0;",

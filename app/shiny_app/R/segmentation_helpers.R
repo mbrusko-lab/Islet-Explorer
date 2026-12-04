@@ -817,8 +817,8 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
       condition = "input.drilldown_show_cells",
       div(style = paste0("padding: ", if (wide) 15 else 12, "px; background-color: var(--islet-surface-2); border-radius: 5px;"),
         card_title_help("Cell Composition", style = paste0("margin-top: 0; font-size: ", if (wide) 17 else 16, "px;"),
-          help = list(tags$p("Cells in the selected endocrine object and, when enabled, its peri region."),
-                      unclassified_help_ui())),
+          help = list(tags$p("The chart shows classified cells in the selected endocrine object's intra region and,",
+                             " when enabled, its peri region (0–20 µm). The table counts all measured cells in those regions."))),
         if (!is.null(core_note)) tags$p(core_note),
         plotOutput("islet_drilldown_summary", height = if (wide) "400px" else "300px"),
         div(style = "text-align: right; margin-top: 6px;",
@@ -838,8 +838,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
       if (wide) h3(title, style = "margin: 0; color: var(--islet-heading); font-size: 22px;")
       else h4(title, style = "margin: 0; color: var(--islet-heading); font-size: 20px;"),
       card_help("Selected endocrine object help",
-        tags$p("The map shows the selected object's boundaries and, when enabled, its cells colored by phenotype or marker."),
-        unclassified_help_ui())),
+        tags$p("The map shows the selected object's boundaries and, when enabled, its cells colored by phenotype or marker."))),
     actionButton(close_id, "Close", class = "btn btn-sm btn-outline-secondary"))
 
   if (wide) {

@@ -106,6 +106,8 @@ trajectory_input_summary <- function(features) {
 trajectory_inputs_text <- function(features) {
   features <- as.character(features %||% character(0))
   features <- features[!is.na(features) & grepl("^(core|peri|combined)_", features)]
+  labels <- sub("^(core|peri|combined)_", "", features)
+  features <- features[!phenotype_is_unclassified(sub("__.*$", "", labels))]
   if (!length(features)) return("Trajectory inputs: not reported by the pseudotime engine")
   if (all(startsWith(features, "peri_")) && any(endsWith(features, "__count"))) {
     return(paste("Size-adjusted non-exocrine peri (0–20 µm) inputs on the 15-neighbor cosine graph", paste(features, collapse = ", "), sep = " | "))
@@ -119,7 +121,7 @@ trajectory_inputs_text <- function(features) {
   paste0("Trajectory inputs: log1p(count or summed overlap / intra endocrine cells) per class | ",
          paste(c(part("core", "intra"), part("peri", "peri (0–20 µm)"), part("combined", "intra + peri (0–20 µm)")), collapse = " | "),
          " | endocrine classes in the intra region only, exocrine in the peri region only,",
-         " macrophages by Gal3; Unclassified and excluded cells are not inputs")
+         " macrophages grouped by Gal3")
 }
 
 apply_pt_scale <- function(df, pt_scale) {
@@ -411,8 +413,9 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       if (identical(input$traj_y_mode %||% "ratio", "ratio")) {
         region <- switch(input$traj_ratio_region %||% "core",
                          core = "intra", peri = "peri (0–20 µm)", "intra + peri (0–20 µm)")
-        sprintf("%s — log1p(cells / endocrine cells, %s)",
-                phenotype_text(input$traj_ratio_type %||% "(none)"), region)
+        type <- input$traj_ratio_type %||% "(none)"
+        if (phenotype_is_unclassified(type)) type <- "(none)"
+        sprintf("%s — log1p(cells / endocrine cells, %s)", phenotype_text(type), region)
       } else {
         sprintf("%s — normalized mean marker expression",
                 input$traj_feature %||% "(none)")

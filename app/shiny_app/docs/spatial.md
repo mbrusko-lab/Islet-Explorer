@@ -15,8 +15,8 @@ render dimensions use the exact card width. Distance-To-Islet Profile uses
 separate titled control groups. The shared **Macrophage filtering** control offers **Split by Gal3 status**, and parent toggles never add a duplicate population.
 
 The label inventory comes from the accepted root and its presentation mapping.
-The Unclassified display family has four disjoint leaves; Conflict classes are
-hidden. Source labels and biological immune aggregates remain intact. The
+The tissue map and phenotype controls show classified cells. Marker measurements and
+all-cell denominators use the source census. The
 historical phenotype counts, sidebar layouts and cohort measurements below
 refer to their dated artifacts and are not the current UI inventory.
 

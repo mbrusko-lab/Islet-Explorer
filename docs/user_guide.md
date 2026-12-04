@@ -52,13 +52,10 @@ A designated clean off-campus acceptance run and host reboot test remain pending
 
 The selected-component release uses exactly Beta, Alpha, Delta and CHGA+
 hormone-negative for endocrine cell totals. Islet, Cluster and Single are
-anatomical object classes, not additional cell identities. Unsupported cell
-assignments remain explicit in the scientific data. In the reviewed v27 typing
-there is no Unclassified family: a cell with no typing marker above threshold is
-**Panel undetected**, counted in every total and left out of the trajectory;
-cells with competing markers and no supported identity, and cells outside cell QC,
-are excluded from the app. Earlier data releases keep the four-subclass
-**Unclassified** family.
+anatomical object classes, not additional cell identities. The app groups source records without a supported cell identity under one internal
+Unclassified label. Only reported cell identities appear in phenotype controls,
+plots and downloads. Regional cell totals include all eligible cells. The source
+evidence remains available in the typing inventory.
 An object with no named endocrine core cells still has a structural record,
 but no available endocrine composition or invented embedding value. Use the
 method help and loaded release manifest for the exact generation.
@@ -271,21 +268,17 @@ Click a point to select its object and open the segmentation viewer.
 ### Composition By Donor
 
 The card pools cell counts across each donor's selected objects. Choose **Region**
-(Core, Peri-islet Band or Core + Peri-islet), **Order Donors By**, and **Phenotype
-Colors** in its compact toolbar. The palette stays synchronized with Spatial and
-the cell viewer.
+(intra, peri (0–20 µm) or both), **Order Donors By**, and **Phenotype Colors** in
+its toolbar. The palette stays synchronized with Spatial and the cell viewer.
 
 Open **Include Phenotypes** to select populations using the same grouped checkboxes
-as Spatial. **All** and **None** apply to a group or the full list. The initial core
-selection omits the four endocrine types; the peri selection omits Exocrine; the
-combined selection omits both. Changing the region restores its defaults. An empty
-selection stays empty and gives an explicit empty plot.
+as Spatial. **All** and **None** apply to a group or the full list. The initial
+intra selection omits the four endocrine types. The peri selection omits Exocrine.
+The combined selection omits both. Changing the region restores its defaults.
 
 The y-axis is **Proportion of selected phenotypes**. Each bar totals 100% of the
-included cells; hover also reports the proportion of all original cells. The
-Panel undetected is its own category (v27; earlier releases show the four-subclass
-Unclassified family). Parent aggregates never appear beside their subclasses in the
-stack, and hidden Conflict classes are excluded.
+included cells. Hover reports both the percentage among those cells and the
+percentage among all eligible cells in the region.
 
 The CSV contains the included categories and matches the plotted selection.
 `cells` and `total_cells` retain the original counts; `proportion` uses the original

@@ -161,7 +161,7 @@ test_that("v27 help presents the reviewed subtype evidence and terminal labels",
   env$data_path <- function(...) source
   html <- as.character(env$identity_phenotype_definitions_ui())
   expect_match(html, "CD8a direct or inferred", fixed = TRUE)
-  expect_match(html, "Panel undetected", fixed = TRUE)
+  expect_match(html, "Unclassified", fixed = TRUE)
   expect_false(grepl("Panel undected", html, fixed = TRUE))
-  expect_false(grepl("Unclassified", html, fixed = TRUE))
+  expect_false(grepl(">Panel undetected<", html, fixed = TRUE))
 })

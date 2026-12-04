@@ -639,7 +639,7 @@ islet_umap_order <- function(n) order((seq_len(n) * 0.6180339887498949) %% 1)
 #' `color` names a discrete column (colored by `pal`, a named vector) or a numeric one (inferno, scaled to its
 #' range, with a color bar titled `colorbar_title`; NA gray).
 islet_umap_plotly <- function(df, x, y, colour, pal = NULL, text, key = NULL, source = NULL,
-                              colorbar_title = NULL, size = ISLET_UMAP_MARKER$size, colorbar_ticks = list()) {
+                              colorbar_title = NULL, size = ISLET_UMAP_MARKER$size, colorbar_ticks = list(), limits = NULL) {
   numeric_colour <- is.numeric(df[[colour]])
   levels <- if (numeric_colour) character(0) else if (is.factor(df[[colour]]))
     levels(droplevels(df[[colour]])) else sort(unique(as.character(df[[colour]])))
@@ -649,7 +649,7 @@ islet_umap_plotly <- function(df, x, y, colour, pal = NULL, text, key = NULL, so
                  line = list(color = paper, width = ISLET_UMAP_MARKER$outline))
   if (numeric_colour) {
     v <- df[[colour]]
-    lim <- if (any(is.finite(v))) range(v, na.rm = TRUE) else c(0, 1)
+    lim <- if (!is.null(limits)) limits else if (any(is.finite(v))) range(v, na.rm = TRUE) else c(0, 1)
     stops <- substr(viridisLite::inferno(11), 1, 7)
     scale <- lapply(seq_along(stops), function(i) list((i - 1) / (length(stops) - 1), stops[i]))
     marker <- c(marker, list(color = ifelse(is.finite(v), v, NA), colorscale = scale, cmin = lim[1], cmax = lim[2],
@@ -1038,7 +1038,7 @@ remap_macrophage_selection <- function(prev, choices) {
 # e.g. T Cell CD4+", endocrine too, with "Cell" capitalized; "yes all superscripts" for every + and - of a label. The
 # data labels, input values and column names do not change; phenotype_text() gives the display name on every root.
 PHENOTYPE_DISPLAY_NAMES <- c(
-  "Panel undected" = "Panel undetected",
+  "Panel undetected" = "Unclassified", "Panel undected" = "Unclassified",
   "Macrophage_LGALS3+" = "Macrophage Gal3+", "Macrophage_LGALS3-" = "Macrophage Gal3-",
   "Beta cell" = "Endocrine Beta", "Alpha cell" = "Endocrine Alpha", "Delta cell" = "Endocrine Delta",
   "CHGA+ hormone-negative" = "Endocrine CHGA+ hormone-negative", "Endocrine" = "Endocrine",
@@ -2035,7 +2035,7 @@ identity_typing_help_ui <- function() shiny::tagList(
   else shiny::tags$p("Canary evidence resolves competing compartments and lineages before their marker rules name ",
     "the cell. Conflict QC labels remain in the source audit and are hidden from app views and downloads. ",
     if (root_has_terminal_review())
-      "Cells with structural markers alone enter Stromal. Cells with no typing marker above threshold enter Panel undetected. Competing markers without a supported identity are excluded. Cells that "
+      "Cells with structural markers alone enter Stromal. Cells with no typing marker above threshold are displayed as Unclassified. Competing markers without a supported identity are excluded. Cells that "
     else if (root_has_selected_endocrine())
       "The Unclassified display family preserves the distinct raw Tissue, Unclassified, unresolved-lineage and Doublet suspected evidence. Cells are not named after a top marker. Cells that "
     else

@@ -92,7 +92,7 @@ trajectory_inputs_text <- function(features) {
   paste0("Trajectory inputs: log1p(count or summed overlap / intra endocrine cells) per class | ",
          paste(c(part("core", "intra"), part("peri", "peri (0–20 µm)"), part("combined", "intra + peri (0–20 µm)")), collapse = " | "),
          " | endocrine classes in the intra region only, exocrine in the peri region only,",
-         " macrophages by Gal3; Panel undetected and excluded cells are not inputs")
+         " macrophages by Gal3; Unclassified and excluded cells are not inputs")
 }
 
 apply_pt_scale <- function(df, pt_scale) {
@@ -209,6 +209,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
   # passes them to every analysis module, and changing that signature is a wider
   # edit than this tab. The Trajectory tab no longer exposes or applies them.
   moduleServer(id, function(input, output, session) {
+    workbook_view_server("workbook", "trajectory", donor_colors_reactive)
     ns <- session$ns
     bind_macrophage_marker_inputs(input, session, "mac_markers", macrophage_markers)
 
@@ -815,6 +816,13 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     linked_cohort_keys <- reactive({
       df <- traj_data_clean()
       keys <- if (is.null(df)) character(0) else df$link_key
+      registered <- workbook_analysis()
+      if (!is.null(registered)) {
+        visible <- prepared()$comp
+        cohort <- registered$object_scores
+        fitted <- trajectory_link_key(cohort$case_id, cohort$object_key)
+        keys <- union(keys, intersect(fitted, trajectory_link_key(visible$`Case ID`, visible$islet_key)))
+      }
       if (isTRUE(input$paga_show_layout)) {
         d <- paga_data()
         if (!is.null(d)) keys <- union(keys, trajectory_link_key(d$case_id, sub("^[0-9]+_", "", d$islet_id)))
@@ -973,7 +981,39 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       }
     })
 
+    registered_umap <- function(key) {
+      analysis <- workbook_analysis()
+      if (is.null(analysis)) return(NULL)
+      visible <- prepared()$comp
+      obj <- analysis$object_scores
+      obj$link_key <- trajectory_link_key(obj$case_id,obj$object_key)
+      obj <- obj[obj$link_key %in% trajectory_link_key(visible$`Case ID`,visible$islet_key),,drop=FALSE]
+      display <- c("donor_status"="Disease group","donor"="Donor ID","leiden"="Final Leiden cluster",
+        "area_um2"="Intra area (µm²)","frac_alpha"="α-cell fraction","frac_beta"="β-cell fraction",
+        "frac_delta"="δ-cell fraction","frac_chga"="CHGA⁺ hormone-negative fraction")
+      req(key %in% names(display),nrow(obj)>0L)
+      field <- switch(key,donor="case_id",leiden="leiden_cluster",key)
+      obj$.colour <- obj[[field]]
+      obj$umap_1 <- obj$umap1;obj$umap_2 <- obj$umap2
+      label <- unname(display[key])
+      obj$workbook_hover <- paste0("Donor ",obj$case_id," (",obj$donor_status,")<br>",obj$object_key,
+        "<br>",label,": ",if (is.numeric(obj$.colour)) signif(obj$.colour,4) else htmltools::htmlEscape(obj$.colour),
+        "<br>Raw DPT: ",signif(obj$pseudotime_raw,4))
+      palette <- switch(key,donor_status=donor_colors_reactive(),donor=workbook_donor_palette(unique(obj$case_id)),
+        leiden={lv<-leiden_levels(analysis$object_scores$leiden_cluster);setNames(rep_len(LEIDEN_PALETTE,length(lv)),lv)},NULL)
+      if (!is.null(palette)) obj$.colour <- factor(as.character(obj$.colour),levels=names(palette))
+      ordered <- obj[islet_umap_order(nrow(obj)),,drop=FALSE]
+      plot <- ggplot2::ggplot(ordered,ggplot2::aes(x=umap_1,y=umap_2,colour=.colour)) +
+        ggplot2::geom_point(size=1.2) + ggplot2::coord_equal() +
+        ggplot2::labs(x="UMAP 1",y="UMAP 2",colour=label,title=label) + theme_islet()
+      limits <- if (startsWith(key, "frac_")) c(0, 1)
+      plot <- plot + if (is.null(palette)) ggplot2::scale_colour_viridis_c(option="inferno",limits=limits) else ggplot2::scale_colour_manual(values=palette)
+      list(data=obj,palette=palette,label=label,plot=plot,limits=limits)
+    }
+    registered_left <- reactive(registered_umap(input$workbook_umap_left %||% "donor_status"))
+    registered_right <- reactive(registered_umap(input$workbook_umap_right %||% "frac_beta"))
     output$traj_umap_coverage <- renderText({
+      if (!is.null(workbook_analysis())) return(sprintf("Composition UMAP: %s fitted objects in the current selection.", format(nrow(registered_left()$data),big.mark=",")))
       df <- traj_data_clean()
       if (is.null(df)) return("")
       n <- sum(is.finite(df$umap_1) & is.finite(df$umap_2))
@@ -985,6 +1025,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
     # ---------- UMAP: Donor Status ----------
     traj_umap_donor_plot <- reactive({
+      if (!is.null(workbook_analysis())) return(registered_left()$plot)
       df <- traj_data_clean()
       if (is.null(df) || nrow(df) == 0) return(NULL)
 
@@ -1013,7 +1054,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     # ggplotly(), which split the donor-status colors into traces drawn in turn so T1D covered the others. The
     # ggplot reactives above remain the PNG downloads.
     interactive_umap <- function(g, source, colour, pal = NULL, legend_title,
-                                 df = traj_data_clean(), colorbar_ticks = list()) {
+                                 df = traj_data_clean(), colorbar_ticks = list(), limits = NULL) {
       if (is.null(g) || is.null(df) || !nrow(df)) {
         return(trajectory_link_plot(plotly_islet_empty("No trajectory data available"), ns))
       }
@@ -1021,7 +1062,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       if (!nrow(df)) {
         return(trajectory_link_plot(plotly_islet_empty("UMAP coordinates not available"), ns))
       }
-      df$link_hover <- paste0("Donor: ", df$case_id, "<br>Islet: ", df$islet_key,
+      df$link_hover <- if ("workbook_hover" %in% names(df)) df$workbook_hover else paste0("Donor: ", df$case_id, "<br>Object: ", df$islet_key,
         "<br>Status: ", df$donor_status, "<br>Pseudotime: ", signif(df$pt, 3),
         "<br>", selected_measure_label(), ": ", signif(df$value, 3))
       df$donor_status <- factor(df$donor_status, levels = c("ND", "Aab+", "T1D"))
@@ -1030,7 +1071,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                                    showgrid = FALSE, showticklabels = FALSE, ticks = "", showline = FALSE)
       p <- islet_umap_plotly(df, "umap_1", "umap_2", colour, pal, "link_hover", key = "link_key",
                              source = ns(source), colorbar_title = legend_title,
-                             size = 3.5, colorbar_ticks = colorbar_ticks) %>%  # these plots are smaller than the Spatial UMAPs
+                             size = 3.5, colorbar_ticks = colorbar_ticks, limits=limits) %>%  # these plots are smaller than the Spatial UMAPs
         layout(margin = list(l = 40, r = 15, t = 10, b = 40),
                font = fonts$global,
                xaxis = axis("UMAP 1"),
@@ -1041,6 +1082,10 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       trajectory_link_plot(p, ns)
     }
     output$traj_umap_donor <- renderPlotly({
+      if (!is.null(workbook_analysis())) {
+        v <- registered_left()
+        return(interactive_umap(v$plot,"traj_umap_donor",".colour",v$palette,v$label,df=v$data,limits=v$limits))
+      }
       interactive_umap(traj_umap_donor_plot(), "traj_umap_donor", "donor_status", donor_colors_reactive(),
                        "Donor status")
     })
@@ -1063,6 +1108,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       if (!is.null(df)) trajectory_umap_colour(df)
     })
     traj_umap_feature_plot <- reactive({
+      if (!is.null(workbook_analysis())) return(registered_right()$plot)
       scale <- feature_colours()
       df <- scale$data
       if (is.null(df) || nrow(df) == 0) return(NULL)
@@ -1089,6 +1135,10 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                                 limits = scale$limits, breaks = scale$ticks, labels = scale$labels)
     })
     output$traj_umap_feature <- renderPlotly({
+      if (!is.null(workbook_analysis())) {
+        v <- registered_right()
+        return(interactive_umap(v$plot,"traj_umap_feature",".colour",v$palette,v$label,df=v$data,limits=v$limits))
+      }
       scale <- feature_colours()
       ticks <- if (length(scale$ticks)) list(tickmode = "array", tickvals = scale$ticks,
                                              ticktext = scale$labels) else list()
@@ -1392,6 +1442,19 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       content = function(file) {
         td <- tryCatch(traj_data_clean(), error = function(e) NULL)
         out <- trajectory_umap_export(td, donor_metadata())
+        if (!is.null(workbook_analysis())) {
+          o <- registered_left()$data
+          keys <- c("object_uuid","case_id","object_key","object_class","donor_status","pseudotime_raw","pseudotime_rank","umap1","umap2","leiden_cluster","area_um2","frac_alpha","frac_beta","frac_delta","frac_chga")
+          latest <- o[keys]
+          latest$combined_islet_id <- paste(o$case_id,o$object_key,sep="_")
+          latest$islet_key <- o$object_key;latest$pt_rank <- o$pseudotime_rank
+          latest$pseudotime <- if ((input$pt_scale %||% "rank")=="rank") latest$pt_rank else latest$pseudotime_raw
+          latest$umap_1 <- o$umap1;latest$umap_2 <- o$umap2
+          if (!is.null(out)) for (col in setdiff(names(out),names(latest))) latest[[col]] <- out[[col]][match(latest$combined_islet_id,out$combined_islet_id)]
+          latest$upper_umap_color <- input$workbook_umap_left %||% "donor_status"
+          latest$lower_umap_color <- input$workbook_umap_right %||% "frac_beta"
+          out <- latest
+        }
         pr <- trajectory_provenance()
         write_islet_csv(file, out, islet_csv_header(
           "Trajectory — UMAP coordinates and per-islet trajectory values",
@@ -1492,7 +1555,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         return(plotly_islet_empty("No values for the selected feature in the PAGA cohort"))
       numeric_colour <- is.numeric(d$.colour)
       pal <- if (numeric_colour) NULL else if (identical(display$colour_by, "donor_status"))
-        donor_colors_reactive() else {
+        donor_colors_reactive() else if (identical(display$colour_by, "case_id")) workbook_donor_palette(unique(d$.colour)) else {
           groups <- sort(unique(d$.colour))
           stats::setNames(scales::hue_pal()(length(groups)), groups)
         }

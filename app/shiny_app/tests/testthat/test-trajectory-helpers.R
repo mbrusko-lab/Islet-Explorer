@@ -123,7 +123,7 @@ test_that("the provenance line names the fitted inputs by region", {
                         "peri_Macrophage_LGALS3+"))
   expect_match(text, "intra (2): Endocrine Beta, Macrophage Gal3⁺", fixed = TRUE)
   expect_match(text, "peri (0–20 µm) (2): Exocrine, Macrophage Gal3⁺", fixed = TRUE)
-  expect_match(text, "Panel undetected", fixed = TRUE)
+  expect_match(text, "Unclassified", fixed = TRUE)
   expect_match(inputs_text(NULL), "not reported", fixed = TRUE)
 })
 
@@ -286,6 +286,8 @@ test_that("the PAGA weight blends cached endpoints with shared viewport and base
   expect_null(env$paga_interpolate_layout(base, NULL, .05))
   expect_identical(env$paga_interpolate_layout(base, NULL, 0)$fa_1, base$fa_1)
   end$islet_id <- rev(end$islet_id)
+  expect_equal(env$paga_interpolate_layout(base, end, 1)$fa_1, rev(end$fa_1))
+  end$islet_id[1] <- "unregistered"
   expect_error(env$paga_interpolate_layout(base, end, 1), "baseline")
 })
 

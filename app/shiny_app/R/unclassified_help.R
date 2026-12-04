@@ -101,8 +101,8 @@ unclassified_help_ui <- function(root = data_root) {
   if (exists("root_has_terminal_review", mode = "function") && root_has_terminal_review()) {
     return(shiny::tagList(
       shiny::tags$hr(),
-      shiny::tags$p(shiny::tags$strong("Panel undetected."),
-        " A cell with no typing marker above its image's threshold is named Panel undetected: its identity is not ",
+      shiny::tags$p(shiny::tags$strong("Unclassified."),
+        " A cell with no typing marker above its image's threshold is named Unclassified: its identity is not ",
         "resolved by this marker panel. It counts toward tissue and region totals and is not a named cell type. ",
         "Cells with competing markers and no supported identity, and cells that fail cell QC, are excluded from the app.")))
   }

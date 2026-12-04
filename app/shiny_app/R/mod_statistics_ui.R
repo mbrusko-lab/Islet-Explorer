@@ -50,7 +50,7 @@ statistics_ui <- function(id) {
          style = "margin: 0 0 6px 0; font-size: 16px; color: #2c4760;"),
       p(style = "margin: 0 0 6px 0; font-size: 13px; line-height: 1.5; color: #333;",
         tags$strong("What it does."), " Compares the selected feature across ",
-        tags$strong("ND, Aab+, and T1D"), " donors (N=15 total) with a single, pre-specified ",
+        tags$strong("ND, Aab+, and T1D"), " donors with a single, pre-specified ",
         "workflow that avoids pseudoreplication. The primary test is a ",
         tags$strong("linear mixed-effects model"), " with donor as a random intercept. ",
         "A conservative donor-level cross-check is reported as a sensitivity analysis, and its ",

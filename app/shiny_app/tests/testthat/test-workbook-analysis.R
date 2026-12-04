@@ -1,0 +1,64 @@
+workbook_test_env <- function() {
+  env <- new.env(parent=globalenv())
+  sys.source(.find_source("R/workbook_analysis.R"),env)
+  env$trajectory_link_key <- function(a,b) paste(a,b,sep="|")
+  env
+}
+
+test_that("registered object keys, endocrine units and chosen Leiden resolution survive filtering", {
+  env <- workbook_test_env()
+  obj <- data.frame(object_uuid=c("a","b"),case_id=c("112","6521"),object_key="Cluster_1",
+    leiden_cluster=c("10","2"), umap1=c(2,4),umap2=c(3,5),area_um2=c(110,52),
+    frac_alpha=c(.25,.6),frac_beta=c(.5,.4),frac_delta=c(.25,0),frac_chga=c(0,0))
+  w <- list(object_scores=obj,selected_resolution=.8)
+  comp <- data.frame("Case ID"=c("6521","112","112"),islet_key=c("Cluster_1","Cluster_1","Islet_2"),
+    qupath_object_id=c("b","a","unfitted"),check.names=FALSE)
+  shown <- env$workbook_umap_data(comp,w)
+  expect_identical(shown$workbook_leiden,c("2","10",NA_character_))
+  expect_equal(shown$frac_beta,c(.4,.5,NA))
+  expect_equal(shown$area_um2,c(52,110,NA))
+  comp$qupath_object_id[1] <- "a"
+  expect_error(env$workbook_umap_data(comp,w),"UUID")
+  expect_equal(env$workbook_default_resolution(c("leiden_0.3","leiden_0.5","leiden_0.8","leiden_1.0"),w),"leiden_0.8")
+  expect_true(as.numeric(env$workbook_p_text(1.2e-9))>0)
+})
+
+test_that("partially registered workbook fails without silently falling back", {
+  env <- workbook_test_env()
+  dir <- tempfile("analysis-registry");dir.create(dir);on.exit(unlink(dir,recursive=TRUE))
+  expect_null(env$workbook_analysis(dir))
+  writeLines('{"artifacts":{"workbook_ready":{}}}',file.path(dir,"manifest.json"))
+  expect_error(env$workbook_analysis(dir),"incomplete")
+})
+
+test_that("published full graph is reused only at its registered settings", {
+  env <- workbook_test_env()
+  w <- list(object_scores=data.frame(case_id=c("112","6505"),object_key=c("Islet_1","Cluster_1"),
+            pseudotime_raw=c(0,.24),donor_status=c("ND","Aab+"),paga_cluster=c(1,2),leiden_cluster=c(10,15),
+            paga_x=c(2,7),paga_y=c(0,12),is_dpt_root=c(TRUE,FALSE),total_cells_core=c(24,1)),
+            ready=list(root_method="donor-balanced",root_islet_id="112_Islet_1",features=c("A","B"),
+            n_without_inputs=0L,layout_key="X_draw_graph_fa"))
+  env$workbook_analysis <- function() w
+  pts <- env$workbook_default_graph(1,Inf,NULL,layout=TRUE)
+  expect_equal(pts$pseudotime,c(0,.24))
+  expect_equal(pts$fa_1,c(2,7))
+  expect_identical(pts$leiden,c("1","2"))
+  expect_identical(attr(pts,"root_islet_id"),"112_Islet_1")
+  expect_null(env$workbook_default_graph(1,Inf,"Islet"))
+  expect_null(env$workbook_default_graph(10,Inf,NULL))
+  expect_null(env$workbook_default_graph(1,10,NULL))
+})
+
+test_that("marker dotplots keep positive zero and unavailable visibly distinct", {
+  env <- workbook_test_env()
+  env$phenotype_text <- function(x) ifelse(x=="Panel undetected","Unclassified",x)
+  env$plotly_islet_config <- function(p,...) p
+  d <- data.frame(phenotype="Unclassified",source_phenotype="Panel undetected",marker=c("Ki67","CD45","INS"),
+                  positive=c(0L,2L,0L),callable=c(0L,10L,8L),percent=c(NA_real_,20,0))
+  tr <- plotly::plotly_build(env$workbook_dotplot(d,"marker"))$x$data
+  expect_equal(length(tr),2L)
+  expect_equal(as.numeric(tr[[1L]]$marker$color),asinh(c(20,0)))
+  expect_equal(tr[[2L]]$marker$symbol,"x")
+  expect_true(any(grepl("Unclassified.*Callable: 10",tr[[1L]]$text)))
+  expect_true(any(grepl("Unavailable",tr[[2L]]$text)))
+})

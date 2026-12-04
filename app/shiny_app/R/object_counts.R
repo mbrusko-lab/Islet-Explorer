@@ -49,7 +49,7 @@ V33_SINGLE_TYPE_COLUMNS <- c(
   "Delta cell" = "singles_Delta_cell", "CHGA+ hormone-negative" = "singles_CHGAplus_hormone-negative",
   "Endocrine, subtype undetermined" = "singles_Endocrine_subtype_undetermined",
   "Other supported lineage" = "singles_other_supported_lineage", "Unresolved identity" = "singles_unresolved_identity",
-  "Panel undetected" = "singles_panel_undetected", "Missing cell identity" = "singles_missing_identity",
+  "Unclassified" = "singles_panel_undetected", "Missing cell identity" = "singles_missing_identity",
   "Multiple eligible intra cells" = "singles_multiple_eligible_cells", "No eligible intra cells" = "singles_no_eligible_cells")
 
 current_single_census <- function(d) "single_census_schema" %in% names(d)
@@ -57,7 +57,7 @@ current_single_census <- function(d) "single_census_schema" %in% names(d)
 single_census_header <- function(d) {
   if (current_single_census(d)) return(c(
     "Each retained Single object is counted once. Only Islets and Clusters enter the endocrine object selector.",
-    "Exactly one eligible intra cell supplies the named identity, broad lineage, unresolved identity, panel undetected or missing identity.",
+    "Exactly one eligible intra cell supplies the named identity, broad lineage, unresolved identity, Unclassified or missing identity.",
     "No eligible intra cells and multiple eligible intra cells are separate object categories. Singles have no peri region.",
     "Columns for eligible cells and eligible nuclei count objects with that support. Nuclear eligibility is measured independently of cell identity."))
   c("Islet: >= 2 whole cells and >= 35 um; Cluster: >= 2 cells, smaller; Single: one endocrine cell",

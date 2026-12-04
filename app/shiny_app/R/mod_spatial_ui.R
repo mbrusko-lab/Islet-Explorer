@@ -3,8 +3,7 @@
 # Layout: Data / View control panels (control_panel(), frozen by tab_controls()), then Tissue Scatter (col-7) + Leiden
 # clusters (col-5: composition over membership), then the two linked islet-level UMAPs side by side in a full-width row
 # and the segmentation panel of the object clicked in them
-# + Neighborhood Analysis cards below (rendered server-side in output$neighborhood_cards): Immune Cell Prevalence /
-#   immune cells and beta-cell content / immune gradient row, composition card, distance-to-islet profile card
+# + Neighborhood Analysis cards below: phenotype composition and enrichment, and distance to islet.
 #   (owner review, 2026-10-20). Each panel and card's prose lives in its own "?" popover (card_help()).
 
 spatial_ui <- function(id) {
@@ -16,10 +15,8 @@ spatial_ui <- function(id) {
     tab_controls(
       div(class = "spatial-donor-selection",
         style = "display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 8px;",
-        card_title_help("Donor For Tissue And Immune Gradient", help = list(
-          tags$p("This donor supplies the cells in Tissue Scatter Plot and the dotted donor line in Cell Distribution",
-                 " Around Islets. This donor selection does not filter cohort summaries in the other cards;",
-                 " those retain their own donor-status controls."))),
+        card_title_help("Tissue scatter donor", help = list(
+          tags$p("Select the donor shown in the tissue scatter. Cohort summaries use the disease groups selected below."))),
         div(style = "flex: 0 1 280px; min-width: 180px;", uiOutput(ns("donor_selector")))
       ),
       control_panel("Data controls",
@@ -144,16 +141,7 @@ spatial_ui <- function(id) {
       div(class = "card", style = "padding: 15px; margin-bottom: 15px; overflow: visible;",
         card_title_help("Islet-Level UMAPs", style = "margin: 0 0 8px;", help = list(
           tags$p(textOutput(ns("embedding_method"), inline = TRUE)),
-          tags$p("The two plots are the same layout, each colored by its own Color by choice: Leiden cluster (at",
-                 " the resolution in the Data controls), disease state (donor status, autoantibody count), the",
-                 " donor and their demographics (age, age group, sex, race/ethnicity, height, weight, BMI and its",
-                 " percentile), clinical values (HbA1c, C-peptide, T1D duration, admission and peak glucose),",
-                 " or the object itself (its immune proportion in the intra region or the peri (0–20 µm),",
-                 " its diameter, its intra cell count). A donor value colors every object of that donor alike."),
-          tags$p("Immune proportions saturate at the 95th percentile and the cell count is on a log scale; hover",
-                 " gives the true value. Donors without a value are gray: T1D duration applies only to T1D donors",
-                 " (nPOD records five of the six as diagnosed during their terminal admission, duration 0, and one",
-                 " at 7 months), and the two donors whose HbA1c nPOD records as 0 were not measured."),
+          tags$p("Both plots use the same fitted coordinates. Color by disease group, donor ID, final Leiden cluster, intra area in µm², or one of the four fitted endocrine fractions. Each fraction is the number of intra α, β, δ or CHGA⁺ hormone-negative cells of that type divided by the sum of those four populations. Values range from 0 to 1."),
           tags$p(tags$strong("Linked points."),
                  " Hover over an object in either UMAP to ring it in both. Click it to select it and open its",
                  " segmentation map and single cells below; Clear selection (Data controls) releases it. An object",
@@ -168,7 +156,7 @@ spatial_ui <- function(id) {
           ),
           column(6,
             selectInput(ns("umap_color_right"), "Color by", choices = SPATIAL_UMAP_COLOR_CHOICES,
-                        selected = "immune_frac_peri", width = "100%"),
+                        selected = "donor_status", width = "100%"),
             plotlyOutput(ns("spatial_umap_immune"), height = "480px")
           )
         )
@@ -178,6 +166,7 @@ spatial_ui <- function(id) {
     fluidRow(column(12, uiOutput(ns("segmentation_viewer_panel")))),
 
     # ==== ROW 2+: Neighborhood Analysis bar + cards ====
-    uiOutput(ns("neighborhood_cards"))
+    uiOutput(ns("neighborhood_cards")),
+    workbook_view_ui(ns("workbook"), "spatial")
   )
 }

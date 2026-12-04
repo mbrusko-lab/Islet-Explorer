@@ -131,7 +131,7 @@ trajectory_ui <- function(id) {
                    " log(1 + cells / endocrine cells) for each cell class. The endocrine classes are counted in the",
                    " intra only and exocrine cells in the peri region (0–20 µm) only; macrophages enter as Gal3\u207a",
                    " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across intra and peri before normalization.",
-                   " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way. Panel undetected cells are not inputs, and conflicting-marker and cell-QC exclusions never enter the app.",
+                   " Each retained phenotype additionally contributes its summed nerve, lymphatic and blood-vessel overlap fractions, normalized in the same way. Unclassified cells are not inputs, and conflicting-marker and cell-QC exclusions never enter the app.",
                    " Inputs that do not vary are dropped. Objects are linked to their 15 nearest neighbors by cosine",
                    " distance. The starting reference uses profiles from donors without diabetes (ND).",
                    " Each donor contributes profiles with a positive intra beta-cell fraction at or above",
@@ -157,18 +157,20 @@ trajectory_ui <- function(id) {
                    " These panels use the saved layout shown on the Spatial tab. The composition embedding uses",
                    " each object's intra endocrine proportions (Beta, Alpha, Delta and CHGA⁺ hormone-negative).",
                    " Objects with a pseudotime and no saved coordinates still appear in the scatter and PAGA.",
-                   " The upper UMAP shows donor status and the lower UMAP shows the selected feature."),
+                   if (is.null(workbook_analysis())) " The upper UMAP shows donor status and the lower UMAP shows the selected feature." else " Choose disease group, donor ID, final Leiden cluster, calibrated intra area (µm²) or one of the four fitted fractions for each panel. Each fraction uses all four typed intra endocrine populations as its denominator."),
             linked_help,
             unclassified_help_ui())),
           tags$p(textOutput(ns("traj_umap_coverage"), inline = TRUE)),
-          h5("UMAP: Donor Status", style = "font-size: 13px; margin-top: 8px;"),
+          if (is.null(workbook_analysis())) h5("UMAP: Donor Status", style = "font-size: 13px; margin-top: 8px;") else
+            selectInput(ns("workbook_umap_left"), "Upper UMAP color", SPATIAL_UMAP_COLOR_CHOICES, selected="donor_status"),
           trajectory_linked_plotly(ns("traj_umap_donor"), height = 320),
           div(style = "text-align: right; margin-top: 6px;",
             downloadButton(ns("dl_umap_donor"), "Download PNG",
                            class = "btn-sm btn-outline-primary")),
           hr(style = "margin: 12px 0;"),
-          h5(textOutput(ns("traj_umap_feature_title"), inline = TRUE),
-             style = "font-size: 13px; margin-top: 0;"),
+          if (is.null(workbook_analysis())) h5(textOutput(ns("traj_umap_feature_title"), inline = TRUE),
+             style = "font-size: 13px; margin-top: 0;") else
+            selectInput(ns("workbook_umap_right"), "Lower UMAP color", SPATIAL_UMAP_COLOR_CHOICES, selected="frac_beta"),
           trajectory_linked_plotly(ns("traj_umap_feature"), height = 320),
           div(style = "text-align: right; margin-top: 6px;",
             downloadButton(ns("dl_umap_csv"), "Download CSV",
@@ -263,6 +265,7 @@ trajectory_ui <- function(id) {
           )
         )
       )
-    )
+    ),
+    workbook_view_ui(ns("workbook"), "trajectory")
   )
 }

@@ -152,20 +152,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     })
 
     # ---- Donor palette helper (consistent colors across scatter & distribution) ----
-    get_donor_palette <- function(ids) {
-      if (is.null(ids)) return(character(0))
-      ids_chr <- sort(unique(as.character(ids)))
-      n <- length(ids_chr)
-      if (n == 0) return(character(0))
-      if (n <= 12) {
-        cols <- RColorBrewer::brewer.pal(min(12, max(3, n)), "Paired")
-      } else {
-        cols <- rainbow(n, s = 0.8, v = 0.8)
-      }
-      cols <- cols[seq_len(n)]
-      names(cols) <- ids_chr
-      cols
-    }
+    get_donor_palette <- workbook_donor_palette
 
     # ---- Reactive storage for outlier table (replaces global <<- assignment) ----
     plot_outliers <- reactiveVal(NULL)
@@ -967,7 +954,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           "cells: the donor's cells of the phenotype, pooled over its selected objects; total_cells: all its cells there",
           "proportion = 100 * cells / total_cells; proportion_selected = 100 * cells / shown_cells (the plotted percentage)",
           "shown_cells sums the included phenotypes per donor; only included categories are exported",
-          if (root_has_terminal_review()) "Panel undetected cells count toward total_cells and are a displayed category" else "Unclassified subclasses are mutually exclusive; the parent is not an extra population",
+          if (root_has_terminal_review()) "Unclassified cells count toward total_cells and are a displayed category" else "Unclassified subclasses are mutually exclusive; the parent is not an extra population",
           "Hidden QC-conflict cells remain in total_cells but are excluded from displayed categories; original proportions may sum to less than 100%"))
       }
     )

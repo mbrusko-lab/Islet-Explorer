@@ -56,6 +56,10 @@ compute_scanpy_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
   mc <- suppressWarnings(as.numeric(min_cells))
   if (!is.finite(mc) || mc < 1) mc <- 1
   xc <- suppressWarnings(as.numeric(max_cells))
+  if (exists("workbook_default_graph",mode="function")) {
+    registered <- workbook_default_graph(mc,xc,object_classes,layout=FALSE)
+    if (!is.null(registered)) return(registered)
+  }
   key <- paste0("dpt_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
   cached <- .scanpy_pt_cache[[key]]
   if (!is.null(cached)) return(if (isTRUE(cached$failed)) NULL else cached$data)
@@ -103,8 +107,12 @@ paga_interpolate_layout <- function(base, end, w) {
   out$base_fa_2 <- base$fa_2
   out$age_guided_pseudotime <- base$pseudotime
   if (!is.null(end)) {
-    if (!identical(as.character(end$islet_id), base$islet_id))
-      stop("Age-guided endpoint does not match the baseline layout")
+    if (!identical(as.character(end$islet_id),base$islet_id)) {
+      ids <- as.character(end$islet_id)
+      if (anyDuplicated(ids) || !setequal(ids,base$islet_id)) stop("Age-guided endpoint does not match the baseline layout")
+      i <- match(base$islet_id,ids)
+      for (key in c("islet_id","fa_1","fa_2","guided_pseudotime")) end[[key]] <- end[[key]][i]
+    }
     limits <- list()
     for (col in c("fa_1", "fa_2", "age_guided_pseudotime")) {
       target <- as.numeric(end[[if (col == "age_guided_pseudotime") "guided_pseudotime" else col]])
@@ -133,6 +141,10 @@ compute_paga_layout <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, obje
   mc <- suppressWarnings(as.numeric(min_cells))
   if (!is.finite(mc) || mc < 1) mc <- 1
   xc <- suppressWarnings(as.numeric(max_cells))
+  if (exists("workbook_default_graph",mode="function")) {
+    registered <- workbook_default_graph(mc,xc,object_classes,layout=TRUE)
+    if (!is.null(registered)) return(registered)
+  }
   key <- paste0("paga_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))
   if (!is.null(.paga_cache[[key]])) return(.paga_cache[[key]])
   if (!paga_available()) return(NULL)
@@ -182,6 +194,7 @@ paga_result <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, object_class
   if (!paga_valid_age_weight(age_weight)) return(NULL)
   base <- compute_paga_layout(min_cells, max_cells, object_classes)
   if (!is.data.frame(base)) return(NULL)
+  if (age_weight == 0 && isTRUE(attr(base, "registered_graph"))) return(paga_interpolate_layout(base,NULL,0))
   mc <- attr(base, "min_cells")
   xc <- attr(base, "max_cells")
   key <- paste0("age_endpoint_", mc, "_", if (is.finite(xc)) xc else "inf", object_class_key(object_classes))

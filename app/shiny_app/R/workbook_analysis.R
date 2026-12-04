@@ -245,7 +245,7 @@ workbook_plotly <- function(p, name) {
 
 workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
   groups <- c("ND", "Aab+", "T1D")
-  measured <- endpoints$percent[is.finite(endpoints$percent)]
+  measured <- endpoints$percent[endpoints$endpoint %in% endpoint & is.finite(endpoints$percent)]
   top <- max(c(0, measured))
   ticks <- pretty(c(0, if (top > 0) top else 1), n = 4)
   p <- plotly::plot_ly()
@@ -254,7 +254,7 @@ workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
     donors <- endpoints[endpoints$donor_status == group, , drop = FALSE]
     # Reuse donor positions on both panels, including donors with a zero numerator.
     ids <- sort(unique(as.integer(donors$case_id)))
-    d <- donors[donors$endpoint == endpoint, , drop = FALSE]
+    d <- donors[donors$endpoint %in% endpoint & is.finite(donors$percent), , drop = FALSE]
     if (!nrow(d)) next
     offsets <- if (length(ids) > 1L) seq(-0.32, 0.32, length.out = length(ids)) else 0
     x <- i + offsets[match(as.integer(d$case_id), ids)]
@@ -264,6 +264,11 @@ workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
         " cells<br>", signif(d$percent, 4), "%"),
       hoverinfo = "text", cliponaxis = FALSE,
       marker = list(size = 10, color = unname(colors[group]), line = list(width = 0.6, color = "#333333")))
+  }
+  if (!length(measured)) {
+    p <- plotly::add_trace(p, x = numeric(), y = numeric(), type = "scatter", mode = "markers", showlegend = FALSE)
+    p <- plotly::layout(p, annotations = list(list(text = "No measured donor values", x = 0.5, y = 0.5,
+      xref = "paper", yref = "paper", showarrow = FALSE)))
   }
   p <- workbook_plotly(p, paste0("donor_", endpoint))
   plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55),

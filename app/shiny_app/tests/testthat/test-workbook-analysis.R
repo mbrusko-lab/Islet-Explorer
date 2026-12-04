@@ -80,7 +80,7 @@ test_that("donor coloring generates a single legend entry per donor across filte
   expect_identical(env$workbook_donor_palette(rep(rev(ids[1:4]),8)),pal[rev(ids[1:4])])
 })
 
-test_that("both donor plots retain counts, shared scales, donor positions and palette colors", {
+test_that("both donor plots retain counts, separate scales, matched donor positions and palette colors", {
   env <- workbook_test_env()
   env$plotly_islet_config <- function(p, ...) p
   d <- data.frame(case_id = rep(c("112", "6505", "6521", "6533"), 2),
@@ -101,9 +101,26 @@ test_that("both donor plots retain counts, shared scales, donor positions and pa
   expect_length(unique(coordinates(plots[[1]], "x")), 4L)
   expect_equal(unname(coordinates(plots[[1]], "y")), d$percent[1:4])
   expect_equal(unname(coordinates(plots[[2]], "y")), d$percent[5:8])
-  expect_identical(plots[[1]]$layout$yaxis$range, plots[[2]]$layout$yaxis$range)
-  expect_equal(plots[[1]]$layout$yaxis$range[1], 0)
-  expect_true(all(plots[[1]]$layout$yaxis$range[2] >= d$percent))
+  expect_equal(plots[[1]]$layout$yaxis$range, c(0, 8))
+  expect_equal(plots[[2]]$layout$yaxis$range, c(0, 5))
   expect_match(plots[[1]]$data[[1]]$text, "0 / 100 cells", fixed = TRUE)
   expect_identical(vapply(plots[[1]]$data, function(t) t$marker$color, character(1)), unname(colors))
+})
+
+test_that("empty and zero donor panels have finite positive percentage spans", {
+  env <- workbook_test_env()
+  env$plotly_islet_config <- function(p, ...) p
+  colors <- c(ND = "#123456", "Aab+" = "#654321", T1D = "#456789")
+  d <- data.frame(case_id = "112", donor_status = "ND", endpoint = "unclassified",
+    percent = 0, denominator = 100L, numerator = 0L)
+  build <- function(d) plotly::plotly_build(env$workbook_donor_endpoint_plot(d, "unclassified", colors))$x
+  zero <- build(d)
+  expect_equal(as.numeric(zero$data[[1]]$y), 0)
+  expect_equal(zero$layout$yaxis$range, c(0, 1))
+  d$percent <- NA_real_
+  for (empty in list(d, d[FALSE, ])) {
+    p <- build(empty)
+    expect_equal(p$layout$yaxis$range, c(0, 1))
+    expect_equal(p$layout$annotations[[1L]]$text, "No measured donor values")
+  }
 })

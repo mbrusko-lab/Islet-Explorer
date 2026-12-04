@@ -13,6 +13,39 @@
 #   selected_islet  -- reactiveVal for cross-module click-to-segmentation
 #   active_tab      -- reactive returning current tab name (e.g. "Plot")
 
+# The insulin-autoantibody checkbox covers the two published assay names.
+AAB_ASSAYS <- c("GADA" = "AAb_GADA", "IA2A" = "AAb_IA2A", "ZnT8A" = "AAb_ZnT8A", "IAA" = "AAb_IAA")
+AAB_MATCH_MODES <- c("Exclude positives for unchecked antibodies" = "exclude_unchecked",
+                     "Positive for any selected" = "any", "Positive for all selected" = "all")
+
+aab_filter_rows <- function(data, selected, mode = "exclude_unchecked") {
+  if (length(mode) != 1L || !is.character(mode) || !mode %in% AAB_MATCH_MODES) stop("Unknown autoantibody matching rule.")
+  flags <- intersect(unname(AAB_ASSAYS), selected)
+  if ("AAb_mIAA" %in% selected) flags <- union(flags, "AAb_IAA")
+  non_aab <- data[!is.na(data$donor_status) & data$donor_status != "Aab+", , drop = FALSE]
+  aab <- data[data$donor_status %in% "Aab+", , drop = FALSE]
+  if (!length(flags) || !nrow(aab)) return(non_aab)
+  assays <- if (mode == "exclude_unchecked") setdiff(unname(AAB_ASSAYS), flags) else flags
+  positives <- integer(nrow(aab))
+  for (assay in assays) {
+    cols <- if (assay == "AAb_IAA") c("AAb_IAA", "AAb_mIAA") else assay
+    hit <- rep(FALSE, nrow(aab))
+    for (field in intersect(cols, names(aab))) hit <- hit | (as.logical(aab[[field]]) %in% TRUE)
+    positives <- positives + hit
+  }
+  keep <- switch(mode, exclude_unchecked = positives == 0L, any = positives > 0L, all = positives == length(flags))
+  dplyr::bind_rows(non_aab, aab[keep, , drop = FALSE])
+}
+
+aab_filter_description <- function(selected, mode = "exclude_unchecked") {
+  flags <- intersect(unname(AAB_ASSAYS), selected)
+  if ("AAb_mIAA" %in% selected) flags <- union(flags, "AAb_IAA")
+  named <- names(AAB_ASSAYS)[unname(AAB_ASSAYS) %in% flags]
+  paste("AAb+ filter:", names(AAB_MATCH_MODES)[match(mode, AAB_MATCH_MODES)],
+        "| selected:", if (length(named)) paste(named, collapse = ", ") else "none (no AAb+ donors)",
+        "| IAA includes IAA or mIAA.")
+}
+
 plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plot"),
                         donor_colors_reactive = reactive(DONOR_COLORS_BRIGHT),
                         remove_outliers = reactive(FALSE),
@@ -294,32 +327,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         out <- out[as.character(out$gender) %in% input$gender_filter, , drop = FALSE]
       }
 
-      # Apply AAb filters (only within Aab+ donor group)
-      flags <- input$aab_flags
-      all_aab_cols <- c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA", "AAb_mIAA")
-      # The IAA box stands for both insulin-autoantibody columns (owner, 2026-10-26: one IAA group).
-      if (!is.null(flags) && "AAb_IAA" %in% flags) flags <- union(flags, "AAb_mIAA")
-
-      others <- out %>% dplyr::filter(donor_status != "Aab+")
-      aabp   <- out %>% dplyr::filter(donor_status == "Aab+")
-
-      if (nrow(aabp) > 0) {
-        if (is.null(flags) || length(flags) == 0) {
-          aabp <- aabp[0, , drop = FALSE]
-        } else {
-          unchecked <- setdiff(all_aab_cols, flags)
-          unchecked_avail <- intersect(unchecked, colnames(aabp))
-          if (length(unchecked_avail) > 0) {
-            exclude_mat <- as.data.frame(aabp[, unchecked_avail, drop = FALSE])
-            for (cc in colnames(exclude_mat)) exclude_mat[[cc]] <- as.logical(exclude_mat[[cc]])
-            has_unchecked <- rowSums(exclude_mat, na.rm = TRUE) > 0
-            aabp <- aabp[!has_unchecked, , drop = FALSE]
-          }
-        }
-      }
-
-      out <- dplyr::bind_rows(others, aabp)
-      out
+      aab_filter_rows(out, input$aab_flags, input$aab_match %||% "exclude_unchecked")
     }
 
     # ---- raw_df_base: per-islet dataset aligned with current selections ----
@@ -1128,17 +1136,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
 
       desc <- c(desc, paste("Donor Groups:", paste(validated_groups(), collapse = ", ")))
 
-      if (length(input$aab_flags) > 0) {
-        all_aab <- c("AAb_GADA", "AAb_IA2A", "AAb_ZnT8A", "AAb_IAA")
-        excluded <- setdiff(all_aab, input$aab_flags)
-        if (length(excluded) > 0) {
-          excluded[excluded == "AAb_IAA"] <- "AAb_IAA (IAA or mIAA)"
-          aab_desc <- paste("AAb Filter: Excluding donors with", paste(excluded, collapse = ", "))
-          desc <- c(desc, aab_desc)
-        } else {
-          desc <- c(desc, "AAb Filter: All Aab+ donors included")
-        }
-      }
+      desc <- c(desc, aab_filter_description(input$aab_flags, input$aab_match %||% "exclude_unchecked"))
 
       # Demographic + size filters. These CHANGE WHICH ISLETS ARE IN THE FILE,
       # so omitting them made two CSVs with different row sets look identical in

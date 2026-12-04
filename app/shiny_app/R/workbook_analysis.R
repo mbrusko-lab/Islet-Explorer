@@ -225,14 +225,14 @@ workbook_view_ui <- function(id, section) {
     workbook_card(
       "Cell composition by Leiden cluster",
       shiny::p("Color shows the percentage of measured intra cells in each fitted cluster. Dot area shows the fraction of contributing donors with that phenotype. Zero support uses the smallest mark. The shared color scale expands percentages below 10% using an inverse-hyperbolic-sine transform. Hover for cell and donor counts. The camera saves a PNG."),
-      shiny::uiOutput(ns("cluster_dot_ui")),
+      shiny::uiOutput(ns("cluster_dot_ui")), shiny::uiOutput(ns("cluster_size_key")),
       shiny::p("CHGA⁺ hormone-negative cells are also shown as a percentage of the four typed intra endocrine populations. CHGA contributes to the fitted embedding, so these differences are descriptive."),
       shiny::tableOutput(ns("chga_clusters")), workbook_download(ns, "cluster_composition", "Download cluster dotplot data")
     ),
     workbook_card(
       "Marker positivity by phenotype",
-      shiny::p("Color shows the percentage positive among callable cells of that phenotype. Dot area shows the number of callable cells. A cross marks an unavailable measurement. The color scale matches the composition dotplot. Hover for positive and callable counts. Ki67 uses cells with a callable nuclear measurement. The camera saves a PNG."),
-      shiny::uiOutput(ns("marker_dot_ui")), workbook_download(ns, "marker_profiles", "Download marker dotplot data")
+      shiny::p("Color shows the percentage positive among callable cells of that phenotype. Dot area scales with the logarithm of one plus the callable cell count so low-abundance phenotypes remain visible. A cross marks an unavailable measurement. The color scale matches the composition dotplot. Hover for positive and callable counts. Ki67 uses cells with a callable nuclear measurement. The camera saves a PNG."),
+      shiny::uiOutput(ns("marker_dot_ui")), shiny::uiOutput(ns("marker_size_key")), workbook_download(ns, "marker_profiles", "Download marker dotplot data")
     )
   )
 }
@@ -268,7 +268,7 @@ workbook_dotplot <- function(data, kind) {
     x <- as.character(data$marker)
     value <- data$positive
     total <- data$callable
-    size <- total
+    size <- log1p(total)
     hover <- paste0(text(phenotype_text(data$source_phenotype)), "<br>", text(x), "<br>Positive: ", value, "<br>Callable: ", total)
     axis <- "Marker"
     size_scale <- max(c(1, size), na.rm = TRUE)
@@ -299,10 +299,21 @@ workbook_dotplot <- function(data, kind) {
     )
   }
   p <- workbook_plotly(p, paste0("workbook_", kind, "_dotplot"))
+  category_order <- if (cluster) as.character(sort(unique(as.integer(x)))) else unique(x)
   plotly::layout(p,
-    xaxis = list(type = "category", title = axis, automargin = TRUE),
+    xaxis = list(type = "category", title = axis, automargin = TRUE, categoryorder = "array", categoryarray = category_order),
     yaxis = list(type = "category", title = "", automargin = TRUE), margin = list(l = 160, r = 60, t = 12, b = 65)
   )
+}
+
+workbook_size_key <- function(title, labels, diameters) {
+  tags <- shiny::tags
+  tags$div(style = "display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-left:3%;",
+    tags$strong(title),
+    lapply(seq_along(labels), function(i) {
+      dot <- sprintf("display:inline-block;border-radius:50%%;background:#666;width:%.1fpx;height:%.1fpx;", diameters[i], diameters[i])
+      tags$span(style = "display:inline-flex;align-items:center;gap:5px;", tags$span(style = dot), labels[i])
+    }))
 }
 
 workbook_view_server <- function(id, section, donor_colors) {
@@ -342,6 +353,7 @@ workbook_view_server <- function(id, section, donor_colors) {
           p <- plotly::add_trace(p,
             type = "box", name = s, x = values$case_id, y = values$pseudotime_raw,
             boxpoints = FALSE, legendgroup = s, marker = list(color = unname(donor_colors()[s])),
+            line = list(color = unname(donor_colors()[s])), fillcolor = plotly::toRGB(unname(donor_colors()[s]), alpha = 0.27),
             hoverinfo = "x+y+name"
           )
           p <- plotly::add_trace(p,
@@ -393,10 +405,11 @@ workbook_view_server <- function(id, section, donor_colors) {
       )
       output$stability <- plotly::renderPlotly({
         d <- analysis()$leiden_stability
+        d$comparison <- ifelse(d$perturbation == "donor_omission", "Donor omitted", "Random seed")
         p <- plotly::plot_ly(d,
-          x = ~ factor(resolution), y = ~ari, color = ~perturbation, type = "box", boxpoints = "all",
+          x = ~ factor(resolution), y = ~ari, color = ~comparison, type = "box", boxpoints = "all",
           text = ~ paste0(
-            "Resolution: ", resolution, "<br>", perturbation, " ", replicate, "<br>Shared objects: ",
+            "Resolution: ", resolution, "<br>", comparison, " ", replicate, "<br>Shared objects: ",
             n_shared, "<br>Clusters: ", n_clusters, "<br>Adjusted Rand: ", signif(ari, 4)
           ), hoverinfo = "text"
         )
@@ -464,6 +477,16 @@ workbook_view_server <- function(id, section, donor_colors) {
           output[[paste0(type, "_dot")]] <- plotly::renderPlotly(workbook_dotplot(analysis()[[table_key]], type))
         })
       }
+      output$cluster_size_key <- shiny::renderUI({
+        workbook_size_key("Donors with phenotype", c("25%", "50%", "100%"), 23 * sqrt(c(0.25, 0.5, 1)))
+      })
+      output$marker_size_key <- shiny::renderUI({
+        largest <- max(analysis()$marker_profiles$callable, na.rm = TRUE)
+        ticks <- c(100, 10000, 1000000)
+        ticks <- unique(c(ticks[ticks < largest], largest))
+        workbook_size_key("Callable cells", format(ticks, big.mark = ",", scientific = FALSE, trim = TRUE),
+                          23 * sqrt(log1p(ticks) / log1p(largest)))
+      })
       output$chga_clusters <- shiny::renderTable(
         {
           d <- analysis()$cluster_composition

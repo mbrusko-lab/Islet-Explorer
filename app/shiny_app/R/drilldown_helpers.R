@@ -279,6 +279,30 @@ drilldown_region_counts <- function(cells, show_peri = TRUE) {
   data.frame(Region = c(names(regions), "Total"), Cells = c(counts, sum(counts)))
 }
 
+# Arrange the map guides at the measured output width. Both the color and fill
+# scales retain the original breaks, labels and mapped values.
+drilldown_map_layout <- function(plot, width) {
+  width <- spatial_tissue_width(width)
+  if (width >= 900) return(plot + ggplot2::theme(legend.position = "right"))
+  columns <- max(1L, min(2L, as.integer(floor(width / 285))))
+  categorical <- ggplot2::guide_legend(ncol = columns, byrow = TRUE)
+  guides <- ggplot2::guides(colour = categorical)
+  # Wrap phenotype text without modifying the shared base plot or its palette.
+  plot$scales <- plot$scales$clone()
+  fill <- plot$scales$get_scales("fill")
+  if (!is.null(fill)) {
+    if (fill$is_discrete() && identical(fill$name, "Phenotype"))
+      fill$labels <- function(labels) spatial_tissue_legend_labels(labels, width, columns)
+    guides <- ggplot2::guides(colour = categorical,
+      fill = if (fill$is_discrete()) categorical else ggplot2::guide_colourbar(direction = "horizontal"))
+  }
+  plot + guides + ggplot2::theme(
+    legend.position = "bottom", legend.direction = "horizontal", legend.box = "vertical",
+    legend.box.just = "left", legend.justification.bottom = "left", legend.location = "plot",
+    legend.title.position = "top", legend.key.height = grid::unit(16, "pt"),
+    legend.margin = ggplot2::margin(2, 0, 2, 0))
+}
+
 #' Render single-cell drill-down plot over GeoJSON base
 #' @param info List with case_id, islet_key, centroid_x, centroid_y
 #' @param cells data.frame from load_islet_cells()

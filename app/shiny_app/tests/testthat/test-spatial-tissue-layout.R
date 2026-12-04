@@ -131,3 +131,33 @@ test_that("zoomed tissue panels size from the visible spatial aspect", {
     expect_lt(unname(zoom["height"]), unname(one["height"]))
   }
 })
+
+test_that("drilldown guides fit the map on both narrow and wide displays", {
+  env <- .spatial_layout_env()
+  for (expr in parse(.find_source("R/drilldown_helpers.R"))) {
+    if (is.call(expr) && identical(expr[[1]], as.name("<-")) &&
+        identical(expr[[2]], as.name("drilldown_map_layout"))) eval(expr, env)
+  }
+  cell_types <- paste("Cell with a descriptive name", seq_len(19))
+  cells <- data.frame(x = seq_along(cell_types), y = 1, cell_type = cell_types)
+  plot <- ggplot2::ggplot(cells, ggplot2::aes(x, y, fill = cell_type)) +
+    ggplot2::geom_point(shape = 21) + ggplot2::coord_fixed() +
+    ggplot2::scale_fill_manual(name = "Phenotype", labels = identity,
+      values = stats::setNames(scales::hue_pal()(length(cell_types)), cell_types))
+  for (width in c(280, 1000)) {
+    display <- env$drilldown_map_layout(plot, width)
+    height <- env$spatial_tissue_plot_height(display, width, max_map_height = 100)
+    ragg::agg_capture(width = width, height = height, res = 72)
+    grob <- ggplot2::ggplotGrob(display)
+    side <- if (width < 900) "guide-box-bottom" else "guide-box-right"
+    guide <- grob$grobs[[match(side, grob$layout$name)]]
+    guide_width <- grid::convertWidth(grid::grobWidth(guide), "in", valueOnly = TRUE) * 72
+    guide_height <- grid::convertHeight(grid::grobHeight(guide), "in", valueOnly = TRUE) * 72
+    grDevices::dev.off()
+    expect_lte(guide_width, width)
+    expect_gt(guide_height, 100)
+    expect_lt(guide_height, height)
+    expect_equal(ggplot2::ggplot_build(display)$data[[1]]$fill, ggplot2::ggplot_build(plot)$data[[1]]$fill)
+  }
+  expect_identical(plot$scales$get_scales("fill")$labels, identity)
+})

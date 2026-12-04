@@ -807,7 +807,8 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
          style = "color: var(--islet-fg-muted); font-size: 13px;")
   )
   map <- tagList(
-    plotOutput("islet_segmentation_view", height = if (wide) "650px" else "430px"),
+    div(style = "width:100%;max-width:calc(100vw - 64px);",
+      plotOutput("islet_segmentation_view", width = "100%", height = "auto", fill = FALSE)),
     div(style = "text-align: right; margin-top: 6px;",
       downloadButton("dl_islet_segmentation_view", "Download PNG",
                      class = "btn-sm btn-outline-primary")))

@@ -62,3 +62,12 @@ test_that("marker dotplots keep positive zero and unavailable visibly distinct",
   expect_true(any(grepl("Unclassified.*Callable: 10",tr[[1L]]$text)))
   expect_true(any(grepl("Unavailable",tr[[2L]]$text)))
 })
+
+test_that("donor coloring generates a single legend entry per donor across filters", {
+  env <- workbook_test_env()
+  ids <- as.character(6001:6020)
+  env$workbook_analysis <- function() list(donor_scores=data.frame(case_id=ids))
+  pal <- env$workbook_donor_palette(rep(ids,length.out=5005))
+  expect_identical(names(pal),ids)
+  expect_identical(env$workbook_donor_palette(rep(rev(ids[1:4]),8)),pal[rev(ids[1:4])])
+})

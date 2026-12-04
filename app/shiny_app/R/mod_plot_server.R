@@ -46,12 +46,22 @@ aab_filter_description <- function(selected, mode = "exclude_unchecked") {
         "| IAA includes IAA or mIAA.")
 }
 
+cohort_diameter_range <- function(prepared) {
+  diameters <- prepared$comp$islet_diam_um
+  if (is.null(diameters)) {
+    area <- prepared$comp$core_region_um2 %||% prepared$core_area$core_region_um2
+    if (!is.null(area)) diameters <- compute_diameter_um(area)
+  }
+  diameters <- diameters[is.finite(diameters) & diameters >= 0]
+  if (length(diameters)) range(diameters) else numeric()
+}
+
 plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plot"),
                         donor_colors_reactive = reactive(DONOR_COLORS_BRIGHT),
                         remove_outliers = reactive(FALSE),
                         outlier_threshold = reactive(3.0),
                         palette = reactive(PHENOTYPE_COLORS), macrophage_markers = reactiveVal(character(0)),
-                        phenotype_palette_name = reactive("High Contrast")) {
+                        phenotype_palette_name = reactive("High Contrast"), prepared_all = prepared) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
     # The macrophage markers (owner, 2026-10-27): in the Data controls under the measure, and under the Macrophage
@@ -269,6 +279,16 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
 
     # ---- Age & Sex filter UIs (visible only when demographics available) ----
     # (data column is `gender`; user-facing label is "Sex")
+    # Use the unfiltered cohort once. Other Plot controls must not reset either handle.
+    diameter_bounds <- reactive(cohort_diameter_range(prepared_all()))
+    output$diameter_filter_ui <- renderUI({
+      bounds <- diameter_bounds()
+      if (!length(bounds)) return(tags$p("Calibrated object diameters are unavailable."))
+      if (bounds[1] == bounds[2]) return(tags$p(sprintf("All measured objects have diameter %.3g µm.", bounds[1])))
+      sliderInput(ns("diam_range"), "Object diameter range (µm)", min = bounds[1], max = bounds[2],
+                  value = bounds, step = 0.0000001, round = FALSE)
+    })
+
     output$age_filter_ui <- renderUI({
       pd <- prepared()
       if (is.null(pd$comp) || !("age" %in% colnames(pd$comp))) return(NULL)
@@ -309,6 +329,12 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         diam_min <- as.numeric(input$diam_range[1])
         diam_max <- as.numeric(input$diam_range[2])
         if (is.finite(diam_min) && is.finite(diam_max)) {
+          # Browser numeric inputs round the measured extrema during serialization.
+          bounds <- diameter_bounds()
+          if (length(bounds)) {
+            if (isTRUE(all.equal(diam_min, bounds[1], tolerance = 1e-8))) diam_min <- bounds[1]
+            if (isTRUE(all.equal(diam_max, bounds[2], tolerance = 1e-8))) diam_max <- bounds[2]
+          }
           out <- out %>%
             dplyr::filter(is.finite(islet_diam_um) &
                           islet_diam_um >= diam_min &

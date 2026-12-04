@@ -19,3 +19,13 @@ test_that("autoantibody modes combine the insulin assays and preserve other dise
   expect_match(env$aab_filter_description(sel,"all"),"Positive for all selected.*GADA, IAA")
   expect_error(env$aab_filter_rows(d,sel,"unknown"),"Unknown")
 })
+
+test_that("diameter range comes from finite cohort measurements or legacy intra area", {
+  env <- new.env(parent=globalenv())
+  sys.source(.find_source("R/mod_plot_server.R"),env)
+  env$compute_diameter_um <- function(area) 2*sqrt(area/pi)
+  expect_equal(env$cohort_diameter_range(list(comp=data.frame(islet_diam_um=c(Inf,NA,470.8888,4.1,-1)))),c(4.1,470.8888))
+  expect_equal(env$cohort_diameter_range(list(comp=data.frame(core_region_um2=pi*c(4,16)))),c(4,8))
+  expect_equal(env$cohort_diameter_range(list(comp=data.frame(),core_area=list(core_region_um2=pi*25))),c(10,10))
+  expect_length(env$cohort_diameter_range(list(comp=data.frame(islet_diam_um=NA_real_))),0)
+})

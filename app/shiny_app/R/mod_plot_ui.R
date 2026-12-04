@@ -74,8 +74,7 @@ plot_main_ui <- function(id, extra_panel = NULL) {
             uiOutput(ns("age_filter_ui"))
           ),
           control_group("Object size",
-            sliderInput(ns("diam_range"), "Islet diameter range (\u00b5m)",
-                        min = 0, max = 500, value = c(0, 350), step = 10),
+            uiOutput(ns("diameter_filter_ui")),
             sliderInput(ns("binwidth"), "Diameter bin width (\u00b5m)",
                         min = 1, max = 75, value = 50, step = 1),
             # Owner, 2026-10-26: the Clear selection button lives in the Data controls.

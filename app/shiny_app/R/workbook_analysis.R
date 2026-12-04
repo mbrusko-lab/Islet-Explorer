@@ -155,6 +155,7 @@ workbook_umap_data <- function(comp, analysis) {
 }
 
 workbook_donor_palette <- function(ids) {
+  ids <- unique(as.character(ids))
   # Use the full roster so filtering a donor cannot recolor other donors.
   roster <- workbook_analysis()
   universe <- if (!is.null(roster)) {

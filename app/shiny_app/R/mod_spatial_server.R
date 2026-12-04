@@ -59,8 +59,7 @@ spatial_tissue_legend_columns <- function(width) {
 }
 
 # Wrap display text only; scale breaks, cell labels and colors keep their source names.
-spatial_tissue_legend_labels <- function(labels, width = 800) {
-  columns <- spatial_tissue_legend_columns(width)
+spatial_tissue_legend_labels <- function(labels, width = 800, columns = spatial_tissue_legend_columns(width)) {
   label_width <- max(80, (spatial_tissue_width(width) - 40) / columns - 52)
   measure <- function(text) {
     grob <- grid::textGrob(text, gp = grid::gpar(fontsize = ISLET_FONT_SIZES$legend_text))
@@ -88,7 +87,7 @@ spatial_tissue_map_aspect <- function(plot, built = ggplot2::ggplot_build(plot))
   as.numeric(aspect)
 }
 
-spatial_tissue_plot_height <- function(plot, width = 800) {
+spatial_tissue_plot_height <- function(plot, width = 800, max_map_height = Inf) {
   width <- spatial_tissue_width(width)
   # Measure the real title, axes and wrapped legend with the same raster device
   # used by Shiny. Text estimates left a dense legend squeezing the map even
@@ -100,7 +99,12 @@ spatial_tissue_plot_height <- function(plot, width = 800) {
   fixed_width <- sum(grid::convertWidth(grob$widths, "in", valueOnly = TRUE)) * 72
   fixed_height <- sum(grid::convertHeight(grob$heights, "in", valueOnly = TRUE)) * 72
   map_height <- max(1, width - fixed_width) * spatial_tissue_map_aspect(plot, built)
-  as.integer(ceiling(fixed_height + map_height + 2))
+  # A vertical guide occupies the panel row. That row has a relative unit, so
+  # the fixed-height sum above does not include the guide's physical height.
+  side <- match("guide-box-right", grob$layout$name)
+  side_height <- if (is.na(side)) 0 else
+    grid::convertHeight(grid::grobHeight(grob$grobs[[side]]), "in", valueOnly = TRUE) * 72
+  as.integer(ceiling(fixed_height + max(min(map_height, max_map_height), side_height) + 2))
 }
 
 composition_eligibility_text <- function(cutoff, paired = root_has_v33_review()) {

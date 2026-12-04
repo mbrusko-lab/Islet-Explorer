@@ -670,7 +670,7 @@ server <- function(input, output, session) {
                               remove_outliers = remove_outliers_global,
                               outlier_threshold = outlier_z_global,
                               palette = active_palette, macrophage_markers = macrophage_markers,
-                              phenotype_palette_name = palette_name)
+                              phenotype_palette_name = palette_name, prepared_all = prepared_all)
 
   # Trajectory module
   trajectory_server("traj", prepared_all, selected_islet, forced_image, active_tab, active_donor_colors,
@@ -768,7 +768,12 @@ server <- function(input, output, session) {
       }
     )
   })
-  output$islet_segmentation_view <- renderPlot({ islet_segmentation_view_plot() }, bg = "transparent")
+  drilldown_width <- reactive(spatial_tissue_width(session$clientData$output_islet_segmentation_view_width))
+  drilldown_display <- reactive(drilldown_map_layout(islet_segmentation_view_plot(), drilldown_width()))
+  output$islet_segmentation_view <- renderPlot({ drilldown_display() },
+    width = function() drilldown_width(),
+    height = function() spatial_tissue_plot_height(drilldown_display(), drilldown_width(), max_map_height = 620),
+    res = 72, bg = "transparent")
   output$dl_islet_segmentation_view <- downloadHandler(
     filename = function() {
       info <- selected_islet()
@@ -777,9 +782,11 @@ server <- function(input, output, session) {
     },
     content = function(file) {
       p <- islet_segmentation_view_plot(); if (is.null(p)) return()
-      islet_ggsave(file, plot = p,
-                      width = ISLET_PNG_DIMS$width, height = ISLET_PNG_DIMS$height,
-                      dpi = ISLET_PNG_DIMS$dpi, units = ISLET_PNG_DIMS$units)
+      width <- ISLET_PNG_DIMS$width * 72
+      p <- drilldown_map_layout(p, width)
+      height <- spatial_tissue_plot_height(p, width, max_map_height = 620) / 72
+      islet_ggsave(file, plot = p, width = ISLET_PNG_DIMS$width, height = height,
+                   dpi = ISLET_PNG_DIMS$dpi, units = "in")
     }
   )
 

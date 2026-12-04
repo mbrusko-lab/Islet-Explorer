@@ -205,8 +205,8 @@ workbook_view_ui <- function(id, section) {
   }
   if (section == "plot") {
     panel <- function(name, title, denominator) {
-      shiny::tags$section(
-        shiny::div(style = "min-height:74px;",
+      shiny::tags$section(style = "display:flex; flex-direction:column; min-width:0;",
+        shiny::div(style = "flex:1 0 auto;",
           shiny::h5(title, style = "font-size:16px; font-weight:600;"),
           shiny::p(denominator)
         ),

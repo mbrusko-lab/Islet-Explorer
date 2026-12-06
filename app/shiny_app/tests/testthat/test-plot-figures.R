@@ -23,6 +23,7 @@
   env$`%||%` <- function(a, b) if (is.null(a)) b else a
   sys.source(.find_source("R/trajectory_links.R"), envir = env)
   sys.source(.find_source("R/plot_types.R"), envir = env)
+  sys.source(.find_source("R/balanced_trajectory.R"), envir = env)
   sys.source(.find_source("R/plot_figures.R"), envir = env)
   env
 }
@@ -307,20 +308,116 @@ test_that("the trajectory scatter sizes points by cell count on ggplot2's area s
   expect_false(any(unlist(first$x) %in% c(0, 1)))
 })
 
-test_that("only the named root stays at its measured position when ties are spread", {
+# One donor status, two donors on a common axis. Donor 6001 has 180 objects of 400 cells on a rising line, donor
+# 6002 has 20 objects of 3 cells on a falling line, each at the middle of a twentieth of the axis. An object's
+# donor weight is 1 / (2 x its donor's objects), so each donor is half of the weight.
+.traj_two_donor_df <- function() {
+  set.seed(11)
+  n <- c(180L, 20L)
+  pt <- c(seq(0, 1, length.out = n[1]), (seq_len(n[2]) - 0.5) / n[2])
+  donor <- rep(c("6001", "6002"), n)
+  value <- ifelse(donor == "6001", pt, 1 - pt) + stats::rnorm(sum(n), 0, 0.02)
+  data.frame(case_id = donor, islet_key = paste0("Islet_", seq_len(sum(n))), pt = pt, value = value,
+             donor_status = "ND", donor_id = donor, total_cells = rep(c(400L, 3L), n), islet_diam_um = 100,
+             donor_weight = rep(1 / (2 * n), n), link_key = paste0(donor, "|Islet_", seq_len(sum(n))),
+             stringsAsFactors = FALSE)
+}
+
+test_that("the trajectory trend is the LOESS weighted by the donor weight, not by cell count", {
+  skip_if_not_installed("plotly")
+  env <- .plot_figures_env()
+  df <- .traj_two_donor_df()
+  traces <- function(d, ...) plotly::plotly_build(env$trajectory_scatter_figure(d, .traj_opts(d, ...)))$x$data
+  lines <- function(d, ...) Filter(function(t) identical(t$mode, "lines") && is.null(t$fill), traces(d, ...))
+  expected <- env$plot_loess_curve(df$pt, df$value, df$donor_weight, span = 0.75, se = TRUE)
+  by_cells <- env$plot_loess_curve(df$pt, df$value, log1p(df$total_cells), span = 0.75, se = TRUE)
+  for (trend in c("overall", "by_donor")) {
+    drawn <- lines(df, trend = trend)
+    expect_length(drawn, 1)
+    expect_equal(as.numeric(drawn[[1]]$x), signif(expected$x, 5))
+    expect_equal(as.numeric(drawn[[1]]$y), signif(expected$y, 5))
+    band <- Filter(function(t) identical(t$fill, "toself"), traces(df, trend = trend))
+    expect_length(band, 1)
+    expect_equal(as.numeric(band[[1]]$y), signif(c(expected$y + expected$ci, rev(expected$y - expected$ci)), 5))
+    # The drawn trend is not the one weighted by cell count.
+    expect_gt(max(abs(as.numeric(drawn[[1]]$y) - by_cells$y)), 0.3)
+  }
+  # Each donor is half of the weight, so the trend lies between the two donors' opposite lines. A trend weighted
+  # by cell count follows the donor with nine times the objects and the larger objects.
+  expect_lt(max(abs(expected$y - 0.5)), 0.05)
+  expect_gt(max(abs(by_cells$y - 0.5)), 0.3)
+  expect_gt(max(abs(expected$y - by_cells$y)), 0.3)
+  # With two statuses, each status trend uses the weights of its own objects. The second status holds the same
+  # objects in reverse order, so its weights do not start with those of the first.
+  second <- df[rev(seq_len(nrow(df))), ]
+  second$case_id <- second$donor_id <- ifelse(second$case_id == "6001", "6003", "6004")
+  second$donor_status <- "T1D"
+  second$link_key <- paste0(second$case_id, "|", second$islet_key)
+  both <- rbind(df, second)
+  drawn <- lines(both, trend = "by_donor", show_ci = FALSE)
+  expect_length(drawn, 2)
+  for (s in c("ND", "T1D")) {
+    i <- which(both$donor_status == s)
+    own <- env$plot_loess_curve(both$pt[i], both$value[i], both$donor_weight[i], span = 0.75)
+    line <- Filter(function(t) identical(t$line$color, unname(.status_cols[s])), drawn)
+    expect_length(line, 1)
+    expect_equal(as.numeric(line[[1]]$y), signif(own$y, 5))
+    expect_lt(max(abs(own$y - 0.5)), 0.05)
+  }
+  # Without a donor weight for every object, every object counts the same.
+  equal <- env$plot_loess_curve(df$pt, df$value, rep(1, nrow(df)), span = 0.75)
+  expect_equal(equal$y, env$plot_loess_curve(df$pt, df$value, span = 0.75)$y)
+  no_weight <- df[setdiff(names(df), "donor_weight")]
+  expect_equal(as.numeric(lines(no_weight, trend = "overall", show_ci = FALSE)[[1]]$y), signif(equal$y, 5))
+  incomplete <- df
+  incomplete$donor_weight[3] <- NA
+  expect_equal(as.numeric(lines(incomplete, trend = "overall", show_ci = FALSE)[[1]]$y), signif(equal$y, 5))
+})
+
+test_that("the trajectory scatter marks no root, keeps its draw order and ends each hover with the registered flags", {
+  skip_if_not_installed("plotly")
   env <- .plot_figures_env()
   df <- .traj_df()
+  n <- nrow(df)
   df$pt[1:3] <- 0
   df$value[1:3] <- 0
-  df$is_dpt_root <- seq_len(nrow(df)) == 2L
-  df$object_uuid <- paste0("object-", seq_len(nrow(df)))
-  opts <- .traj_opts(df, trend = "none", spread_ties = TRUE)
-  built <- plotly::plotly_build(env$trajectory_scatter_figure(df, opts))
-  points <- .keyed(built$x$data)[[1]]
-  root <- which(points$marker$symbol == "star")
-  expect_length(root, 1L)
-  expect_equal(.keys(points)[root], df$link_key[2])
-  expect_equal(c(points$x[root], points$y[root]), c(0, 0), ignore_attr = TRUE)
-  expect_match(points$text[root], "UUID: object-2", fixed = TRUE)
-  expect_false(any(grepl("DPT root", points$text[-root], fixed = TRUE)))
+  # Columns of a fit with a root object are not read.
+  df$is_dpt_root <- seq_len(n) == 2L
+  df$object_uuid <- paste0("object-", seq_len(n))
+  df$few_endocrine_cells <- seq_len(n) %in% 1:2
+  df$outside_nd_size_range <- seq_len(n) %in% 2:3
+  df$one_cell_shift <- c(0.2189, 0.031, NA, rep(0.1, n - 3L))
+  opts <- .traj_opts(df, trend = "none", spread_ties = TRUE, x_hover = "Donor-balanced percentile")
+  keyed <- .keyed(plotly::plotly_build(env$trajectory_scatter_figure(df, opts))$x$data)
+  expect_length(keyed, 1)
+  points <- keyed[[1]]
+  expect_identical(.keys(points), df$link_key[env$islet_umap_order(n)])
+  expect_false(any(unlist(points$marker$symbol) %in% "star"))
+  expect_length(unique(unlist(points$marker$size)), 1L)
+  at <- match(df$link_key, .keys(points))
+  # The three tied objects are all spread: none keeps the measured position.
+  expect_false(any(as.numeric(points$x)[at[1:3]] == 0))
+  expect_length(unique(as.numeric(points$x)[at[1:3]]), 3L)
+  text <- unlist(points$text)[at]
+  expect_false(any(grepl("DPT root|UUID", text)))
+  expect_true(startsWith(text[1], paste0("Donor Status: ", df$donor_status[1], "<br>Donor: ", df$case_id[1],
+                                         "<br>Islet: Islet_1<br>Donor-balanced percentile: 0<br>Value: 0<br>Cells: ",
+                                         df$total_cells[1])))
+  cells <- paste0("<br>Cells: ", df$total_cells)
+  expect_true(endsWith(text[1], paste0(cells[1], "<br>Largest one-cell shift: 0.22<br>1–2 intra endocrine cells")))
+  expect_true(endsWith(text[2], paste0(cells[2], "<br>Largest one-cell shift: 0.03<br>1–2 intra endocrine cells",
+                                       "<br>Outside the ND size range")))
+  expect_true(endsWith(text[3], paste0(cells[3], "<br>Outside the ND size range")))
+  expect_true(endsWith(text[4], paste0(cells[4], "<br>Largest one-cell shift: 0.10")))
+  # The flag lines need all three columns.
+  two_columns <- df[setdiff(names(df), "outside_nd_size_range")]
+  points <- .keyed(plotly::plotly_build(env$trajectory_scatter_figure(two_columns, opts))$x$data)[[1]]
+  expect_true(all(grepl("<br>Cells: [0-9]+$", unlist(points$text))))
+  # Without the three flag columns the hover ends with the cell count, and the pseudotime line has its default name.
+  plain <- .traj_df()
+  points <- .keyed(plotly::plotly_build(env$trajectory_scatter_figure(plain, .traj_opts(plain, trend = "none")))$x$data)[[1]]
+  text <- unlist(points$text)
+  expect_true(all(grepl("<br>Pseudotime: ", text, fixed = TRUE)))
+  expect_true(all(grepl("<br>Cells: [0-9]+$", text)))
+  expect_identical(.keys(points), plain$link_key[env$islet_umap_order(nrow(plain))])
 })

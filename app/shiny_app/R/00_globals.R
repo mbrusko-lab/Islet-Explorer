@@ -1043,6 +1043,8 @@ PHENOTYPE_DISPLAY_NAMES <- c(
   "Beta cell" = "Endocrine Beta", "Alpha cell" = "Endocrine Alpha", "Delta cell" = "Endocrine Delta",
   "CHGA+ hormone-negative" = "Endocrine CHGA+ hormone-negative", "Endocrine" = "Endocrine",
   "CD8a Tcell" = "T Cell CD8a+", "CD4 Tcell" = "T Cell CD4+", "T cell" = "T Cell", "B cell" = "B Cell",
+  # the exocrine classes of the approved v33 vocabulary (config/v33_cell_labels.json, terminal_to_native)
+  "Acinar cell" = "Exocrine Acinar", "Ductal cell" = "Exocrine Ductal",
   # the frozen typing's CSV forms (PHENOTYPE_ALIASES)
   "CD8 T cell" = "T Cell CD8+", "CD4 T cell" = "T Cell CD4+",
   # the group aggregates (PHENOTYPE_GROUP_AGGREGATES)

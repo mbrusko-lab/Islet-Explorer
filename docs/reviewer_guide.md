@@ -66,9 +66,62 @@ filtered summary/distribution data can be downloaded.
 
 ### Trajectory
 
-The v33 development trajectory shows 2,039 complete islets and clusters with at least one typed intra β cell and measured peri cells (0–20 µm). Each point represents an object. Its tissue profile includes cell abundances and nerve, lymphatic and blood-vessel overlaps. The selected marker changes the measurement displayed against the fitted score.
+The v33 development trajectory shows one registered ordering of islets and clusters. The app
+reads the registered values and fits nothing.
 
-The two most distant diffusion profiles define the ends of the graph. With disease labels hidden, the fit selects the end represented by more donors in the nearest 5% of profiles and finds its representative object with equal weight per donor. The zero is the nearest ND anatomical islet to that representative in the same neighborhood. The scatter star and the arrows on both PAGA panels mark donor 6516’s Islet_19. The score measures cross-sectional tissue similarity. Each donor contributes one median to the disease-group comparison.
+**What pseudotime is.** Pseudotime is a score, not a measured time. Each object is compared with
+ND objects of similar size on nine cell-type fractions: four endocrine fractions of the intra
+region, and five immune fractions of the intra and peri (0–20 µm) regions together. The score is
+0 at the ND mean. Pseudotime is the object's percentile of that score, from 0 to 1, counted so
+that every donor has the same share of the axis. Only objects with at least one typed intra
+β cell are on the axis. No object serves as a starting point. The score is a cross-sectional
+ordering; chronology is unknown.
+
+**Status line.** The line at the top of Data controls gives three counts.
+
+| Part of the line | v33 development data |
+|---|---:|
+| eligible objects | 4,635 |
+| on the axis (at least one typed intra β cell) | 2,039 |
+| donors, each 1/20 of the axis | 20 |
+
+The other 2,596 eligible objects have no typed intra β cell and no pseudotime.
+
+**Scatter.** Each point is one object. Its horizontal position is its pseudotime, or its score
+when "Pseudotime scale" is set to "Score". Its vertical position is the measure chosen under
+"Y axis": a cell-type fraction in percent, a cell-type ratio or a marker mean. For a fraction,
+the axis title names the cells it is a percentage of. Trend lines count every donor equally.
+With "Spread tied points" ticked, points at the same position are moved apart for display only.
+The three strips under the scatter show, for ND, Aab+ and T1D, where along the axis that state's
+objects lie, again with every donor counted equally.
+
+**Hover.** The hover of a point lists its values and up to three notes.
+
+| Note | Meaning |
+|---|---|
+| "Largest one-cell shift" | the largest change of the object's pseudotime when one of its cells is added, removed or assigned to another of the nine classes |
+| "1–2 intra endocrine cells" | the object has one or two typed intra endocrine cells |
+| "Outside the ND size range" | its typed intra endocrine cell count, or its total of intra and peri (0–20 µm) cells, is lower or higher than in every ND object on the axis |
+
+**Statistics line.** With a cell-type fraction on the Y axis, the line under the scatter reports
+the registered test of that fraction against the score. The app computes no test. The line gives
+the median over donors of a correlation measured inside each donor, the number of donors, how
+many donors share the sign, a p value, a q value and the percentage of objects that hold the
+cell class. For one of the nine fractions of the score, the line says that its trend along
+pseudotime is built in and that the test uses the other half of the score only. A fraction that
+could not be tested reads "Not estimable" with the reason. With a ratio or a marker on the Y axis
+the line reads "Marker means and cell-type ratios are not tested against the score." The button
+beside the line downloads every registered test as a CSV file.
+
+**Pseudotime by donor.** One box per donor shows the pseudotime of that donor's objects on the
+axis. A marker shows the donor median. The percentage under each donor ID is the share of the
+donor's eligible objects that are on the axis. Donors are ordered ND, Aab+, T1D.
+
+**PAGA card.** The card is drawn on request: tick its checkbox. It is a picture of the two halves
+of the score in two dimensions. It does not order the objects and is not evidence for the score.
+No object is marked as a start, and the axes have no units.
+
+The "?" help of each card and control panel gives the definitions and the method.
 
 The PAGA coordinates, UMAP coordinates, and multi-feature heatmap rows can be downloaded
 as CSV; publication-sized plots can be downloaded as PNG. Click an islet to open its

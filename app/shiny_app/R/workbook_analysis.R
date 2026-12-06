@@ -1,12 +1,17 @@
 # Registered cohort analyses for the object embedding and donor-level summaries.
+WORKBOOK_METHOD <- "nd_reference_balanced_percentile"
 WORKBOOK_COLUMNS <- list(
   object_scores = c(
     "object_uuid", "case_id", "donor_status", "object_key", "object_class", "pseudotime_raw",
     "leiden_cluster", "umap1", "umap2", "area_um2", "frac_alpha", "frac_beta", "frac_delta", "frac_chga",
-    "paga_x", "paga_y", "paga_cluster", "is_dpt_root", "pseudotime_rank", "total_cells_core", "total_cells_peri",
-    "fitted", "n_intra_beta", "n_typed_intra_endocrine"
+    "paga_x", "paga_y", "paga_cluster", "pseudotime_rank", "total_cells_core", "total_cells_peri",
+    "fitted", "n_intra_beta", "n_typed_intra_endocrine", "score_endocrine", "score_immune", "donor_weight",
+    "one_cell_shift", "few_endocrine_cells", "outside_nd_size_range"
   ),
-  donor_scores = c("case_id", "donor_status", "age_years", "sex", "n_objects", "median_score"),
+  donor_scores = c(
+    "case_id", "donor_status", "age_years", "sex", "n_objects", "median_score", "median_pseudotime",
+    "q25_pseudotime", "q75_pseudotime", "n_composition_objects", "retained_share"
+  ),
   model = c("term", "estimate", "ci_low", "ci_high", "p_value", "omitted_donor"),
   leiden_stability = c("resolution", "perturbation", "replicate", "ari", "n_shared", "n_clusters", "selected"),
   endpoints = c("case_id", "donor_status", "endpoint", "numerator", "denominator", "percent"),
@@ -19,6 +24,153 @@ WORKBOOK_COLUMNS <- list(
 )
 
 .workbook_cache <- new.env(parent = emptyenv())
+
+# One whole number from the provenance record, or NA when the record holds anything else.
+workbook_count <- function(x) {
+  if (is.numeric(x) && length(x) == 1L && is.finite(x) && x == floor(x)) as.integer(x) else NA_integer_
+}
+
+# TRUE where two values differ by more than the tolerance or one of them is missing. Two decimals exactly one
+# tolerance apart can be stored slightly further apart, so the limit has a small margin.
+workbook_differs <- function(a, b, tolerance = 1e-9) {
+  gap <- abs(suppressWarnings(as.numeric(a)) - suppressWarnings(as.numeric(b)))
+  !is.finite(gap) | gap > tolerance * 1.001
+}
+
+# The True / False spelling of the registered tables as logical values.
+workbook_flag <- function(x) {
+  if (is.logical(x)) {
+    return(x)
+  }
+  text <- as.character(x)
+  flag <- rep(NA, length(text))
+  flag[text %in% c("True", "TRUE", "true")] <- TRUE
+  flag[text %in% c("False", "FALSE", "false")] <- FALSE
+  if (any(!is.na(text) & is.na(flag))) stop("A registered object flag is not True or False.", call. = FALSE)
+  flag
+}
+
+# The weighted percentile of a score: the weight of the objects with a smaller score plus half the weight of the
+# objects with the same score.
+workbook_weighted_percentile <- function(score, weight) {
+  level <- match(score, sort(unique(score)))
+  tied <- as.numeric(tapply(weight, level, sum))
+  (cumsum(tied) - tied / 2)[level]
+}
+
+# The fitted rows of the object table, after their trajectory fields are checked against the method, the
+# provenance record and the donor table. The two object flags are returned as logical values.
+workbook_trajectory_scores <- function(objects, donors, ready, fitted, resolution) {
+  fail <- function(...) stop(..., call. = FALSE)
+  if (!identical(ready[["method"]], WORKBOOK_METHOD)) {
+    fail("The registered pseudotime method is not ", WORKBOOK_METHOD, ".")
+  }
+  guards <- if (is.list(ready[["guards"]])) ready[["guards"]] else list()
+  passed <- vapply(guards, function(g) is.list(g) && isTRUE(g[["passed"]]), logical(1))
+  if (!isTRUE(ready[["guards_passed"]]) || !length(passed) || !all(passed)) {
+    failed <- paste(names(guards)[!passed], collapse = ", ")
+    fail("The registered pseudotime guards did not all pass", if (nzchar(failed)) paste0(": ", failed), ".")
+  }
+  retired <- names(ready)[startsWith(names(ready), "root_") |
+    names(ready) %in% c("geometric_reference_uuid", "nd_comparator_uuid")]
+  if (length(retired)) {
+    fail("The registered record carries a retired root field: ", paste(retired, collapse = ", "), ".")
+  }
+  inputs <- if (is.list(ready[["inputs"]])) ready[["inputs"]] else list()
+  inputs <- vapply(inputs, function(i) {
+    column <- if (is.list(i)) i[["column"]] else NULL
+    if (is.character(column) && length(column) == 1L) column else NA_character_
+  }, character(1))
+  if (length(inputs) != 9L || anyNA(inputs) || anyDuplicated(inputs) || !all(inputs %in% names(objects))) {
+    fail("The registered record does not name nine input columns of the object table.")
+  }
+
+  measures <- c(
+    "pseudotime_raw", "pseudotime_rank", "paga_x", "paga_y", "score_endocrine", "score_immune", "donor_weight",
+    unname(inputs), "one_cell_shift"
+  )
+  flags <- c("few_endocrine_cells", "outside_nd_size_range")
+  if (any(!is.na(objects[!fitted, c(measures, "paga_cluster", flags), drop = FALSE]))) {
+    fail("An excluded object has registered trajectory values.")
+  }
+  trajectory <- objects[fitted, , drop = FALSE]
+  if (!nrow(trajectory)) fail("The registered object table has no fitted object.")
+  for (flag in flags) trajectory[[flag]] <- workbook_flag(trajectory[[flag]])
+  if (any(!is.finite(as.matrix(trajectory[measures]))) || anyNA(trajectory[c("paga_cluster", flags)])) {
+    fail("A fitted object has a missing or non-finite trajectory value.")
+  }
+
+  n_donors <- length(unique(trajectory$case_id))
+  if (!identical(workbook_count(ready[["n_fitted"]]), nrow(trajectory))) {
+    fail("The registered count of fitted objects differs from the object table.")
+  }
+  if (!identical(workbook_count(ready[["n_donors"]]), n_donors)) {
+    fail("The registered count of donors differs from the fitted objects.")
+  }
+  by_status <- ready[["fitted_by_status"]]
+  observed <- as.list(table(trajectory$donor_status))
+  states <- union(names(by_status), names(observed))
+  tally <- function(x) {
+    vapply(states, function(s) if (is.null(x[[s]])) 0L else workbook_count(x[[s]]), integer(1), USE.NAMES = FALSE)
+  }
+  if (!is.list(by_status) || !identical(tally(by_status), tally(observed))) {
+    fail("The registered counts of fitted objects by disease state differ from the object table.")
+  }
+  reference <- if (is.list(ready[["reference"]])) ready[["reference"]] else list()
+  nd <- trajectory$donor_status == "ND"
+  if (!identical(reference[["status"]], "ND") || !identical(workbook_count(reference[["n_objects"]]), sum(nd)) ||
+      !identical(workbook_count(reference[["n_donors"]]), length(unique(trajectory$case_id[nd])))) {
+    fail("The registered reference is not the fitted ND objects.")
+  }
+  registered_resolution <- ready[["selected_resolution"]]
+  if (!is.numeric(registered_resolution) || length(registered_resolution) != 1L ||
+      workbook_differs(registered_resolution, resolution)) {
+    fail("The registered Leiden resolution differs from the selected resolution.")
+  }
+
+  weights <- split(trajectory$donor_weight, trajectory$case_id)
+  if (any(vapply(weights, function(w) diff(range(w)) > 1e-12, logical(1))) ||
+      any(workbook_differs(vapply(weights, sum, numeric(1)), 1 / n_donors))) {
+    fail("The registered donor weights do not give each donor one value and the same total.")
+  }
+  halves <- (trajectory$score_endocrine + trajectory$score_immune) / 2
+  if (any(workbook_differs(trajectory$pseudotime_raw, round(halves, 9)))) {
+    fail("The registered score is not the mean of its two half-scores.")
+  }
+  percentile <- workbook_weighted_percentile(trajectory$pseudotime_raw, trajectory$donor_weight)
+  if (any(trajectory$pseudotime_rank < 0 | trajectory$pseudotime_rank > 1) ||
+      any(workbook_differs(trajectory$pseudotime_rank, percentile))) {
+    fail("The registered pseudotime is not the donor-weighted percentile of the score.")
+  }
+
+  members <- split(seq_len(nrow(trajectory)), trajectory$case_id)
+  donor_ids <- as.character(donors$case_id)
+  if (anyDuplicated(donor_ids) || !setequal(donor_ids, names(members))) {
+    fail("The donor table does not list each fitted donor once.")
+  }
+  members <- members[donor_ids]
+  donor_states <- vapply(members, function(i) {
+    paste(unique(trajectory$donor_status[i]), collapse = ", ")
+  }, character(1))
+  if (!isTRUE(all(donors$donor_status == donor_states))) {
+    fail("A donor's disease state differs between the donor table and its fitted objects.")
+  }
+  if (!isTRUE(all(donors$n_objects == lengths(members)))) {
+    fail("A donor's object count differs from its fitted objects.")
+  }
+  eligible <- vapply(donor_ids, function(id) sum(objects$case_id == id), integer(1))
+  if (!isTRUE(all(donors$n_composition_objects == eligible))) {
+    fail("A donor's count of eligible objects differs from the object table.")
+  }
+  medians <- vapply(members, function(i) stats::median(trajectory$pseudotime_rank[i]), numeric(1))
+  if (any(workbook_differs(donors$median_pseudotime, medians))) {
+    fail("A donor's median pseudotime differs from its fitted objects.")
+  }
+  if (any(workbook_differs(donors$retained_share, donors$n_objects / donors$n_composition_objects, 1e-12))) {
+    fail("A donor's retained share is not its fitted objects divided by its eligible objects.")
+  }
+  trajectory
+}
 
 workbook_analysis <- function(root = data_path()) {
   manifest <- file.path(root, "manifest.json")
@@ -72,42 +224,17 @@ workbook_analysis <- function(root = data_path()) {
       }
     }
     fitted <- as.logical(objects$fitted)
-    roots <- as.logical(objects$is_dpt_root)
     counts <- objects$n_intra_beta
     endocrine <- objects$n_typed_intra_endocrine
-    if (anyNA(fitted) || anyNA(roots) || any(!is.finite(counts) | counts < 0 | counts != floor(counts)) ||
+    if (anyNA(fitted) || any(!is.finite(counts) | counts < 0 | counts != floor(counts)) ||
         any(!is.finite(endocrine) | endocrine < 1 | counts > endocrine) ||
         any(abs(objects$frac_beta - counts / endocrine) > 1e-7) ||
-        !all(fitted == (counts > 0)) || any(roots & !fitted) ||
+        !all(fitted == (counts > 0)) ||
         !identical(as.integer(ready$n_composition_objects), nrow(objects)) ||
         any(!is.finite(as.matrix(objects[c("umap1", "umap2")])))) {
       stop("The registered composition roster or intra β-cell eligibility is inconsistent.", call. = FALSE)
     }
-    graph_fields <- c("pseudotime_raw", "pseudotime_rank", "paga_x", "paga_y", "paga_cluster")
-    if (any(!is.na(objects[!fitted, graph_fields, drop = FALSE]))) {
-      stop("An excluded object has registered trajectory values.", call. = FALSE)
-    }
-    trajectory <- objects[fitted, , drop = FALSE]
-    root_rows <- which(roots[fitted])
-    continuous <- as.matrix(trajectory[setdiff(graph_fields, "paga_cluster")])
-    if (!nrow(trajectory) || any(!is.finite(continuous)) || anyNA(trajectory$paga_cluster) ||
-        length(root_rows) != 1L || !identical(as.character(trajectory$object_uuid[root_rows]), ready$root_uuid) ||
-        !identical(paste(trajectory$case_id[root_rows], trajectory$object_key[root_rows], sep = "_"), ready$root_islet_id) ||
-        trajectory$pseudotime_raw[root_rows] != 0 ||
-        !identical(as.integer(ready$n_fitted), nrow(trajectory)) ||
-        as.numeric(ready$selected_resolution) != selected[[1L]] || !length(ready$features)) {
-      stop("The fitted object census or root disagrees with the graph provenance.", call. = FALSE)
-    }
-    if (trajectory$donor_status[root_rows] != "ND") stop("The graph requires an ND reference.", call. = FALSE)
-    if (!is.null(ready$root_policy)) {
-      geometric_id <- ready$geometric_reference_uuid
-      if (!identical(ready$root_policy, "nd_after_geometric_endpoint") ||
-          length(geometric_id) != 1L || !(geometric_id %in% trajectory$object_uuid) ||
-          !identical(ready$nd_comparator_uuid, ready$root_uuid) || trajectory$object_class[root_rows] != "Islet") {
-        stop("The marked root conflicts with the registered geometric reference or ND islet rule.", call. = FALSE)
-      }
-    }
-    tables$trajectory_scores <- trajectory
+    tables$trajectory_scores <- workbook_trajectory_scores(objects, tables$donor_scores, ready, fitted, selected[[1L]])
     tables$selected_resolution <- selected[[1L]]
     tables$ready <- ready
   }
@@ -116,9 +243,12 @@ workbook_analysis <- function(root = data_path()) {
   tables
 }
 
-# Reuse the exact fitted graph for the normal full-cohort view. Explicit subsets retain their own fit.
+# The registered pseudotime, score and display graph of the fitted objects. Only the full cohort is registered, so
+# a cell-count limit or a choice of object classes returns NULL.
 workbook_default_graph <- function(min_cells, max_cells, object_classes, layout = FALSE) {
-  if (!is.finite(min_cells) || min_cells > 1 || is.finite(max_cells) || length(object_classes)) {
+  full <- is.numeric(min_cells) && isTRUE(min_cells <= 1) && is.numeric(max_cells) && isTRUE(max_cells == Inf) &&
+    !length(object_classes)
+  if (!full) {
     return(NULL)
   }
   w <- workbook_analysis()
@@ -126,28 +256,37 @@ workbook_default_graph <- function(min_cells, max_cells, object_classes, layout 
     return(NULL)
   }
   d <- w$trajectory_scores
-  out <- data.frame(islet_id = paste(d$case_id, d$object_key, sep = "_"), pseudotime = as.numeric(d$pseudotime_raw))
-  attr(out, "features") <- as.character(unlist(w$ready$features, use.names = FALSE))
-  for (field in c("root_policy", "geometric_reference_uuid", "nd_comparator_uuid")) attr(out, field) <- w$ready[[field]]
-  attr(out, "root_method") <- as.character(w$ready$root_method)
-  attr(out, "root_uuid") <- w$ready$root_uuid
-  attr(out, "root_islet_id") <- as.character(w$ready$root_islet_id)
-  attr(out, "n_without_inputs") <- as.integer(w$ready$n_without_inputs)
+  out <- data.frame(
+    islet_id = paste(d$case_id, d$object_key, sep = "_"),
+    object_uuid = as.character(d$object_uuid),
+    case_id = as.character(d$case_id),
+    donor_status = as.character(d$donor_status),
+    pseudotime = as.numeric(d$pseudotime_rank),
+    score = as.numeric(d$pseudotime_raw),
+    score_endocrine = as.numeric(d$score_endocrine),
+    score_immune = as.numeric(d$score_immune),
+    donor_weight = as.numeric(d$donor_weight),
+    one_cell_shift = as.numeric(d$one_cell_shift),
+    few_endocrine_cells = as.logical(d$few_endocrine_cells),
+    outside_nd_size_range = as.logical(d$outside_nd_size_range),
+    stringsAsFactors = FALSE
+  )
   if (layout) {
-    out$object_uuid <- d$object_uuid
-    out$case_id <- as.character(d$case_id)
-    out$donor_status <- as.character(d$donor_status)
     out$leiden <- as.character(d$paga_cluster)
     out$fa_1 <- as.numeric(d$paga_x)
     out$fa_2 <- as.numeric(d$paga_y)
     out$total_cells_core <- as.integer(d$total_cells_core)
-    out$is_dpt_root <- as.logical(d$is_dpt_root)
+  }
+  attr(out, "method") <- WORKBOOK_METHOD
+  attr(out, "engine") <- "registered ND-referenced balanced score"
+  attr(out, "n_fitted") <- nrow(out)
+  attr(out, "n_donors") <- length(unique(out$case_id))
+  attr(out, "registered_graph") <- TRUE
+  if (layout) {
     attr(out, "n_clusters") <- length(unique(out$leiden))
     attr(out, "layout_key") <- w$ready$layout_key
-    attr(out, "root_donor") <- out$case_id[out$is_dpt_root]
     attr(out, "min_cells") <- min_cells
     attr(out, "max_cells") <- max_cells
-    attr(out, "registered_graph") <- TRUE
   }
   out
 }
@@ -220,15 +359,20 @@ workbook_card <- function(title, ...) {
 }
 
 workbook_view_ui <- function(id, section) {
-  if (is.null(workbook_analysis())) {
+  analysis <- workbook_analysis()
+  if (is.null(analysis)) {
     return(NULL)
   }
   ns <- shiny::NS(id)
   if (section == "trajectory") {
     return(shiny::tagList(
       workbook_card(
-        "Shared trajectory by donor",
-        shiny::p("Each distribution contains one donor’s fitted islets and clusters with at least one typed intra β cell. The point marks the median raw diffusion score. Scores measure cross-sectional tissue similarity from the marked ND islet."),
+        "Pseudotime by donor",
+        shiny::p(paste0(
+          "Each box is one donor's objects on the axis and the marker is the donor median. Every donor is 1/",
+          analysis$ready$n_donors, " of the axis. The percentage under each donor is the share of that donor's ",
+          "eligible objects that contain a typed intra β cell and are on the axis."
+        )),
         plotly::plotlyOutput(ns("donors"), height = "470px"),
         workbook_download(ns, "object_scores", "Download fitted objects"), workbook_download(ns, "donor_scores", "Download donor summaries")
       )
@@ -304,8 +448,61 @@ workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
   p <- workbook_plotly(p, paste0("donor_", endpoint))
   plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55),
     xaxis = list(title = "Disease group", range = c(0.5, 3.5), tickmode = "array",
-      tickvals = seq_along(groups), ticktext = c("ND", "AAb+", "T1D"), showgrid = FALSE, zeroline = FALSE),
+      tickvals = seq_along(groups), ticktext = groups, showgrid = FALSE, zeroline = FALSE),
     yaxis = list(title = "Cells (%)", range = c(0, max(ticks)), tickmode = "array", tickvals = ticks[ticks >= 0]))
+}
+
+# One box per donor over the pseudotime of its fitted objects, with a marker at the registered donor median.
+# Donors are in the order ND, Aab+, T1D and then by donor ID. The second line under each donor is the share of
+# its eligible objects that are fitted.
+workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
+  groups <- c("ND", "Aab+", "T1D")
+  donors <- donors[order(match(donors$donor_status, groups), suppressWarnings(as.integer(donors$case_id))), , drop = FALSE]
+  share <- sprintf("%.0f%%", 100 * donors$retained_share)
+  whole <- function(x) formatC(x, format = "d", big.mark = ",")
+  hover <- paste0(
+    "Donor ", donors$case_id, " (", donors$donor_status, ")",
+    "<br>On the axis: ", whole(donors$n_objects), " of ", whole(donors$n_composition_objects),
+    " eligible objects (", share, ")",
+    "<br>Median pseudotime: ", sprintf("%.3f", donors$median_pseudotime),
+    "<br>Median score: ", sprintf("%.3f", donors$median_score)
+  )
+  p <- plotly::plot_ly()
+  for (group in groups) {
+    rows <- which(donors$donor_status == group)
+    values <- objects[objects$case_id %in% donors$case_id[rows], , drop = FALSE]
+    if (!nrow(values)) next
+    color <- unname(colors[group])
+    # The tick text has two lines, so the box labels leave it out and the marker names the donor.
+    p <- plotly::add_trace(p,
+      type = "box", name = group, x = values$case_id, y = values$pseudotime_rank,
+      boxpoints = FALSE, legendgroup = group, marker = list(color = color),
+      line = list(color = color), fillcolor = plotly::toRGB(color, alpha = 0.27),
+      hoverinfo = "y+name"
+    )
+    p <- plotly::add_trace(p,
+      type = "scatter", mode = "markers", showlegend = FALSE, legendgroup = group,
+      x = donors$case_id[rows], y = donors$median_pseudotime[rows],
+      marker = list(color = color, size = 9, line = list(color = "black", width = 1)),
+      text = hover[rows], hoverinfo = "text"
+    )
+  }
+  p <- workbook_plotly(p, "shared_score_by_donor")
+  plotly::layout(p,
+    xaxis = list(
+      title = "Donor ID (% of the donor's eligible objects on the axis)", type = "category",
+      categoryorder = "array", categoryarray = donors$case_id, tickmode = "array", tickvals = donors$case_id,
+      ticktext = paste0(donors$case_id, "<br>", share), tickangle = 0, automargin = TRUE
+    ),
+    yaxis = list(title = "Pseudotime (donor-balanced percentile)", range = c(0, 1), hoverformat = ".3f")
+  )
+}
+
+# The header and the fitted rows of the registered object table, as they are written in the file.
+workbook_fitted_lines <- function(path, fitted) {
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  if (length(lines) != length(fitted) + 1L) stop("The registered object table is not one line per object.", call. = FALSE)
+  lines[c(TRUE, fitted)]
 }
 
 workbook_view_server <- function(id, section, donor_colors) {
@@ -325,11 +522,11 @@ workbook_view_server <- function(id, section, donor_colors) {
             registry <- jsonlite::read_json(data_path("manifest.json"), simplifyVector = FALSE)$artifacts
             w <- analysis()
             shiny::req(w[[key]])
+            source <- data_path(registry[[paste0("workbook_", key)]]$relative_path)
             if (key == "object_scores") {
-              utils::write.csv(w$trajectory_scores, file, row.names = FALSE, na = "")
+              writeLines(workbook_fitted_lines(source, as.logical(w$object_scores$fitted)), file, useBytes = TRUE)
               return(invisible(NULL))
             }
-            source <- data_path(registry[[paste0("workbook_", key)]]$relative_path)
             if (!file.copy(source, file, overwrite = TRUE)) stop("The requested analysis file could not be copied.")
           }, contentType = "text/csv"
         )
@@ -337,37 +534,7 @@ workbook_view_server <- function(id, section, donor_colors) {
     }
     if (section == "trajectory") {
       output$donors <- plotly::renderPlotly({
-        d <- analysis()$donor_scores
-        objects <- analysis()$trajectory_scores
-        status <- c("ND", "Aab+", "T1D")
-        d <- d[order(match(d$donor_status, status), suppressWarnings(as.integer(d$case_id))), , drop = FALSE]
-        p <- plotly::plot_ly()
-        for (s in status) {
-          donors <- d[d$donor_status == s, , drop = FALSE]
-          values <- objects[objects$case_id %in% donors$case_id, , drop = FALSE]
-          if (!nrow(values)) next
-          p <- plotly::add_trace(p,
-            type = "box", name = s, x = values$case_id, y = values$pseudotime_raw,
-            boxpoints = FALSE, legendgroup = s, marker = list(color = unname(donor_colors()[s])),
-            line = list(color = unname(donor_colors()[s])), fillcolor = plotly::toRGB(unname(donor_colors()[s]), alpha = 0.27),
-            hoverinfo = "x+y+name"
-          )
-          p <- plotly::add_trace(p,
-            type = "scatter", mode = "markers", showlegend = FALSE, legendgroup = s,
-            x = donors$case_id, y = donors$median_score, marker = list(
-              color = unname(donor_colors()[s]), size = 9,
-              line = list(color = "black", width = 1)
-            ), text = paste0(
-              "Donor ", donors$case_id, " (", s, ")<br>Objects: ",
-              donors$n_objects, "<br>Median: ", signif(donors$median_score, 4)
-            ), hoverinfo = "text"
-          )
-        }
-        p <- workbook_plotly(p, "shared_score_by_donor")
-        plotly::layout(p,
-          xaxis = list(title = "Donor ID", type = "category", categoryorder = "array", categoryarray = d$case_id),
-          yaxis = list(title = "Raw diffusion pseudotime")
-        )
+        workbook_donor_pseudotime_plot(analysis()$donor_scores, analysis()$trajectory_scores, donor_colors())
       })
     } else if (section == "plot") {
       output$donor_unclassified <- plotly::renderPlotly({

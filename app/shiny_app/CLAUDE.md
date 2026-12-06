@@ -34,7 +34,7 @@ pending-decision language and service snapshots below are historical.
 > "Endocrine objects" checkbox group (`object_class_selector()`) sits in the Data controls of the Plot tab
 > (`object_classes`) and the Spatial tab (`spatial_object_classes`) since 2026-10-19; app.R keeps the two in step
 > and filters `prepared()` via `filter_prepared_by_object_class()`. The Trajectory tab gets the unfiltered
-> `prepared_all()`: it fits objects with `TRAJ_MIN_CELLS` = 4 or more total core cells and a nonzero profile, of either physical class.
+> `prepared_all()`. Since 2026-12-04 it fits nothing: it shows the registered pseudotime of the eligible objects with at least one typed intra β cell, of either physical class, with no cell-count minimum (see "Trajectory Tab Features"). The earlier live fit of objects with `TRAJ_MIN_CELLS` = 4 or more intra cells is retired.
 > `add_islet_key` and `trajectory_link_key` accept all three prefixes (`ISLET_KEY_PATTERN`). Endocrine, T cell
 > and Immune hold the cells left without a subtype there, but stay retired from every selector and legend, as
 > general classes beside their subtypes (owner, 2026-10-17); `Exocrine` is new. A root without `object_class` is
@@ -42,7 +42,7 @@ pending-decision language and service snapshots below are historical.
 
 > **2026-10-19 owner decision:** the islet-level UMAPs and Leiden clusters (Spatial and Trajectory) are the endocrine composition of the objects with ten or more core cells, with no donor correction; see "Composition embedding" below. The 2026-10-03 note that follows describes the protein embedding it replaced for display.
 
-> **2026-10-03 implementation:** the expanded cohort preserves the original source data and uses Harmony on protein PCA for spatial UMAP and Leiden. The live trajectory uses endocrine-normalized composition features; marker expression is the mean gate-rescaled protein signal. Earlier scVI descriptions below are historical. See the [current implementation record](../../docs/protein_expansion_20261003.md).
+> **2026-10-03 implementation:** the expanded cohort preserves the original source data and uses Harmony on protein PCA for spatial UMAP and Leiden. The live trajectory of that date used endocrine-normalized composition features. It is retired: since 2026-12-04 the Trajectory tab shows registered values only (see "Trajectory Tab Features"). Marker expression is the mean gate-rescaled protein signal. Earlier scVI descriptions below are historical. See the [current implementation record](../../docs/protein_expansion_20261003.md).
 
 Deep details for the modular Shiny app under `app/shiny_app/`. The top-level `CLAUDE.md` covers the entrypoint architecture, root-level outputs, shared reactive state, and data loading. This file documents per-tab features and conventions.
 
@@ -117,53 +117,159 @@ See [`docs/statistics.md`](docs/statistics.md) for full details — the Jul 2026
 
 ## Trajectory Tab Features
 
-> **Accuracy reference: [`docs/trajectory.md`](docs/trajectory.md)** — measured ground truth
-> for the shipped H5AD, the confirmed/refuted/non-viable ledger from the pseudotime audit, and
-> the fixed defects (unstable rank axis, CSV provenance, DC1 trivial eigenvector, `obsp`
-> mismatch, pseudoreplicated Step 6). Consult it before changing pseudotime handling.
+> **Accuracy reference: [`docs/trajectory.md`](docs/trajectory.md).** Its section 13, "ND-referenced
+> balanced pseudotime (current)", holds the method, the registered measurements, the rebuild guards
+> and the limits of the axis. The sections before it record the retired root-based fits and the
+> audit of the legacy H5AD pseudotime columns. Read section 13 before changing how the tab handles
+> pseudotime.
 
-### Cell-Count-Weighted Trajectory (Phase 12, Mar 2026)
+### Registered pseudotime (2026-12-04)
 
-#### Problem
-60.8% of islets have ≤10 cells — their aggregated scVI embeddings are noisy. DPT operates on 10-dim scVI latent space but the scatter shows single-marker expression from `.X`. An islet can be "far" in latent space (unusual across ALL 31 markers → high DPT) while having normal INS expression. Real biology, but shouldn't get equal visual weight.
+The tab shows one registered ordering, method id `nd_reference_balanced_percentile`
+(`BALANCED_METHOD` in `R/balanced_trajectory.R`). The app fits nothing. The score is a
+cross-sectional ordering; chronology is unknown. Do not describe a trend, a strip or a donor median
+as disease progression.
 
-#### Solution: Cell-Count-Aware Visualization
-- **Point sizing**: `sqrt(total_cells)` — area proportional to cell count. Default in trajectory scatter.
-- **Weighted LOESS**: `weight = log1p(total_cells)` — well-measured islets drive trends. Raw counts too skewed (median=9, max=1,902) → `log1p` compresses 1,902:1 ratio to ~11:1.
-- **Hover tooltip**: Shows "Cells: N".
-- **UI controls**: Point size selector: Cell Count (default) / Islet Diameter / Uniform.
+**Where the values come from.**
 
-#### Key Details
-- `total_cells` is in `adata_ins_root.h5ad` `.obs` (all 5,214 islets, min=1, max=1,902)
-- Added to `traj_data_clean()` result_df with NA guard (fills missing with 1)
-- `log1p(total_cells)` for LOESS weights — prevents extreme islets from distorting trend lines
-- All three trend line variants weighted: overall, by-donor (donor_id coloring), by-donor (donor_status coloring)
-- **Critical**: Raw `total_cells` as LOESS weight causes wild curves — a 1,902-cell islet dominates the fit. Always use `log1p()`.
+- `trajectory_registered(layout = FALSE)` in `R/paga_layout.R` is the only way the app obtains
+  pseudotime or the layout. It returns `workbook_default_graph(1, Inf, NULL, layout = layout)`, or
+  NULL when that function or the registered files are absent. It never starts a fit.
+- `workbook_default_graph(min_cells, max_cells, object_classes, layout = FALSE)` in
+  `R/workbook_analysis.R` returns NULL unless `min_cells <= 1`, `max_cells` is infinite, no object
+  classes are given and a registered workbook exists. Otherwise it returns one row per object on
+  the axis, in file order.
+- `workbook_analysis(root)` returns NULL without a manifest. Otherwise it returns the registered
+  tables plus `$trajectory_scores` (the rows on the axis, with the two flags as logical),
+  `$selected_resolution` and `$ready` (the parsed `workbook_ready.json`).
 
-### Reviewer Trajectory (Aug 2026)
+Columns of the table of `workbook_default_graph()`, with the registered column in brackets:
 
-The trajectory uses Islets and EndocrineClusters with at least four total core cells and a nonzero feature profile. `TRAJ_MIN_CELLS` controls the R fit, PAGA, cache warmup, status text and CSV provenance. The app-wide class selector remains hidden on this tab. The graph inputs follow the current typing format (owner, 2026-11-18): the endocrine classes in the core only,
-exocrine in the peri-islet band only, macrophages as Gal3⁺ / Gal3⁻ (an older root's twelve labels are summed by
-Gal3 sign), every other named class in both regions, and no QC class (Conflict, Doublet suspected, Tissue,
-Unclassified, the unresolved CD45 and T cell residuals). One rule in both engines: `trajectory_inputs()` in
-`python/paga_pseudotime.py` and `barlow_trajectory_inputs()` in `R/barlow_pseudotime.R`; change them together
-(`scripts/tests/test_live_trajectory_features.py` compares them). See `docs/trajectory.md`, "Current graph inputs".
-`traj_pseudotime_column()` uses scanpy DPT when available and
-falls back explicitly to destiny; `traj_with_pseudotime()` carries the actual engine
-and fitted-islet count into the UI and CSV provenance. PAGA/ForceAtlas2 is the separate
-two-dimensional graph card, not the name of the one-dimensional axis. Its two independent color selectors
-share one fitted coordinate table. `paga_layout` and `paga_layout_right` use the same linked-islet renderer and
-the Plotly 2.11-compatible `paired_plotly_guides()` helper; both coloring choices are recorded in CSV provenance. The Y axis switches
-between the 31 marker means and retained cell-type/endocrine-cell ratios. The legacy
-`dpt_pseudotime*` H5AD columns remain audit artifacts and are not selectable in the
-reviewer UI. See `docs/trajectory.md` §11.
+| Column | Content |
+|---|---|
+| `islet_id` | `case_id`, "_", `object_key` |
+| `object_uuid`, `case_id`, `donor_status` | identity; `case_id` is character |
+| `pseudotime` | donor-balanced percentile of the score, 0 to 1 (`pseudotime_rank`) |
+| `score` | mean of the two half-scores; 0 is the ND mean (`pseudotime_raw`) |
+| `score_endocrine`, `score_immune` | the two half-scores |
+| `donor_weight` | the object's share of the axis; the weights of one donor total 1 / (number of donors) |
+| `one_cell_shift` | largest change of the object's pseudotime when one of its cells is added, removed or called another input class |
+| `few_endocrine_cells`, `outside_nd_size_range` | logical flags |
+| `leiden`, `fa_1`, `fa_2`, `total_cells_core` | with `layout = TRUE` only: `paga_cluster` as character, `paga_x`, `paga_y` and the intra cell count |
 
-### Pseudotime Status Heatmap
+Attributes: `method`, `engine` ("registered ND-referenced balanced score"), `n_fitted`, `n_donors`
+and `registered_graph` (TRUE); with `layout = TRUE` also `n_clusters`, `layout_key`, `min_cells` and
+`max_cells`. There is no root attribute and no `is_dpt_root` column.
 
-Three thin aligned rows below the trajectory scatter use the same 25 pseudotime bins, one row per ND, Aab+ and T1D. Color strength encodes that status's share of its own fitted islets in each bin. Hover reports the count, share of the status cohort and contribution within the bin. The separate rows show each status distribution instead of collapsing bins to a single dominant status. Describe this only as distribution along the modeled ordering, not disease progression. The ggplot tile renderer keeps bin edges aligned to the scatter's pseudotime domain.
+The axis has no root object and no cell-count minimum. An eligible object is on the axis when it
+has at least one typed intra β cell. Counts on the registered data (`workbook_ready.json`):
 
-### Multi-Feature Trajectory Heatmap
-Z-scored expression along pseudotime. Clamped [-2.5, 2.5], blue-white-red, dynamic height.
+| Quantity | Value | Key |
+|---|---:|---|
+| Eligible objects | 4,635 | `n_composition_objects` |
+| Objects on the axis | 2,039 | `n_fitted` |
+| Donors | 20 | `n_donors` |
+
+**Status line** (`output$traj_status`). Pattern:
+`<N> eligible objects | <M> on the axis (at least one typed intra β cell) | <D> donors, each 1/<D> of the axis`,
+with the three counts above.
+
+**X axis** (`pt_scale`, choices `BALANCED_PT_SCALES`). "Donor-balanced percentile" (`percentile`,
+the default) is the registered pseudotime. "Score" (`score`) is the registered score.
+
+**Y axis** (`traj_y_mode`).
+
+| Choice | Value | Plotted |
+|---|---|---|
+| "Cell-type fraction (%)" | `fraction` (default) | the feature chosen in `traj_fraction_feature` |
+| "Cell-type ratio (log1p per intra endocrine cell)" | `ratio` | `log1p(count / intra endocrine cells)` of a cell class |
+| "Marker expression" | `marker` | the object's marker mean |
+
+`traj_fraction_feature` offers the 30 registered features through `balanced_feature_choices(ready)`,
+in the groups "Inputs of the score", "Intra", "Peri (0–20 µm)" and "Intra + peri (0–20 µm)". Names
+are `phenotype_text(source_class)`. A feature that is not estimable stays listed. The default is
+`balanced_feature_default(ready)`, "Beta cell [input]". `balanced_feature_values(feature_id, ready,
+features)` computes `100 * numerator / denominator` from the served feature table
+(`barlow_features()`). The definitions must equal the producer's:
+
+| Feature | Numerator | Denominator |
+|---|---|---|
+| Input, endocrine half | `n_core_<class>` | `n_endocrine_core` |
+| Input, immune half | `n_core_<class> + n_peri_<class>` | `total_cells_core + total_cells_peri` |
+| Applicable class in intra, peri (0–20 µm) or both | the class count over the region's columns | the region's cells minus the region's cells of the five immune input classes |
+
+`balanced_feature_axis_label()` writes the axis title, for example "Exocrine Acinar (% of peri
+(0–20 µm) cells outside the five immune input classes)".
+
+**Feature statistics line** (`output$traj_feature_stats`, under the scatter). In fraction mode it
+is `balanced_feature_statistics(feature_id, ready)`: the registered row of `ready$feature_results`
+in words, numbers only. The app computes no test.
+
+- Applicable and estimable. On the registered data the line for Exocrine Acinar in intra
+  (`Acinar cell [intra]`) reads: "Within-donor partial correlation with the score, holding log cell
+  count and log intra area: median r = 0.03 over 17 donors (3 T1D); same sign in 9; Wilcoxon
+  signed-rank p = 0.38; Benjamini–Hochberg q = 0.73. Present in 29.7% of objects."
+- Input. The line starts "Input of the score (endocrine half). Its trend along pseudotime is built
+  in. Against the immune half-score only:" and continues with the same numbers.
+- Not estimable. "Not estimable: " followed by the registered reason and the presence sentence.
+- Ratio and marker modes. "Marker means and cell-type ratios are not tested against the score."
+
+`dl_feature_tests_csv` downloads `balanced_feature_table(ready)`, every registered feature result,
+under the lines of `balanced_provenance(ready)`. Those lines give the method id, the object and
+reference counts, the inputs with their directions and the pseudotime definition. They end "No root
+object. Cross-sectional ordering; chronology is unknown."
+
+**Hover.** `balanced_flag_lines()` appends to a point's hover "Largest one-cell shift: 0.22" when
+the value is finite, "1–2 intra endocrine cells" when `few_endocrine_cells` is set and "Outside the
+ND size range" when `outside_nd_size_range` is set. The pseudotime line of the hover is labelled by
+`o$x_hover`.
+
+**Donor weights in the figures.** Every donor is 1/20 of the axis, whatever its number of objects
+(5 to 454 on the registered data; `workbook_donor_scores.csv`, `n_objects`). The figures use the
+same weights:
+
+- Trend lines. `trajectory_scatter_figure(df, o)` in `R/plot_figures.R` fits LOESS with weight
+  `df$donor_weight`, and with equal weights when the column is missing or not all finite. The
+  earlier weight `log1p(total_cells)` is retired. The figure has no root star. Point size, jitter
+  seed, draw order and colours are unchanged.
+- Status strips (`output$traj_heatmap`). Three rows under the scatter, one per ND, Aab+ and T1D,
+  over 25 bins of the scale shown. Fill strength is `balanced_weighted_shares()`: the donor weight
+  of that state's objects in the bin over the state's total donor weight. A row sums to 1.
+- Multi-feature heatmap. Bin means are `balanced_weighted_bin_means()`:
+  `sum(weight * value) / sum(weight)` per bin, NA for a bin without weight. Rows are then
+  z-scored and clamped to [-2.5, 2.5], blue-white-red, with dynamic height.
+- "Pseudotime by donor" (drawn in `R/workbook_analysis.R`). One box per donor over that donor's
+  objects on the axis, with the donor median marked. The percentage under each donor is
+  `retained_share`: the share of the donor's eligible objects that are on the axis.
+
+**Points.** `traj_point_size` sizes the points by cell count (the default), by islet diameter or
+uniformly. The hover shows the cell count. `traj_spread_ties` moves tied positions apart for
+display only; trend lines and strips use the unmoved values.
+
+**PAGA card.** `paga_result()` takes no arguments. It returns `trajectory_registered(layout = TRUE)`
+with `base_fa_1` / `base_fa_2` (the fitted positions) added and `fa_1` / `fa_2` replaced by the
+display positions of `paga_display_positions()`. That function keeps its spreading rule and pins no
+row, because there is no root. `paga_gutter_callout()` is removed. The positions are the registered
+display graph of the two half-scores (`paga_x`, `paga_y`, `paga_cluster`): a 15-nearest-neighbour
+Euclidean graph, Leiden at resolution 1, PAGA and a PAGA-initialised ForceAtlas2 layout, built by
+the producer on one thread. The graph draws the two half-scores in two dimensions. It does not order
+the objects and is not evidence for the score. Its `leiden` column is the cluster of the display
+graph, not the composition Leiden cluster of the UMAP cards. The card's two panels share one
+coordinate table and have independent colour selectors (`paga_layout`, `paga_layout_right`,
+`paired_plotly_guides()`); both choices are recorded in the CSV header.
+
+**Kept in the tree, unused.** These stay defined as the live engine, without a registered
+shortcut. Nothing reachable from `app.R` or a module may call them.
+
+| File | Unused | Still used |
+|---|---|---|
+| `python/paga_pseudotime.py` | all of it: scanpy diffusion pseudotime, PAGA and layout, `trajectory_inputs()` | nothing |
+| `R/paga_layout.R` | `compute_scanpy_pseudotime()`, `compute_paga_layout()` and the reticulate bridge | `trajectory_registered()`, `paga_display_positions()`, `paga_result()` |
+| `R/barlow_pseudotime.R` | `compute_barlow_pseudotime()`, the destiny fit, with its root helpers and `barlow_trajectory_inputs()` | `barlow_features()`, the served feature table, and the ratio helpers of the Y axis |
+
+`TRAJ_MIN_CELLS` (`00_globals.R`) is not a minimum of the tab. It remains as a default argument
+of the unused engine functions and of `traj_ratio_zero_fraction()`, which has no caller. The legacy
+`dpt_pseudotime*` H5AD columns remain audit artifacts and are not selectable in the reviewer UI.
 
 ## Plot Tab Features (Phase 5, Feb 2026)
 
@@ -486,7 +592,7 @@ vscode's current theme"); a "Light theme" button at the top right switches back,
 - **Large scatter plots (>50K points)**: Use `ggplot2::renderPlot()` NOT `plotlyOutput()` -- plotly cannot handle 100K+ points interactively. Use small `size` (0.3-0.5) and low `alpha` (0.3-0.6).
 - **Tissue scatter coordinate convention**: `coord_fixed() + scale_y_reverse()` matches microscopy convention (y increases downward, spatial proportions preserved)
 - **Leiden cluster mapping for cells**: Islet-level Leiden assignments map to single cells via `islet_name` column lookup. Tissue background cells without an islet get `cluster = "tissue"` (gray), and so do the cells of an object outside the embedding (under ten core cells on a composition root).
-- **Composition embedding (owner, 2026-10-19)**: on a uniform root from v6, `leiden_*`, `leiden_umap_1/2` and the trajectory H5AD's `X_umap` are the endocrine composition of the objects with ten or more core cells (the Beta, Alpha, Delta and CHGA+ hormone-negative shares of each core's endocrine cells; `scripts/uniform/composition_embedding.py`), NA for smaller objects. `prepared()$composition_embedding` (H5AD `uns`) drives the Spatial method text; the Leiden clusters card (composition and membership) drops NA clusters; the Trajectory tab's UMAPs report the subset of its four-or-more-cell cohort with saved UMAP coordinates. The Harmony protein embedding stays in the H5AD as `X_umap_protein` / `protein_leiden_<r>` but is not shown. Why: `scripts/uniform/README.md` (App root). From v7 the layout uses min_dist 3, spread 3 (fitted on one thread), so points no longer pile up and the all-beta / all-alpha objects are the ends of the cloud rather than detached islands.
+- **Composition embedding (owner, 2026-10-19)**: on a uniform root from v6, `leiden_*`, `leiden_umap_1/2` and the trajectory H5AD's `X_umap` are the endocrine composition of the objects with ten or more core cells (the Beta, Alpha, Delta and CHGA+ hormone-negative shares of each core's endocrine cells; `scripts/uniform/composition_embedding.py`), NA for smaller objects. `prepared()$composition_embedding` (H5AD `uns`) drives the Spatial method text; the Leiden clusters card (composition and membership) drops NA clusters; the Trajectory tab's UMAPs show the tab's objects that have saved UMAP coordinates (with a registered workbook, the objects on the axis; the four-or-more-cell trajectory cohort of that release is retired; see "Trajectory Tab Features"). The Harmony protein embedding stays in the H5AD as `X_umap_protein` / `protein_leiden_<r>` but is not shown. Why: `scripts/uniform/README.md` (App root). From v7 the layout uses min_dist 3, spread 3 (fitted on one thread), so points no longer pile up and the all-beta / all-alpha objects are the ends of the cloud rather than detached islands.
 - **UMAP drawing (2026-10-19)**: the Spatial UMAPs and the Trajectory screen UMAPs are drawn by `islet_umap_plotly()` (`00_globals.R`): one marker trace in a fixed interleaved order (`islet_umap_order()`), outlined in the background color, with an empty trace per group for the legend (legend clicks off). Coloring by group in `plot_ly()` / `ggplotly()` made one trace per group drawn in turn, so T1D was painted over ND and Aab+ wherever they met. The Trajectory ggplot reactives stay as the PNG downloads, with the same row order; the white-background plotly export swaps the outline to white (`www/islet-theme.js`).
 - **Spatial UMAP colourings (owner, 2026-10-21)**: each Spatial UMAP has its own Color by (`umap_color_left`, default
   Leiden; `umap_color_right`, default band immune proportion), from `SPATIAL_UMAP_COLOR_CHOICES`
@@ -667,7 +773,7 @@ Single source of truth in `R/00_globals.R`:
 
 ## CSV Downloads (Jul 2026)
 
-Ten CSV exports: Plot `dl_summary` + `dl_distribution_csv`; Spatial `download_spatial` + `dl_infiltration_csv` + `dl_enrichment_csv` + `dl_distance_csv` + `dl_distance_profile_csv`; Trajectory `dl_multi_heatmap_csv` + `dl_umap_csv`; Statistics `download_stats`. Two rules, both learned from bugs:
+Ten CSV exports: Plot `dl_summary` + `dl_distribution_csv`; Spatial `download_spatial` + `dl_infiltration_csv` + `dl_enrichment_csv` + `dl_distance_csv` + `dl_distance_profile_csv`; Trajectory `dl_multi_heatmap_csv` + `dl_umap_csv`; Statistics `download_stats`. Added 2026-12-04: Trajectory `dl_feature_tests_csv`, the registered feature tests (`balanced_feature_table(ready)`) under the lines of `balanced_provenance(ready)`. Two rules, both learned from bugs:
 
 **1. A CSV must export the plot's own reactive, never a re-derivation.** `download_spatial` used to build its own subset from `prepared()$comp` instead of the shared `nbr_comp()` every card consumes — so it ignored `nbr_min_cells` and `pheno_filter`, applied a `total_cells_peri > 0` filter the cards do *not*, and carried no outlier flags. The result corresponded to **no plot on the page**. When a card's data is computed inline in `renderPlotly`, extract it into a reactive first and have the renderer consume it (`infiltration_data()`, `distance_data()`, `dist_data()`, `traj_multi_heatmap_matrix()` were all extracted for exactly this). Then the export cannot drift.
 

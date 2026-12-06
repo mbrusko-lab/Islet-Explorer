@@ -12,6 +12,8 @@ classifier-lineage proof with unchanged geometry. Scientific source is
 owns [actual deployment status](../docs/container_security_20261102.md). The earlier v1 build counts,
 pending-decision language and service snapshots below are historical.
 
+> **2026-12-04 pseudotime:** the Trajectory tab shows the registered ND-referenced balanced score, method id `nd_reference_balanced_percentile`, built by `scripts/uniform/balanced_pseudotime.py` and checked by `scripts/uniform/reconstruct_balanced_pseudotime.R`. Both are described at the end of this file. The root-based diffusion fits described under "Donor Batch Correction & Pseudotime Modes", "compute_split_pseudotime.py" and "build_barlow_features.py" are superseded for the app's axis and stay as records.
+
 > **Historical 2026-11-02 v1 workflow and build:** read [the workflow guide](../docs/workflow_user_guide.md), [component build record](../docs/component_build_20261102.md), and [component comparison](../docs/v19_v20_component_comparison_20261102.md). HPG job `49141854`, source `b15f0fc`, assembled the selected component app: all 110,721 named v19 endocrine cells are preserved; the controlled DG update changes 351 Lymphatic-related labels and passes the unrelated-component invariance checks. All-20 Ki67 export QA passes. The build retains 8,629 unresolved endocrine cells and 2,472 boundary conflicts; the corrected-cell object audit fails on 953 populated objects (915 singles, 38 clusters, no islets), plus three single-membership anomalies. The complete 20-image QuPath project is `data/development/qupath-review-20261102-components-v1/project.qpproj`. Image `41e62a97…` matches `b15f0fc`. Production is authorized once actual data/release/runtime checks pass; the known DuckDB finding has a dated nonblocking window through 2026-11-10 UTC, not a permanent deployment hold. No service restart occurred. For future Lymphatic-only revisions, bind frozen calibration/context and run the automatic full-component audit; do not recalibrate all markers on changed structure context. Historical script descriptions below do not override these rules.
 
 > **2026-10-15 owner directives:** donor 78 (HDL078 / HPAP-078) is removed from all analysis. `excluded_donors.csv` is the record and `excluded_donors.py` the guard: cohort loaders (`research/common.py`, `cohort_expansion/prepare_analysis.py`, `build_donor_metadata.py`) and the protein pipeline reject it, so the historical 21-donor `research/cohort-v1.csv` no longer loads. The current protein cohort is `protein_expansion_cohort.csv` (20 donors). All 20 donors are to be reprocessed through one scripted workflow; see [the reprocessing plan](../docs/uniform_reprocessing_plan_20261015.md).
@@ -70,6 +72,8 @@ The following descriptions and commands document the frozen original pipeline;
 their old parameters and entry-point arguments are not current defaults.
 
 ## Donor Batch Correction & Pseudotime Modes (Phase 17, Apr 2026)
+
+*Pseudotime modes superseded for the app on 2026-12-04. Steps 5, 5b and 6 below describe root-based diffusion fits of the frozen original pipeline. The Trajectory tab shows the registered score of `scripts/uniform/balanced_pseudotime.py`, which has no root object. See "balanced_pseudotime.py (2026-12-04)" below.*
 
 ### scVI batch_key bug (root cause)
 
@@ -173,6 +177,8 @@ not write "the covariates do nothing".
 - `notebooks/scvi_qc_validation.ipynb` - Validates scVI batch correction (silhouette, LISI, UMAP)
 - `notebooks/rebuild_trajectory.ipynb` - Regenerates trajectory from fixed pipeline (superseded by reaggregate_islets.py)
 - `islet_analysis/fixed_islet_aggregation.py` - Core aggregation module (islet-level from single-cell, default min_cells=0)
+- `scripts/uniform/balanced_pseudotime.py` - Current pseudotime producer (2026-12-04): the ND-referenced balanced score, its rebuild guards, the feature tests and the display graph. See "balanced_pseudotime.py (2026-12-04)" below
+- `scripts/uniform/reconstruct_balanced_pseudotime.R` - Independent reconstruction of that score in base R, compared with the registered tables. See "reconstruct_balanced_pseudotime.R (2026-12-04)" below
 
 ## Python Environment
 
@@ -210,6 +216,8 @@ python scripts/build_h5ad_for_app.py
 
 ## compute_split_pseudotime.py (Aug 2026)
 
+*Superseded for the app's pseudotime on 2026-12-04. These columns are root-based fits of the frozen original cohort and the app does not show them. The current axis is one score over all object sizes; see `app/shiny_app/docs/trajectory.md` section 13.*
+
 Recomputes DPT **within** each cell-count stratum (`total_cells <= 10` / `> 10`) and writes
 `dpt_pseudotime_small` / `dpt_pseudotime_large` / `cell_count_stratum` back into
 `data/adata_ins_root.h5ad`. Repeats `reaggregate_islets.py` Step 5 exactly, including re-deriving
@@ -226,6 +234,8 @@ before quoting either column.
 
 ## build_barlow_features.py (Aug 2026)
 
+*Superseded in part on 2026-12-04. The app no longer recomputes a diffusion map from a feature table and has no cell-count range for the trajectory. It shows registered values only. See "balanced_pseudotime.py (2026-12-04)" below.*
+
 Builds `data/barlow_islet_features.csv` — the islet composition matrix for the **single reviewer
 trajectory** adapted from Barlow et al. (eLife 2024;13:RP100535): per-islet cell-type counts for core and
 the 20 µm peri band, divided by the islet's endocrine-cell count, log1p-transformed.
@@ -239,3 +249,173 @@ Reads `islet_analysis/islets_core_fixed.h5ad` + `islets_peri_fixed.h5ad` (joined
 they are **not** in the same row order). The cell-count range is deliberately NOT baked in: the app
 recomputes the diffusion map for the current lower and upper bounds. Barlow et al.'s >=10-cell
 criterion motivates the default lower bound. See `app/shiny_app/docs/trajectory.md` §11.
+
+## balanced_pseudotime.py (2026-12-04)
+
+`scripts/uniform/balanced_pseudotime.py` builds the pseudotime the Trajectory tab shows, method id
+`nd_reference_balanced_percentile`. It is an explicit score with fixed donor weights and fixed
+feature weights. It has no graph and no root object. The score is a cross-sectional ordering;
+chronology is unknown. The method, the registered measurements and the limits of the axis are in
+`app/shiny_app/docs/trajectory.md` section 13. This section says how the script is run.
+
+The registered ready file holds the sha256 of this script (`fit.producer_sha256`), and
+registration compares it with the file. A change to the script needs a new fit, a new registration
+and a new reconstruction run.
+
+### Command line
+
+```bash
+python scripts/uniform/balanced_pseudotime.py \
+  --features barlow_islet_features.csv --out <dir> \
+  [--graph] [--draws 20000] [--simulations 1000] [--workers N]
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--features` | required | the feature table |
+| `--out` | required | output directory; created when absent |
+| `--graph` | off | also fit the display graph; needs scanpy |
+| `--draws` | 20000 | donor relabellings; the reference is chosen again and everything is refitted each time |
+| `--simulations` | 1000 | no-effect datasets |
+| `--workers` | the CPU count minus 2, at least 1 and at most 16 | processes for the relabelling test and the simulation |
+
+The registered fit ran in a pinned image without network, with `--graph` and 14 workers, and took
+3 min 44 s (`analysis/fit/run.log` in the work directory). The wrappers of that run, the
+registration and the verification are work-directory scripts. `app/shiny_app/docs/trajectory.md`
+section 13, "How to rebuild", lists them.
+
+### Input
+
+`barlow_islet_features.csv` of the v33 data root, one row per anatomical Islet or
+EndocrineCluster. This is not the frozen cohort's `data/barlow_islet_features.csv` of
+`build_barlow_features.py`. Column names keep `core` and `peri`; text for readers says intra and
+peri (0–20 µm).
+
+| Column | Use |
+|---|---|
+| `qupath_object_id` | object UUID; fixes the order of the objects and breaks ties |
+| `case_id`, `donor_status` | donor and disease state (ND, Aab+ or T1D) |
+| `object_class` | copied to the object table |
+| `eligible_pair_current` | true for the eligible objects; the donor table counts them as `n_eligible_objects` |
+| `n_endocrine_core` | typed intra endocrine cells; denominator of the endocrine inputs |
+| `total_cells_core`, `total_cells_peri` | cells in intra and in peri (0–20 µm); their sum is the denominator of the immune inputs |
+| `core_area_um2` | intra area, second coordinate of the size planes |
+| `n_core_<class>`, `n_peri_<class>` | cell counts by class and region |
+
+The fitted objects are the rows with `eligible_pair_current` true and `n_core_Beta cell` above 0,
+sorted by `qupath_object_id`. There is no minimum cell count. The script refuses the table
+(`ValueError`) when
+
+- an object UUID repeats;
+- a donor has more than one disease state, or a state other than ND, Aab+ and T1D;
+- `n_endocrine_core` differs from the sum of the four endocrine classes;
+- a fitted object has no endocrine cell, no peri cell or no positive finite intra area;
+- no reference object exists, an immune denominator is empty, an object has no reference object of
+  another donor to be compared with, or a half of the score does not vary.
+
+### Output
+
+Four files in `--out`. The three tables are written with 17 significant digits.
+
+| File | Rows | Columns or keys |
+|---|---|---|
+| `balanced_object_scores.csv` | one per fitted object | `object_uuid`, `case_id`, `donor_status`, `object_class`, `n_endocrine`, `n_cells`, `area_um2`, `donor_weight`, the nine normal scores `z_beta` to `z_macrophage_gal3_neg`, `score_endocrine`, `score_immune`, `score`, `pseudotime`, `one_cell_shift`, `few_endocrine_cells`, `outside_nd_size_range`; with `--graph` also `paga_x`, `paga_y`, `paga_cluster` |
+| `balanced_donors.csv` | one per donor | `n_objects`, `n_eligible_objects`, `retained_share`, median and quartiles of the pseudotime, medians of the score and of the two half-scores |
+| `balanced_features.csv` | 30: seven applicable classes in three regions, then the nine inputs | the feature tests: `median_partial_r`, `n_donors`, `n_donors_same_sign`, `p_value`, `q_value`, `estimable`, `reason_not_estimable` |
+| `balanced_ready.json` | | `method`, `passed`, `guards`, `settings`, the measurements, `display_graph`, and the sha256 of the feature table, of the script and of the three tables |
+
+The ready file is written last, as `balanced_ready.pending`, and then renamed.
+
+Registration copies these values into the workbook tables the app reads. `score` becomes
+`pseudotime_raw` and `pseudotime` becomes `pseudotime_rank`.
+
+### Guards and exit status
+
+The script measures fourteen guards against `LIMITS`. The ready file repeats each limit under
+`guards.<name>.rule` with the measured value. The limits were set after seeing the values of the
+first fit. They guard rebuilds only. The registered values are in
+`app/shiny_app/docs/trajectory.md` section 13, "Rebuild guards".
+
+| Guard | Limit | Measured on |
+|---|---:|---|
+| `leave_one_donor_out_min_spearman` | ≥ 0.98 | refits with one donor left out |
+| `leave_one_donor_out_max_object_change` | ≤ 0.20 | the same refits |
+| `leave_one_donor_out_max_p95_change` | ≤ 0.08 | the same refits |
+| `leave_one_input_out_min_spearman` | ≥ 0.90 | the score with one input left out |
+| `largest_input_share` | ≤ 0.25 | the inputs' shares of the score variance |
+| `reference_donor_size_spearman_abs_mean` | ≤ 0.10 | score against endocrine cell count inside each ND donor |
+| `no_effect_rejection_rate` | ≤ 0.08 | the no-effect simulation |
+| `no_effect_status_median_min` | ≥ 0.47 | the same simulation |
+| `no_effect_status_median_max` | ≤ 0.53 | the same simulation |
+| `no_effect_size_class_min` | ≥ 0.45 | the same simulation |
+| `no_effect_size_class_max` | ≤ 0.55 | the same simulation |
+| `variant_min_spearman` | ≥ 0.95 | refits of nine setting variants |
+| `tail_min_donors` | ≥ 5 | the objects with pseudotime 0.05 or below, and 0.95 or above |
+| `tail_max_donor_share` | ≤ 0.50 | the same tails |
+
+The files are written before the guards are reported.
+
+| Exit status | Case | Files |
+|---:|---|---|
+| 0 | every guard is inside its limit; the last line printed is `guards passed` | written; `passed` is true |
+| 1 | a guard is outside its limit; the last line printed is `GUARDS OUTSIDE THEIR LIMITS:` with the guard names | written; `passed` is false |
+| 1 | the table is refused (`ValueError` with a traceback) | none written; files of an earlier run in `--out` stay as they were |
+| 2 | a required option is missing or an option is unknown | none written |
+
+Progress lines of a run with `--graph`: `fitted <n> objects from <d> donors; <r> reference
+objects`, `leave-one-out refits done`, `setting variants done`, `no-effect simulation done`,
+`relabelling test done`, `display graph done: <k> clusters`.
+
+### Determinism
+
+- The score, the pseudotime, the flags, the one-cell shift, the feature tests, the leave-one-out
+  refits and the setting variants use no random numbers.
+- The relabelling test and the no-effect simulation use `SEED = 20261204`. Each splits its draws
+  into `CHUNKS = 40` chunks with one seed stream per chunk
+  (`np.random.SeedSequence([SEED, salt]).spawn(CHUNKS)`; salt 1 for the relabelling, salt 2 for
+  the simulation). The chunks are fixed, so the random draws do not depend on `--workers`. The
+  results are stacked in chunk order.
+- Workers are forked processes (`get_context('fork')`). With `--workers 1` everything runs in the
+  calling process.
+- The display graph is fitted on one thread: numba is set to one thread and
+  `threadpool_limits(1)` wraps the scanpy calls. Neighbours, Leiden and the layout each get
+  `random_state = 0`. The registered run also set `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`,
+  `MKL_NUM_THREADS` and `NUMBA_NUM_THREADS` to 1.
+- The ready file records the versions of Python, numpy, pandas and scipy, and with `--graph`
+  those of scanpy, anndata, igraph, leidenalg and fa2-modified.
+
+## reconstruct_balanced_pseudotime.R (2026-12-04)
+
+`scripts/uniform/reconstruct_balanced_pseudotime.R` recomputes the score from the feature table
+with the written method and compares the result with the registered tables by object UUID and by
+donor. It shares no code with the producer. It needs base R and jsonlite only.
+
+```bash
+Rscript scripts/uniform/reconstruct_balanced_pseudotime.R \
+  --features barlow_islet_features.csv \
+  --objects workbook_object_scores.csv \
+  --donors workbook_donor_scores.csv \
+  --ready workbook_ready.json \
+  --out receipt.json [--model workbook_model.csv]
+```
+
+| | Quantities |
+|---|---|
+| Compared | the fitted objects, the nine normal scores, their ND means, the two half scales, the half-scores, the score, the pseudotime, the donor weights, the two flags, the donor table, the one-cell shift, the feature tests, the measurements and guards of the ready file that follow from the fit without random draws, and with `--model` the donor-level model table |
+| Not compared | the display graph, the composition embedding, the unchanged tables, the donor metadata, and the measurements that rest on random draws or on other settings |
+
+A numeric comparison passes when the largest absolute difference is at most `TOLERANCE`, 1e-9.
+The script prints one line per comparison, marked `[pass]` or `[FAIL]`, then the list of what was
+not compared, then `PASSED` or `FAILED` with the number of comparisons. The one-cell shift, the
+feature tests, the measurements and the model table are reconstructed only when the comparisons
+of the registration, the objects and the donors all pass.
+
+| Exit status | Case | Receipt |
+|---:|---|---|
+| 0 | every comparison passed | written |
+| 1 | a comparison failed, or the method could not be applied | written |
+| 2 | usage error | not written |
+
+The receipt is a JSON file with `passed`, `tolerance`, `n_comparisons`, `n_failed`, `counts`,
+`sections`, every comparison, the list of what was not compared, the sha256 of each input file and
+of the script, and the R and jsonlite versions.

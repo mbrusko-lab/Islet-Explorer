@@ -267,7 +267,7 @@ try {
 
   const tabs = [
     { name: 'Plot', plots: [['#plot-plt', 'plotly'], ['#plot-dist', 'plotly']], downloads: ['#plot-dl_summary'] },
-    { name: 'Trajectory', plots: [['#traj-traj_scatter', 'plotly'], ['#traj-paga_layout', 'plotly']], downloads: ['#traj-dl_umap_csv', '#traj-dl_paga_csv'] },
+    { name: 'Trajectory', plots: [['#traj-traj_scatter', 'plotly'], ['#traj-paga_layout', 'plotly']], downloads: ['#traj-dl_umap_csv', '#traj-dl_paga_csv', '#traj-dl_feature_tests_csv'] },
     { name: 'Spatial', plots: [['#spatial-tissue_scatter', 'image']], downloads: ['#spatial-download_spatial'] },
     { name: 'Viewer', plots: [], downloads: [] },
   ];
@@ -416,83 +416,104 @@ try {
 
   if (options.expanded === 'true') {
     await page.click('#tabs a[data-value="Trajectory"]');
-    // The default core-beta scatter and the PAGA panel should contain every fitted object.
-    await check('trajectory_fits_objects_with_four_or_more_core_cells', async () => {
-      await rendered(page, '#traj-traj_scatter', 'plotly');
-      return page.evaluate(() => {
-        const status = document.querySelector('#traj-traj_status')?.textContent.replace(/,/g, '') || '';
-        const m = status.match(/(\d+) total \| (\d+) fitted \(4 or more total core cells/);
-        const objectKeys = id => new Set((document.getElementById(id)?.data || [])
+    const trajectoryPlots = ['traj-traj_scatter', 'traj-paga_layout', 'traj-paga_layout_right'];
+    // Sets a select, selectize or radio input by its value.
+    const choose = (id, value) => page.evaluate((id, value) => {
+      const control = document.getElementById(id);
+      if (control?.selectize) { control.selectize.setValue(value); return true; }
+      const radio = [...document.querySelectorAll(`#${CSS.escape(id)} input[type="radio"]`)]
+        .find(input => input.value === value);
+      if (radio) { radio.click(); return true; }
+      return false;
+    }, id, value);
+    // Every object on the registered axis is drawn once in the scatter and once in each PAGA panel.
+    await check('trajectory_axis_holds_objects_with_a_typed_intra_beta_cell', async () => {
+      for (const id of trajectoryPlots) await rendered(page, `#${id}`, 'plotly');
+      return page.evaluate(plots => {
+        const status = (document.querySelector('#traj-traj_status')?.textContent || '')
+          .replace(/(\d),(?=\d{3})/g, '$1');
+        const m = status.match(new RegExp('(\\d+) eligible objects \\| (\\d+) on the axis ' +
+          '\\(at least one typed intra β cell\\) \\| (\\d+) donors, each 1/(\\d+) of the axis'));
+        const [scatter, ...panels] = plots.map(id => (document.getElementById(id)?.data || [])
           .filter(t => t.meta?.trajectory_role === 'islet').flatMap(t => Array.from(t.key)));
-        const scatter = objectKeys('traj-traj_scatter');
-        const paga = objectKeys('traj-paga_layout');
+        const drawn = new Set(scatter);
         const selector = document.querySelector('#object_classes');
         const hidden = !selector || selector.offsetParent === null;
-        return { passed: Boolean(m) && Number(m[2]) > 0 && Number(m[2]) <= Number(m[1]) && hidden &&
-                   scatter.size === Number(m[2]) && paga.size === scatter.size && [...scatter].every(key => paga.has(key)),
-                 total: m ? Number(m[1]) : null, fitted: m ? Number(m[2]) : null, selector_hidden: hidden };
-      });
+        return { passed: Boolean(m) && Number(m[2]) > 0 && Number(m[2]) <= Number(m[1]) && m[3] === m[4] && hidden &&
+                   scatter.length === Number(m[2]) && drawn.size === scatter.length &&
+                   panels.every(keys => keys.length === scatter.length && new Set(keys).size === keys.length &&
+                     keys.every(key => drawn.has(key))),
+                 eligible: m ? Number(m[1]) : null, on_axis: m ? Number(m[2]) : null,
+                 donors: m ? Number(m[3]) : null, selector_hidden: hidden };
+      }, trajectoryPlots);
     });
-    await check('paga_age_slider_moves_both_panels_and_restores_the_baseline', async () => {
-      const snapshot = () => page.evaluate(() => ['traj-paga_layout', 'traj-paga_layout_right'].map(id => {
-        const graph = document.getElementById(id);
-        return (graph?.data ?? []).filter(t => t.meta?.trajectory_role === 'islet')
-          .flatMap(t => Array.from(t.key, (key, i) => [key, t.x[i], t.y[i]]))
-          .sort((a, b) => a[0].localeCompare(b[0]));
-      }));
-      const markedRoot = () => page.evaluate(() => ['traj-paga_layout', 'traj-paga_layout_right'].map(id => {
-        const graph = document.getElementById(id);
-        const label = graph?.layout?.annotations?.find(a => a.text === 'DPT root' && a.showarrow);
-        const text = graph?.querySelector('.annotation-text');
-        if (!text || getComputedStyle(text).fill !== 'rgb(33, 33, 33)') return null;
-        for (const trace of graph?.data || []) {
-          if (!label || trace.meta?.trajectory_role !== 'islet') continue;
-          const i = trace.text.findIndex(text => text.includes('<br>DPT root'));
-          if (i >= 0 && trace.x[i] === label.x && trace.y[i] === label.y) return trace.key[i];
-        }
-        return null;
-      }));
-      const baseline = await snapshot();
-      if (!baseline[0].length || JSON.stringify(baseline[0]) !== JSON.stringify(baseline[1])) return false;
-      const root = await markedRoot();
-      if (!root[0] || root[0] !== root[1]) return false;
-      const setWeight = weight => page.$eval('#traj-paga_age_weight', (el, value) => {
-        const input = window.jQuery(el);
-        input.data('ionRangeSlider').update({from: value});
-        input.trigger('change');
-      }, weight);
-      // One changing object is sufficient for the render wait, then check all keyed coordinates.
-      await setWeight(1);
-      const position = await page.waitForFunction(original => {
-        return ['traj-paga_layout','traj-paga_layout_right'].every(id => {
-          const graph = document.getElementById(id);
-          const traces = graph?.data?.filter(t => t.meta?.trajectory_role === 'islet') || [];
-          return traces.some(t => t.key.some((key, i) => original[key] && t.x[i] !== original[key][0]));
-        });
-      }, {}, Object.fromEntries(baseline[0].map(([key, x, y]) => [key, [x, y]])));
-      await position.dispose();
-      const end = await snapshot();
-      const endRoot = await markedRoot();
-      await setWeight(0);
-      await page.waitForFunction(first => ['traj-paga_layout','traj-paga_layout_right'].every(id => {
-        const traces = document.getElementById(id)?.data?.filter(t => t.meta?.trajectory_role === 'islet') || [];
-        return traces.some(t => t.key.includes(first[0]) &&
-          t.x[t.key.indexOf(first[0])] === first[1] && t.y[t.key.indexOf(first[0])] === first[2]);
-      }), {}, baseline[0].find(([key,x,y], i) => end[0][i]?.[0] === key &&
-        (x !== end[0][i][1] || y !== end[0][i][2])));
-      const restored = await snapshot();
-      const restoredRoot = await markedRoot();
-      const moved = end[0].filter(([key,x,y], i) => baseline[0][i]?.[0] === key &&
-        (baseline[0][i][1] !== x || baseline[0][i][2] !== y)).length;
-      return { passed: moved > 0 && end[0].length === baseline[0].length &&
-        JSON.stringify(end[0]) === JSON.stringify(end[1]) && JSON.stringify(restored) === JSON.stringify(baseline) &&
-        [...endRoot, ...restoredRoot].every(key => key === root[0]),
-        objects: baseline[0].length, moved_at_full_weight: moved, dpt_root: root[0] };
+    // The ordering has no root object: nothing is starred or annotated, and both PAGA panels draw one layout.
+    await check('trajectory_has_no_root_object_and_one_paga_layout', async () => page.evaluate(plots => {
+      const graphs = plots.map(id => document.getElementById(id));
+      const positions = graph => (graph?.data ?? []).filter(t => t.meta?.trajectory_role === 'islet')
+        .flatMap(t => Array.from(t.key, (key, i) => [key, t.x[i], t.y[i]]))
+        .sort((a, b) => a[0].localeCompare(b[0]));
+      const [left, right] = [positions(graphs[1]), positions(graphs[2])];
+      const texts = graph => [
+        ...(graph?.layout?.annotations ?? []).map(a => a.text),
+        ...(graph?.data ?? []).flatMap(t => [t.name, ...[].concat(t.text ?? []), ...[].concat(t.hovertext ?? [])]),
+      ].filter(text => typeof text === 'string');
+      const rootTexts = graphs.reduce((n, graph) =>
+        n + texts(graph).filter(text => /\broot\b|DPT/i.test(text)).length, 0);
+      const starTraces = graphs.reduce((n, graph) => n + (graph?.data ?? [])
+        .filter(t => [].concat(t.marker?.symbol ?? []).some(symbol => /star/.test(String(symbol)))).length, 0);
+      const pane = document.querySelector('.tab-pane[data-value="Trajectory"]');
+      const retiredWords = (pane?.textContent.match(/DPT|Rank-normalized|diffusion pseudotime/g) ?? []).length;
+      const retiredControls = ['#traj-paga_age_weight'].filter(id => document.querySelector(id)).length;
+      return { passed: left.length > 0 && JSON.stringify(left) === JSON.stringify(right) && rootTexts === 0 &&
+                 starTraces === 0 && retiredWords === 0 && retiredControls === 0,
+               objects: left.length, root_texts: rootTexts, star_traces: starTraces,
+               retired_words: retiredWords, retired_controls: retiredControls };
+    }, trajectoryPlots));
+    // The scale selector switches between the registered percentile and the registered score, and the line
+    // under the scatter reports the registered test of the selected class.
+    await check('trajectory_scale_switch_and_tested_fraction', async () => {
+      const axis = () => page.$eval('#traj-traj_scatter', graph => {
+        const title = graph.layout?.xaxis?.title;
+        const x = graph.data.filter(t => t.meta?.trajectory_role === 'islet').flatMap(t => Array.from(t.x));
+        return { title: typeof title === 'string' ? title : title?.text ?? '',
+                 low: Math.min(...x), high: Math.max(...x) };
+      });
+      const axisTitled = title => page.waitForFunction(title => {
+        const graph = document.getElementById('traj-traj_scatter');
+        const shown = graph?.layout?.xaxis?.title;
+        return String(typeof shown === 'string' ? shown : shown?.text ?? '').startsWith(title) &&
+          !graph.classList.contains('recalculating');
+      }, {}, title);
+      const statisticsStart = start => page.waitForFunction(start =>
+        (document.getElementById('traj-traj_feature_stats')?.textContent || '').trim().startsWith(start), {}, start);
+      await axisTitled('Pseudotime (donor-balanced percentile)');
+      await statisticsStart('Input of the score (endocrine half)');
+      const percentile = await axis();
+      if (!(await choose('traj-pt_scale', 'score'))) return false;
+      await axisTitled('Score (0 = ND mean)');
+      const score = await axis();
+      await choose('traj-pt_scale', 'percentile');
+      await axisTitled('Pseudotime (donor-balanced percentile)');
+      if (!(await choose('traj-traj_fraction_feature', 'Acinar cell [peri]'))) return false;
+      await statisticsStart('Within-donor partial correlation with the score');
+      await choose('traj-traj_fraction_feature', 'Endothelium Lymphatic [intra]');
+      await statisticsStart('Not estimable');
+      await choose('traj-traj_y_mode', 'marker');
+      await statisticsStart('Marker means and cell-type ratios are not tested against the score');
+      await choose('traj-traj_y_mode', 'fraction');
+      await choose('traj-traj_fraction_feature', 'Beta cell [input]');
+      await statisticsStart('Input of the score (endocrine half)');
+      return { passed: percentile.low > -0.05 && percentile.high < 1.05 && score.low < -0.3 && score.high > 1,
+               percentile_within_unit_interval: percentile.low > -0.05 && percentile.high < 1.05,
+               score_spans_zero: score.low < 0 && score.high > 0 };
     });
     await check('trajectory_ratio_regions_and_feature_gradient', async () => {
       const endocrine = ['Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative'];
       const observations = [];
+      await choose('traj-traj_y_mode', 'ratio');
       for (const region of ['peri', 'both', 'core']) {
+        await page.waitForFunction(() => document.getElementById('traj-traj_ratio_region')?.selectize);
         await page.$eval('#traj-traj_ratio_region', (el, r) => el.selectize.setValue(r), region);
         await page.waitForFunction((region, endocrine) => {
           const control = document.getElementById('traj-traj_ratio_type')?.selectize;
@@ -523,7 +544,7 @@ try {
       await page.waitForFunction(() => document.getElementById('traj-traj_feature')?.selectize?.options.INS);
       await page.$eval('#traj-traj_feature', el => el.selectize.setValue('INS'));
       const markerColors = await gradient('ins');
-      await page.$eval('#traj-traj_y_mode', el => el.selectize.setValue('ratio'));
+      await choose('traj-traj_y_mode', 'fraction');
       return { passed: true, regions: observations, core_beta_colors: ratioColors, insulin_colors: markerColors };
     });
     // Singles are counted, not analyzed (owner, 2026-10-18): no Single choice in the object selector, and the

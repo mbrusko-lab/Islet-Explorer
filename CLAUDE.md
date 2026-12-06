@@ -144,7 +144,7 @@ associations and arbitrary trajectory orientation do not establish progression.
 - `app/shiny_app/CLAUDE.md` — per-tab feature details (Drill-Down, Trajectory, Plot, AI Assistant) + conventions including the May 2026 font-standardization system
   - `app/shiny_app/docs/spatial.md` — Spatial Neighborhood Analysis deep reference (split out May 2026)
   - `app/shiny_app/docs/statistics.md` — Statistics Tab deep reference (split out May 2026; Jul 2026 correctness pass: min-cells no-op, p-value notation, emmeans d.f. fallback, AAb pseudoreplication, AUC decoupling; **Aug 2026 at the end: why the per-bin pairwise row could never reject — forced `exact=FALSE` on a 5-v-5 rank test plus a BH family of 15 — and the `status × diameter` interaction p, which was inflated ~11 orders of magnitude by a random-intercept-only error term — each companion term is now tested against its own unit of replication (split-plot)**). The tab itself is hidden as of Aug 2026 (`SHOW_STATISTICS_TAB`).
-  - `app/shiny_app/docs/trajectory.md` — **Trajectory/pseudotime accuracy reference** (Aug 2026). Ground-truth measurements of the shipped H5AD, what the audit confirmed (donor η² = 2.05× status; ND vs Aab+ never separable), three refuted claims and two non-viable directions that keep being re-proposed, and the axis/CSV/H5AD-integrity defects that were fixed. **Read before quoting any trajectory parameter — `scripts/CLAUDE.md` was stale until Aug 2026.**
+  - `app/shiny_app/docs/trajectory.md` — **Trajectory/pseudotime accuracy reference** (Aug 2026). **Section 13 (2026-12-04) is the current method, the registered ND-referenced balanced pseudotime; the earlier sections are historical.** Ground-truth measurements of the shipped H5AD, what the audit confirmed (donor η² = 2.05× status; ND vs Aab+ never separable), three refuted claims and two non-viable directions that keep being re-proposed, and the axis/CSV/H5AD-integrity defects that were fixed. **Read before quoting any trajectory parameter — `scripts/CLAUDE.md` was stale until Aug 2026.**
 - `scripts/CLAUDE.md` — pipeline scripts, batch correction, pseudotime modes
 - `islet_analysis/CLAUDE.md` — Python analysis pipeline (phenotyping, aggregation, trajectory). Tracked via a `!` exception; the rest of `islet_analysis/` is ignored.
 
@@ -166,8 +166,9 @@ app/shiny_app/
     ai_helpers.R               # OpenAI credential loading, call_openai_chat()
     mod_plot_ui.R / mod_plot_server.R           # Plot tab (scatter, distribution, outliers, segmentation+drilldown panel)
     mod_trajectory_ui.R / mod_trajectory_server.R  # Trajectory tab (UMAP, heatmap, pseudotime, segmentation+drilldown panel)
-    barlow_pseudotime.R        # destiny fallback for the Barlow composition pseudotime
-    paga_layout.R              # reticulate bridge to python/paga_pseudotime.py (scanpy PAGA)
+    barlow_pseudotime.R        # composition feature table and ratio values (its destiny fit is unused since 2026-12-04)
+    paga_layout.R              # registered pseudotime and PAGA layout: trajectory_registered(), paga_result()
+    balanced_trajectory.R      # registered balanced pseudotime: donor-weighted bins, feature fractions, labels, provenance
     mod_viewer_ui.R / mod_viewer_server.R       # Viewer tab (OME-TIFF, Avivator iframe)
     mod_statistics_ui.R / mod_statistics_server.R  # Statistics tab (5-section narrative)
                                 #   HIDDEN since Aug 2026 — gated on SHOW_STATISTICS_TAB
@@ -180,7 +181,7 @@ app/shiny_app/
                                 #   (00_globals.R, default 0). Set =1 in .Renviron to restore.
     mod_ai_assistant_ui.R / mod_ai_assistant_server.R  # AI chat panel
   python/
-    paga_pseudotime.py         # scanpy DPT + PAGA/ForceAtlas2 layout (Barlow et al. 2024)
+    paga_pseudotime.py         # retired live scanpy fit; unreachable since 2026-12-04 (the app reads registered values)
   www/                         # Static assets (images, logos)
 ```
 
@@ -405,8 +406,8 @@ shiny, shinyjs, plotly, ggplot2, dplyr, tidyr, readxl, sf, jsonlite, RColorBrewe
 ## Python Dependencies (app venv)
 
 The app's reticulate interpreter (`RETICULATE_PYTHON`, default
-`~/.local/share/islet-explorer-py`) needs `anndata` for data loading and, since Aug 2026,
-`scanpy igraph leidenalg fa2-modified` for the Trajectory tab's PAGA force-directed layout.
-Without scanpy the PAGA card degrades to an explicit "unavailable" message and the composition
-pseudotime axis falls back to the destiny implementation in `R/barlow_pseudotime.R`.
-Without `fa2-modified`, scanpy silently uses Fruchterman-Reingold instead of ForceAtlas2.
+`~/.local/share/islet-explorer-py`) needs `anndata` for data loading. Since 2026-12-04 the
+Trajectory tab reads the registered pseudotime and PAGA layout from the release and fits nothing;
+`scanpy igraph leidenalg fa2-modified` are used only by the retired live engine
+(`python/paga_pseudotime.py`) and by the display graph of `scripts/uniform/balanced_pseudotime.py`,
+which runs in the pinned image.

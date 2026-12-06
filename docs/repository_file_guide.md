@@ -69,7 +69,7 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/00_globals.R](../app/shiny_app/R/00_globals.R) | Package loading, production debug rejection, data/Python paths, palettes, scientific constants, feature flags, and common UI helpers. |
 | [app/shiny_app/R/01_runtime_data_backend.R](../app/shiny_app/R/01_runtime_data_backend.R) | Process-wide cache, embedded DuckDB queries, release schema/path/hash validation, and shared H5AD loading. |
 | [app/shiny_app/R/ai_helpers.R](../app/shiny_app/R/ai_helpers.R) | Retained optional AI credential/provider helpers; production disables AI and blocks credential discovery/request paths. |
-| [app/shiny_app/R/barlow_pseudotime.R](../app/shiny_app/R/barlow_pseudotime.R) | Composition-based diffusion pseudotime support and caching for the selected population. |
+| [app/shiny_app/R/barlow_pseudotime.R](../app/shiny_app/R/barlow_pseudotime.R) | Composition feature table (`barlow_features()`) and cell-type ratio values; its diffusion fit is unreachable since 2026-12-04. |
 | [app/shiny_app/R/data_loading.R](../app/shiny_app/R/data_loading.R) | Development H5AD/Excel loading, scientific preparation, and production prepared-release loading/cache. |
 | [app/shiny_app/R/drilldown_helpers.R](../app/shiny_app/R/drilldown_helpers.R) | Per-islet cell CSV lookup, caching, and cell-level plotting/summaries. |
 | [app/shiny_app/R/mod_ai_assistant_server.R](../app/shiny_app/R/mod_ai_assistant_server.R) | AI Assistant (disabled): reactive logic for retained provider-backed assistant interface and request logic. |
@@ -96,8 +96,8 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/app.R](../app/shiny_app/app.R) | Live Shiny entrypoint: top-level UI, process-wide prepared data, per-session reactives, module wiring, and common drilldown/export handlers. |
 | [app/shiny_app/docs/spatial.md](../app/shiny_app/docs/spatial.md) | Scientific and UI explanation for Spatial analyses. |
 | [app/shiny_app/docs/statistics.md](../app/shiny_app/docs/statistics.md) | Scientific explanation for the retained, disabled Statistics module. |
-| [app/shiny_app/docs/trajectory.md](../app/shiny_app/docs/trajectory.md) | Current trajectory/PAGA methodology, feature construction, count-range semantics, and interpretation. |
-| [app/shiny_app/python/paga_pseudotime.py](../app/shiny_app/python/paga_pseudotime.py) | Runtime Python computation of composition neighbors, Leiden/PAGA, diffusion pseudotime, and force-directed layout, called from R. |
+| [app/shiny_app/docs/trajectory.md](../app/shiny_app/docs/trajectory.md) | Trajectory methodology. Section 13 is the current registered ND-referenced balanced pseudotime (2026-12-04); earlier sections are historical. |
+| [app/shiny_app/python/paga_pseudotime.py](../app/shiny_app/python/paga_pseudotime.py) | Retired runtime Python fit (neighbours, Leiden/PAGA, diffusion pseudotime, layout); unreachable since 2026-12-04, when the app began reading the registered pseudotime and layout. |
 | [app/shiny_app/restart.txt](../app/shiny_app/restart.txt) | Legacy Shiny application restart marker; excluded from production image context and not the Quadlet lifecycle control. |
 
 **Application tests**

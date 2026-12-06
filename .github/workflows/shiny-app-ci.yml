@@ -176,6 +176,7 @@ jobs:
               ("cohort_processing", "test_cohort_processing.py"),
               ("research_pipeline", "test_research_pipeline.py"),
               ("public_cell_labels", "test_v33_public_cell_labels.py"),
+              ("balanced_pseudotime", "test_balanced_pseudotime.py"),
           ):
               suite = unittest.defaultTestLoader.discover("scripts/tests", pattern=pattern)
               result = unittest.TextTestRunner(verbosity=2).run(suite)

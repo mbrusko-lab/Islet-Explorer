@@ -330,13 +330,11 @@ Assembly rebuilds the app's cell labels, per-object core/peri summaries, marker 
 The saved composition UMAP and Leiden use the Beta, Alpha, Delta, and CHGA+ hormone-negative shares of core endocrine cells. They require at least ten total core cells and finite shares. DPT and PAGA use objects with at least four total core cells and a nonzero input profile. Each retained phenotype contributes a normalized count and three normalized sums of cell-outline overlap with nerves, lymphatics and blood vessels. Raw pseudotime starts at a measured ND object selected using each ND donor’s profiles with a high core beta-cell fraction. Larger values indicate greater diffusion distance from that object. The Harmony protein embedding is retained as a separate record. Rebuild these derived representations when component identities change. [Trajectory methods](../app/shiny_app/docs/trajectory.md#diffusion-pseudotime-root)
 
 The `named_four/1` contract uses those same four types in every endocrine cell
-total and composition denominator. Object classes are geometry labels;
-Unclassified is an explicit cell outcome. Neither enters the endocrine
-denominator. An object with zero named endocrine core cells retains its geometry
-and counts, with unavailable endocrine composition and no invented embedding
-value. Unclassified remains visible in phenotype controls, cell totals,
-legends and downloads. Its preserved evidence is in the processing identity
-records and component audit.
+total and composition denominator. An object with zero named intra endocrine
+cells retains its geometry and counts. Its endocrine composition and embedding
+are unavailable. The app displays and offers only reported cell identities.
+The processing identity records and component audit preserve the evidence
+for every assignment.
 
 Verify the exact donor inventory, UUID uniqueness, all required files and image links, matching counts across cell and summary tables, excluded-donor absence, and consistent endocrine/immune definitions between assembly and UI. The corrected exporter preserves binary `Ki67_pos` in cell types, per-object cells, donor cells and cell-distance tables, with per-image measurement/level provenance in `uniform_release.json`. It verifies every state against the selected upstream measurement. The release parity check verifies those states survive runtime conversion. Ki67 is not an identity or a new embedding input. Both frozen v19 and v20 omit this field. The accepted component release includes the immune-gradient correction for `Hematopoietic CD45+`, which the earlier v20 dev app's list omitted.
 

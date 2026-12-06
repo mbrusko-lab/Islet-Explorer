@@ -199,7 +199,7 @@ try {
         ? Object.values(selector.selectize.options).map(option => option.label)
         : [...(selector?.options || [])].map(option => option.textContent.trim());
       const retired = ['Endocrine', 'Acinar', 'Endothelial', 'T cell', 'Immune',
-        'Unknown', 'ECAD+', 'Structural', 'APCs'];
+        'Unknown', 'ECAD+', 'Structural', 'APCs', 'Hematopoietic', 'Mesenchymal', 'Panel undetected'];
       // The QuPath hormone-positivity fractions were withdrawn on 2026-10-14 (not comparable across the
       // cohort), so Cell Populations is the default layer and carries its % / Counts / Density selector.
       const hormoneLabels = ['Insulin+ positivity fraction', 'Glucagon+ positivity fraction',
@@ -213,7 +213,7 @@ try {
       const wanted = ['Data Controls help', 'View Controls help', 'Left plot help', 'Right plot help',
         'Composition By Donor help'];
       return labels.length > 0 && !labels.some(label => hormoneLabels.includes(label)) &&
-        !labels.some(label => retired.includes(label)) && metrics.length === 3 &&
+        !labels.some(label => retired.includes(label) || /unclassified|unresolved|subtype undetermined/i.test(label)) && metrics.length === 3 &&
         wanted.every(title => helpTitles.includes(title)) &&
         !plotTab.querySelector('details.card-help[open]') &&
         !document.querySelector('#plot-dynamic_selector .help-block, #plot-metric_selector .help-block, #plot-dynamic_selector .phenotype-hint');
@@ -521,21 +521,26 @@ try {
           const choices = Object.keys(control.options);
           return !choices.includes('All endocrine cells') &&
             endocrine.every(type => choices.includes(type) === (region === 'core')) &&
-            choices.includes('CD8a Tcell') && choices.includes('Exocrine');
+            choices.includes('CD8a Tcell') &&
+            ['Exocrine', 'Acinar cell', 'Ductal cell'].some(type => choices.includes(type));
         }, {}, region, endocrine);
         observations.push(region);
       }
       await page.$eval('#traj-traj_ratio_type', el => el.selectize.setValue('Beta cell'));
+      // With a registered analysis the lower UMAP is coloured by its own selector; without one it follows the Y
+      // feature and is titled after it.
+      const registered = (await page.$('#traj-workbook_umap_right')) !== null;
       const gradient = async mode => {
-        await page.waitForFunction(mode => {
+        await page.waitForFunction((mode, registered) => {
           const title = document.getElementById('traj-traj_umap_feature_title')?.textContent || '';
           const graph = document.getElementById('traj-traj_umap_feature');
+          if (!graph) return false;
           const distinct = new Set([...graph.querySelectorAll('.scatterlayer path.point')].map(
             point => getComputedStyle(point).fill));
-          return title.toLowerCase().includes(mode) && distinct.size > 5 &&
+          return (registered || title.toLowerCase().includes(mode)) && distinct.size > 5 &&
             !document.documentElement.classList.contains('shiny-busy') &&
             !graph.classList.contains('recalculating');
-        }, {}, mode);
+        }, {}, mode, registered);
         return page.$eval('#traj-traj_umap_feature', graph => new Set(
           [...graph.querySelectorAll('.scatterlayer path.point')].map(point => getComputedStyle(point).fill)).size);
       };
@@ -545,7 +550,8 @@ try {
       await page.$eval('#traj-traj_feature', el => el.selectize.setValue('INS'));
       const markerColors = await gradient('ins');
       await choose('traj-traj_y_mode', 'fraction');
-      return { passed: true, regions: observations, core_beta_colors: ratioColors, insulin_colors: markerColors };
+      return { passed: true, registered, regions: observations, core_beta_colors: ratioColors,
+               insulin_colors: markerColors };
     });
     // Singles are counted, not analyzed (owner, 2026-10-18): no Single choice in the object selector, and the
     // Plot tab's per-donor card shows them.
@@ -556,6 +562,35 @@ try {
         const choices = [...document.querySelectorAll('#object_classes input')].map(el => el.value);
         const traces = document.querySelector('#plot-object_counts_plot')?.data?.length || 0;
         return { passed: !choices.includes('EndocrineSingle') && choices.length === 2 && traces > 0, choices, traces };
+      });
+    });
+    await check('classified_single_proportions_by_donor', async () => {
+      const selector = '#plot-object_count_measure';
+      const hasComposition = await page.$eval(selector, el => Boolean(el.selectize?.options.singles_by_type));
+      if (!hasComposition) return { passed: true, available: false };
+      await page.$eval(selector, el => el.selectize.setValue('singles_by_type'));
+      await page.waitForFunction(() => {
+        const plot = document.querySelector('#plot-object_counts_plot');
+        const layout = plot?._fullLayout;
+        return layout && !plot.classList.contains('recalculating') && (layout.yaxis?.tickformat === '.0%' ||
+          /No classified endocrine Singles|Singles counts are unavailable/.test(layout.title?.text || ''));
+      });
+      return page.evaluate(() => {
+        const graph = document.querySelector('#plot-object_counts_plot');
+        if (/No classified endocrine Singles|Singles counts are unavailable/.test(graph._fullLayout.title?.text || '')) {
+          return { passed: true, available: false };
+        }
+        const bars = graph.data.filter(trace => trace.type === 'bar');
+        const totals = new Map();
+        for (const trace of bars) {
+          for (let i = 0; i < trace.y.length; i++) {
+            totals.set(trace.x[i], (totals.get(trace.x[i]) || 0) + trace.y[i]);
+          }
+        }
+        const hidden = /unclassified|unresolved|subtype undetermined|missing cell identity|panel undet|other supported lineage|eligible intra cells/i;
+        return { passed: bars.length > 0 && !bars.some(trace => hidden.test(trace.name)) &&
+          totals.size > 0 && [...totals.values()].every(total => Math.abs(total - 1) < 0.00001),
+          available: true, donors: totals.size, traces: bars.length };
       });
     });
     // Owner, 2026-10-19: the class selector sits in the Data controls (Plot and Spatial copies); one set of point

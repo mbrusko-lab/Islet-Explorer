@@ -64,16 +64,6 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     # same values for both UI construction and browser-input validation. This
     # prevents a forged value from selecting a hidden data column or reaching a
     # label/export path after the data reactive has already fallen back.
-    microenvironment_selection_choices <- function(pd) {
-      classes <- pd$targets_all %>%
-        dplyr::pull(class) %>% unique() %>% na.omit() %>% sort()
-      list(
-        "Intra" = setNames(paste0(classes, "|islet_core"), classes),
-        "Peri (0–20 µm)" = setNames(paste0(classes, "|islet_band"), classes),
-        "Intra + peri (0–20 µm)" = setNames(paste0(classes, "|islet_union"), classes)
-      )
-    }
-
     composition_selection_choices <- function(pd) {
       plot_composition_selection_choices(
         colnames(pd$comp), pd$combined_pairs, comp = pd$comp
@@ -498,7 +488,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           is.na(selection_label[1]) || !nzchar(selection_label[1])) {
         selection_label <- ""
       }
-      selection_label <- selection_label[1]
+      selection_label <- feature_display_label(selection_label[1])
 
       bw <- suppressWarnings(as.numeric(input$binwidth))
       if (length(bw) != 1 || !is.finite(bw) || bw <= 0) bw <- 50
@@ -545,15 +535,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       wsel <- validated_selection() %||% ""
       metric <- validated_metric()
       if (identical(mode, "Microenvironment")) {
-        parts <- strsplit(wsel, "\\|")[[1]]
-        class_name <- if (length(parts) >= 1 && nzchar(parts[1])) parts[1] else "Structure"
-        region_tag <- if (length(parts) >= 2) parts[2] else "islet_core"
-        region_lbl <- switch(region_tag,
-                             islet_core  = "intra",
-                             islet_band  = "peri",
-                             islet_union = "intra+peri",
-                             "region")
-        paste0(class_name, " area (% of region area), ", public_region_text(region_lbl))
+        feature_display_label(wsel)
       } else {
         region_tag <- if (startsWith(wsel, "combined_prop_")) "intra+peri"
                        else if (startsWith(wsel, "peri_prop_")) "peri"
@@ -569,7 +551,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     }
     measure_name <- function() {
       wsel <- validated_selection() %||% ""
-      if (identical(validated_mode(), "Microenvironment")) return(strsplit(wsel, "\\|")[[1]][1])
+      if (identical(validated_mode(), "Microenvironment")) return(microenvironment_label(strsplit(wsel, "|", fixed = TRUE)[[1]][1]))
       metric_name <- switch(validated_metric(), Counts = "count", Density = "density", "proportion")
       # extract_phenotype_from_column() turns the sanitised peri / combined stems ("Beta_cell",
       # "CHGAplus_hormone-negative") back into the phenotype's label.
@@ -906,7 +888,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     # Include the root's disjoint phenotype categories, with each region's established default selection.
     composition_include_choices <- reactive({
       labels <- prepared()$combined_pairs$label
-      phenotype_selectable(unique(c(phenotype_partition_labels(labels), DONOR_COMPOSITION_OTHER)))
+      phenotype_partition_labels(labels)
     })
     # Only the region resets the choice (toggling an object class must not); a new macrophage marker choice keeps it,
     # with the macrophage categories included together. An empty choice stays empty when markers change.
@@ -955,7 +937,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       content = function(file) {
         tab <- donor_composition_export(composition_selected_table())
         desc <- tryCatch(get_selection_description(), error = function(e) character(0))
-        desc <- desc[!grepl("^(Data Layer|Selection|Metric|Statistic|Bin Width|Zero-value|Outlier)", desc)]
+        desc <- desc[!grepl("^(Data Layer|Selection|Source column|Metric|Statistic|Bin Width|Zero-value|Outlier)", desc)]
         write_islet_csv(file, tab, c(
           "Plot \u2014 Composition by donor",
           paste("Region:", input$composition_region %||% "core"),
@@ -964,9 +946,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           desc,
           "cells: the donor's cells of the phenotype, pooled over its selected objects; total_cells: all its cells there",
           "proportion = 100 * cells / total_cells; proportion_selected = 100 * cells / shown_cells (the plotted percentage)",
-          "shown_cells sums the included phenotypes per donor; only included categories are exported",
-          if (root_has_terminal_review()) "Unclassified cells count toward total_cells and are a displayed category" else "Unclassified subclasses are mutually exclusive; the parent is not an extra population",
-          "Hidden QC-conflict cells remain in total_cells but are excluded from displayed categories; original proportions may sum to less than 100%"))
+          "shown_cells sums the included phenotypes per donor. Only included categories are exported.",
+          "total_cells includes all eligible cells in the region. Original proportions may sum to less than 100%."))
       }
     )
 
@@ -1112,7 +1093,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       filename = function() paste0("endocrine_objects_per_donor_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
       content = function(file) {
         d <- object_counts_data()
-        write_islet_csv(file, d, islet_csv_header(
+        write_islet_csv(file, object_counts_export(d), islet_csv_header(
           "Plot — endocrine objects per donor",
           paste("Donor status:", paste(validated_groups(), collapse = ", ")),
           single_census_header(d),
@@ -1134,7 +1115,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       desc <- c()
       desc <- c(desc, paste("Generated:", Sys.time()))
       desc <- c(desc, paste("Data Layer:", validated_mode()))
-      desc <- c(desc, paste("Selection:", validated_selection() %||% "Unknown"))
+      selection <- validated_selection() %||% "Unknown"
+      desc <- c(desc, paste("Selection:", feature_display_label(selection)), paste("Source column:", selection))
       desc <- c(desc, paste("Metric:", validated_metric()))
 
       desc <- c(desc, paste("Donor Groups:", paste(validated_groups(), collapse = ", ")))

@@ -39,7 +39,7 @@
   // ---- PNG export on a white background ----------------------------------------------------------------------------
   // The modebar camera exports what is on screen; on the dark theme that would be a dark figure. Downloads are for
   // publication, so the replacement button (plotly_islet_config) re-draws the figure off screen in light colors.
-  var INK = '#222222';
+  var INK = '#000000';
   var DARK_PAPER = '#1f1f1f';  // ISLET_THEME_PALETTE$dark$paper
 
   function recolourAxis(axis) {

@@ -161,12 +161,17 @@ get_classification_name <- function(geojson) {
   }
 }
 
+# Contour keys match the native GeoPackage. Both legends use the same source colors and marker names.
+SEGMENTATION_STRUCTURE_COLORS <- c("Lymphatic" = "#00AA00", "CD34 sensitive" = "#848484",
+                                   "Capillary" = "#CC0000", "Nerve" = "#CC00CC")
+SEGMENTATION_LAYERS <- c("IsletExpanded", "Islet", "EndocrineSingle", names(SEGMENTATION_STRUCTURE_COLORS))
+
 # Get polygons within a bounding box around a centroid
 # Input coordinates are in micrometers (from islet_spatial_lookup.csv)
 # GeoJSON polygons are in pixel coordinates, so we convert um -> pixels
 get_islet_region_polygons <- function(geojson, centroid_x_um, centroid_y_um, buffer_um = 200) {
   if (!SF_AVAILABLE || is.null(geojson) || nrow(geojson) == 0) {
-    return(list(Islet = NULL, IsletExpanded = NULL, EndocrineSingle = NULL, Nerve = NULL, Capillary = NULL, Lymphatic = NULL))
+    return(stats::setNames(vector("list", length(SEGMENTATION_LAYERS)), SEGMENTATION_LAYERS))
   }
 
   # Convert micrometers to pixels for GeoJSON query
@@ -203,7 +208,7 @@ get_islet_region_polygons <- function(geojson, centroid_x_um, centroid_y_um, buf
   })
 
   if (is.null(bbox_polygon)) {
-    return(list(Islet = NULL, IsletExpanded = NULL, EndocrineSingle = NULL, Nerve = NULL, Capillary = NULL, Lymphatic = NULL))
+    return(stats::setNames(vector("list", length(SEGMENTATION_LAYERS)), SEGMENTATION_LAYERS))
   }
 
   # Find features that intersect with the bounding box
@@ -217,7 +222,7 @@ get_islet_region_polygons <- function(geojson, centroid_x_um, centroid_y_um, buf
   cropped <- geojson[intersects, ]
 
   if (nrow(cropped) == 0) {
-    return(list(Islet = NULL, IsletExpanded = NULL, EndocrineSingle = NULL, Nerve = NULL, Capillary = NULL, Lymphatic = NULL))
+    return(stats::setNames(vector("list", length(SEGMENTATION_LAYERS)), SEGMENTATION_LAYERS))
   }
 
   # Get classification names
@@ -226,7 +231,7 @@ get_islet_region_polygons <- function(geojson, centroid_x_um, centroid_y_um, buf
   # Extract by classification
   result <- list()
   # EndocrineSingle: a uniform root's Singles, drawn for context only (they are not analysis objects).
-  for (cls in c("Islet", "IsletExpanded", "EndocrineSingle", "Nerve", "Capillary", "Lymphatic")) {
+  for (cls in SEGMENTATION_LAYERS) {
     matches <- grepl(paste0("^", cls, "$"), cls_names, ignore.case = TRUE)
     if (any(matches)) {
       result[[cls]] <- cropped[matches, ]
@@ -257,7 +262,7 @@ load_segmentation_data <- function() {
     }
 
     # Filter for islet-related classes
-    df <- df[df$Class %in% c("Islet", "ExpandedIslet", "Nerve", "Lymphatic", "Capillary"), ]
+    df <- df[df$Class %in% c("Islet", "ExpandedIslet", names(SEGMENTATION_STRUCTURE_COLORS)), ]
 
     df
   }, error = function(e) {
@@ -480,7 +485,7 @@ get_islet_annotations <- function(case_id, islet_key) {
   )
 
   # Add class-specific counts if available
-  for (cls in c("Islet", "ExpandedIslet", "Nerve", "Lymphatic", "Capillary")) {
+  for (cls in c("Islet", "ExpandedIslet", names(SEGMENTATION_STRUCTURE_COLORS))) {
     cls_matches <- matches[matches$Class == cls, ]
     if (nrow(cls_matches) > 0) {
       annotations[[paste0("has_", tolower(cls))]] <- TRUE
@@ -629,7 +634,7 @@ build_segmentation_base_plot <- function(info, buffer_um = 150,
   # Determine which layer classes to skip based on toggle params
   skip_classes <- character(0)
   if (!show_peri_boundary) skip_classes <- c(skip_classes, "IsletExpanded")
-  if (!show_structures) skip_classes <- c(skip_classes, "Nerve", "Capillary", "Lymphatic")
+  if (!show_structures) skip_classes <- c(skip_classes, names(SEGMENTATION_STRUCTURE_COLORS))
 
   p <- ggplot2::ggplot() +
     theme_islet() +
@@ -651,15 +656,15 @@ build_segmentation_base_plot <- function(info, buffer_um = 150,
   # Display names for legend
   display_names <- c(
     "Islet" = intra_label, "IsletExpanded" = "Peri outer boundary (20 µm)", "EndocrineSingle" = "Single endocrine cell",
-    "Nerve" = "Nerve", "Capillary" = "Capillary", "Lymphatic" = "Lymphatic"
+    stats::setNames(microenvironment_label(names(SEGMENTATION_STRUCTURE_COLORS)), names(SEGMENTATION_STRUCTURE_COLORS))
   )
   display_colors <- c(
     stats::setNames("#0066CC", intra_label), "Peri outer boundary (20 µm)" = "#00CCCC", "Single endocrine cell" = "#E69F00",
-    "Nerve" = "#CC00CC", "Capillary" = "#CC0000", "Lymphatic" = "#00AA00"
+    stats::setNames(SEGMENTATION_STRUCTURE_COLORS, microenvironment_label(names(SEGMENTATION_STRUCTURE_COLORS)))
   )
 
   # Combine all visible polygons into one sf with a structure_type column
-  layer_order <- c("IsletExpanded", "Islet", "EndocrineSingle", "Lymphatic", "Capillary", "Nerve")
+  layer_order <- SEGMENTATION_LAYERS
   poly_list <- list()
   for (cls in layer_order) {
     if (cls %in% skip_classes) next
@@ -758,7 +763,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
                            c("X_centroid", "Y_centroid", "phenotype", "cell_region",
                              "Cell.Area", "Cell Area", "Nucleus.Area", "Nucleus Area"))
     if (length(marker_cols) > 0) {
-      marker_choices <- c(marker_choices, setNames(marker_cols, marker_cols))
+      marker_choices <- c(marker_choices, setNames(marker_cols, drilldown_measure_label(marker_cols)))
     }
   }
 
@@ -797,9 +802,8 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
         h5("Legend", style = "margin-top: 0; margin-bottom: 10px; font-size: 15px;"),
         legend_line("#0066CC", "Islet"),
         legend_line("#00CCCC", "+20µm"),
-        legend_line("#CC00CC", "Nerve"),
-        legend_line("#CC0000", "Capillary"),
-        legend_line("#00AA00", "Lymphatic")
+        lapply(names(SEGMENTATION_STRUCTURE_COLORS), function(key)
+          legend_line(SEGMENTATION_STRUCTURE_COLORS[[key]], microenvironment_label(key)))
       )
     },
     hr(style = "margin: 8px 0;"),
@@ -817,8 +821,8 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
       condition = "input.drilldown_show_cells",
       div(style = paste0("padding: ", if (wide) 15 else 12, "px; background-color: var(--islet-surface-2); border-radius: 5px;"),
         card_title_help("Cell Composition", style = paste0("margin-top: 0; font-size: ", if (wide) 17 else 16, "px;"),
-          help = list(tags$p("Cells in the selected endocrine object and, when enabled, its peri region."),
-                      unclassified_help_ui())),
+          help = list(tags$p("The chart shows classified cells in the selected endocrine object's intra region and,",
+                             " when enabled, its peri region (0–20 µm). The table counts all measured cells in those regions."))),
         if (!is.null(core_note)) tags$p(core_note),
         plotOutput("islet_drilldown_summary", height = if (wide) "400px" else "300px"),
         div(style = "text-align: right; margin-top: 6px;",
@@ -838,8 +842,7 @@ segmentation_viewer_panel_ui <- function(info, close_id, layout = c("wide", "sta
       if (wide) h3(title, style = "margin: 0; color: var(--islet-heading); font-size: 22px;")
       else h4(title, style = "margin: 0; color: var(--islet-heading); font-size: 20px;"),
       card_help("Selected endocrine object help",
-        tags$p("The map shows the selected object's boundaries and, when enabled, its cells colored by phenotype or marker."),
-        unclassified_help_ui())),
+        tags$p("The map shows the selected object's boundaries and, when enabled, its cells colored by phenotype or marker."))),
     actionButton(close_id, "Close", class = "btn btn-sm btn-outline-secondary"))
 
   if (wide) {

@@ -6,7 +6,7 @@
             "phenotype_is_conflict", "phenotype_partition_labels", "PHENOTYPE_GROUP_AGGREGATES",
             "is_phenotype_aggregate", "macrophage_profile", "MACROPHAGE_LABEL_PATTERN", "MACROPHAGE_KEY_PATTERN", "is_macrophage_label",
             "UNCLASSIFIED_KEYS", "UNCLASSIFIED_PARENT", "UNCLASSIFIED_RAW_TO_KEY", "unclassified_collapse",
-            "phenotype_is_unclassified", "phenotype_selectable")
+            "phenotype_is_unclassified", "phenotype_selectable", "extract_phenotype_from_column")
   for (expr in parse(.find_source("R/00_globals.R"))) {
     if (is.call(expr) && identical(expr[[1]], as.name("<-")) && is.symbol(expr[[2]]) &&
         as.character(expr[[2]]) %in% defs) eval(expr, env)
@@ -33,7 +33,7 @@
   palette_defs <- c("PHENOTYPE_COLORS", "PHENOTYPE_COLORS_HIGH_CONTRAST", "PHENOTYPE_COLORS_COLORBLIND",
                     "PHENOTYPE_COLORS_MAX_DISTINCT",
                     "with_macrophage_family", "top_marker_family", "with_top_marker_family",
-                    "with_unclassified_family", "PHENOTYPE_PALETTES")
+                    "PHENOTYPE_PALETTES")
   for (expr in parse(.find_source("R/drilldown_helpers.R"))) {
     if (is.call(expr) && identical(expr[[1]], as.name("<-")) && is.symbol(expr[[2]]) &&
         as.character(expr[[2]]) %in% palette_defs) eval(expr, env)
@@ -129,7 +129,23 @@ test_that("combined x choices use combined nonzero coverage and require cell tot
   expect_null(env$plot_x_measure_choices(names(comp), pairs, comp)[["Intra + peri (0–20 µm) proportion"]])
 })
 
-test_that("donor composition pools cells over objects and closes each bar with No subtype", {
+test_that("primary and secondary Plot measures exclude unresolved identities in every region", {
+  env <- .plot_types_env()
+  env$phenotype_text <- identity
+  sys.source(.find_source("R/plot_helpers.R"), envir = env)
+  labels <- c("Beta cell", "Unresolved identity", "Panel undetected", "Unclassified", "Unclassified legacy subclass")
+  stems <- gsub(" ", "_", labels)
+  pairs <- data.frame(stem = stems, label = labels, core_col = paste0("prop_", labels),
+                      peri_col = paste0("peri_prop_", stems))
+  columns <- c("total_cells_core", "total_cells_peri", pairs$core_col, pairs$peri_col)
+  wanted <- c(pairs$core_col[1], pairs$peri_col[1], paste0("combined_prop_", stems[1]))
+  primary <- unlist(env$plot_composition_selection_choices(columns, pairs), use.names = FALSE)
+  secondary <- unlist(env$plot_x_measure_choices(columns, pairs), use.names = FALSE)
+  expect_setequal(primary, wanted)
+  expect_setequal(secondary, c("total_cells_core", "total_cells_peri", wanted))
+})
+
+test_that("donor composition pools measured identities and retains each region's original total", {
   env <- .plot_types_env()
   comp <- data.frame(`Case ID` = c(1, 1, 2), `Donor Status` = c("ND", "ND", "T1D"),
                      total_cells_core = c(10, 30, 20), total_cells_peri = c(100, 0, NA),
@@ -139,19 +155,23 @@ test_that("donor composition pools cells over objects and closes each bar with N
                       peri_col = c("peri_prop_Beta_cell", "peri_prop_Immune"), stringsAsFactors = FALSE)
   core <- env$donor_composition_table(comp, pairs, "core")
   d1 <- core[core$case_id == "1", ]
-  expect_equal(d1$phenotype, c("Beta cell", env$DONOR_COMPOSITION_OTHER))  # Immune is a general class: in No subtype
-  expect_equal(d1$cells, c(20, 20))
-  expect_equal(d1$proportion, c(50, 50))
+  expect_equal(d1$phenotype, "Beta cell")
+  expect_equal(d1$cells, 20)
+  expect_equal(d1$proportion, 50)
   expect_equal(unique(d1$n_objects), 2)
   both <- env$donor_composition_table(comp, pairs, "both")
   b1 <- both[both$case_id == "1", ]
-  expect_equal(b1$total_cells, c(140, 140))
+  expect_equal(b1$total_cells, 140)
   expect_equal(b1$cells[b1$phenotype == "Beta cell"], 21)
-  expect_equal(sum(both$proportion[both$case_id == "2"]), 100)
+  expect_equal(sum(both$proportion[both$case_id == "2"]), 0)
   expect_equal(env$donor_composition_order(core, "beta"), c("1", "2"))
+  env$root_has_v33_review <- function() TRUE
+  current <- env$donor_composition_table(comp, pairs, "core")
+  expect_false("Immune" %in% current$phenotype)
+  expect_equal(current$total_cells, c(40, 20))
 })
 
-test_that("donor categories count leaves once and never turn hidden QC cells into No subtype", {
+test_that("donor composition excludes hidden identities and counts displayed leaves once", {
   env <- .plot_types_env()
   labels <- c("Beta cell", "T cell", "CD4 Tcell", "Hematopoietic CD45+", "Hematopoietic CD45-",
               "Macrophage_LGALS3+", "Macrophage_LGALS3-", "Macrophage", "Conflict B/T", "All T cells")
@@ -167,23 +187,21 @@ test_that("donor categories count leaves once and never turn hidden QC cells int
   }
   original <- comp
   tab <- env$donor_composition_table(comp, pairs, "both")
-  expect_identical(tab$phenotype, c(labels[c(1, 3, 6, 7)], env$DONOR_COMPOSITION_OTHER))
-  expect_equal(tab$cells, c(50, 40, 30, 30, 90))
+  expect_identical(tab$phenotype, labels[c(1, 3, 6, 7)])
+  expect_equal(tab$cells, c(50, 40, 30, 30))
   expect_true(all(tab$total_cells == 300))
-  expect_equal(sum(tab$proportion), 80) # 60 hidden cells stay in the original denominator.
+  expect_equal(sum(tab$proportion), 50)
   shown <- env$donor_composition_shown(tab)
   expect_equal(sum(shown$proportion), 100)
-  expect_true(all(shown$shown_cells == 240))
-  # Frozen releases may have no pair for labels with a sanitized slash. Hidden
-  # counts still come from the complete source regional columns.
+  expect_true(all(shown$shown_cells == 150))
+  # Frozen releases may have no pair for labels with a sanitized slash.
   without_conflict_pair <- pairs[pairs$label != "Conflict B/T", , drop = FALSE]
   expect_equal(env$donor_composition_table(comp, without_conflict_pair, "both"), tab)
   core_tab <- env$donor_composition_table(comp, without_conflict_pair, "core")
   peri_tab <- env$donor_composition_table(comp, without_conflict_pair, "peri")
-  expect_equal(core_tab$cells[core_tab$phenotype == env$DONOR_COMPOSITION_OTHER], 20)
-  expect_equal(peri_tab$cells[peri_tab$phenotype == env$DONOR_COMPOSITION_OTHER], 70)
-  expect_equal(sum(core_tab$cells), 90)
-  expect_equal(sum(peri_tab$cells), 150)
+  expect_equal(sum(core_tab$cells), 70)
+  expect_equal(sum(peri_tab$cells), 80)
+  expect_equal(nrow(env$donor_composition_table(comp, pairs[pairs$label == "T cell", ], "core")), 0)
   expect_identical(comp, original)
 })
 
@@ -202,10 +220,10 @@ test_that("the fitted axis ends above the 99th percentile only when a few values
 
 test_that("included phenotypes share one displayed denominator without changing source proportions", {
   env <- .plot_types_env()
-  tab <- data.frame(case_id = "1", donor_status = "ND", phenotype = c("Beta cell", "Macrophage", env$DONOR_COMPOSITION_OTHER),
+  tab <- data.frame(case_id = "1", donor_status = "ND", phenotype = c("Beta cell", "Macrophage", "B cell"),
                     cells = c(90, 6, 4), total_cells = 100, proportion = c(90, 6, 4), n_objects = 2)
   original <- tab
-  included <- c("Macrophage", env$DONOR_COMPOSITION_OTHER)
+  included <- c("Macrophage", "B cell")
   shown <- env$donor_composition_shown(tab, included)
   expect_equal(shown$phenotype, included)
   expect_equal(shown$proportion, c(60, 40))
@@ -227,6 +245,8 @@ test_that("included phenotypes share one displayed denominator without changing 
   expect_equal(nrow(empty), 0L)
   expect_equal(nrow(env$donor_composition_export(empty)), 0L)
   expect_true(all(c("shown_cells", "proportion_selected") %in% names(env$donor_composition_export(empty))))
+  stale <- transform(tab[1:2, ], phenotype = c("Unresolved identity", "Unclassified"))
+  expect_equal(nrow(env$donor_composition_shown(stale, stale$phenotype)), 0)
 
   choices <- c(env$DONOR_COMPOSITION_ENDOCRINE, "Exocrine", included)
   expect_equal(env$donor_composition_default_include("core", choices), c("Exocrine", included))
@@ -274,9 +294,9 @@ test_that("composition bars render only included rows and use the selected palet
 
 test_that("deployed phenotypes have distinct stable colors across palettes and macrophage splits", {
   env <- .composition_palette_env()
-  # Deployed component labels, plus the four unclassified leaves used by other views.
+  # Deployed component labels with a reported identity.
   fixed <- c("Alpha cell", "Beta cell", "CHGA+ hormone-negative", "Delta cell", "CD4 Tcell", "CD8a Tcell",
-             "B cell", unname(env$UNCLASSIFIED_KEYS), "Endothelium Blood Vessel", "Endothelium Lymphatic",
+             "B cell", "Endothelium Blood Vessel", "Endothelium Lymphatic",
              "Exocrine", "Neural", "Stromal")
   for (palette in env$PHENOTYPE_PALETTES) {
     for (mask in 0:1) {
@@ -288,7 +308,8 @@ test_that("deployed phenotypes have distinct stable colors across palettes and m
       expect_identical(unname(colors), unname(palette[labels]))
       # A phenotype keeps its color in a different view or a narrower selection.
       expect_identical(env$phenotype_palette_for(rev(labels), palette)[labels], colors)
-      expect_identical(env$phenotype_palette_for(labels[c(1, 12, 13, 16)], palette), colors[c(1, 12, 13, 16)])
+      subset <- labels[c(1, 4, 10, length(labels))]
+      expect_identical(env$phenotype_palette_for(subset, palette), colors[subset])
     }
   }
 })

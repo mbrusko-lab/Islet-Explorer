@@ -174,7 +174,6 @@ donor_distance_profile <- function() {
 .phenotype_members <- function(labels) get0("phenotype_members", mode = "function", ifnotfound = identity)(labels)
 
 donor_tissue_share <- function(profile, labels) {
-  labels <- .phenotype_members(labels)
   t <- profile$tissue
   total <- tapply(t$n, t$case_id, sum)
   hit <- tapply(t$n[t$phenotype %in% labels], t$case_id[t$phenotype %in% labels], sum)
@@ -187,7 +186,9 @@ donor_tissue_share <- function(profile, labels) {
 #' donor's tissue share of them (1 = the donor's own tissue level). Donors with none in their tissue are dropped.
 immune_gradient <- function(profile, labels) {
   if (is.null(profile)) return(NULL)
-  labels <- .phenotype_members(labels)
+  # The fixed immune inventory includes historical pan-lineage calls; expand its macrophage aliases as well.
+  labels <- unique(c(labels, .phenotype_members(labels)))
+  ref <- donor_tissue_share(profile, labels)
   b <- profile$bins
   key <- paste(b$case_id, b$bin, sep = "\r")
   total <- tapply(b$n, key, sum)
@@ -197,7 +198,6 @@ immune_gradient <- function(profile, labels) {
   d$count <- as.numeric(hit[names(total)])
   d$count[is.na(d$count)] <- 0
   d$share <- d$count / d$cells
-  ref <- donor_tissue_share(profile, labels)
   d$tissue_share <- as.numeric(ref[d$case_id])
   d <- d[is.finite(d$tissue_share) & d$tissue_share > 0, , drop = FALSE]
   d$value <- d$share / d$tissue_share
@@ -212,7 +212,7 @@ immune_gradient <- function(profile, labels) {
 own_tissue_enrich_z <- function(comp, safe, label, profile) {
   count_col <- paste0("peri_count_", safe)
   if (is.null(profile) || !all(c(count_col, "total_cells_peri", "Case ID") %in% names(comp))) return(NULL)
-  f <- donor_tissue_share(profile, label)[as.character(comp$`Case ID`)]
+  f <- donor_tissue_share(profile, .phenotype_members(label))[as.character(comp$`Case ID`)]
   expected <- as.numeric(f) * comp$total_cells_peri
   z <- (comp[[count_col]] - expected) / sqrt(expected)
   z[!is.finite(z)] <- NA_real_

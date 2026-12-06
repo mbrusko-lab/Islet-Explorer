@@ -307,10 +307,7 @@ test_that("production and development project unresolved summaries before cachin
     env$prep_data <- identity
     result <- env$load_shared_prepared_data(root)
     expect_identical(source$comp, raw)
-    expect_true(all(c(unname(env$UNCLASSIFIED_KEYS), env$UNCLASSIFIED_PARENT) %in% result$combined_pairs$label))
-    expect_false(any(names(env$UNCLASSIFIED_RAW_TO_KEY) %in% result$combined_pairs$label))
-    expect_equal(result$comp[[paste0("prop_", env$UNCLASSIFIED_KEYS[["subtype"]])]], 0.12)
-    expect_equal(result$comp[[paste0("prop_", env$UNCLASSIFIED_PARENT)]], 0.21)
+    expect_setequal(result$combined_pairs$label, c("CD4 Tcell", "CD8a Tcell", "All T cells"))
     expect_equal(result$comp[["prop_All T cells"]], 0.20)
     expect_equal(result$comp[["peri_prop_All_T_cells"]], 0.10)
     # A cached result must be the projected data; never expose a raw release on a cache hit.

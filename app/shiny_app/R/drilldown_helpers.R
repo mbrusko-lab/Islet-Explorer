@@ -165,17 +165,6 @@ PHENOTYPE_COLORS_HIGH_CONTRAST <- with_top_marker_family(PHENOTYPE_COLORS_HIGH_C
 PHENOTYPE_COLORS_COLORBLIND <- with_top_marker_family(PHENOTYPE_COLORS_COLORBLIND)
 PHENOTYPE_COLORS_MAX_DISTINCT <- with_top_marker_family(PHENOTYPE_COLORS_MAX_DISTINCT)
 
-# The unresolved family uses consistent, distinct muted colors in every palette.
-with_unclassified_family <- function(pal) {
-  pal[unname(UNCLASSIFIED_KEYS)] <- c("#9B9B9B", "#BC9BCB", "#8AA9BB", "#CC9A74")
-  pal[[UNCLASSIFIED_PARENT]] <- "#9B9B9B"
-  pal
-}
-PHENOTYPE_COLORS <- with_unclassified_family(PHENOTYPE_COLORS)
-PHENOTYPE_COLORS_HIGH_CONTRAST <- with_unclassified_family(PHENOTYPE_COLORS_HIGH_CONTRAST)
-PHENOTYPE_COLORS_COLORBLIND <- with_unclassified_family(PHENOTYPE_COLORS_COLORBLIND)
-PHENOTYPE_COLORS_MAX_DISTINCT <- with_unclassified_family(PHENOTYPE_COLORS_MAX_DISTINCT)
-
 # ── Palette registry and accessor ────────────────────────────────────────
 PHENOTYPE_PALETTES <- list(
   "Original"             = PHENOTYPE_COLORS,
@@ -358,6 +347,7 @@ render_islet_drilldown_plot <- function(info, cells, color_by = "phenotype", sho
   } else if (color_by %in% colnames(cells)) {
     # Continuous coloring by marker expression (using fill)
     cells$marker_val <- suppressWarnings(as.numeric(cells[[color_by]]))
+    measure <- drilldown_measure_label(color_by)
 
     p <- base_plot +
       ggplot2::geom_point(
@@ -366,8 +356,8 @@ render_islet_drilldown_plot <- function(info, cells, color_by = "phenotype", sho
         shape = 21, colour = "grey30", stroke = 0.3, size = 3.0, alpha = 0.9,
         inherit.aes = FALSE
       ) +
-      ggplot2::scale_fill_viridis_c(option = "inferno", name = color_by, na.value = "gray80") +
-      ggplot2::labs(title = paste(info$islet_key, "-", color_by))
+      ggplot2::scale_fill_viridis_c(option = "inferno", name = measure, na.value = "gray80") +
+      ggplot2::labs(title = paste(info$islet_key, "-", measure))
   } else {
     # Fallback: just plot cells in gray
     p <- base_plot +
@@ -408,7 +398,6 @@ render_drilldown_summary <- function(cells, palette = PHENOTYPE_COLORS) {
   }
 
   cells$phenotype <- unclassified_collapse(macrophage_profile(cells$phenotype))
-  # Display leaves are mutually exclusive; raw records in the loader stay intact.
   cells <- cells[phenotype_is_kept(cells$phenotype), , drop = FALSE]
   if (nrow(cells) == 0) return(NULL)
 

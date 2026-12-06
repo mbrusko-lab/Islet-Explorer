@@ -883,7 +883,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
       # Filters set on the Plot sidebar run upstream of this tab and its controls
       # are hidden here, so name them rather than letting them act invisibly.
       inherited <- st$plot_subset_desc
-      inherited <- inherited[!grepl("^Bin Width:", inherited)]
+      inherited <- inherited[!grepl("^(Bin Width|Source column):", inherited)]
       inherited_block <- if (length(inherited)) {
         tags$details(style = "margin-top: 8px; width: 100%; font-size: 12px;",
           tags$summary(style = "cursor: pointer; color: #4477AA; font-weight: 600;",
@@ -2267,8 +2267,8 @@ statistics_server <- function(id, raw_df, get_selection_description,
           lines <- c(lines, "# METHODOLOGY")
           # Record BOTH forms: the readable label matches what is on screen, the
           # raw column is what an analyst needs to reproduce the selection.
-          lines <- c(lines, paste0("# Feature: ", st$feature_name,
-                                   "  [column: ", st$feature_col %||% "unknown", "]"))
+          lines <- c(lines, paste0("# Feature: ", st$feature_name),
+                     paste0("# Source column: ", st$feature_col %||% "unknown"))
           lines <- c(lines, paste0("# Primary: mixed-effects lmer (islet-level with donor random intercept)"))
           lines <- c(lines, paste0("# Alpha (fixed): ", st$alpha))
           lines <- c(lines, paste0("# Sensitivity test (auto-selected from normality): ", st$donor_test,

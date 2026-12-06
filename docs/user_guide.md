@@ -52,13 +52,10 @@ A designated clean off-campus acceptance run and host reboot test remain pending
 
 The selected-component release uses exactly Beta, Alpha, Delta and CHGA+
 hormone-negative for endocrine cell totals. Islet, Cluster and Single are
-anatomical object classes, not additional cell identities. Unsupported cell
-assignments remain explicit in the scientific data. In the reviewed v27 typing
-there is no Unclassified family: a cell with no typing marker above threshold is
-**Panel undetected**, counted in every total and left out of the trajectory;
-cells with competing markers and no supported identity, and cells outside cell QC,
-are excluded from the app. Earlier data releases keep the four-subclass
-**Unclassified** family.
+anatomical object classes, not additional cell identities. The app groups source records without a supported cell identity under one internal
+Unclassified label. Only reported cell identities appear in phenotype controls,
+plots and downloads. Regional cell totals include all eligible cells. The source
+evidence remains available in the typing inventory.
 An object with no named endocrine core cells still has a structural record,
 but no available endocrine composition or invented embedding value. Use the
 method help and loaded release manifest for the exact generation.
@@ -271,21 +268,17 @@ Click a point to select its object and open the segmentation viewer.
 ### Composition By Donor
 
 The card pools cell counts across each donor's selected objects. Choose **Region**
-(Core, Peri-islet Band or Core + Peri-islet), **Order Donors By**, and **Phenotype
-Colors** in its compact toolbar. The palette stays synchronized with Spatial and
-the cell viewer.
+(intra, peri (0–20 µm) or both), **Order Donors By**, and **Phenotype Colors** in
+its toolbar. The palette stays synchronized with Spatial and the cell viewer.
 
 Open **Include Phenotypes** to select populations using the same grouped checkboxes
-as Spatial. **All** and **None** apply to a group or the full list. The initial core
-selection omits the four endocrine types; the peri selection omits Exocrine; the
-combined selection omits both. Changing the region restores its defaults. An empty
-selection stays empty and gives an explicit empty plot.
+as Spatial. **All** and **None** apply to a group or the full list. The initial
+intra selection omits the four endocrine types. The peri selection omits Exocrine.
+The combined selection omits both. Changing the region restores its defaults.
 
 The y-axis is **Proportion of selected phenotypes**. Each bar totals 100% of the
-included cells; hover also reports the proportion of all original cells. The
-Panel undetected is its own category (v27; earlier releases show the four-subclass
-Unclassified family). Parent aggregates never appear beside their subclasses in the
-stack, and hidden Conflict classes are excluded.
+included cells. Hover reports both the percentage among those cells and the
+percentage among all eligible cells in the region.
 
 The CSV contains the included categories and matches the plotted selection.
 `cells` and `total_cells` retain the original counts; `proportion` uses the original
@@ -306,7 +299,7 @@ The word *density* is reused in several places with different denominators. Each
 
 - **Cells per islet (core / peri / core+peri)** — a raw count tallied inside the islet's core, the 20 µm peri-islet zone, or both pooled together. Not divided by area. Surfaced by the Metric = "Cells per islet" choice.
 - **Cells per mm² (core / peri / core+peri area)** — phenotype cells divided by the QuPath-measured annotation area in mm². Core uses `core_region_um2` (the islet boundary annotation), peri uses `peri_region_um2` (the `_exp20um` ring annotation), and core+peri uses their sum. Surfaced by Metric = "Cells per mm² …" in Cell Populations mode for all three region variants.
-- **{Nerve|Capillary|Lymphatic} area (% of region area)** — the only Microenvironment-mode metric. The *fraction* of the selected region (core, peri-islet, or core+peri) occupied by structure annotation, expressed as a percent: `100 × area_um2 / region_um2`. The y-axis names whichever class and region is selected (e.g. `"Nerve area (% of core area)"`). Counts of these structures are NOT exposed — Nerve / Capillary / Lymphatic are area-valued, and a single nerve may be segmented into several pieces, so object counts depend on segmentation morphology, not biology.
+- **Microenvironment area (% of region area)** gives the percentage covered by CD31, CD34, Podoplanin, βIII-tubulin or Collagen IV. It uses the measured annotation area divided by the selected intra, peri (0–20 µm) or combined region area, multiplied by 100. Downloads identify the selected marker and preserve the source selector.
 - **Cells per µm of distance (Spatial Card C)** — the signed-distance KDE on Card C is a kernel density rescaled by N, so the y-axis is cells per µm of distance from the islet edge — *not* a per-area density. Useful for comparing distance distributions across disease stages; do not read it as cells/mm².
 - Log-scale features (e.g., cell counts) use pseudo-log transformation so zero values remain visible at y=0.
 

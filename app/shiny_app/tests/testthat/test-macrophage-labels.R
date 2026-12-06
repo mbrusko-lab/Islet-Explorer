@@ -51,7 +51,7 @@ test_that("additive choices contain leaves once while single-metric choices reta
   expect_false(any(c("Macrophage", "T cell", "Conflict B/T") %in% single))
 })
 
-test_that("root-bound parent queries include residual source members once without exposing them as leaves", {
+test_that("root-bound parent queries include each source member once", {
   env <- .label_env()
   raw <- c("Beta cell", "Alpha cell", "Delta cell", "CHGA+ hormone-negative", "T cell", "CD4 Tcell", "CD8a Tcell",
            env$MACROPHAGE_LABELS[1:2], "Conflict T/Myeloid")
@@ -60,20 +60,20 @@ test_that("root-bound parent queries include residual source members once withou
   expect_setequal(env$phenotype_members(c("All T cells", "CD4 Tcell", "T cell")), raw[5:7])
   expect_setequal(env$phenotype_members(c("Macrophage", "All macrophages", env$MACROPHAGE_LABELS[1])), raw[8:9])
   expect_length(env$phenotype_members("Conflict T/Myeloid"), 0)
-  expect_true("T cell" %in% env$phenotype_keep(raw))
+  expect_false("T cell" %in% env$phenotype_keep(raw))
   expect_false("Conflict T/Myeloid" %in% unlist(env$phenotype_grouped_choices(raw)))
 })
 
 test_that("display names put the broad name first, with every marker sign a superscript; values stay ASCII", {
   env <- .label_env()
-  expect_identical(env$phenotype_choices_named("Panel undected"), c("Unclassified" = "Panel undected"))
+  expect_length(env$phenotype_choices_named("Panel undected"), 0)
   expect_equal(env$phenotype_text(c("CD68+CD163-Macrophage_LGALS3+CD4-", "CHGA+ hormone-negative", "Beta cell",
                                     "CD8a Tcell", "CD4 Tcell", "T cell", "B cell", "Macrophage", "Immune", "Exocrine",
                                     "All macrophages", "SMA+", NA)),
                c("Macrophage Gal3\u207a", "Endocrine CHGA\u207a hormone-negative",
                  "Endocrine Beta", "T Cell CD8a\u207a", "T Cell CD4\u207a",
-                 "Unclassified \u2014 Lineage or subtype unresolved", "B Cell", "Macrophage",
-                 "Immune", "Exocrine", "Macrophage (all)", "SMA\u207a", NA))
+                 "Unclassified", "B Cell", "Macrophage",
+                 "Unclassified", "Exocrine", "Macrophage (all)", "SMA\u207a", NA))
   ch <- env$phenotype_choices_named(c("Beta cell", "CD68-CD163+Macrophage_LGALS3-CD4+"))
   expect_equal(unname(ch), c("Beta cell", "Macrophage_LGALS3-"))
   expect_equal(names(ch), c("Endocrine Beta", "Macrophage Gal3\u207b"))
@@ -306,7 +306,7 @@ test_that("top-marker labels form their own group, last, with a superscript and 
 test_that("v16: CD45+ is the CD45 rule's class in the Immune group; CD45+ (top marker) stays a top marker", {
   env <- .label_env()
   expect_equal(env$TOP_MARKER_LABELS, c(env$TOP_MARKER_BASE, "CD45+ (top marker)"))
-  expect_equal(env$phenotype_group(c("CD45+", "Immune")), c("Top marker only", "Immune"))     # v15
+  expect_equal(env$phenotype_group(c("CD45+", "Immune")), c("Top marker only", "Unclassified"))     # v15
   env$root_cd45_is_rule_label <- function() TRUE                                              # v16
   expect_equal(env$phenotype_group(c("CD45+", "CD45+ (top marker)", "VIM+")),
                c("Immune", "Top marker only", "Top marker only"))

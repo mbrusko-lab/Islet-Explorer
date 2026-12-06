@@ -429,8 +429,9 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       } else if (identical(mode, "ratio")) {
         region <- switch(input$traj_ratio_region %||% "core",
                          core = "intra", peri = "peri (0–20 µm)", "intra + peri (0–20 µm)")
-        sprintf("%s, log1p(%s cells per intra endocrine cell)",
-                phenotype_text(input$traj_ratio_type %||% "(none)"), region)
+        type <- input$traj_ratio_type %||% "(none)"
+        if (phenotype_is_unclassified(type)) type <- "(none)"
+        sprintf("%s, log1p(%s cells per intra endocrine cell)", phenotype_text(type), region)
       } else {
         sprintf("%s, mean marker expression of the intra cells (0-1)",
                 input$traj_feature %||% "(none)")

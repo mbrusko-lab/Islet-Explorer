@@ -172,6 +172,50 @@ workbook_trajectory_scores <- function(objects, donors, ready, fitted, resolutio
   trajectory
 }
 
+# Rebuild the display endpoint from the registered, physically eligible cell inventory.
+# Whole-tissue cells occur once per donor here, including cells outside endocrine objects.
+workbook_public_endpoints <- function(endpoints, cell_path) {
+  con <- islet_duckdb_connection()
+  relation <- islet_parquet_relation(cell_path, con)
+  counts <- DBI::dbGetQuery(con, paste(
+    "SELECT CAST(case_id AS VARCHAR) AS case_id, phenotype, count(*) AS cells",
+    "FROM", relation, "WHERE edge_adjusted_physical_eligible GROUP BY 1, 2"))
+  counts$unclassified <- ifelse(phenotype_is_unclassified(counts$phenotype), counts$cells, 0)
+  census <- stats::aggregate(cbind(cells, unclassified) ~ case_id, counts, sum)
+  rows <- which(endpoints$endpoint == "unclassified")
+  i <- match(endpoints$case_id[rows], census$case_id)
+  if (anyNA(i) || anyDuplicated(i) || length(i) != nrow(census) ||
+      !all(endpoints$denominator[rows] == census$cells[i])) {
+    stop("The whole-tissue cell inventory and registered donor denominators disagree.")
+  }
+  endpoints$numerator[rows] <- census$unclassified[i]
+  endpoints$percent[rows] <- 100 * census$unclassified[i] / census$cells[i]
+  endpoints
+}
+
+# Follow the registered donor contrast design. Both endpoints share one six-test BH family.
+workbook_public_contrasts <- function(contrasts, endpoints) {
+  d <- endpoints[endpoints$endpoint == "unclassified" & is.finite(endpoints$percent), , drop = FALSE]
+  for (i in which(contrasts$endpoint == "unclassified")) {
+    a <- d$percent[d$donor_status == contrasts$group_a[i]]
+    b <- d$percent[d$donor_status == contrasts$group_b[i]]
+    if (min(length(a), length(b)) < 2L) stop("A registered donor comparison has fewer than two values per group.")
+    estimate <- mean(a) - mean(b)
+    if (stats::var(a) + stats::var(b) > 0) {
+      test <- stats::t.test(a, b, var.equal = FALSE)
+      interval <- test$conf.int
+      p <- test$p.value
+    } else {
+      interval <- rep(estimate, 2L)
+      p <- as.numeric(estimate == 0)
+    }
+    contrasts[i, c("estimate_pp", "ci_low_pp", "ci_high_pp", "p_value", "n_group_a", "n_group_b")] <-
+      list(estimate, interval[1], interval[2], p, length(a), length(b))
+  }
+  contrasts$p_adj <- stats::p.adjust(contrasts$p_value, method = "BH")
+  contrasts
+}
+
 workbook_analysis <- function(root = data_path()) {
   manifest <- file.path(root, "manifest.json")
   if (!file.exists(manifest)) {
@@ -235,6 +279,14 @@ workbook_analysis <- function(root = data_path()) {
       stop("The registered composition roster or intra β-cell eligibility is inconsistent.", call. = FALSE)
     }
     tables$trajectory_scores <- workbook_trajectory_scores(objects, tables$donor_scores, ready, fitted, selected[[1L]])
+    uniform_path <- file.path(root, "uniform_release.json")
+    if (file.exists(uniform_path) && uses_current_cell_vocabulary(jsonlite::read_json(uniform_path))) {
+      if (!identical(registry$cell_distance$relative_path, "spatial/cell_distance.parquet")) {
+        stop("Missing registered whole-tissue cell inventory for the donor endpoints.")
+      }
+      tables$endpoints <- workbook_public_endpoints(tables$endpoints, file.path(root, registry$cell_distance$relative_path))
+      tables$contrasts <- workbook_public_contrasts(tables$contrasts, tables$endpoints)
+    }
     tables$selected_resolution <- selected[[1L]]
     tables$ready <- ready
   }
@@ -400,7 +452,7 @@ workbook_view_ui <- function(id, section) {
       ),
       shiny::div(style = paste("display:grid; gap:12px 20px;",
         "grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));"),
-        panel("unclassified", "Unclassified", "Percent of all physically eligible tissue cells in each donor."),
+        panel("unclassified", "Unclassified", "Percent of all physically eligible tissue cells in each donor. Includes panel-undetected and unresolved cells and cells assigned only to the Endocrine or Immune lineage."),
         panel("chga_hormone_negative", "CHGA⁺ hormone-negative",
           "Percent of typed intra endocrine cells (α, β, δ and CHGA⁺ hormone-negative) in each donor’s islets and clusters.")
       )
@@ -445,11 +497,13 @@ workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
     p <- plotly::layout(p, annotations = list(list(text = "No measured donor values", x = 0.5, y = 0.5,
       xref = "paper", yref = "paper", showarrow = FALSE)))
   }
-  p <- workbook_plotly(p, paste0("donor_", endpoint))
-  plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55),
+  p <- plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55),
+    font = list(family = "Arial", color = "#000000"), paper_bgcolor = "white", plot_bgcolor = "white",
+    hoverlabel = list(bgcolor = "white", font = list(family = "Arial", color = "#000000")),
     xaxis = list(title = "Disease group", range = c(0.5, 3.5), tickmode = "array",
       tickvals = seq_along(groups), ticktext = groups, showgrid = FALSE, zeroline = FALSE),
     yaxis = list(title = "Cells (%)", range = c(0, max(ticks)), tickmode = "array", tickvals = ticks[ticks >= 0]))
+  plotly_islet_config(p, paste0("donor_", endpoint), theme_mode = "light")
 }
 
 # One box per donor over the pseudotime of its fitted objects, with a marker at the registered donor median.
@@ -519,9 +573,13 @@ workbook_view_server <- function(id, section, donor_colors) {
           filename = function() paste0("workbook_", key, ".csv"),
           content = function(file) {
             # Keep analytic rows, source identifiers, unknown denominators and full numeric precision.
-            registry <- jsonlite::read_json(data_path("manifest.json"), simplifyVector = FALSE)$artifacts
             w <- analysis()
             shiny::req(w[[key]])
+            if (key %in% c("endpoints", "contrasts")) {
+              utils::write.csv(w[[key]], file, row.names = FALSE, na = "")
+              return(invisible(NULL))
+            }
+            registry <- jsonlite::read_json(data_path("manifest.json"), simplifyVector = FALSE)$artifacts
             source <- data_path(registry[[paste0("workbook_", key)]]$relative_path)
             if (key == "object_scores") {
               writeLines(workbook_fitted_lines(source, as.logical(w$object_scores$fitted)), file, useBytes = TRUE)

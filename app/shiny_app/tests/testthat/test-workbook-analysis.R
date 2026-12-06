@@ -742,3 +742,19 @@ test_that("empty and zero donor panels have finite positive percentage spans", {
     expect_equal(p$layout$annotations[[1L]]$text, "No measured donor values")
   }
 })
+
+test_that("donor comparisons and their joint adjustment follow the displayed definitions", {
+  env <- workbook_test_env()
+  d <- data.frame(endpoint = "unclassified", donor_status = rep(c("ND", "Aab+", "T1D"), each = 3),
+                  percent = c(2, 6, 3, 10, 6, 9, 1, 3, 2))
+  template <- data.frame(endpoint = rep(c("chga_hormone_negative", "unclassified"), each = 3),
+    group_a = rep(c("Aab+", "T1D", "T1D"), 2), group_b = rep(c("ND", "ND", "Aab+"), 2),
+    p_value = c(.2, .3, .5, 1, 1, 1))
+  result <- env$workbook_public_contrasts(template, d)
+  expected <- t.test(c(10, 6, 9), c(2, 6, 3))
+  expect_equal(result$estimate_pp[4], mean(c(10, 6, 9)) - mean(c(2, 6, 3)))
+  expect_equal(result$p_value[4], expected$p.value)
+  expect_equal(c(result$ci_low_pp[4], result$ci_high_pp[4]), as.vector(expected$conf.int))
+  expect_equal(result$p_value[1:3], template$p_value[1:3])
+  expect_equal(result$p_adj, p.adjust(result$p_value, method = "BH"))
+})

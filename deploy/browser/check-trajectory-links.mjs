@@ -190,7 +190,7 @@ try {
     await highlighted(key);
   });
   await check('feature, scale, size and color changes preserve pin and point identity', async () => {
-    await choose('traj-pt_scale', 'raw'); await highlighted(key);
+    await choose('traj-pt_scale', 'score'); await highlighted(key);
     await choose('traj-traj_y_mode', 'marker');
     await page.waitForSelector('#traj-traj_feature');
     await choose('traj-traj_feature', 'INS'); await highlighted(key);

@@ -42,6 +42,7 @@ RUN = roots.RUN
 STEP = RUN / "qupath"
 RECEIPTS = STEP / "receipts"
 SERVED = roots.OUTPUT / "v33_recompute_20261204/qupath"
+SERVED_TYPING = SERVED.parent / "typing"
 SOURCE = SERVED / "owner-working-project"
 STAGE = STEP / "staged-project"
 WORK = STEP / "owner-working-project"
@@ -50,6 +51,8 @@ NEW = RUN / "scientific"
 TYPING = RUN / "typing"
 NONE = "no_qc_endocrine_cell"
 BANDED = ("Islet", "EndocrineCluster")
+# What a cell's place in the project shows: its parent, and the object and region it is displayed with.
+PARENT_FIELDS = ["native_parent_kind", "display_parent", "display_name", "display_region"]
 # Bands added for objects that become Islets or Clusters take a UUID derived from their object's UUID.
 BAND_NAMESPACE = uuid.UUID("5d0f3c1e-8a3b-4d61-9a43-2f6b7e1c0d20")
 
@@ -80,6 +83,15 @@ def digest(path):
 def stat(path):
     s = Path(path).stat()
     return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns]
+
+
+def code_revision():
+    """The commit this step runs from; like the generation, it runs from committed code only."""
+    git = ["git", "--no-optional-locks", "-C", str(HERE)]
+    dirty = subprocess.run(git + ["status", "--porcelain", "--", str(HERE.parent)], check=True, capture_output=True, text=True).stdout
+    if dirty:
+        raise RuntimeError("Uncommitted generation code:\n" + dirty)
+    return subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def acquisitions():
@@ -126,7 +138,7 @@ def stage():
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
         assert all(pool.map(same, files))
     write(STEP / "stage.json", dict(
-        source=str(SOURCE), owner=str(owner), owner_target=os.readlink(owner), served_certificate_sha256=digest(SERVED / "verified.json"),
+        code_revision=code_revision(), generation_code_revision=(RUN / "logs/code-revision.txt").read_text(), source=str(SOURCE), owner=str(owner), owner_target=os.readlink(owner), served_certificate_sha256=digest(SERVED / "verified.json"),
         staged=str(STAGE), files={rel: dict(sha256=sums[rel], stat=before[rel]) for rel in files}))
     print("Staged", len(files), "files from", SOURCE, flush=True)
 
@@ -164,8 +176,20 @@ def _inputs(tag):
             final_class=None if gone else r.final_class, final_name=None if gone else r.final_name,
             disposition=r.disposition, qc_endocrine_core_cells=int(r.qc_endocrine_core_cells),
             band_uuid=str(uuid.uuid5(BAND_NAMESPACE, uid)) if banded and r.served_class not in BANDED else None))
-    parents = pd.read_parquet(RUN / "spatial_delta/cell_parent_delta.parquet")
-    parents = parents.loc[parents.donor.eq(tag)].fillna("")
+    # Cells move from where the served cell table, which the owner's project was certified with, puts them to where
+    # this generation's puts them. (The spatial delta also lists the moves of the 12 retirements, which the project
+    # already has.)
+    certified = {row["donor"]: row for row in load(SERVED / "verified.json")["donors"]}[tag]
+    before_file, after_file = SERVED_TYPING / "inventory" / (tag + ".parquet"), TYPING / "inventory" / (tag + ".parquet")
+    assert digest(before_file) == certified["typing_sha256"], tag
+    assert digest(after_file) == load(TYPING / "READY.json")["donors"][tag]["inventory_sha256"], tag
+    columns = ["assigned_core_uuid", *PARENT_FIELDS]
+    before = pd.read_parquet(before_file, columns=columns).fillna("").astype(str)
+    after = pd.read_parquet(after_file, columns=columns).fillna("").astype(str)
+    assert before.index.is_unique and before.index.equals(after.index), tag
+    moved = before.index[(before[PARENT_FIELDS] != after[PARENT_FIELDS]).any(axis=1)]
+    parents = pd.concat([before.loc[moved].add_prefix("previous_"), after.loc[moved].add_prefix("final_")], axis=1)
+    parents = parents.rename_axis("cell_uuid").reset_index()
     stage_record = load(STEP / "stage.json")
     rel = str(hierarchy(SOURCE, tag).relative_to(SOURCE))
     feature_file, precision_file = features.DEST / (tag + ".tsv.gz"), precision.OUT / (tag + ".tsv.gz")
@@ -191,7 +215,7 @@ def inputs(tags):
 
 def qupath(script, tag, args, receipt):
     """Run one QuPath script for one donor; stop it on an error line, and only the child process."""
-    log = STEP / "logs" / (tag + "." + receipt.name + ".log")
+    log = STEP / "logs" / (receipt.name + ".log")
     cmd = [os.environ["V33_QUPATH"], "script"]
     for a in args:
         cmd += ["-a", str(a)]
@@ -341,13 +365,11 @@ def certify():
     totals = {k: sum(r[k] for r in rows) for k in keys}
     final = object_calls.totals()
     calls = object_calls.calls()
-    import pandas as pd
-    parents = pd.read_parquet(RUN / "spatial_delta/cell_parent_delta.parquet")
     assert len(rows) == 20 and totals["cells"] == science["cells"] and totals["objects"] == science["objects"]
     assert totals["objects"] == final["islets"] + final["clusters"] + final["singles"] and totals["peri"] == object_calls.owners()
-    assert totals["no_qc_endocrine_cell"] == int(calls.disposition.eq(NONE).sum()) and totals["updated_cell_parents"] == len(parents)
+    assert totals["no_qc_endocrine_cell"] == int(calls.disposition.eq(NONE).sum())
     result = dict(scope="QuPath review project with this generation's object call, before it is given to the owner",
-                  rule=object_calls.rule(), donors=rows, totals=totals,
+                  rule=object_calls.rule(), code_revision=code_revision(), donors=rows, totals=totals,
                   classes=dict(sum((Counter(r["classes"]) for r in rows), Counter())),
                   object_call_sha256=object_calls.receipt_sha256(), scientific_ready_sha256=digest(NEW / "READY.json"),
                   typing_ready_sha256=digest(TYPING / "READY.json"), stage_sha256=digest(STEP / "stage.json"),

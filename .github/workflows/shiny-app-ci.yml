@@ -209,7 +209,7 @@ jobs:
           npm ls --all --json > "${RUNNER_TEMP}/islet-ci-r/browser-dependencies.json"
           cp package.json package-lock.json "${RUNNER_TEMP}/islet-ci-r/"
           node --check check-app.mjs
-          node --check check-all-donor.mjs
+          node --check historical/check-all-donor.mjs
           npm audit --audit-level=high --json > "${RUNNER_TEMP}/islet-ci-r/browser-npm-audit.json"
 
       - name: Test sanitized data inventory with zero skips

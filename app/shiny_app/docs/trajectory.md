@@ -753,7 +753,7 @@ by floored endocrine counts; maximum errors are below `5e-14`. Independent
 heatmap bin means/counts and clamped z-scores agree within `5e-15`.
 The frozen-data audit passes 46 checks; testthat passes 192 assertions and
 the relevant Python trajectory/data-loading suite passes 52 tests. Browser
-and export harnesses are `deploy/browser/check-frozen-trajectory.mjs` and
+and export harnesses are `deploy/browser/historical/check-frozen-trajectory.mjs` and
 `scripts/tests/audit_frozen_trajectory_exports.py`. Local reports, exports,
 screenshots and test logs are under `tmp/restoration-20260923/`.
 

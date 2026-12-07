@@ -205,6 +205,9 @@ try {
       const hormoneLabels = ['Insulin+ positivity fraction', 'Glucagon+ positivity fraction',
         'Somatostatin+ positivity fraction'];
       const metrics = [...document.querySelectorAll('input[name="plot-metric"]')].map(input => input.value);
+      // Options are shown in display form (for example 'T Cell', 'ECAD⁺'), so compare case- and superscript-blind.
+      const plain = text => String(text).normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+      const retiredPlain = new Set(retired.map(plain));
       // Help sits on each card and control panel (card_help(), 2026-10-20), closed until asked for.
       const plotTab = document.querySelector('.tab-pane[data-value="Plot"]');
       const helpTitles = [...(plotTab?.querySelectorAll('details.card-help > summary') || [])]
@@ -213,10 +216,13 @@ try {
       const wanted = ['Data Controls help', 'View Controls help', 'Left plot help', 'Right plot help',
         'Composition By Donor help'];
       return labels.length > 0 && !labels.some(label => hormoneLabels.includes(label)) &&
-        !labels.some(label => retired.includes(label) || /unclassified|unresolved|subtype undetermined/i.test(label)) && metrics.length === 3 &&
+        !labels.some(label => retiredPlain.has(plain(label)) || /unclassified|unresolved|subtype undetermined/i.test(label)) && metrics.length === 3 &&
         wanted.every(title => helpTitles.includes(title)) &&
         !plotTab.querySelector('details.card-help[open]') &&
-        !document.querySelector('#plot-dynamic_selector .help-block, #plot-metric_selector .help-block, #plot-dynamic_selector .phenotype-hint');
+        !document.querySelector('#plot-dynamic_selector .help-block, #plot-metric_selector .help-block') &&
+        // The inline marker hint (phenotype_hint_ui(), retired 2026-10-17) ended in a "see all rules" link.
+        !/see all rules/i.test(['#plot-dynamic_selector', '#plot-metric_selector']
+          .map(id => document.querySelector(id)?.textContent || '').join(' '));
     });
   });
   await check('card_help_opens_on_its_card', async () => {
@@ -302,16 +308,16 @@ try {
         const bare = values.map(value => String(Number(value)));
         return { passed: values.length === expected && additions.every(id => values.includes(id)) &&
           !excluded.some(id => bare.includes(id)) &&
-          /endocrine composition|Harmony/.test(document.querySelector('#spatial-embedding_method')?.textContent || ''), donors: values.length };
+          /neighbor graph fitted to [\d,]+ objects\. The graph uses each object's proportions of typed intra endocrine cells|Harmony/
+            .test(document.querySelector('#spatial-embedding_method')?.textContent || ''), donors: values.length };
       }, ADDITIONS, EXCLUDED, EXPANDED_DONORS));
       await check('render_expanded_leiden_umap', () => rendered(page, '#spatial-leiden_umap', 'plotly'));
       // Owner, 2026-10-19: the two UMAPs are one size. Owner review, 2026-10-20: the Neighborhood cards were
-      // replaced (Immune Cell Prevalence, immune cells and beta-cell content, immune gradient, donor heatmap, cluster
-      // membership); each must draw data.
+      // replaced. b0378d1 (2026-12-04) removed Immune Cell Prevalence, immune cells and beta-cell content and the
+      // immune gradient; the remaining cards must draw data and the removed ones must stay absent.
       await check('spatial_umaps_one_size_and_review_cards_drawn', async () => {
         await rendered(page, '#spatial-spatial_umap_immune', 'plotly');
-        const ids = ['insulitis_bars', 'beta_immune', 'immune_gradient', 'enrichment_bars', 'enrichment_heatmap',
-          'cluster_composition'];
+        const ids = ['enrichment_bars', 'enrichment_heatmap', 'cluster_composition'];
         for (const id of ids) await rendered(page, `#spatial-${id}`, 'plotly');
         return page.evaluate(ids => {
           const area = id => {
@@ -322,7 +328,8 @@ try {
             .filter(t => (t.x?.length || t.z?.length || 0) > 0).length;
           const result = { leiden_plot_area: area('#spatial-leiden_umap'), immune_plot_area: area('#spatial-spatial_umap_immune'),
             traces: Object.fromEntries(ids.map(id => [id, traces(id)])),
-            old_cards_gone: !document.querySelector('#spatial-infiltration_bars, #spatial-distance_boxplot, #spatial_remove_outliers') };
+            old_cards_gone: !document.querySelector('#spatial-infiltration_bars, #spatial-distance_boxplot, ' +
+              '#spatial_remove_outliers, #spatial-insulitis_bars, #spatial-beta_immune, #spatial-immune_gradient') };
           const [a, b] = [result.leiden_plot_area, result.immune_plot_area];
           result.passed = Boolean(a && b) && Math.abs(a[0] - b[0]) <= 2 && Math.abs(a[1] - b[1]) <= 2
             && Object.values(result.traces).every(n => n > 0) && result.old_cards_gone;
@@ -527,20 +534,49 @@ try {
         observations.push(region);
       }
       await page.$eval('#traj-traj_ratio_type', el => el.selectize.setValue('Beta cell'));
-      // With a registered analysis the lower UMAP is coloured by its own selector; without one it follows the Y
-      // feature and is titled after it.
+      // With a registered analysis the lower UMAP is coloured by its own selector (#traj-workbook_umap_right) and
+      // the Y feature leaves it alone; without one it follows the Y feature and is titled after it.
       const registered = (await page.$('#traj-workbook_umap_right')) !== null;
+      if (registered) {
+        const lowerUmap = async (label, differentFrom) => {
+          await page.waitForFunction((label, differentFrom) => {
+            const graph = document.getElementById('traj-traj_umap_feature');
+            if (!graph || graph.classList.contains('recalculating') ||
+                document.documentElement.classList.contains('shiny-busy')) return false;
+            const titles = [graph.layout?.legend?.title?.text,
+              ...(graph.data || []).map(trace => trace.marker?.colorbar?.title?.text)].filter(Boolean);
+            const fills = [...graph.querySelectorAll('.scatterlayer path.point')].map(point => getComputedStyle(point).fill);
+            return titles.includes(label) && new Set(fills).size > 5 &&
+              (differentFrom === null || fills.join('|') !== differentFrom);
+          }, {}, label, differentFrom);
+          return page.$eval('#traj-traj_umap_feature', graph =>
+            [...graph.querySelectorAll('.scatterlayer path.point')].map(point => getComputedStyle(point).fill).join('|'));
+        };
+        const beta = await lowerUmap('β-cell fraction', null);
+        await page.$eval('#traj-traj_y_mode', el => el.selectize.setValue('marker'));
+        await page.waitForFunction(() => document.getElementById('traj-traj_feature')?.selectize?.options.INS);
+        await page.$eval('#traj-traj_feature', el => el.selectize.setValue('INS'));
+        const afterFeature = await lowerUmap('β-cell fraction', null);
+        await choose('traj-workbook_umap_right', 'frac_alpha');
+        const alpha = await lowerUmap('α-cell fraction', beta);
+        await choose('traj-workbook_umap_right', 'frac_beta');
+        await lowerUmap('β-cell fraction', null);
+        await choose('traj-traj_y_mode', 'fraction');
+        return { passed: afterFeature === beta && alpha !== beta, registered, regions: observations,
+                 lower_umap_unchanged_by_y_feature: afterFeature === beta, lower_umap_recoloured: alpha !== beta,
+                 beta_colors: new Set(beta.split('|')).size, alpha_colors: new Set(alpha.split('|')).size };
+      }
       const gradient = async mode => {
-        await page.waitForFunction((mode, registered) => {
+        await page.waitForFunction(mode => {
           const title = document.getElementById('traj-traj_umap_feature_title')?.textContent || '';
           const graph = document.getElementById('traj-traj_umap_feature');
           if (!graph) return false;
           const distinct = new Set([...graph.querySelectorAll('.scatterlayer path.point')].map(
             point => getComputedStyle(point).fill));
-          return (registered || title.toLowerCase().includes(mode)) && distinct.size > 5 &&
+          return title.toLowerCase().includes(mode) && distinct.size > 5 &&
             !document.documentElement.classList.contains('shiny-busy') &&
             !graph.classList.contains('recalculating');
-        }, {}, mode, registered);
+        }, {}, mode);
         return page.$eval('#traj-traj_umap_feature', graph => new Set(
           [...graph.querySelectorAll('.scatterlayer path.point')].map(point => getComputedStyle(point).fill)).size);
       };
@@ -573,11 +609,11 @@ try {
         const plot = document.querySelector('#plot-object_counts_plot');
         const layout = plot?._fullLayout;
         return layout && !plot.classList.contains('recalculating') && (layout.yaxis?.tickformat === '.0%' ||
-          /No classified endocrine Singles|Singles counts are unavailable/.test(layout.title?.text || ''));
+          /No Singles with a named endocrine type|Singles counts are unavailable/.test(layout.title?.text || ''));
       });
       return page.evaluate(() => {
         const graph = document.querySelector('#plot-object_counts_plot');
-        if (/No classified endocrine Singles|Singles counts are unavailable/.test(graph._fullLayout.title?.text || '')) {
+        if (/No Singles with a named endocrine type|Singles counts are unavailable/.test(graph._fullLayout.title?.text || '')) {
           return { passed: true, available: false };
         }
         const bars = graph.data.filter(trace => trace.type === 'bar');

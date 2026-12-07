@@ -116,7 +116,7 @@ an isolated loopback Shiny worker.
 The schema-3 all-donor check is historical. Its prior invocation was:
 
 ```bash
-node deploy/browser/check-all-donor.mjs \
+node deploy/browser/historical/check-all-donor.mjs \
   --url http://127.0.0.1:3839/islet-explorer/ \
   --output /tmp/islet-all-donor-browser.json \
   --chrome /usr/bin/google-chrome

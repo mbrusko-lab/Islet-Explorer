@@ -1,6 +1,6 @@
 // Focused check of the 2026-10-21 UI review: tab order, palette labels, grouped control panels, the frozen header /
 // tab bar / control panels, the Spatial UMAP colourings and the linked Spatial UMAPs. Use an isolated local worker:
-//   node deploy/browser/check-ui-review-20261021.mjs --url http://127.0.0.1:3840/islet-explorer/ \
+//   node deploy/browser/historical/check-ui-review-20261021.mjs --url http://127.0.0.1:3840/islet-explorer/ \
 //     --output /tmp/ui-review-check.json [--shots <dir>]
 import fs from 'node:fs/promises';
 import path from 'node:path';

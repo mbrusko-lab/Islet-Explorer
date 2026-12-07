@@ -1,6 +1,6 @@
 """Compare browser trajectory exports to the frozen H5AD and composition data.
 
-Run after deploy/browser/check-frozen-trajectory.mjs. All five exports are
+Run after deploy/browser/historical/check-frozen-trajectory.mjs. All five exports are
 required; missing files and numerical failures produce a nonzero exit status.
 """
 

@@ -240,6 +240,25 @@ packages and the root entry's permessage-deflate range, and `npm ci --dry-run` a
 it. `lib/proxy/sockjs.js` is unchanged; `require('permessage-deflate')` keeps its
 interface.
 
+The image built from this revision on the workstation (`split-runtime-20261207-v1`,
+`sha256:919eafe3…`) passed the gate on 2026-12-07 with Syft 1.51.1, Grype 0.118.0 and
+the Grype database built that day: `RESULT=pass-no-high-or-critical`.
+
+A local container of that image then served the live dev app and data, mounted read-only
+as a split release:
+
+- Direct WebSocket handshakes passed with and without permessage-deflate. With it, the
+  extension was negotiated and the first frame arrived compressed.
+- In headless Chrome, the Shiny session connected over a WebSocket (101, with
+  permessage-deflate). It exchanged 108 frames in and 27 out, with no fallback to XHR
+  transports.
+- The browser harness passed the standard run (37/37) and the expanded run (54/54). Both
+  check that each tab's session socket is open.
+
+One check did not pass. A separate wait for every bound output to finish rendering timed
+out after 300 s, although the session stayed connected throughout. That wait is not part
+of the release checks, which repeat on dev before activation.
+
 ## Original base review
 
 The inspected `rocker/shiny:4.5.1` base contained Shiny Server 1.5.24.1034,

@@ -1,0 +1,183 @@
+// Write this generation's endocrine object call into one donor's hierarchy (phase 'apply'), or check it on a fresh
+// open (phase 'native-measures'). Derived from the served generation's apply.groovy
+// (output/v33_recompute_20261204/qupath), which removed twelve retired clusters. This version:
+//   - gives each served object its final class and name, and removes the measurements of the class it left;
+//   - adds the 20 um band of an object that becomes an Islet or Cluster and removes the band of one that does not;
+//   - moves cells to the parents the scientific tables give them;
+//   - marks an object without a QC-passing endocrine intra cell with object_disposition = no_qc_endocrine_cell.
+//     It keeps its class, name, outline and UUID, holds no cells, has no band and loses its served measurements;
+//   - records each object's count of QC-passing endocrine intra cells;
+//   - recomputes the cells' signed distances to the served objects of each endocrine class and to the bands.
+// The display geometry and measurement scripts it calls are vendored beside it.
+import java.awt.image.BufferedImage
+import java.util.zip.GZIPInputStream
+import qupath.lib.io.GsonTools
+import qupath.lib.projects.ProjectIO
+import qupath.lib.objects.PathObjectTools
+import qupath.lib.objects.PathObjects
+import qupath.lib.objects.classes.PathClass
+import qupath.lib.roi.GeometryTools
+import org.locationtech.jts.geom.Coordinate
+import org.locationtech.jts.geom.Location
+import org.locationtech.jts.geom.util.AffineTransformation
+import org.locationtech.jts.geom.util.GeometryCombiner
+import org.locationtech.jts.algorithm.locate.IndexedPointInAreaLocator
+import org.locationtech.jts.io.WKBReader
+import org.locationtech.jts.operation.distance.IndexedFacetDistance
+
+def (folder,tag,destination,phase)=args
+def dest=new File(destination), json=GsonTools.getInstance(true)
+def cfg=json.fromJson(new File(dest,'inputs/'+tag+'.json').text,Map)
+def entry=ProjectIO.loadProject(new File(folder,'project.qpproj'),BufferedImage).imageList.find{it.imageName==tag}
+def image=entry.readImageData(), h=image.hierarchy, pc=image.server.pixelCalibration
+assert tag==cfg.donor && pc.hasPixelSizeMicrons() && phase in ['apply','native-measures']
+boolean verify=phase!='apply'
+double sx=pc.pixelWidthMicrons, sy=pc.pixelHeightMicrons
+String unit=pc.pixelWidthUnit
+final String NONE='no_qc_endocrine_cell', bandClass='Core and 20 um peri region'
+def types=['Islet','EndocrineCluster','EndocrineSingle'], banded=['Islet','EndocrineCluster']
+def kind=['Islet':'Islet','EndocrineCluster':'Cluster','EndocrineSingle':'Single']
+def label={it?.pathClass?.toString()?:''}
+def unserved={it.metadata['object_disposition']==NONE}
+def ann=h.annotationObjects, cells=h.cellObjects, byCell=cells.collectEntries{[(it.ID.toString()):it]}
+def cores=ann.findAll{label(it) in types}.collectEntries{[(it.ID.toString()):it]}
+def bandOf=ann.findAll{label(it)==bandClass}.collectEntries{[(it.metadata['parent_core_uuid']):it]}
+def tissue=ann.findAll{label(it)=='Tissue'}
+assert tissue.size()==1 && cells.size()==byCell.size() && bandOf.size()==ann.count{label(it)==bandClass}
+def objects=cfg.objects, callOf=objects.collectEntries{[(it.object_uuid):it]}
+assert objects*.object_uuid.toSet()==cores.keySet():[tag,'the call and the hierarchy name different objects']
+def gone={it.disposition==NONE}
+def finalBanded={!gone(it) && it.final_class in banded}
+def newBand={finalBanded(it) && !(it.served_class in banded)}
+def lostBand={it.served_class in banded && !finalBanded(it)}
+// Measurements and metadata that describe a served object; the measurement script writes those of the final class.
+def objectMeasures=['Whole cells','Assigned cells without nucleus','Mean caliper diameter '+unit,'Artifact overlap '+unit+'^2',
+                    'Intra area '+unit+'^2','Physical analysis cells in intra region','Nuclear analysis cells in intra region']
+def isletMeasures=['Nearest islet centroid distance '+unit,'Nearest islet edge distance '+unit]
+def isletMetadata=['nearest_centroid_islet_uuid','nearest_edge_islet_uuid']
+def callMetadata={r->
+    def m=['qc_endocrine_core_cells':((long)r.qc_endocrine_core_cells).toString()]
+    if(gone(r) || r.final_class!=r.served_class){m.served_class_20261204=r.served_class;m.served_name_20261204=r.served_name}
+    if(gone(r))m.object_disposition=NONE
+    m
+}
+def display=[:]
+new GZIPInputStream(new FileInputStream(cfg.precision)).withReader('UTF-8'){r->
+    assert r.readLine()=='object_id\tregion\tsource_wkb_hex\tdisplay_wkb_hex'
+    String l
+    while((l=r.readLine())!=null){def v=l.split('\t',-1);if(v[1]=='combined')display[v[0]]=v[3]}
+}
+if(!verify){
+    objects.each{r->
+        def o=cores[r.object_uuid]
+        assert label(o)==r.served_class && o.name==r.served_name && !unserved(o):[tag,r.object_uuid,label(o),o.name]
+        assert bandOf.containsKey(r.object_uuid)==(r.served_class in banded):[tag,r.served_name,'band']
+        assert gone(r) || r.final_class!=r.served_class || r.final_name==r.served_name:[tag,r.served_name,'renamed without a class change']
+    }
+    // 1. Bands for objects that become Islets or Clusters, from the display geometry of their intra-plus-peri region.
+    def reader=new WKBReader(GeometryTools.getDefaultFactory())
+    def constructor=qupath.lib.roi.GeometryROI.getDeclaredConstructor(org.locationtech.jts.geom.Geometry,qupath.lib.regions.ImagePlane)
+    constructor.setAccessible(true)
+    objects.findAll(newBand).each{r->
+        assert display[r.object_uuid]:[tag,r.final_name,'no display geometry']
+        def g=reader.read(WKBReader.hexToBytes(display[r.object_uuid]))
+        assert g.valid && !g.empty:[tag,r.final_name]
+        def band=PathObjects.createAnnotationObject(constructor.newInstance(g,cores[r.object_uuid].ROI.imagePlane),PathClass.fromString(bandClass))
+        band.setID(UUID.fromString(r.band_uuid));band.setName(r.final_name+'_exp20um')
+        h.rootObject.addChildObject(band);bandOf[r.object_uuid]=band
+    }
+    // 2. Cells move to the parents the scientific tables give them; a peri parent is named by its core's UUID.
+    def parent={k,id->assert k in ['core','peri','tissue'];k=='tissue'?tissue.first():k=='core'?cores[id]:bandOf[id]}
+    cfg.parents.each{r->
+        def c=byCell[r.cell_uuid], old=parent(r.previous_native_parent_kind,r.previous_display_parent), target=parent(r.final_native_parent_kind,r.final_display_parent)
+        assert c && old && target && c.parent.is(old):[tag,r.cell_uuid,r.previous_display_parent,c?.parent?.ID]
+        assert (c.metadata['islet_name']?:'')==r.previous_display_name && (c.metadata['cell_region']?:'')==r.previous_display_region:[tag,r.cell_uuid]
+        assert r.final_native_parent_kind!='core' || (callOf[r.final_display_parent] && !gone(callOf[r.final_display_parent])):[tag,r.cell_uuid]
+        if(!target.is(old))target.addChildObject(c)
+        ['islet_name':r.final_display_name,'cell_region':r.final_display_region].each{k,v->if(v)c.metadata.put(k,v);else c.metadata.remove(k)}
+    }
+    // 3. Final classes and names; an object without a QC-passing endocrine intra cell keeps its own.
+    objects.each{r->
+        def o=cores[r.object_uuid], ml=o.measurementList
+        if(gone(r)){
+            ml.removeAll((objectMeasures+isletMeasures+[kind[r.served_class]+': UID']) as String[])
+            isletMetadata.each{o.metadata.remove(it)}
+        }else if(r.final_class!=r.served_class){
+            ml.remove(kind[r.served_class]+': UID')
+            if(r.served_class=='Islet'){ml.removeAll(isletMeasures as String[]);isletMetadata.each{o.metadata.remove(it)}}
+            o.setPathClass(PathClass.fromString(r.final_class));o.setName(r.final_name)
+        }
+        ml.close()
+        callMetadata(r).each{k,v->o.metadata.put(k,v)}
+    }
+    // 4. Bands of objects that are no longer Islets or Clusters (their peri cells have moved); renamed bands.
+    def removed=objects.findAll(lostBand).collect{r->
+        def band=bandOf.remove(r.object_uuid)
+        assert band && band.name==r.served_name+'_exp20um' && band.childObjects.isEmpty():[tag,r.served_name]
+        band
+    }
+    objects.findAll{finalBanded(it) && it.served_class in banded && it.final_name!=it.served_name}.each{r->bandOf[r.object_uuid].setName(r.final_name+'_exp20um')}
+    if(removed)h.removeObjects(removed,true)
+    h.fireHierarchyChangedEvent(this)
+}
+def shell=new GroovyShell(this.class.classLoader)
+def checkDisplay=shell.evaluate(new File(cfg.display_script)), checkFeatures=shell.evaluate(new File(cfg.feature_script))
+def features=[:]
+new GZIPInputStream(new FileInputStream(cfg.features)).withReader('UTF-8'){r->
+    def f=r.readLine().split('\t',-1);String l
+    while((l=r.readLine())!=null){def v=l.split('\t',-1);assert v.size()==f.size();def row=(0..<f.size()).collectEntries{[(f[it]):v[it]]};assert !features.containsKey(row.object_id);features[row.object_id]=row}
+}
+def shapes=checkDisplay(h,new File(cfg.precision),verify), checked=checkFeatures(image,h,features,tag,verify)
+// The call as it now stands in the hierarchy, in both phases.
+def anns=h.annotationObjects
+def coresNow=anns.findAll{label(it) in types}.collectEntries{[(it.ID.toString()):it]}
+def bandsNow=anns.findAll{label(it)==bandClass}.collectEntries{[(it.metadata['parent_core_uuid']):it]}
+assert coresNow.keySet()==objects*.object_uuid.toSet() && bandsNow.size()==anns.count{label(it)==bandClass}
+assert bandsNow.keySet()==objects.findAll(finalBanded)*.object_uuid.toSet()
+def written=['qc_endocrine_core_cells','served_class_20261204','served_name_20261204','object_disposition']
+objects.each{r->
+    def o=coresNow[r.object_uuid], names=o.measurementList.getNames()
+    if(gone(r)){
+        assert unserved(o) && label(o)==r.served_class && o.name==r.served_name && !o.childObjects.any{it.isCell()}:[tag,r.served_name]
+        assert !names.any{it in objectMeasures+isletMeasures || it.endsWith(': UID')} && !isletMetadata.any{o.metadata.containsKey(it)}:[tag,r.served_name]
+    }else{
+        assert !unserved(o) && label(o)==r.final_class && o.name==r.final_name:[tag,r.object_uuid,label(o),o.name]
+        assert names.findAll{it.endsWith(': UID')}==[kind[r.final_class]+': UID']:[tag,r.final_name,names]
+        if(r.final_class!='Islet')assert !names.any{it in isletMeasures} && !isletMetadata.any{o.metadata.containsKey(it)}:[tag,r.final_name]
+        if(finalBanded(r))assert bandsNow[r.object_uuid].name==r.final_name+'_exp20um'
+        if(newBand(r))assert bandsNow[r.object_uuid].ID.toString()==r.band_uuid
+    }
+    def expected=callMetadata(r)
+    written.each{k->assert o.metadata[k]==expected[k]:[tag,o.name,k,o.metadata[k],expected[k]]}
+}
+// Signed distances of every cell to the served objects of each endocrine class and to the bands.
+def distances=[:]
+for(String type in types+[bandClass]){
+    String key='Signed distance to annotation with '+type+' '+unit
+    def measured=cells.findAll{it.measurementList.containsKey(key)}
+    def xf=AffineTransformation.scaleInstance(sx,sy)
+    def parts=anns.findAll{label(it)==type && !unserved(it)}.collect{xf.transform(it.ROI.geometry)}
+    def combined=parts.empty?null:GeometryCombiner.combine(parts)
+    def facets=combined?new IndexedFacetDistance(combined):null, locator=combined?new IndexedPointInAreaLocator(combined):null
+    if(locator)locator.locate(new Coordinate(0,0))
+    def factory=GeometryTools.getDefaultFactory(), changed=new java.util.concurrent.atomic.LongAdder()
+    measured.parallelStream().forEach{c->
+        double value=Double.NaN
+        if(combined){
+            def roi=PathObjectTools.getROI(c,true), p=new Coordinate(roi.centroidX*sx,roi.centroidY*sy);combined.precisionModel.makePrecise(p)
+            int pos=locator.locate(p);value=pos==Location.BOUNDARY?0d:facets.distance(factory.createPoint(p));if(pos==Location.INTERIOR)value= -value
+        }
+        def ml=c.measurementList;double previous=ml.get(key)
+        if(verify){assert Double.compare(previous,value)==0||Math.abs(previous-value)<=Math.max(0.0001d,Math.abs(value)*0.000003d):[tag,c.ID,key,previous,value]}
+        else{ml.put(key,value);ml.close();if(Double.compare(previous,ml.get(key))!=0)changed.increment()}
+    }
+    distances[type]=[rows:measured.size(),changed:changed.sum()]
+}
+if(!verify)entry.saveImageData(image)
+def classes=objects.countBy{gone(it)?NONE:it.final_class}
+def receipt=[donor:tag,phase:phase,cells:cells.size(),annotations:anns.size(),classes:classes,bands:bandsNow.size(),
+             bands_added:objects.count(newBand),bands_removed:objects.count(lostBand),
+             class_changes:objects.count{!gone(it) && it.final_class!=it.served_class},no_qc_endocrine_cell:objects.count(gone),
+             changed_parents:verify?null:cfg.parents.size(),shapes:shapes,features:checked,distances:distances]
+def f=new File(dest,'receipts/'+tag+'.'+phase+'.json');def tmp=new File(f.toString()+'.partial');tmp.text=json.toJson(receipt);assert tmp.renameTo(f)
+image.server.close();System.exit(0)

@@ -373,6 +373,49 @@
    "as_run_sha256": "0b14e9464b6c9195d9a36893cb1965f4e58a28c7cd07fe44a9afe41664722f44",
    "vendored_sha256": "0b14e9464b6c9195d9a36893cb1965f4e58a28c7cd07fe44a9afe41664722f44",
    "root_rewrites": 0
+  },
+  {
+   "vendored": "qupath/prepare_native_precision.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_pdpn_retyping_20261203/deployment/prepare_native_precision.py",
+   "as_run_sha256": "e96ca44bbd4441813c042695be3b47c10f161852fbbe6708851a6b4fbb966b52",
+   "vendored_sha256": "e96ca44bbd4441813c042695be3b47c10f161852fbbe6708851a6b4fbb966b52",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "qupath/prepare_object_measurements.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_pdpn_retyping_20261203/deployment/prepare_object_measurements.py",
+   "as_run_sha256": "644d8d2fba1bed021e7ecf9eac52c540b53f927ae3f05b044ca3abcd814c3034",
+   "vendored_sha256": "644d8d2fba1bed021e7ecf9eac52c540b53f927ae3f05b044ca3abcd814c3034",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "qupath/native_display_precision.groovy",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_pdpn_retyping_20261203/deployment/native_display_precision.groovy",
+   "as_run_sha256": "956f8480095dc0ca033f22c312ffef1aa79d26009eb617653b9c868e0df14414",
+   "vendored_sha256": "956f8480095dc0ca033f22c312ffef1aa79d26009eb617653b9c868e0df14414",
+   "root_rewrites": 0,
+   "changed": "Vendored for the QuPath step (qupath/qupath_step.py). Objects whose metadata records object_disposition = no_qc_endocrine_cell keep their class but are left out of the served objects it selects; with no such object it behaves as it ran."
+  },
+  {
+   "vendored": "qupath/check_native_object_features.groovy",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_pdpn_retyping_20261203/deployment/check_native_object_features.groovy",
+   "as_run_sha256": "edc165df3ccb20c69f962b9f2b898f27be5d92416b6b78d55c98cc3f8d7c4e6e",
+   "vendored_sha256": "edc165df3ccb20c69f962b9f2b898f27be5d92416b6b78d55c98cc3f8d7c4e6e",
+   "root_rewrites": 0,
+   "changed": "Vendored for the QuPath step (qupath/qupath_step.py). Objects whose metadata records object_disposition = no_qc_endocrine_cell keep their class but are left out of the served objects it selects; with no such object it behaves as it ran."
+  },
+  {
+   "vendored": "qupath/reopen.groovy",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/qupath/reopen.groovy",
+   "as_run_sha256": "40198e55c215cb5ab3020f73d4c6c02e8c18063c7521c790ff5163fa7890a1ad",
+   "vendored_sha256": "40198e55c215cb5ab3020f73d4c6c02e8c18063c7521c790ff5163fa7890a1ad",
+   "root_rewrites": 0,
+   "changed": "Vendored for the QuPath step (qupath/qupath_step.py). Objects whose metadata records object_disposition = no_qc_endocrine_cell keep their class but are left out of the served objects it selects; with no such object it behaves as it ran. It also lists those objects, with their cells and count, and names a cell parented to one."
   }
  ]
 }

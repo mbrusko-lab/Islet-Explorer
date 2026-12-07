@@ -83,6 +83,32 @@ Under `qc-endocrine` the steps rebuild the peri bands, memberships, distances, s
 sources around every object that gains or loses Islet or Cluster status, and the Single census uses schema 2: the
 Singles by the type of their one endocrine cell, and whether that cell passes the edge inset.
 
+## QuPath review project
+
+`qupath/qupath_step.py` writes a finished generation's object call into the owner's QuPath review project. It is
+run after `run_generation.sh`, with the generation's variables, `V33_QUPATH` (the QuPath launcher) and
+`V33_OWNER_PROJECT` (the path the owner opens, a symbolic link), and writes `V33_RUN/qupath/`:
+
+1. `stage` checks that the owner's path names the project the served generation's QuPath step certified
+   (`output/v33_recompute_20261204/qupath`), unchanged, and copies it.
+2. `inputs` prepares each donor's edits: the call for every object, the cell parent changes, and the display
+   polygons and measurements from the generation's scientific tables.
+3. `apply` edits each hierarchy in QuPath (`apply.groovy`), reopens it to check the call, shapes, measurements and
+   distances, reopens it again to list its cells and objects and sample the image (`reopen.groovy`), and compares
+   every annotation with the copied project (`verify_annotations.groovy`).
+4. `certify` checks the reopened hierarchies against the scientific tables, the typing inventory, the object call
+   and the registered images.
+5. `working` copies the certified project for the owner; `promote check|exchange|rollback` points the owner's path
+   at that copy or back, and `readback` reopens it through the owner's path.
+
+Each served object takes its final class and name. An object without a QC-passing endocrine intra cell keeps its
+class, name, outline and UUID, with `object_disposition = no_qc_endocrine_cell` in its metadata; it has no band,
+holds no cells and keeps none of the served measurements, and the cells' signed distances to the endocrine object
+classes leave it out, as the served tables do. Every object records `qc_endocrine_core_cells`; a changed object
+records the class and name it was served with on 2026-12-04. `apply.groovy` and `verify_annotations.groovy` are
+derived from the served step's `apply.groovy` and `verify_annotation_parents.groovy`, which removed the 12
+retired clusters; the other QuPath files are vendored (see `AS_RUN.json`).
+
 ## Replay check
 
 `compare_generations.py REFERENCE CANDIDATE --report OUT.json` compares every produced file of a run with the

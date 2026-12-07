@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 GENERATION = Path(__file__).resolve().parents[1] / "uniform/v33/generation"
-OWN_FILES = {"README.md", "AS_RUN.json", "roots.py", "run_generation.sh", "compare_generations.py", "object_calls.py"}
+OWN_FILES = {"README.md", "AS_RUN.json", "roots.py", "run_generation.sh", "compare_generations.py", "object_calls.py",
+             "qupath/qupath_step.py", "qupath/apply.groovy", "qupath/verify_annotations.groovy"}
 # An absolute path under a mount or home root, a home lookup, a conda install or an IPv4 address.
 MACHINE_SPECIFIC = re.compile(r"(?<![\w.])/(?:home|Users|data|mnt|media|srv|scratch|blue|orange)/|Path\.home\(\)"
                               r"|expanduser|miniconda|\b\d{1,3}(?:\.\d{1,3}){3}\b")

@@ -1,0 +1,504 @@
+"""Write this generation's endocrine object call into the owner's QuPath review project and check it.
+
+The served generation's QuPath step (output/v33_recompute_20261204/qupath) gave the owner the project in its
+owner-working-project. This step copies that project, applies the object call to each donor's hierarchy in
+QuPath, checks the result against this generation's scientific tables and gives the owner the checked copy.
+
+  stage      copy the project, after checking it is the one the served step certified and the owner has open
+  inputs     per donor: the call for every object, the cell parent changes, display geometry and measurements
+  apply      edit each hierarchy, reopen it to check the call, shapes, measurements and distances, reopen it
+             again to list its cells and objects and sample the image, and compare every annotation with the copy
+  certify    check the reopened hierarchies against the scientific tables, the object call and the images
+  working    copy the certified project for the owner; the certified copy stays as it is
+  promote    check | exchange | rollback: point the owner's project path at that copy, or back
+  readback   reopen the project through the owner's path and compare it with the certified copy
+
+An object without a QC-passing endocrine intra cell keeps its class, name, outline and UUID. Its metadata records
+object_disposition = no_qc_endocrine_cell; it has no band and holds no cells, and the cells' distances to the
+endocrine object classes leave it out, as the served tables do. Every object records qc_endocrine_core_cells.
+
+Environment: the generation's variables (roots.py), V33_QUPATH (the QuPath launcher) and V33_OWNER_PROJECT (the
+path the owner opens, a symbolic link to the project in use). Run with the typing Python (V33_TYPING_PYTHON).
+"""
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import math
+import os
+import subprocess
+import sys
+import time
+import uuid
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent / "ki67_deployment")]
+import roots  # noqa: E402
+import object_calls  # noqa: E402
+
+RUN = roots.RUN
+STEP = RUN / "qupath"
+RECEIPTS = STEP / "receipts"
+SERVED = roots.OUTPUT / "v33_recompute_20261204/qupath"
+SOURCE = SERVED / "owner-working-project"
+STAGE = STEP / "staged-project"
+WORK = STEP / "owner-working-project"
+IMAGES = roots.KI67 / "deployment/data-v33-ki67-384d2c5553bc/images"
+NEW = RUN / "scientific"
+TYPING = RUN / "typing"
+NONE = "no_qc_endocrine_cell"
+BANDED = ("Islet", "EndocrineCluster")
+# Bands added for objects that become Islets or Clusters take a UUID derived from their object's UUID.
+BAND_NAMESPACE = uuid.UUID("5d0f3c1e-8a3b-4d61-9a43-2f6b7e1c0d20")
+
+
+def owner_path():
+    value = os.environ.get("V33_OWNER_PROJECT")
+    if not value:
+        raise RuntimeError("V33_OWNER_PROJECT is not set")
+    return Path(value)
+
+
+def load(path):
+    return json.loads(Path(path).read_text())
+
+
+def write(path, value):
+    path = Path(path)
+    tmp = path.with_name(path.name + ".partial")
+    tmp.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+    tmp.replace(path)
+
+
+def digest(path):
+    with open(path, "rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def stat(path):
+    s = Path(path).stat()
+    return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns]
+
+
+def acquisitions():
+    return load(STEP / "inputs/native-acquisitions.json")
+
+
+def project_files(root):
+    return sorted(str(p.relative_to(root)) for p in Path(root).rglob("*") if p.is_file())
+
+
+def hierarchy(root, tag):
+    return Path(root) / "data" / str(acquisitions()[tag]["entry_id"]) / "data.qpdata"
+
+
+def stage():
+    """Copy the owner's project after checking it is the served step's certified project, unchanged."""
+    owner = owner_path()
+    assert owner.is_symlink() and owner.resolve() == SOURCE.resolve(), "The owner's project is not the served project"
+    assert not STAGE.exists(), STAGE
+    proof = load(SERVED / "verified.json")
+    (STEP / "inputs").mkdir(parents=True, exist_ok=True)
+    RECEIPTS.mkdir(exist_ok=True)
+    (STEP / "logs").mkdir(exist_ok=True)
+    write(STEP / "inputs/native-acquisitions.json", load(SERVED / "inputs/native-acquisitions.json"))
+    files = project_files(SOURCE)
+    before = {rel: stat(SOURCE / rel) for rel in files}
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        sums = dict(zip(files, pool.map(lambda rel: digest(SOURCE / rel), files)))
+    for row in proof["donors"]:
+        rel = str(hierarchy(SOURCE, row["donor"]).relative_to(SOURCE))
+        assert sums[rel] == row["hierarchy_sha256"], "The owner's hierarchy differs from the certified one: " + row["donor"]
+    assert before == {rel: stat(SOURCE / rel) for rel in files} and files == project_files(SOURCE), "Project changed while read"
+    subprocess.run(["cp", "-a", "--no-preserve=links", str(SOURCE), str(STAGE)], check=True)
+    descriptor = load(STAGE / "project.qpproj")
+    descriptor["uri"] = (STAGE / "project.qpproj").as_uri()
+    write(STAGE / "project.qpproj", descriptor)
+    assert project_files(STAGE) == files
+
+    def same(rel):
+        if rel == "project.qpproj":
+            return True
+        copy = STAGE / rel
+        return copy.stat().st_nlink == 1 and not os.path.samefile(copy, SOURCE / rel) and digest(copy) == sums[rel]
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        assert all(pool.map(same, files))
+    write(STEP / "stage.json", dict(
+        source=str(SOURCE), owner=str(owner), owner_target=os.readlink(owner), served_certificate_sha256=digest(SERVED / "verified.json"),
+        staged=str(STAGE), files={rel: dict(sha256=sums[rel], stat=before[rel]) for rel in files}))
+    print("Staged", len(files), "files from", SOURCE, flush=True)
+
+
+def _setup():
+    import prepare_native_precision as precision
+    import prepare_object_measurements as features
+    precision.SCI = NEW
+    precision.RETIREMENTS = RUN
+    precision.OUT = STEP / "inputs/precision"
+    features.DEST = STEP / "inputs/features"
+    features.anatomy_path = lambda tag, kind: NEW / kind / (tag + ".parquet")
+    return precision, features
+
+
+def _inputs(tag):
+    import pandas as pd
+    precision, features = _setup()
+    receipt_path = NEW / "receipts" / (tag + ".json")
+    receipt = load(receipt_path)
+    for kind in ["geometry", "objects", "memberships", "spatial_cells"]:
+        assert digest(NEW / kind / (tag + ".parquet")) == receipt["files_sha256"][kind], (tag, kind)
+    proof = precision.build(tag)
+    assert not any(region["final_membership_differences"] for region in proof["regions"]), tag
+    summary = features.build(tag)
+    calls = object_calls.calls()
+    calls = calls.loc[calls.donor.eq(tag)].sort_index()
+    objects = []
+    for uid, r in calls.iterrows():
+        gone = r.disposition == NONE
+        assert gone == pd.isna(r.final_class), uid
+        banded = not gone and r.final_class in BANDED
+        objects.append(dict(
+            object_uuid=uid, served_class=r.served_class, served_name=r.served_name,
+            final_class=None if gone else r.final_class, final_name=None if gone else r.final_name,
+            disposition=r.disposition, qc_endocrine_core_cells=int(r.qc_endocrine_core_cells),
+            band_uuid=str(uuid.uuid5(BAND_NAMESPACE, uid)) if banded and r.served_class not in BANDED else None))
+    parents = pd.read_parquet(RUN / "spatial_delta/cell_parent_delta.parquet")
+    parents = parents.loc[parents.donor.eq(tag)].fillna("")
+    stage_record = load(STEP / "stage.json")
+    rel = str(hierarchy(SOURCE, tag).relative_to(SOURCE))
+    feature_file, precision_file = features.DEST / (tag + ".tsv.gz"), precision.OUT / (tag + ".tsv.gz")
+    write(STEP / "inputs" / (tag + ".json"), dict(
+        donor=tag, rule=object_calls.rule(), objects=objects, parents=parents.to_dict("records"),
+        features=str(feature_file), precision=str(precision_file),
+        feature_script=str(HERE / "check_native_object_features.groovy"), display_script=str(HERE / "native_display_precision.groovy"),
+        source_hierarchy_sha256=stage_record["files"][rel]["sha256"], scientific_geometry_sha256=digest(NEW / "geometry" / (tag + ".parquet")),
+        scientific_receipt_sha256=digest(receipt_path), feature_sha256=digest(feature_file), precision_sha256=digest(precision_file),
+        object_call_sha256=object_calls.receipt_sha256(), features_summary=summary,
+        precision_summary=dict(regions=proof["regions"], differences=proof["differences"])))
+    print("INPUT", tag, len(objects), "objects", len(parents), "cell parents", flush=True)
+    return tag
+
+
+def inputs(tags):
+    for folder in ("inputs/precision", "inputs/features"):
+        (STEP / folder).mkdir(parents=True, exist_ok=True)
+    tags = tags or sorted(acquisitions())
+    with concurrent.futures.ProcessPoolExecutor(4) as pool:
+        list(pool.map(_inputs, tags))
+
+
+def qupath(script, tag, args, receipt):
+    """Run one QuPath script for one donor; stop it on an error line, and only the child process."""
+    log = STEP / "logs" / (tag + "." + receipt.name + ".log")
+    cmd = [os.environ["V33_QUPATH"], "script"]
+    for a in args:
+        cmd += ["-a", str(a)]
+    options = ("-Xmx16g -XX:ActiveProcessorCount=3 -Djava.util.concurrent.ForkJoinPool.common.parallelism=2 "
+               "-Djava.awt.headless=true -Djava.util.prefs.userRoot=" + str(STEP / "java-prefs" / tag))
+    with log.open("w") as out:
+        p = subprocess.Popen(cmd + [str(HERE / script)], env={**os.environ, "JAVA_TOOL_OPTIONS": options},
+                             stdout=out, stderr=subprocess.STDOUT)
+        try:
+            until = time.monotonic() + 3600
+            while p.poll() is None and not receipt.exists():
+                time.sleep(1.5)
+                if "[ERROR]" in log.read_text(errors="replace") or time.monotonic() > until:
+                    raise RuntimeError(log.read_text(errors="replace")[-3000:])
+            if not receipt.is_file():
+                raise RuntimeError(log.read_text(errors="replace")[-3000:])
+        finally:
+            if p.poll() is None:
+                try:
+                    p.wait(5)
+                except subprocess.TimeoutExpired:
+                    p.terminate()
+                    p.wait(15)
+    print(tag, receipt.name, flush=True)
+
+
+def _apply(tag):
+    config = load(STEP / "inputs" / (tag + ".json"))
+    qp = hierarchy(STAGE, tag)
+    applied = RECEIPTS / (tag + ".apply.json")
+    if not applied.exists():
+        assert qp.stat().st_nlink == 1 and digest(qp) == config["source_hierarchy_sha256"], tag
+        qupath("apply.groovy", tag, [STAGE, tag, STEP, "apply"], applied)
+    for phase, script, args in [("native-measures", "apply.groovy", [STAGE, tag, STEP, "native-measures"]),
+                                ("final", "reopen.groovy", [STAGE, tag, STEP, "final"]),
+                                ("annotations", "verify_annotations.groovy", [SOURCE, STAGE, tag, STEP])]:
+        receipt = RECEIPTS / (tag + "." + phase + ".json")
+        if not receipt.exists():
+            qupath(script, tag, args, receipt)
+    return tag
+
+
+def apply(tags, workers):
+    tags = tags or sorted(acquisitions())
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        list(pool.map(_apply, tags))
+
+
+def tile_digest(tag):
+    """Decode the registered image's physical tiles for a 32 x 32 field at its centre, in acquisition order."""
+    import numpy as np
+    import tifffile
+    with tifffile.TiffFile(IMAGES / (tag + ".ome.tiff")) as tif:
+        series = tif.series[0]
+        assert series.axes == "CYX"
+        nc, height, width = series.shape
+        field = np.empty((nc, 32, 32), dtype=">u2")
+        x0, y0 = width // 2, height // 2
+        for ch, page in enumerate(series.pages):
+            tw, th = page.keyframe.tilewidth, page.keyframe.tilelength
+            tiles = math.ceil(width / tw)
+            for y in range(y0 // th, (y0 + 31) // th + 1):
+                for x in range(x0 // tw, (x0 + 31) // tw + 1):
+                    idx = y * tiles + x
+                    tif.filehandle.seek(page.dataoffsets[idx])
+                    raw = tif.filehandle.read(page.databytecounts[idx])
+                    val = page.decode(raw, idx)[0][0, :, :, 0]
+                    x1, x2 = max(x0, x * tw), min(x0 + 32, (x + 1) * tw)
+                    y1, y2 = max(y0, y * th), min(y0 + 32, (y + 1) * th)
+                    field[ch, y1 - y0:y2 - y0, x1 - x0:x2 - x0] = val[y1 - y * th:y2 - y * th, x1 - x * tw:x2 - x * tw]
+        return hashlib.sha256(field.tobytes()).hexdigest()
+
+
+def _certify(tag):
+    import pandas as pd
+    config = load(STEP / "inputs" / (tag + ".json"))
+    applied, measures = load(RECEIPTS / (tag + ".apply.json")), load(RECEIPTS / (tag + ".native-measures.json"))
+    sample, parity = load(RECEIPTS / (tag + ".final.json")), load(RECEIPTS / (tag + ".annotations.json"))
+    acq = acquisitions()[tag]
+    assert tile_digest(tag) == sample["registered_sample_sha256"] and sample["channels"] == acq["channels"], tag
+    proof = load(NEW / "receipts" / (tag + ".json"))
+    assert digest(NEW / "receipts" / (tag + ".json")) == config["scientific_receipt_sha256"], tag
+    assert sample["cells"] == proof["cells"] == measures["cells"] == applied["cells"] == parity["cells"], tag
+    # Every cell's class, parent, displayed object and region, and edge flags, against the typing inventory.
+    cells = pd.read_csv(RECEIPTS / (tag + ".final.cells.tsv.gz"), sep="\t", keep_default_na=False, dtype="str").set_index("cell_uuid")
+    fields = ["native_class", "native_parent_kind", "display_parent", "display_name", "display_region",
+              "edge_adjusted_physical_eligible", "edge_adjusted_nucleus_eligible"]
+    inventory_file = TYPING / "inventory" / (tag + ".parquet")
+    assert digest(inventory_file) == load(TYPING / "READY.json")["donors"][tag]["inventory_sha256"], tag
+    expected = pd.read_parquet(inventory_file, columns=fields + ["assigned_core_uuid"])
+    assert expected.index.is_unique and cells.index.is_unique and len(expected) == len(cells) == proof["cells"], tag
+    expected = expected.loc[cells.index]
+    for name, column in zip(cells.columns, fields):
+        want = expected[column].fillna("").astype(str)
+        if name in ("physical", "nuclear"):
+            want, cells[name] = want.str.lower(), cells[name].str.lower()
+        mismatch = cells[name] != want
+        assert not mismatch.any(), (tag, name, int(mismatch.sum()), cells[name][mismatch].head(5).to_dict(), want[mismatch].head(5).to_dict())
+    # Served objects: the scientific geometry's names and final classes; the rest keep theirs and are not served.
+    geometry = pd.read_parquet(NEW / "geometry" / (tag + ".parquet"), columns=["new_name", "new_class"])
+    current = pd.DataFrame(sample["cores"]).set_index("uuid").sort_index()
+    assert current.index.is_unique and geometry.index.is_unique and current.index.equals(geometry.sort_index().index), tag
+    assert (current.name == geometry.loc[current.index, "new_name"]).all() and (current.type == geometry.loc[current.index, "new_class"]).all(), tag
+    calls = object_calls.calls()
+    calls = calls.loc[calls.donor.eq(tag)]
+    served = calls.loc[calls.disposition.ne(NONE)]
+    assert set(served.index) == set(current.index) and (served.final_class.loc[current.index] == current.type).all(), tag
+    kept = calls.loc[calls.disposition.eq(NONE)]
+    listed = pd.DataFrame(sample["no_qc_endocrine_cell"], columns=["uuid", "name", "type", "cells", "qc_endocrine_core_cells"]).set_index("uuid")
+    assert set(listed.index) == set(kept.index), tag
+    if len(kept):
+        listed = listed.loc[kept.index]
+        assert (listed.name == kept.served_name).all() and (listed.type == kept.served_class).all(), tag
+        assert listed.cells.eq(0).all() and listed.qc_endocrine_core_cells.eq("0").all(), tag
+    roster = pd.read_csv(RUN / "retired_clusters.csv")
+    unserved = set(roster.loc[roster.donor.eq(tag), "object_uuid"]) | set(kept.index)
+    assert unserved.isdisjoint(current.index) and unserved.isdisjoint(expected.assigned_core_uuid.dropna()), tag
+    # The edited hierarchy is a separate file, changed from its source, and the annotation comparison agrees.
+    staged, source = hierarchy(STAGE, tag), hierarchy(SOURCE, tag)
+    assert staged.stat().st_nlink == 1 and not os.path.samefile(staged, source), tag
+    checksum = digest(staged)
+    assert checksum != config["source_hierarchy_sha256"], tag    # every object now records its count of cells
+    assert parity["annotations"] == sample["annotations"] == measures["annotations"], tag
+    assert len(parity["removed"]) == applied["bands_removed"] and len(parity["added"]) == applied["bands_added"], tag
+    assert all(row["changed"] == 0 for row in measures["distances"].values()), tag
+    islets_clusters = int(geometry.new_class.isin(BANDED).sum())
+    assert sample["peri"] == measures["features"]["bands"] == measures["bands"] == islets_clusters, tag
+    assert len(current) == measures["features"]["cores"] == proof["objects"], tag
+    classes = dict(Counter(current.type))
+    assert {k: v for k, v in measures["classes"].items() if k != NONE} == classes, tag
+    return dict(donor=tag, entry_id=acq["entry_id"], cells=len(cells), objects=len(current), classes=classes,
+                no_qc_endocrine_cell=len(kept), peri=sample["peri"], annotations=sample["annotations"],
+                bands_added=applied["bands_added"], bands_removed=applied["bands_removed"], bands_reshaped=parity["bands_reshaped"],
+                class_changes=applied["class_changes"], updated_cell_parents=len(config["parents"]),
+                source_sha256=config["source_hierarchy_sha256"], hierarchy_sha256=checksum,
+                geometry_sha256=config["scientific_geometry_sha256"], typing_sha256=digest(inventory_file), source_ome_sha256=acq["sha256"],
+                native_pixel_sample_sha256=sample["registered_sample_sha256"])
+
+
+def certify():
+    science = load(NEW / "READY.json")
+    tags = sorted(acquisitions())
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        rows = list(pool.map(_certify, tags))
+    keys = ["cells", "objects", "no_qc_endocrine_cell", "peri", "annotations", "bands_added", "bands_removed",
+            "class_changes", "updated_cell_parents"]
+    totals = {k: sum(r[k] for r in rows) for k in keys}
+    final = object_calls.totals()
+    calls = object_calls.calls()
+    import pandas as pd
+    parents = pd.read_parquet(RUN / "spatial_delta/cell_parent_delta.parquet")
+    assert len(rows) == 20 and totals["cells"] == science["cells"] and totals["objects"] == science["objects"]
+    assert totals["objects"] == final["islets"] + final["clusters"] + final["singles"] and totals["peri"] == object_calls.owners()
+    assert totals["no_qc_endocrine_cell"] == int(calls.disposition.eq(NONE).sum()) and totals["updated_cell_parents"] == len(parents)
+    result = dict(scope="QuPath review project with this generation's object call, before it is given to the owner",
+                  rule=object_calls.rule(), donors=rows, totals=totals,
+                  classes=dict(sum((Counter(r["classes"]) for r in rows), Counter())),
+                  object_call_sha256=object_calls.receipt_sha256(), scientific_ready_sha256=digest(NEW / "READY.json"),
+                  typing_ready_sha256=digest(TYPING / "READY.json"), stage_sha256=digest(STEP / "stage.json"),
+                  served_certificate_sha256=digest(SERVED / "verified.json"), project_descriptor_sha256=digest(STAGE / "project.qpproj"))
+    write(STEP / "verified.json", result)
+    write(STAGE / "review/current-release.json", {k: v for k, v in result.items() if k != "scope"})
+    print("VERIFIED", totals, flush=True)
+
+
+def check_fields(base):
+    import csv
+    acq = acquisitions()
+    with (base / "review/fields.tsv").open(newline="") as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    found = set()
+    for r in rows:
+        tag = r["donor"]
+        w, h, x, y = int(r["width"]), int(r["height"]), int(r["x"]), int(r["y"])
+        assert w > 0 and h > 0 and 0 <= x < acq[tag]["width"] and 0 <= y < acq[tag]["height"], r
+        assert (tag, r["view"], r["field"]) not in found
+        found.add((tag, r["view"], r["field"]))
+    assert {r["donor"] for r in rows} == set(acq)
+    return len(rows)
+
+
+def working():
+    """Copy the certified project for the owner, keeping the certified copy as it is."""
+    verified = STEP / "verified.json"
+    assert verified.is_file() and not WORK.exists()
+    subprocess.run(["cp", "-a", "--no-preserve=links", str(STAGE), str(WORK)], check=True)
+    descriptor = load(STAGE / "project.qpproj")
+    descriptor["uri"] = (owner_path() / "project.qpproj").as_uri()
+    write(WORK / "project.qpproj", descriptor)
+    files = project_files(STAGE)
+    assert files == project_files(WORK)
+    sums = {row["donor"]: row["hierarchy_sha256"] for row in load(verified)["donors"]}
+
+    def same(rel):
+        a, b = STAGE / rel, WORK / rel
+        assert not os.path.samefile(a, b) and b.stat().st_nlink == 1, rel
+        if rel == "project.qpproj":
+            return load(b) == descriptor
+        return digest(a) == digest(b)
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        assert all(pool.map(same, files))
+    assert all(digest(hierarchy(WORK, tag)) == sums[tag] for tag in sums)
+    bookmarks = check_fields(WORK)
+    assert bookmarks == check_fields(SOURCE)
+    write(STEP / "working-copy.json", dict(working_directory=str(WORK), owner=str(owner_path()), verified_sha256=digest(verified),
+                                           project_descriptor_sha256=digest(WORK / "project.qpproj"), checked_files=len(files),
+                                           bookmarks=bookmarks, bookmarks_sha256=digest(WORK / "review/fields.tsv")))
+    print("Working copy", WORK, len(files), "files", bookmarks, "bookmarks", flush=True)
+
+
+def repoint(link, target):
+    """Replace a symbolic link in one rename, so the path always names one complete project."""
+    tmp = link.with_name(link.name + ".next")
+    assert not os.path.lexists(tmp), tmp
+    os.symlink(target, tmp, target_is_directory=True)
+    os.replace(tmp, link)
+
+
+def promote(mode):
+    owner = owner_path()
+    record = STEP / "owner-exchange.json"
+    if mode == "rollback":
+        exchange = load(record)
+        assert owner.is_symlink() and owner.resolve() == WORK.resolve()
+        repoint(owner, exchange["previous_target"])
+        assert owner.resolve() == Path(exchange["previous_target"]).resolve()
+        print("The owner's project path names", exchange["previous_target"], "again; the new copy is kept.", flush=True)
+        return
+    note, staged = load(STEP / "working-copy.json"), load(STEP / "stage.json")
+    assert note["verified_sha256"] == digest(STEP / "verified.json") and note["project_descriptor_sha256"] == digest(WORK / "project.qpproj")
+    assert owner.is_symlink() and owner.resolve() == SOURCE.resolve() and os.readlink(owner) == staged["owner_target"]
+    # Nothing in the project the owner has open changed since it was copied.
+    assert project_files(SOURCE) == sorted(staged["files"]), "Files were added to or removed from the owner's project"
+    changed = [rel for rel, row in staged["files"].items() if stat(SOURCE / rel) != row["stat"]]
+    assert not changed, "The owner's project changed since it was copied: " + ", ".join(changed)
+    if mode == "check":
+        print("The certified copy is ready and the owner's project is unchanged since it was copied.", flush=True)
+        return
+    previous = os.readlink(owner)
+    repoint(owner, WORK)
+    assert owner.resolve() == WORK.resolve() and digest(owner / "project.qpproj") == note["project_descriptor_sha256"]
+    write(record, dict(owner=str(owner), previous_target=previous, working_project=str(WORK),
+                       verified_sha256=note["verified_sha256"], project_descriptor_sha256=note["project_descriptor_sha256"]))
+    print("The owner's project path now names", WORK, "; the previous project is kept at", previous, flush=True)
+
+
+def _readback(tag):
+    owner = owner_path()
+    out = RECEIPTS / (tag + ".owner.json")
+    if not out.exists():
+        qupath("reopen.groovy", tag, [owner, tag, STEP, "owner"], out)
+    observed, reference = load(out), load(RECEIPTS / (tag + ".final.json"))
+    bookmarks = observed.pop("review_bookmarks")
+    for record in (observed, reference):
+        record["cores"] = sorted(record["cores"], key=lambda row: row["uuid"])
+        record["no_qc_endocrine_cell"] = sorted(record["no_qc_endocrine_cell"], key=lambda row: row["uuid"])
+    assert observed == reference, (tag, [k for k in reference if observed.get(k) != reference[k]])
+    pair = [RECEIPTS / (tag + "." + phase + ".cells.tsv.gz") for phase in ("owner", "final")]
+    if digest(pair[0]) != digest(pair[1]):
+        import pandas as pd
+        new, old = [pd.read_csv(f, sep="\t", keep_default_na=False).set_index("cell_uuid").sort_index() for f in pair]
+        pd.testing.assert_frame_equal(new, old)
+    return dict(donor=tag, bookmarks=bookmarks, cells=observed["cells"], annotations=observed["annotations"],
+                objects=len(observed["cores"]), no_qc_endocrine_cell=len(observed["no_qc_endocrine_cell"]),
+                hierarchy_sha256=digest(hierarchy(owner, tag)), registered_sample_sha256=observed["registered_sample_sha256"])
+
+
+def readback(workers):
+    owner = owner_path()
+    note, exchange = load(STEP / "working-copy.json"), load(STEP / "owner-exchange.json")
+    assert owner.is_symlink() and owner.resolve() == WORK.resolve()
+    assert note["project_descriptor_sha256"] == exchange["project_descriptor_sha256"] == digest(owner / "project.qpproj")
+    tags = sorted(acquisitions())
+    with concurrent.futures.ThreadPoolExecutor(workers) as pool:
+        rows = list(pool.map(_readback, tags))
+    verified = {row["donor"]: row["hierarchy_sha256"] for row in load(STEP / "verified.json")["donors"]}
+    assert all(row["hierarchy_sha256"] == verified[row["donor"]] for row in rows)
+    assert len(rows) == 20 and sum(row["bookmarks"] for row in rows) == note["bookmarks"]
+    write(STEP / "owner-readback.json", dict(project=str(owner / "project.qpproj"), project_sha256=digest(owner / "project.qpproj"),
+                                            previous_project=exchange["previous_target"], verified_sha256=digest(STEP / "verified.json"),
+                                            owner_exchange_sha256=digest(STEP / "owner-exchange.json"), donors=rows))
+    print("Reopened", len(rows), "hierarchies through", owner, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("command", choices=["stage", "inputs", "apply", "certify", "working", "promote", "readback"])
+    parser.add_argument("mode", nargs="?", choices=["check", "exchange", "rollback"])
+    parser.add_argument("--donors", nargs="*", default=[])
+    parser.add_argument("--workers", type=int, default=4)
+    a = parser.parse_args()
+    assert (a.command == "promote") == (a.mode is not None), "promote takes check, exchange or rollback"
+    if a.command == "stage":
+        stage()
+    elif a.command == "inputs":
+        inputs(a.donors)
+    elif a.command == "apply":
+        apply(a.donors, a.workers)
+    elif a.command == "certify":
+        certify()
+    elif a.command == "working":
+        working()
+    elif a.command == "promote":
+        promote(a.mode)
+    else:
+        readback(a.workers)
+
+
+if __name__ == "__main__":
+    main()

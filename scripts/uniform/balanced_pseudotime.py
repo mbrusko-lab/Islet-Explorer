@@ -84,7 +84,9 @@ SEED = 20261204
 CHUNKS = 40               # fixed, so the random draws do not depend on the number of workers
 MIN_OBJECTS, MIN_PRESENT, MIN_DONORS = 15, 5, 10      # feature test: per donor, per donor, across donors
 GRAPH_NEIGHBOURS, GRAPH_RESOLUTION = 15, 1.           # display graph
-SIZE_CLASSES = (('1', 1, 1), ('2', 2, 2), ('3-5', 3, 5), ('6-10', 6, 10), ('11-30', 11, 30), ('31-100', 31, 100),
+# Owner, 2026-12-07: an Islet or Cluster holds at least two QC-passing endocrine intra cells, so no object on the axis
+# has one endocrine cell; the one-cell class of the December 4 fit is dropped rather than left empty.
+SIZE_CLASSES = (('2', 2, 2), ('3-5', 3, 5), ('6-10', 6, 10), ('11-30', 11, 30), ('31-100', 31, 100),
                 ('>100', 101, np.inf))
 VARIANTS = {
     '150 neighbours': dict(neighbours=150),

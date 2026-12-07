@@ -826,6 +826,18 @@ class GuardTest(unittest.TestCase):
         'tail_max_donor_share': ('<=', .50)}
     LOOSE = {name: (rule, -np.inf if rule == '>=' else np.inf) for name, (rule, _) in LIMITS.items()}
 
+    def test_the_size_classes_start_at_two_endocrine_cells(self):
+        # Owner, 2026-12-07: no Islet or Cluster holds a single QC-passing endocrine intra cell, so the size guard
+        # covers six classes from two cells up; an empty one-cell class would leave its minimum and maximum NaN.
+        self.assertEqual([name for name, _, _ in producer.SIZE_CLASSES], ['2', '3-5', '6-10', '11-30', '31-100', '>100'])
+        bounds = [(lo, hi) for _, lo, hi in producer.SIZE_CLASSES]
+        self.assertEqual(bounds[0][0], 2)
+        self.assertTrue(all(hi + 1 == lo for (_, hi), (lo, _) in zip(bounds, bounds[1:])))
+        self.assertEqual(bounds[-1][1], np.inf)
+        simulation = built('small')['ready']['no_effect_simulation']
+        self.assertEqual(list(simulation['mean_pseudotime_by_endocrine_count']),
+                         [name for name, _, _ in producer.SIZE_CLASSES])
+
     def test_the_fourteen_limits(self):
         self.assertEqual(list(producer.LIMITS.items()), list(self.LIMITS.items()))
 

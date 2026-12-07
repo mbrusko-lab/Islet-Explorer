@@ -17,6 +17,8 @@ below). Under `V33_OBJECT_RULE=served` the code reproduces the served generation
 | `halo_review/`, `instanseg_restored/`, `marker_refit/` | Scripts of the December 1–3 generations | Helper modules imported by the recompute |
 | `data_checkout_uniform/` | `scripts/uniform/` of the data checkout, untracked there | `endocrine_composition.py`, `final_state.py` |
 | `work_checkout_v33/` | `scripts/uniform/v33/` of the work checkout, untracked there | `anatomy_memberships.py` |
+| `qupath/` | `output/v33_pdpn_retyping_20261203/deployment/` and `output/v33_recompute_20261204/qupath/` | The QuPath review project step (below) |
+| `pseudotime/` | `output/v33_balanced_pseudotime_20261204/scripts/` (work checkout) | The balanced pseudotime step (below) |
 
 `AS_RUN.json` lists each file with its as-run location (relative to its checkout), its as-run sha256 and the
 sha256 of the copy here.
@@ -82,6 +84,28 @@ the later steps read it.
 Under `qc-endocrine` the steps rebuild the peri bands, memberships, distances, structure coverage, geometry and app
 sources around every object that gains or loses Islet or Cluster status, and the Single census uses schema 2: the
 Singles by the type of their one endocrine cell, and whether that cell passes the edge inset.
+
+## Balanced pseudotime
+
+`pseudotime/run_pseudotime.sh` fits the pseudotime the owner approved on 2026-12-04 (method
+`nd_reference_balanced_percentile`) to a finished generation, from committed code, into `V33_PSEUDOTIME` (default
+`V33_RUN/pseudotime`, a new directory):
+
+1. `predecessor.py` starts from the generation's workbook tables, with the change made later on 2026-12-04
+   (`output/v33_beta_positive_20261204`): an eligible Islet or Cluster is fitted only with at least one typed intra
+   beta cell.
+2. `run_pinned.sh` runs the committed producer, `scripts/uniform/balanced_pseudotime.py`, offline in the pinned image
+   `e14329ba…`.
+3. `register.py` writes the eight workbook tables and their record; three change and five are copied.
+4. `verify_fit.py` reopens them and checks them against the source table without the producer's code.
+5. `scripts/uniform/reconstruct_balanced_pseudotime.R` recomputes the fit in base R and compares it by object and
+   donor.
+
+The release serves the generation's sources with the four registered files (`workbook_object_scores.csv`,
+`workbook_donor_scores.csv`, `workbook_model.csv`, `workbook_ready.json`) in place of the generation's.
+
+`compare_replay.py` checks a replay on the served generation against the approved fit: the starting tables, the fit,
+the eight tables and their record must match it (see its docstring for what may differ).
 
 ## QuPath review project
 

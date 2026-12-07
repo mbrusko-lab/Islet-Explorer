@@ -416,6 +416,50 @@
    "vendored_sha256": "40198e55c215cb5ab3020f73d4c6c02e8c18063c7521c790ff5163fa7890a1ad",
    "root_rewrites": 0,
    "changed": "Vendored for the QuPath step (qupath/qupath_step.py). Objects whose metadata records object_disposition = no_qc_endocrine_cell keep their class but are left out of the served objects it selects; with no such object it behaves as it ran. It also lists those objects, with their cells and count, and names a cell parented to one."
+  },
+  {
+   "vendored": "pseudotime/fit.py",
+   "as_run_checkout": "work_checkout",
+   "as_run_path": "output/v33_balanced_pseudotime_20261204/scripts/fit.py",
+   "as_run_sha256": "f72111a33a4ba75a536a8740abf10db45142e379021e658234f9c4040bea531e",
+   "vendored_sha256": "f72111a33a4ba75a536a8740abf10db45142e379021e658234f9c4040bea531e",
+   "root_rewrites": 0,
+   "changed": "The source table's digest comes from inputs.sha256 (run_pinned.sh passes it in) instead of the served generation's constant."
+  },
+  {
+   "vendored": "pseudotime/register.py",
+   "as_run_checkout": "work_checkout",
+   "as_run_path": "output/v33_balanced_pseudotime_20261204/scripts/register.py",
+   "as_run_sha256": "fc4a1b52e2ab8651f5118721ea8e8b7ef7f641c93690de2e0228c9c38a1448d6",
+   "vendored_sha256": "fc4a1b52e2ab8651f5118721ea8e8b7ef7f641c93690de2e0228c9c38a1448d6",
+   "root_rewrites": 0,
+   "changed": "Reads the fit directory from V33_PSEUDOTIME, the producer from this checkout and model_rows from the generation's workbook_donor_results.py (the same function the approved run loaded from its predecessor folder); derives the object counts from the source table instead of the served generation's constants; records the comparison with a live release as not applicable."
+  },
+  {
+   "vendored": "pseudotime/verify_fit.py",
+   "as_run_checkout": "work_checkout",
+   "as_run_path": "output/v33_balanced_pseudotime_20261204/scripts/verify_fit.py",
+   "as_run_sha256": "c373cb91ed7b8c1510b3344970f8eeb1066673fefe7da194b465f9dc582251f7",
+   "vendored_sha256": "c373cb91ed7b8c1510b3344970f8eeb1066673fefe7da194b465f9dc582251f7",
+   "root_rewrites": 0,
+   "changed": "Reads the fit directory from V33_PSEUDOTIME and recounts the fitted objects by disease state from the source table instead of the served generation's constants."
+  },
+  {
+   "vendored": "pseudotime/run_pinned.sh",
+   "as_run_checkout": "work_checkout",
+   "as_run_path": "output/v33_balanced_pseudotime_20261204/scripts/run_pinned.sh",
+   "as_run_sha256": "527a7b8cf6eb022f9361190e81b2dcadcaf7b8f3d68f9a73796441e0c0e39c23",
+   "vendored_sha256": "527a7b8cf6eb022f9361190e81b2dcadcaf7b8f3d68f9a73796441e0c0e39c23",
+   "root_rewrites": 0,
+   "changed": "Writes into V33_PSEUDOTIME, mounts the producer from this checkout and the scripts from this directory, and passes the source table's digest to fit.py."
+  },
+  {
+   "vendored": "pseudotime/run_fits.sh",
+   "as_run_checkout": "work_checkout",
+   "as_run_path": "output/v33_balanced_pseudotime_20261204/scripts/run_fits.sh",
+   "as_run_sha256": "ba64e79588afd3ac14476d05d5d8cd448a57fd974e2c9dc7b723d4e4a69a941b",
+   "vendored_sha256": "ba64e79588afd3ac14476d05d5d8cd448a57fd974e2c9dc7b723d4e4a69a941b",
+   "root_rewrites": 0
   }
  ]
 }

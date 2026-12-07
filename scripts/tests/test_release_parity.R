@@ -580,3 +580,64 @@ test_that("reviewed publication preserves every outline across different cell co
   prepared <- lapply(prepared, function(t) t[-1, , drop = FALSE])
   expect_error(check(), "drill-down object IDs disagree: 42_Cluster_1")
 })
+
+test_that("the release validator applies the endocrine object class rule", {
+  validator <- new.env(parent = globalenv())
+  sys.source("scripts/verify_release_data.R", envir = validator)
+  root <- tempfile("validated-objects-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  sha <- function(path) digest::digest(file = path, algo = "sha256", serialize = FALSE)
+  census_path <- file.path(root, "endocrine_objects_by_donor.csv")
+  class_path <- file.path(root, "endocrine_object_classes.csv")
+  census <- data.frame(case_id = 42L, islets = 1L, clusters = 1L, singles = 1L, singles_Beta_cell = 1L,
+                       singles_Alpha_cell = 0L, singles_Delta_cell = 0L, `singles_CHGAplus_hormone-negative` = 0L,
+                       check.names = FALSE)
+  ledger <- data.frame(case_id = 42L, object_uuid = c("c1", "i2", "s3"),
+                       object_name = c("Cluster_1", "Islet_2", "Single_3"),
+                       object_class = c("EndocrineCluster", "Islet", "EndocrineSingle"),
+                       core_area_um2 = c(500, 1000, 50), qc_endocrine_core_cells = c(2L, 2L, 1L),
+                       qc_endocrine_Beta_cell = c(0L, 2L, 1L), qc_endocrine_Alpha_cell = c(2L, 0L, 0L),
+                       qc_endocrine_Delta_cell = 0L, `qc_endocrine_CHGAplus_hormone-negative` = 0L,
+                       check.names = FALSE)
+  # Writes the release's census, class table and uniform_release.json, and returns the manifest as read back.
+  write_release <- function(ledger, census, schema = "pancfloyd.single_object_membership/2", object_call = TRUE) {
+    utils::write.csv(census, census_path, row.names = FALSE)
+    utils::write.csv(ledger, class_path, row.names = FALSE)
+    uniform <- list(objects = 2L,
+                    single_object_census = list(schema = schema, file = basename(census_path), sha256 = sha(census_path)))
+    if (object_call) {
+      uniform$object_call <- list(rule = "qc-endocrine", schema = "pancfloyd.endocrine_object_classes/1",
+                                  file = basename(class_path), classified = nrow(ledger), sha256 = sha(class_path))
+    }
+    path <- file.path(root, "uniform_release.json")
+    jsonlite::write_json(uniform, path, auto_unbox = TRUE)
+    jsonlite::read_json(path, simplifyVector = TRUE)
+  }
+  check <- function(uniform) validator$check_release_object_classes(root, uniform, "app/shiny_app/R/object_class_rule.R")
+  expect_true(check(write_release(ledger, census)))
+  # A large object with one qualifying cell is a Single, whatever its area.
+  wrong <- ledger
+  wrong$qc_endocrine_core_cells[2] <- wrong$qc_endocrine_Beta_cell[2] <- 1L
+  expect_error(check(write_release(wrong, census)), "disagree with the class rule")
+  # An object without a QC-passing endocrine intra cell has no class and is not served.
+  wrong <- ledger
+  wrong$qc_endocrine_core_cells[1] <- wrong$qc_endocrine_Alpha_cell[1] <- 0L
+  expect_error(check(write_release(wrong, census)), "no qualifying endocrine cell")
+  wrong <- census
+  wrong$clusters <- 2L
+  expect_error(check(write_release(ledger, wrong)), "census of clusters disagrees")
+  wrong <- census
+  wrong$singles_Beta_cell <- 0L
+  wrong$singles_Alpha_cell <- 1L
+  expect_error(check(write_release(ledger, wrong)), "census of Beta cell Singles disagrees")
+  expect_error(check(write_release(ledger, census, schema = "pancfloyd.single_object_membership/1")),
+               "predates the object class rule")
+  expect_error(check(write_release(ledger, census, object_call = FALSE)), "under the current rule")
+  uniform <- write_release(ledger, census)
+  utils::write.csv(transform(census, islets = 2L), census_path, row.names = FALSE)
+  expect_error(check(uniform), "differs from the release")
+  uniform <- write_release(ledger, census)
+  utils::write.csv(ledger[-3, ], class_path, row.names = FALSE)
+  expect_error(check(uniform), "class table is missing or differs")
+})

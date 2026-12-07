@@ -37,6 +37,24 @@ check_exported_csv_labels <- function(file, phenotypes, figure_classes, check_va
     check_values(unique(cells$public_broad_class), figure_classes, file)
 }
 
+# The endocrine object class rule (owner, 2026-12-07; app/shiny_app/R/object_class_rule.R): the release's object
+# class table, Single census and object totals agree with the rule, as the app loader requires.
+check_release_object_classes <- function(data_root, uniform, rule_file) {
+  rules <- new.env(parent = globalenv())
+  sys.source(rule_file, envir = rules)
+  census_path <- file.path(data_root, "endocrine_objects_by_donor.csv")
+  entry <- uniform$single_object_census
+  if (!identical(entry$schema, rules$SINGLE_CENSUS_SCHEMA) || !identical(entry$file, basename(census_path)) ||
+      !file.exists(census_path) ||
+      !identical(entry$sha256, digest::digest(file = census_path, algo = "sha256", serialize = FALSE))) {
+    stop("The Single object census is missing, differs from the release or predates the object class rule.",
+         call. = FALSE)
+  }
+  census <- utils::read.csv(census_path, check.names = FALSE, stringsAsFactors = FALSE)
+  rules$check_object_classes(rules$read_object_classes(data_root, uniform), census, uniform)
+  invisible(TRUE)
+}
+
 main <- function() {
   opts <- parse_args(commandArgs(trailingOnly = TRUE))
   if (is.null(opts$root)) stop("--root is required", call. = FALSE)
@@ -57,6 +75,7 @@ main <- function() {
     if (uses_current_cell_vocabulary(uniform)) {
       vocabulary_path <- file.path(repo_root, "app/shiny_app/config/v33_cell_labels.json")
       validate_v33_cell_labels(uniform, data_root, vocabulary_path)
+      check_release_object_classes(data_root, uniform, file.path(repo_root, "app/shiny_app/R/object_class_rule.R"))
       figure_classes <- jsonlite::read_json(vocabulary_path, simplifyVector = TRUE)$figure_classes
       tissue <- list.files(file.path(data_root, "spatial/tissue"), pattern = "[.]parquet$", recursive = TRUE, full.names = TRUE)
       tables <- c(tissue, file.path(data_root, "spatial", c("cell_distance.parquet", "signed_distance_kde.parquet")))

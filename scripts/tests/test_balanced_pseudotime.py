@@ -18,6 +18,7 @@ from unittest import mock
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'uniform'))
 import balanced_pseudotime as producer
@@ -936,6 +937,31 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(run.ready['guards']['tail_min_donors']['rule'], '>= 1000')
         self.assertEqual(run.ready['files'], {name: run.hashes[name] for name in run.names if name.endswith('.csv')})
         self.assertEqual(producer.LIMITS, self.LIMITS)          # the changed limits lasted for that run only
+
+
+class RankTieTest(unittest.TestCase):
+    """Donor medians equal in exact arithmetic rank as ties, even when rounding error splits them (2026-12-07)."""
+    LABELS = np.array(['ND', 'ND', 'ND', 'Aab+', 'Aab+', 'Aab+', 'T1D', 'T1D', 'T1D'])
+    TIED = np.array([-0.40, -0.33342937840984227, -0.30, -0.34090021705921475, -0.20, -0.10,
+                     -0.3409002170592148, -0.25, -0.05])
+
+    def test_a_split_of_one_unit_in_the_last_place_is_a_tie(self):
+        split = self.TIED.copy()
+        split[6] = np.nextafter(split[3], 0.0)           # the T1D median one unit above the Aab+ one
+        self.assertNotEqual(split[3], split[6])
+        groups = lambda values: [values[self.LABELS == s] for s in producer.STATUSES]
+        exact = self.TIED.copy()
+        exact[6] = exact[3]
+        self.assertNotAlmostEqual(stats.kruskal(*groups(split)).statistic, stats.kruskal(*groups(exact)).statistic, 6)
+        self.assertEqual(producer.kruskal(split, self.LABELS), float(stats.kruskal(*groups(exact)).statistic))
+        self.assertEqual(producer.kruskal(split, self.LABELS), producer.kruskal(exact, self.LABELS))
+        order = producer.status_order(self.LABELS)
+        self.assertEqual(producer.spearman(order, producer.ranked(split)), producer.spearman(order, exact))
+
+    def test_values_apart_at_the_score_precision_stay_apart(self):
+        apart = self.TIED.copy()
+        apart[6] = apart[3] + 10.0 ** -producer.DECIMALS
+        self.assertEqual(len(np.unique(producer.ranked(apart))), len(apart))
 
 
 class LeaveOneOutTest(unittest.TestCase):

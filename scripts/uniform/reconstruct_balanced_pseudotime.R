@@ -53,6 +53,9 @@ APPLICABLE_CLASSES <- c("Acinar cell", "Ductal cell",
                         "Fibroblast", "Neural", "Stromal")
 REGIONS <- list(intra = "core", peri = "peri", "intra+peri" = c("core", "peri"))
 MIN_OBJECTS_PER_DONOR <- 15L
+# The size association inside donors lists each donor with 10 or more objects
+# on the axis (the written method; the feature tests use 15).
+MIN_OBJECTS_SIZE_ASSOCIATION <- 10L
 MIN_PRESENT_PER_DONOR <- 5L
 MIN_DONORS <- 10L
 
@@ -545,8 +548,13 @@ weighted_covariance <- function(x, y, weight) {
 
 spearman <- function(x, y) suppressWarnings(cor(x, y, method = "spearman"))
 
+# Rank statistics between donors use the donor medians at the precision of the
+# registered score (SCORE_DECIMALS), so that values equal in exact arithmetic
+# rank as ties in either implementation.
+ranked <- function(values) round(values, SCORE_DECIMALS)
+
 kruskal_h <- function(values, groups) {
-  unname(kruskal.test(values, factor(groups))$statistic)
+  unname(kruskal.test(ranked(values), factor(groups))$statistic)
 }
 
 donor_median <- function(rec, values) {
@@ -649,7 +657,7 @@ measurement_values <- function(rec, one_cell, features) {
   # Donors with fewer objects than the feature tests need are not listed.
   for (donor in donors) {
     rows <- rec$case_id == donor
-    if (sum(rows) < MIN_OBJECTS_PER_DONOR) next
+    if (sum(rows) < MIN_OBJECTS_SIZE_ASSOCIATION) next
     key <- paste0("size_association_within_donor.", donor)
     put(paste0(key, ".n_objects"), sum(rows))
     put(paste0(key, ".spearman_endocrine_count"),
@@ -682,13 +690,13 @@ measurement_values <- function(rec, one_cell, features) {
     put(paste0("disease_states.percent_objects_below_half.", state),
         100 * mean(rec$pseudotime[rec$donor_status == state] < 0.5))
   }
-  kruskal <- kruskal.test(median_pseudotime, factor(status_of))
+  kruskal <- kruskal.test(ranked(median_pseudotime), factor(status_of))
   put("disease_states.kruskal_wallis_h", kruskal$statistic)
   put("disease_states.kruskal_wallis_asymptotic_p", kruskal$p.value)
   pairs <- list(STATES[c(1L, 2L)], STATES[c(1L, 3L)], STATES[c(2L, 3L)])
   pair_p <- vapply(pairs, function(pair) {
-    wilcox.test(median_pseudotime[status_of == pair[[1L]]],
-                median_pseudotime[status_of == pair[[2L]]],
+    wilcox.test(ranked(median_pseudotime)[status_of == pair[[1L]]],
+                ranked(median_pseudotime)[status_of == pair[[2L]]],
                 exact = TRUE)$p.value
   }, numeric(1L))
   pair_holm <- p.adjust(pair_p, method = "holm")
@@ -701,7 +709,7 @@ measurement_values <- function(rec, one_cell, features) {
 
   put("relabelling_test.kruskal_wallis_h.observed", kruskal$statistic)
   put("relabelling_test.status_order_spearman.observed",
-      spearman(median_pseudotime, match(status_of, STATES)))
+      spearman(ranked(median_pseudotime), match(status_of, STATES)))
   put("relabelling_test.kruskal_wallis_h_endocrine_half.observed",
       kruskal_h(donor_median(rec, endocrine), status_of))
   put("relabelling_test.kruskal_wallis_h_immune_half.observed",

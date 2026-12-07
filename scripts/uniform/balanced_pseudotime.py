@@ -326,7 +326,16 @@ def spearman(a, b):
     return float(stats.spearmanr(a, b).statistic)
 
 
+def ranked(medians):
+    """Donor medians at the precision of the registered score, for the rank statistics between donors. Values equal
+    in exact arithmetic then rank as ties: rounding error of one unit in the last place otherwise splits the tie and
+    moves the statistic (2026-12-07: two donors' endocrine-half medians, equal in exact arithmetic, differed by
+    5.6e-17 and moved the Kruskal-Wallis H from 4.0025 to 3.8823)."""
+    return np.round(np.asarray(medians, dtype=float), DECIMALS)
+
+
 def kruskal(medians, labels):
+    medians = ranked(medians)
     groups = [medians[(labels == s) & np.isfinite(medians)] for s in STATUSES]
     return float(stats.kruskal(*groups).statistic)
 
@@ -483,7 +492,7 @@ def _relabel_chunk(task):
         fit = Fit(cohort, donor_status=labels, cache=cache, **settings)
         r = fit.scores()
         medians = fit.donor_medians(fit.percentile(r.score))
-        out[b] = (kruskal(medians, labels), spearman(status_order(labels), medians),
+        out[b] = (kruskal(medians, labels), spearman(status_order(labels), ranked(medians)),
                   kruskal(fit.donor_medians(r.halves[:, 0]), labels), kruskal(fit.donor_medians(r.halves[:, 1]), labels))
     return out
 
@@ -516,7 +525,7 @@ def _simulation_chunk(task):
         size = [float((fit.w[m] * pseudotime[m]).sum() / fit.w[m].sum()) for m in classes]
         inside = [spearman(r.score[cohort.donor_index == k], cohort.n_endocrine[cohort.donor_index == k])
                   for k in reference_donors]
-        rows.append([kruskal(medians, cohort.donor_status), spearman(status_order(cohort.donor_status), medians),
+        rows.append([kruskal(medians, cohort.donor_status), spearman(status_order(cohort.donor_status), ranked(medians)),
                      float(np.mean(inside)), *medians, *size])
     return np.array(rows)
 
@@ -538,7 +547,7 @@ def relabelling_test(cohort, fit, result, settings, draws, workers):
     _SHARED.update(cohort=cohort, cache=fit.cache, settings=settings)
     null = _run(_relabel_chunk, draws, workers, 1)
     medians = fit.donor_medians(fit.percentile(result.score))
-    observed = np.array([kruskal(medians, cohort.donor_status), spearman(status_order(cohort.donor_status), medians),
+    observed = np.array([kruskal(medians, cohort.donor_status), spearman(status_order(cohort.donor_status), ranked(medians)),
                          kruskal(fit.donor_medians(result.halves[:, 0]), cohort.donor_status),
                          kruskal(fit.donor_medians(result.halves[:, 1]), cohort.donor_status)])
     reached = (null >= observed - 1e-12).sum(0)
@@ -581,7 +590,8 @@ def disease_states(cohort, fit, result, pseudotime):
     medians = fit.donor_medians(pseudotime)
     labels = cohort.donor_status
     pairs = [(a, b) for i, a in enumerate(STATUSES) for b in STATUSES[i + 1:]]
-    raw = [float(stats.mannwhitneyu(medians[labels == a], medians[labels == b], alternative='two-sided',
+    tied = ranked(medians)
+    raw = [float(stats.mannwhitneyu(tied[labels == a], tied[labels == b], alternative='two-sided',
                                     method='exact').pvalue) for a, b in pairs]
     return dict(
         donor_median_by_status={s: dict(median=float(np.median(medians[labels == s])),
@@ -589,7 +599,7 @@ def disease_states(cohort, fit, result, pseudotime):
                                         maximum=float(medians[labels == s].max()), n_donors=int((labels == s).sum()))
                                 for s in STATUSES},
         kruskal_wallis_h=kruskal(medians, labels),
-        kruskal_wallis_asymptotic_p=float(stats.kruskal(*[medians[labels == s] for s in STATUSES]).pvalue),
+        kruskal_wallis_asymptotic_p=float(stats.kruskal(*[tied[labels == s] for s in STATUSES]).pvalue),
         pairwise_exact_mann_whitney=[dict(group_a=a, group_b=b, p_value=p, p_holm=float(q))
                                      for (a, b), p, q in zip(pairs, raw, holm(raw))],
         percent_objects_below_half={s: float(100 * np.mean(pseudotime[cohort.status == s] < .5)) for s in STATUSES},

@@ -1,0 +1,95 @@
+"""Seal cohort tables, verify the assay inputs and independently reconstruct native donor memberships and counts."""
+from cohort import *
+import copy
+from collections import Counter
+import verify_final_state as validator
+import verify_final_distances as distvalidator
+SOURCES=jd(OLD/'measurements/verification.json')
+def verify_assays():
+    dest=NEW/'measurements'
+    for child in (OLD/'measurements').iterdir():
+        if child.is_dir():share_dir(child,dest/child.name)
+    rows=[]
+    for row in SOURCES['donors']:
+        tag=row['donor']; f=tag+'.parquet'
+        cfg=jd(NEW/'anatomy_receipts'/(tag+'.json'))
+        assert cfg['cells']==row['rows']
+        for kind,rec in row['assays'].items():
+            assert sha(dest/kind/f)==rec['output_sha256']
+        assert sha(DEP/'assays'/f)==row['published_assay_sha256'] and sha(DEP/'assays'/(tag+'.scales.csv'))==row['display_scale_sha256']
+        spec=STRUCT[tag]
+        assert sha(DEP/'native-structures'/(tag+'.tsv.gz'))==spec['native_components_sha256']
+        assay_inv=read(TYP/'inventory'/f,['edge_adjusted_physical_eligible','edge_adjusted_nucleus_eligible','Ki67_pos'])
+        before=read(BASE/'typing/inventory'/f,list(assay_inv))
+        pd.testing.assert_frame_equal(assay_inv,before);assert row['physical']==int(assay_inv.edge_adjusted_physical_eligible.sum())
+        rows.append(row)
+    v=copy.deepcopy(SOURCES)
+    v.update(anatomy_manifest_sha256=sha(TYP/'anatomy/manifest.json'),typing_ready_sha256=sha(TYP/'READY.json'),source_measurement_verification_sha256=sha(OLD/'measurements/verification.json'),evidence='All donor and cell IDs and physical, nuclear and Ki67 gates are exact across the object-only change. Reopened the original three assay tables and the display assays and scales by SHA-256 for every donor.')
+    writej(dest/'verification.json',v)
+    print('MEASUREMENTS',len(rows),flush=True)
+def combine():
+    tags=sorted(TBASE['donors'])
+    rows=[jd(NEW/'receipts'/(tag+'.json')) for tag in tags]
+    assert all(row['source_ready_sha256']==sha(TYP/'READY.json') for row in rows)
+    obs=pd.concat([read(NEW/'objects'/(tag+'.parquet')).reset_index() for tag in tags],ignore_index=True)
+    assert obs.object_id.is_unique and not obs.object_id.isin(ROSTER.object_uuid).any()
+    save(obs,NEW/'features/core_peri_by_object.parquet',False)
+    cov=pd.concat([read(NEW/'structure_coverage'/(tag+'.parquet')) for tag in tags],ignore_index=True)
+    assert set(cov.object_id)==set(obs.object_id) and not cov.duplicated(['image','object_id','region','structure_mask']).any()
+    save(cov,NEW/'features/structure_coverage.parquet',False)
+    lin=read(OLD/'lineage/active_source_to_object.parquet')
+    lin=lin.loc[~lin.object_id.isin(ROSTER.object_uuid)]
+    assert set(lin.object_id)==set(obs.object_id)
+    byid=obs.set_index('object_id')
+    for col in ['image','new_name','new_class']:assert lin[col].eq(lin.object_id.map(byid[col])).all()
+    save(lin,NEW/'lineage/active_source_to_object.parquet',False)
+    counts=pd.DataFrame([{k:v for k,v in r.items() if k not in ['files_sha256','retired']} for r in rows])
+    counts['repaired_single']=counts.donor.map({tag:jd(OLD/'receipts'/(tag+'.json'))['repaired_single'] for tag in tags})
+    tmp=NEW/'features/donor_census.partial.csv';counts.to_csv(tmp,index=False);tmp.replace(NEW/'features/donor_census.csv')
+    active=obs.new_class.ne('EndocrineSingle');expect=GATE['cohort_expected']
+    cohort={'islets':int(obs.new_class.eq('Islet').sum()),'clusters':int(obs.new_class.eq('EndocrineCluster').sum()),'singles':int((~active).sum()),'cell_outlines':int(counts.cells.sum()),'all_objects':len(obs),'islets_and_clusters':int(active.sum()),'eligible_intra_memberships_islets_clusters':int(obs.loc[active,'physical_core'].sum()),'eligible_peri_memberships_islets_clusters':int(obs.loc[active,'physical_peri'].sum()),'all_memberships_including_singles':int(counts.memberships.sum())}
+    assert cohort==expect
+    # The exclusions change only object and peri memberships. Recalculate the measured intra endpoint
+    # independently, carrying forward the native source interpretation of each still-active UUID.
+    report_path=DEP/'analysis-source/macrophage_intra_reportability.csv'
+    report=pd.read_csv(report_path).set_index('object_uuid',verify_integrity=True).loc[obs.object_id].copy()
+    denom=obs.physical_core.to_numpy();mac=(obs['core_count__Macrophage_LGALS3+']+obs['core_count__Macrophage_LGALS3-']).to_numpy()
+    val=np.divide(mac,denom,out=np.full(len(denom),np.nan),where=denom>0)
+    np.testing.assert_array_equal(denom,report.qc_eligible_intra_cells);np.testing.assert_array_equal(mac,report.qc_measured_intra_macrophages)
+    np.testing.assert_allclose(val,report.qc_measured_intra_macrophage_ratio,equal_nan=True)
+    available=~report.intra_macrophage_reportability.eq('Source-reviewed unreportable').to_numpy()
+    bio=np.where(available,val,np.nan);np.testing.assert_allclose(bio,report.biological_intra_macrophage_fraction,equal_nan=True)
+    report['qc_eligible_intra_cells']=denom;report['qc_measured_intra_macrophages']=mac;report['qc_measured_intra_macrophage_ratio']=val;report['biological_intra_macrophage_fraction']=bio;report.index.name='object_uuid'
+    rpath=NEW/'features/macrophage_intra_reportability.csv';report.reset_index().to_csv(rpath,index=False)
+    replays={'source_sha256':sha(DEP/'structural-correction/verification.json'),'anatomy_sha256':sha(TYP/'anatomy/manifest.json'),'layers':LAYERS,'changed_contours':7,'source_method':'Corrected registered native pixels, with PDPN as lymphatic mask in every donor. Changed object areas were measured from their final calibrated footprints. Equivalent pixel-run and GDAL polygon intersections were compared independently.','donors':{tag:jd(NEW/'anatomy_receipts'/(tag+'.json')) for tag in tags}}
+    writej(NEW/'structure_verification.json',replays)
+    rt=dict(typing_ready_sha256=sha(TYP/'READY.json'),anatomy_manifest_sha256=sha(TYP/'anatomy/manifest.json'),registered_structure_replay_sha256=sha(NEW/'structure_verification.json'),measurement_verification_sha256=sha(NEW/'measurements/verification.json'),object_table_sha256=sha(NEW/'features/core_peri_by_object.parquet'),donor_census_sha256=sha(NEW/'features/donor_census.csv'),structure_coverage_sha256=sha(NEW/'features/structure_coverage.parquet'),active_source_lineage_sha256=sha(NEW/'lineage/active_source_to_object.parquet'),macrophage_intra_reportability_sha256=sha(rpath),macrophage_interpretation_source_sha256=sha(report_path),objects=len(obs),cells=int(counts.cells.sum()),memberships=int(counts.memberships.sum()),eligible_pairs=int(counts.eligible_pairs.sum()),cohort=cohort,donor_receipts={tag:sha(NEW/'receipts'/(tag+'.json')) for tag in tags})
+    writej(NEW/'READY.json',rt)
+    print('COHORT',cohort,'eligible_pairs',rt['eligible_pairs'],flush=True)
+ORIGINAL_EXCLUSIONS=validator.exclusions
+def current_exclusions(tag,unused):
+    retired,removed=ORIGINAL_EXCLUSIONS(tag,DEP/'endocrine-retirements/final-rims')
+    return retired|set(ROSTER.loc[ROSTER.donor.eq(tag),'object_uuid']),removed
+def audit(tag):
+    ready=jd(TYP/'READY.json');science=jd(NEW/'READY.json');physical=jd(NEW/'receipts'/(tag+'.json'));f=tag+'.parquet'
+    validator.SCI=NEW;validator.FINAL=TYP/'inventory';validator.exclusions=current_exclusions;distvalidator.CACHE=NEW/'signed_distances'
+    result=validator.check_donor((tag,TYP/'anatomy',ready,science))
+    parity=read(NEW/'inventory'/f);typed=read(TYP/'inventory'/f)
+    pd.testing.assert_frame_equal(parity[typed.columns],typed,check_dtype=False)
+    baseline=read(BASE/'typing/inventory'/f)
+    pd.testing.assert_frame_equal(typed.drop(columns=PARENT),baseline.drop(columns=PARENT),check_dtype=False)
+    flags=pd.read_parquet(NEW/'memberships'/f,columns=['endocrine_object_uuid','cell_uuid','region','edge_adjusted_physical_eligible'])
+    obj=read(NEW/'objects'/f,['new_class','eligible_pair_current']);use=flags.endocrine_object_uuid.isin(obj.index[obj.new_class.ne('EndocrineSingle')])&flags.edge_adjusted_physical_eligible
+    result.update(intra_eligible=int((use & flags.region.eq('core')).sum()),peri_eligible=int((use & flags.region.eq('peri')).sum()),graph_eligible=int(obj.eligible_pair_current.sum()),unique_physical_cells=physical['physical'],changed_boundary_distances=physical['changed_boundary_distances'],physical_peri_contours_independently_reconstructed=result['peri_regions'])
+    writej(NEW/'independent_receipts'/(tag+'.json'),result);print('VERIFIED',tag,flush=True)
+    return result
+def verify():
+    ctx=multiprocessing.get_context('fork');tags=sorted(TBASE['donors'])
+    with ProcessPoolExecutor(8,mp_context=ctx,initializer=init) as pool:rows=list(pool.map(audit,tags))
+    assert sum(r['intra_eligible'] for r in rows)==124058 and sum(r['peri_eligible'] for r in rows)==225890
+    assert jd(TYP/'verified_label_counts.json')['cohort']==jd(BASE/'typing/verified_label_counts.json')['cohort']
+    report={'pass':True,'typing_ready_sha256':sha(TYP/'READY.json'),'scientific_ready_sha256':sha(NEW/'READY.json'),'anatomy_manifest_sha256':sha(TYP/'anatomy/manifest.json'),'donors':rows,'validator_sha256':sha(Path(validator.__file__)),'count_rules_sha256':sha(roots.CODE/'data_checkout_uniform/final_state.py'),'typed_label_counts_sha256':sha(TYP/'verified_label_counts.json'),'receipts_sha256':{r['donor']:sha(NEW/'independent_receipts'/(r['donor']+'.json')) for r in rows}}
+    writej(NEW/'final_state_verification.json',report);print('VERIFIED COHORT',sha(NEW/'final_state_verification.json'),flush=True)
+if __name__=='__main__':
+    parser=argparse.ArgumentParser();parser.add_argument('stage',choices=['measurements','combine','verify']);args=parser.parse_args()
+    {'measurements':verify_assays,'combine':combine,'verify':verify}[args.stage]()

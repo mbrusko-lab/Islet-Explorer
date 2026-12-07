@@ -1,0 +1,145 @@
+"""Independently reconstruct each per-islet and per-donor export from final spatial membership and cell data."""
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import anndata as ad
+import numpy as np
+import pandas as pd
+from assemble_pubapp_sources import OUT,SCI,STAGE,SUMMARY,FLAGS,CONTEXT,a
+from public_vocabulary import vocabulary
+from final_state_guard import filehash,final_state
+from verified_reference_tables import verify as verify_references
+from build_scientific_inputs import RETIREMENTS
+
+PARENTS=['assigned_core_uuid','display_parent','display_name','display_region','native_parent_kind']
+IDENTITY=['phenotype','public_broad_class','subtype_status','subtype','identity_resolution','rule_version','broad_evidence_ref','evidence_ref']
+
+def strings_equal(left,right,column):
+    a=left.astype('string').fillna('').to_numpy();b=right.astype('string').fillna('').to_numpy()
+    if not np.array_equal(a,b):raise ValueError(f'{column} differs in {np.count_nonzero(a!=b)} cell/object records')
+
+def compare_cell_fields(frame,src):
+    ref=src.loc[frame.index]
+    for col in IDENTITY+PARENTS:
+        strings_equal(frame[col],ref[col],col)
+
+def donor(tag):
+    case=int(tag.rsplit('_',1)[1]);file=tag+'.parquet'
+    inv=pd.read_parquet(SCI/'inventory'/file)
+    spatial=pd.read_parquet(SCI/'spatial_cells'/file)
+    physical=inv.loc[inv.edge_adjusted_physical_eligible]
+    members=pd.read_parquet(SCI/'memberships'/file)
+    obj=pd.read_parquet(SCI/'objects'/file)
+    active=obj.loc[obj.new_class.isin(['Islet','EndocrineCluster'])]
+    members=members.loc[members.edge_adjusted_physical_eligible & members.endocrine_object_uuid.isin(active.index)].copy()
+    native=pd.read_parquet(OUT/'assays'/file)
+    tissue=pd.read_csv(STAGE/'donors'/(str(case)+'.csv'),low_memory=False).set_index('cell_uuid')
+    cells=pd.read_parquet(STAGE/'cell_types'/(str(case)+'.parquet')).set_index('object_id')
+    assert tissue.index.is_unique and cells.index.is_unique and set(physical.index)==set(tissue.index)==set(cells.index)
+    compare_cell_fields(tissue,physical);compare_cell_fields(cells,physical)
+    for name,axis in [('X_centroid','x_um'),('Y_centroid','y_um')]:
+        np.testing.assert_allclose(tissue[name],spatial.loc[tissue.index,axis],atol=1e-6,rtol=0)
+    expected_keys={str(case)+'_'+name:uid for uid,name in active.new_name.items()}
+    cell_paths={p.stem:p for p in (STAGE/'cells').glob(str(case)+'_*.csv')}
+    graph_paths={p.stem:p for p in (SUMMARY/'trajectory_cells').glob(str(case)+'_*.csv')}
+    reference_context=pd.read_parquet(RETIREMENTS/'scientific/structure_context'/file).loc[spatial.index]
+    for column in reference_context.columns.intersection(spatial.columns):
+        pd.testing.assert_series_equal(spatial[column],reference_context[column],check_dtype=False)
+    for col,dst in CONTEXT.items():
+        uids=tissue.index
+        np.testing.assert_allclose(tissue[dst],reference_context.loc[uids,col].fillna(0),equal_nan=True)
+    assert set(expected_keys)==set(cell_paths)==set(graph_paths),(set(cell_paths)-set(expected_keys),set(expected_keys)-set(cell_paths))
+    exports=[]
+    for key,uid in expected_keys.items():
+        f=pd.read_csv(cell_paths[key],low_memory=False)
+        assert f.qupath_object_id.eq(uid).all()
+        graph=pd.read_csv(graph_paths[key],low_memory=False)
+        parent=f.loc[f.subtype_status.eq('assigned'),graph.columns]
+        for c in graph.columns:
+            if c.startswith('crossed_frac_'):
+                got=pd.to_numeric(graph[c],errors='raise').to_numpy(dtype=float,na_value=np.nan)
+                want=pd.to_numeric(parent[c],errors='raise').to_numpy(dtype=float,na_value=np.nan)
+                np.testing.assert_allclose(got,want,atol=1e-10,rtol=0,err_msg=key+' '+c)
+            else:strings_equal(graph[c],parent[c],c)
+        exports.append(f)
+    f=pd.concat(exports,ignore_index=True)
+    k=['qupath_object_id','cell_region','cell_uuid']
+    expected=members.rename(columns={'endocrine_object_uuid':'qupath_object_id','region':'cell_region'}).set_index(k)
+    actual=f.set_index(k)
+    assert actual.index.is_unique and expected.index.is_unique and actual.index.sort_values().equals(expected.index.sort_values())
+    f=f.set_index('cell_uuid',drop=False);compare_cell_fields(f,physical)
+    for c in FLAGS:
+        np.testing.assert_array_equal(f[c],physical.loc[f.index,c])
+    for c in ['Ki67_pos',*a.MARKERS]:
+        if c=='Ki67_pos':ref=spatial.loc[f.index,c]
+        else:ref=native.loc[f.index,c]
+        np.testing.assert_allclose(f[c].to_numpy(dtype=float,na_value=np.nan),ref.to_numpy(dtype=float,na_value=np.nan),equal_nan=True,rtol=1e-7,atol=1e-7)
+    for c,dest in CONTEXT.items():
+        np.testing.assert_allclose(f[dest],spatial.loc[f.index,c].fillna(0),rtol=1e-7,atol=1e-7)
+    core=f.loc[f.cell_region.eq('core')].copy();spec=vocabulary()[0]
+    ids=pd.Index(active.index)
+    specific=set(spec['terminal_to_native'])|set(spec['dispositions'])
+    use=~(core.subtype_status.eq('undetermined')&core.public_broad_class.notna()&core.phenotype.isin(specific))
+    for name in ['islet_explorer.h5ad','adata_ins_root.h5ad']:
+        h=ad.read_h5ad(STAGE/name,backed='r');sub=h.obs.loc[h.obs.imageid.astype(int).eq(case)].copy()
+        assert sub.qupath_object_id.is_unique and set(sub.qupath_object_id)==set(ids)
+        uid=sub.qupath_object_id.to_numpy();indices=h.obs_names.get_indexer(sub.index)
+        assert np.all(indices==np.sort(indices))
+        for field in ['core','peri']:
+            selected=f.loc[f.cell_region.eq(field)]
+            region_counts=selected.groupby('qupath_object_id').size().reindex(uid,fill_value=0)
+            np.testing.assert_array_equal(sub['total_cells_'+field],region_counts)
+            for label in spec['figure_classes']:
+                group=selected.loc[selected.public_broad_class.eq(label)].groupby('qupath_object_id').size().reindex(uid,fill_value=0)
+                np.testing.assert_array_equal(sub['n_broad_'+field+'__'+label],group)
+        columns=h.uns['phenotype_names'].tolist()
+        counts=pd.crosstab(core.loc[use,'qupath_object_id'],core.loc[use,'phenotype']).reindex(index=uid,columns=columns,fill_value=0)
+        np.testing.assert_array_equal(np.asarray(h.obsm['phenotype_counts'])[indices],counts)
+        means=core.groupby('qupath_object_id')[list(h.var_names)].mean().reindex(uid)
+        np.testing.assert_allclose(h.X[indices],means,rtol=1e-6,atol=1e-7,equal_nan=True)
+        np.testing.assert_array_equal(sub.in_composition_embedding,active.loc[uid,'eligible_pair_current'])
+        h.file.close()
+    return {'donor':tag,'source_cells':len(tissue),'objects':len(active),'complete_core_peri_records':len(f),'parent_fields':PARENTS,'cell_csv_sha256':{k:filehash(v) for k,v in cell_paths.items()}}
+
+def main():
+    typing=OUT.parent/'typing/READY.json';binding=final_state(SCI,typing)
+    manifest=json.loads((STAGE/'uniform_release.json').read_text())
+    assert manifest['typing_ready_sha256']==filehash(typing) and manifest['independent_final_state_sha256']==binding
+    assert json.loads((OUT/'cell_export_verification.json').read_text())['source_sha256']==filehash(typing)
+    references=verify_references(STAGE,SCI,manifest)
+    reportability=manifest['macrophage_intra_reportability']
+    assert reportability['typing_ready_sha256']==filehash(typing) and reportability['scientific_ready_sha256']==filehash(SCI/'READY.json')
+    assert reportability['sha256']==filehash(STAGE/reportability['file'])
+    endpoint=pd.read_csv(STAGE/reportability['file'])
+    assert endpoint.object_uuid.is_unique and len(endpoint)==reportability['objects']
+    assert not endpoint.biological_intra_macrophage_fraction.eq(1.).any()
+    assert endpoint.loc[endpoint.intra_macrophage_reportability.eq('Source-reviewed unreportable'),'biological_intra_macrophage_fraction'].isna().all()
+    assert endpoint.qc_measured_intra_macrophage_ratio.eq(1).sum()==reportability['raw_macrophage_only']
+    native=json.loads((RETIREMENTS/'native-verification/verification.json').read_text())
+    assert len(native)==20 and all(r['inputs']['typing_ready_sha256']==filehash(typing) for r in native)
+    grid_manifest=RETIREMENTS/'native-precision/readback.json'
+    grid=json.loads(grid_manifest.read_text())
+    assert grid['anatomy_manifest_sha256']==filehash(RETIREMENTS/'manifest.json')
+    grids={r['donor']:r for r in grid['donors']}
+    assert set(grids)=={r['donor'] for r in native}
+    for record in native:
+        tag=record['donor'];native_grid=grids[tag]
+        assert record['inputs']['native_precision']==native_grid['file_sha256']==filehash(RETIREMENTS/'native-precision'/(tag+'.tsv.gz'))
+        assert native_grid['geometry_sha256']==filehash(RETIREMENTS/'scientific/geometry'/(tag+'.parquet'))
+        assert native_grid['cells']==record['reopened_cells']
+        assert sum(r['objects'] for r in native_grid['regions'])==record['native_display_count']
+        assert all(r['final_membership_differences']==0 for r in native_grid['regions'])
+    tags=sorted(json.loads(typing.read_text())['donors'])
+    with ThreadPoolExecutor(3) as pool:check=list(pool.map(donor,tags))
+    assert final_state(SCI,typing)==binding
+    proof={'pass':True,'typing_ready_sha256':filehash(typing),'scientific_ready_sha256':filehash(SCI/'READY.json'),
+           'independent_final_state_sha256':binding,'uniform_release_sha256':filehash(STAGE/'uniform_release.json'),
+           'donors':check,'active_h5ad_sha256':filehash(STAGE/'islet_explorer.h5ad'),'trajectory_h5ad_sha256':filehash(STAGE/'adata_ins_root.h5ad'),
+           'graph_inputs_sha256':filehash(STAGE/'barlow_islet_features.csv'),
+           'native_reopened_annotations_sha256':filehash(RETIREMENTS/'native-verification/verification.json'),
+           'native_precision_manifest_sha256':filehash(grid_manifest),
+           'native_rounded_border_corrections':sum(r['corrected_grid_cases'] for d in grid['donors'] for r in d['regions']),
+           'native_final_cell_membership_differences':0,'macrophage_endpoint_sha256':reportability['sha256'],
+           'reference_sha256':references}
+    (OUT/'source_closure.json').write_text(json.dumps(proof,indent=2)+'\n')
+if __name__=='__main__':main()

@@ -1,0 +1,248 @@
+"""Rebuild the app contour source and structural component counts from the registered object retirements."""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+
+for name in ["OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS", "OMP_NUM_THREADS", "NUMBA_NUM_THREADS", "GDAL_NUM_THREADS"]:
+    os.environ[name] = "1"
+
+import numpy as np
+import pandas as pd
+import pyarrow
+import shapely
+
+import roots
+HERE = roots.RUN / "geometry-build"
+RUN = HERE.parent
+BASE = roots.KI67 / "deployment"
+OLD = BASE / "data-v33-ki67-384d2c5553bc"
+NATIVE = BASE / "endocrine-retirements/final-rims/scientific/native_masks"
+SCI = RUN / "scientific"
+GSON = RUN / "analysis-source/gson"
+COUNTS = RUN / "component_counts"
+CACHE = RUN / "geometry-cache"
+LAYERS = {"Lymphatic":"pdpn", "Capillary":"cd31", "CD34 sensitive":"cd34", "Nerve":"nerve", "Collagen IV":"collagen"}
+PREFIX = b'{"type":"FeatureCollection","features":['
+FEATURE = b'{"type":"Feature","id":'
+SEPARATOR = b',' + FEATURE
+KEY = ["object_id", "region", "structure_mask"]
+read = lambda path: json.loads(path.read_text())
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def write_json(path, data):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    stage = path.with_suffix(".writing")
+    stage.write_text(json.dumps(data, indent=2) + "\n")
+    stage.replace(path)
+
+
+def share(path, dest):
+    dest.parent.mkdir(exist_ok=True, parents=True)
+    if dest.exists():
+        assert path.samefile(dest)
+    else:
+        os.link(path, dest)
+
+
+def plan(tag):
+    previous = pd.read_parquet(BASE/"scientific/geometry"/(tag+".parquet"), use_threads=False)
+    deaths = pd.read_csv(RUN/"retired_clusters.csv").query("donor == @tag").set_index("object_uuid")
+    changes = pd.read_parquet(RUN/"spatial_delta/surviving_peri_contours.parquet").query("donor == @tag").set_index("object_uuid")
+    assert previous.index.is_unique and previous.loc[deaths.index].new_class.eq("EndocrineCluster").all()
+    assert previous.loc[deaths.index].new_name.tolist() == deaths.object_name.tolist()
+    expected = previous.drop(index=deaths.index).copy()
+    for uid, row in changes.iterrows():
+        assert hashlib.sha256(previous.at[uid,"core_plus_peri_wkb"]).hexdigest() == row.previous_intra_plus_peri_sha256
+        assert hashlib.sha256(previous.at[uid,"core_wkb"]).hexdigest() == row.intra_sha256
+        assert hashlib.sha256(row.intra_plus_peri_wkb).hexdigest() == row.intra_plus_peri_sha256
+        expected.at[uid,"core_plus_peri_wkb"] = row.intra_plus_peri_wkb
+    return previous, expected, deaths, changes
+
+
+def check_gson(path, geom, copy_to=None, deaths=(), changes=None):
+    """The registered producer wrote all endocrine features first, followed by all original structure features."""
+    with gzip.open(path, "rb") as source:
+        data = source.read()
+    assert data.startswith(PREFIX + FEATURE) and data.endswith(b"]}")
+    owners = geom[geom.new_class.ne("EndocrineSingle")]
+    keys = list(geom.index) + [uid+"_exp20um" for uid in owners.index]
+    pieces = data[len(PREFIX + FEATURE):].split(SEPARATOR, len(keys))
+    assert len(pieces) == len(keys)+1
+    tail = pieces.pop()
+    stream = None
+    if copy_to is not None:
+        raw = copy_to.open("wb")
+        stream = gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=1)
+        stream.write(PREFIX)
+    kept = 0
+    props = {}
+    for key, contents in zip(keys, pieces):
+        feature = json.loads(FEATURE + contents)
+        assert feature["id"] == key
+        peri = key.endswith("_exp20um")
+        uid = key.removesuffix("_exp20um")
+        properties = feature["properties"]
+        assert properties["name"] == geom.at[uid, "new_name"]+("_exp20um" if peri else "")
+        assert properties["object_class"] == geom.at[uid, "new_class"]
+        assert properties["parent_core_uuid" if peri else "qupath_object_id"] == uid
+        if not peri:
+            props[uid] = properties
+        expected = shapely.from_wkb(geom.at[uid, "core_wkb"])
+        if peri:
+            expected = expected.union(shapely.from_wkb(geom.at[uid, "core_plus_peri_wkb"]))
+        actual = shapely.geometry.shape(feature["geometry"])
+        assert actual.equals(expected), (path.name, key)
+        if stream is not None and uid not in deaths:
+            if peri and uid in changes.index:
+                new = shapely.from_wkb(changes.at[uid, "intra_plus_peri_wkb"]).union(shapely.from_wkb(geom.at[uid, "core_wkb"]))
+                parts = contents.split(b',"geometry":', 1)
+                assert len(parts) == 2
+                contents = parts[0] + b',"geometry":' + shapely.to_geojson(new).encode() + b'}'
+            stream.write((b',' if kept else b'') + FEATURE + contents)
+            kept += 1
+    if stream is not None:
+        stream.write(SEPARATOR)
+        stream.write(tail)
+        stream.close()
+        raw.close()
+    return hashlib.sha256(tail).hexdigest(), props
+
+
+def component_counts(tag, previous, expected, dead, changes, src, dest):
+    if not len(dead):
+        share(src,dest)
+        return []
+    native = pd.read_csv(BASE/"native-structures"/(tag+".tsv.gz"), sep="\t") if len(changes) else None
+    old = pd.read_parquet(src).set_index(KEY, verify_integrity=True)
+    updated = old.drop(index=dead.index, level="object_id").copy()
+    patches = []
+    if len(changes):
+        for label, code in LAYERS.items():
+            shapes = shapely.make_valid(shapely.from_wkb(native.loc[native.structure.eq(label),"wkb"].to_numpy()))
+            idx = shapely.STRtree(shapes)
+            def recount(poly):
+                hits = idx.query(poly,predicate="intersects")
+                return int(np.count_nonzero(shapely.area(shapely.intersection(shapes[hits],poly)) > 0))
+            for uid in changes.index:
+                intra = shapely.from_wkb(expected.at[uid,"core_wkb"])
+                before = shapely.from_wkb(previous.at[uid,"core_plus_peri_wkb"]).union(intra)
+                after = shapely.from_wkb(expected.at[uid,"core_plus_peri_wkb"]).union(intra)
+                for region, p, q in [("core",intra,intra), ("peri",before.difference(intra),after.difference(intra)), ("core_plus_peri",before,after)]:
+                    k=(uid,region,code)
+                    old_count = recount(p)
+                    assert old_count == old.at[k,"component_count"], (tag,k,old_count,old.at[k,"component_count"])
+                    new_count = recount(q)
+                    updated.at[k,"component_count"] = new_count
+                    patches.append(dict(object_id=uid, region=region, structure_mask=code, previous=old_count, final=new_count))
+    stage = dest.with_suffix(".writing.parquet")
+    updated.reset_index().to_parquet(stage,index=False,compression="zstd")
+    stage.replace(dest)
+    return patches
+
+
+def check_masks(tag):
+    latest = BASE/"structural-correction/receipts"/(tag+".json")
+    older = roots.OUTPUT/"v33_halo_review_20261203/scientific/structure_effects"/(tag+".json")
+    if latest.exists():
+        reference = {e["layer"]: e["corrected_sha256"] for e in read(latest)["masks"]}
+    else:
+        reference = {e["layer"]:e["candidate_file_sha256"] for e in read(older)["layers"]}
+    import tifffile
+    recorded = {}
+    for layer in LAYERS.values():
+        source = NATIVE/tag/(layer+".tif")
+        value = sha(source)
+        assert value == reference[layer], (tag,layer)
+        with tifffile.TiffFile(source) as tif:
+            page = tif.pages[0]
+            assert page.ndim == 2
+            recorded[layer] = dict(file_sha256=value, image_shape=list(page.shape))
+    return recorded
+
+
+def build(tag):
+    pyarrow.set_cpu_count(1)
+    pyarrow.set_io_thread_count(1)
+    case = tag.split("_")[-1]
+    previous, expected, dead, changes = plan(tag)
+    record = read(BASE/"component_counts"/(tag+".json"))
+    src_gson = BASE/"analysis-source/gson"/(case+".geojson.gz")
+    src_parquet = BASE/"component_counts"/(tag+".parquet")
+    gson = GSON/src_gson.name
+    counts = COUNTS/src_parquet.name
+    assert record["gson_sha256"] == sha(src_gson) and record["components_sha256"] == sha(src_parquet)
+    assert record["source_geometry_sha256"] == sha(BASE/"scientific/geometry"/(tag+".parquet"))
+    assert record["native_structures_sha256"] == sha(BASE/"native-structures"/(tag+".tsv.gz"))
+    if dead.empty:
+        assert changes.empty
+        share(src_gson, gson)
+        native_tail, properties = check_gson(gson,expected)
+    else:
+        temp = gson.with_suffix(".writing.gz")
+        native_tail, _ = check_gson(src_gson, previous, temp, dead.index, changes)
+        assert temp.exists()
+        check_tail, properties = check_gson(temp, expected)
+        assert native_tail == check_tail
+        temp.replace(gson)
+    patches = component_counts(tag, previous, expected, dead, changes, src_parquet, counts)
+    count_frame = pd.read_parquet(counts)
+    assert set(count_frame.object_id)==set(expected.index)
+    masks = check_masks(tag)
+    decision = dict(donor=tag,case_id=case,objects=len(expected),bands=int(expected.new_class.ne("EndocrineSingle").sum()),
+         retained_single=int(expected.new_class.eq("EndocrineSingle").sum()),retained_islet=int(expected.new_class.eq("Islet").sum()),
+         retired=dead.index.tolist(), updated_peri=changes.index.tolist(), source_mode="rebuild with verified structural bytes" if len(dead) else "immutable verified source",
+         components_sha256=sha(counts),gson_sha256=sha(gson),native_structures_sha256=record["native_structures_sha256"],
+         native_structure_feature_suffix_sha256=native_tail,native_masks=masks,structural_count_replays=patches,
+         baseline_gson_sha256=record["gson_sha256"],baseline_components_sha256=record["components_sha256"],
+         tissue_area_mm2=record["tissue_area_mm2"],shapes=record["shapes"],
+         spatial_delta_sha256=sha(RUN/"spatial_delta/verification.json"),
+         retired_clusters_sha256=sha(RUN/"retired_clusters.csv"))
+    write_json(HERE/"receipts"/(tag+".json"),decision)
+    strong = ["assigned_instanseg_cells","core_complete","endocrine_evidence_review_flag","endocrine_evidence_review_reason"]
+    props = pd.DataFrame.from_dict(properties,orient="index")[strong]
+    props.to_parquet(HERE/"receipts"/(tag+".properties.parquet"),compression="zstd")
+    print("source",tag,len(expected),len(changes),flush=True)
+
+
+def official(tag):
+    previous, expected, dead, changes = plan(tag)
+    r = read(HERE/"receipts"/(tag+".json"))
+    path = SCI/"geometry"/(tag+".parquet")
+    actual = pd.read_parquet(path).loc[expected.index]
+    assert len(pd.read_parquet(path,columns=["new_class"]))==len(expected)
+    pd.testing.assert_frame_equal(actual[expected.columns],expected)
+    r["source_geometry_sha256"]=sha(path)
+    for k in ["components_sha256", "gson_sha256"]:
+        path = COUNTS/(tag+".parquet") if k=="components_sha256" else GSON/(r["case_id"]+".geojson.gz")
+        assert sha(path)==r[k]
+    write_json(COUNTS/(tag+".json"),r)
+
+
+if __name__ == "__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("stage",choices=["build","official"])
+    parser.add_argument("tags",nargs="*")
+    parser.add_argument("--workers",type=int,default=8)
+    opt=parser.parse_args()
+    for directory in [COUNTS,GSON,CACHE,HERE/"receipts"]: directory.mkdir(parents=True,exist_ok=True)
+    tags=opt.tags or sorted(read(RUN/"recompute_input.json")["donor_census_expected"])
+    gate=read(RUN/"recompute_input.json")
+    delta=read(RUN/"spatial_delta/verification.json")
+    assert gate["retired_clusters_csv_sha256"]==sha(RUN/"retired_clusters.csv")==delta["retired_roster_sha256"]
+    assert gate["baseline_sha256"]["science"]==sha(BASE/"scientific/READY.json")
+    assert gate["baseline_sha256"]["data"]==sha(OLD/"manifest.json")
+    for name, binding in delta["outputs"].items():
+        assert sha(RUN/"spatial_delta"/name) == binding["sha256"]
+    with ProcessPoolExecutor(opt.workers) as pool:
+        list(pool.map(build if opt.stage=="build" else official,tags))

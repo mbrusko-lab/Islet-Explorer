@@ -1,0 +1,93 @@
+# v33 generation code
+
+This folder holds the code that built the served v33 data generation, as it ran. The generation is
+`output/v33_recompute_20261204` in the data checkout. It ran on 2026-12-04 and was released as data schema 5 by
+producer commit `51daed7`. Until it was committed here, the code existed only in output folders and working
+trees.
+
+## Contents
+
+| Folder | As-run location | Role |
+|---|---|---|
+| `recompute/` | `output/v33_recompute_20261204/` (data checkout) | The December 4 recompute: the 12 object exclusions, spatial delta, scientific tables, geometry cache, app sources and workbook tables |
+| `ki67_deployment/` | `output/v33_registered_ki67_20261203/deployment/` | Deployment modules of generation K, imported by the recompute |
+| `halo_review/`, `instanseg_restored/`, `marker_refit/` | Scripts of the December 1–3 generations | Helper modules imported by the recompute |
+| `data_checkout_uniform/` | `scripts/uniform/` of the data checkout, untracked there | `endocrine_composition.py`, `final_state.py` |
+| `work_checkout_v33/` | `scripts/uniform/v33/` of the work checkout, untracked there | `anatomy_memberships.py` |
+
+`AS_RUN.json` lists each file with its as-run location (relative to its checkout), its as-run sha256 and the
+sha256 of the copy here.
+
+The copies differ from what ran only in how they find their locations. Absolute paths, and paths a script derived
+from its own location, now come from `roots.py`, which reads them from the environment. 14 of the 45 files are
+byte-identical.
+
+The run also imports modules of this repository, unchanged, from three checkouts at fixed revisions.
+`run_generation.sh` refuses to start unless each is clean and at its revision:
+
+- **K's `release/app-src`, at `2555aad`:** composition and protein embeddings, trajectory overlap inputs and public
+  labels.
+- **`tmp/pubapp-endocrine-core-eligibility`, at `5d4a7f6`:** `assemble_uniform.py` and the typing modules.
+- **The run's own `app-source` worktree, at `2708fe8`:** geometry packing with `build_release_data.R`, the PAGA
+  producer and the Leiden helpers. The driver creates it.
+
+## Running
+
+| Variable | Meaning |
+|---|---|
+| `V33_RUN` | The new generation directory. It must not exist. |
+| `V33_DATA_CHECKOUT` | The checkout whose `output/` folder holds the sealed v33 generations (see `roots.py`). |
+| `V33_WORK_CHECKOUT` | The checkout holding the v33 consolidation, the cell eligibility and the frozen v29 bands. |
+| `V33_TYPING_PYTHON` | The scvi-env interpreter (Python 3.13, harmonypy 0.2.0). |
+| `V33_NATIVE_PYTHON` | The image2image interpreter (rasterio, tifffile, OpenCV). |
+| `V33_BENCHMARK` | The preflight geometry benchmark that the spatial delta binds (`preflight/geometry-benchmark.json`). |
+| `V33_APP_SOURCE_REV` | Optional. The revision of the run's `app-source`; default `2708fe8`. |
+
+`run_generation.sh [first-step]` runs the 18 steps in the December 4 order, writing one log per step to
+`V33_RUN/logs`. The run takes about 35 minutes on the workstation. Two features of that order matter:
+
+- The donor app producer runs concurrently with the geometry steps, because it polls for the component counts
+  they write.
+- The source-and-workbook verification runs before the workbook read-back, because it stages the tables the
+  read-back reads.
+
+The pinned workbook trajectory runs offline in the analysis image `e14329ba…`, under Podman.
+
+**Run on the CPU only.** harmonypy 0.2.0 moves the protein Harmony fit to CUDA whenever torch sees a GPU. The GPU
+result differs from the CPU result, by up to 5.1 in `X_protein_pca`, which changes the protein UMAP and Leiden. The
+served generation was fitted on the CPU, so the driver exports `CUDA_VISIBLE_DEVICES=` (empty). The composition
+UMAP and Leiden used by the app do not depend on it.
+
+## Replay check
+
+`compare_generations.py REFERENCE CANDIDATE --report OUT.json` compares every produced file of a run with the
+served generation. A file passes in one of three ways:
+
+- It is byte-identical.
+- It is equal by content after normalisation: roots, the digests of files that already passed, and timing fields.
+- With `--as-run AS_RUN.json`, it names the vendored code where the reference names the as-run code. Such a file
+  passes only if it names the same file.
+
+Two kinds of reference file have no counterpart in a run, and the comparator accepts both:
+
+- **Moved code.** A script that ran from inside the reference generation, such as `spatial_delta/build_spatial_delta.py`,
+  is now committed here. With `--as-run`, it passes if its path and sha256 match an `AS_RUN.json` record.
+- **Hand-written records.** R's session wrote two files by hand, which no script produces:
+  `embedding-audit/source_changes.json` and `scientific/scientific_provenance.json`. Pass them with
+  `--allow-reference-only`.
+
+## Replay record
+
+On 2026-12-07 this code was run into a new directory on the served generation's sealed inputs, and the run reproduced
+the generation:
+
+| Outcome | Files |
+|---|---:|
+| Byte-identical | 10,740 |
+| Equal after normalisation | 100 |
+| Differing only in timing fields | 30 |
+| Different | 0 |
+
+The comparator also accepted the four scripts that ran from inside the generation and the two hand-written records.
+
+An import log showed that the run read code only from this folder and the three pinned checkouts.

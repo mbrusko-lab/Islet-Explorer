@@ -1,0 +1,364 @@
+{
+ "files": [
+  {
+   "vendored": "data_checkout_uniform/endocrine_composition.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "scripts/uniform/endocrine_composition.py",
+   "as_run_sha256": "6a0d8189478db6000d0c11bdc2279f0a259ab0716671a6bcb7102e43b6c6221e",
+   "vendored_sha256": "d6bc0f3226830358a6863a5c7a8d30ebce475321ac697a0eabe1743953bbb3dd",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "data_checkout_uniform/final_state.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "scripts/uniform/final_state.py",
+   "as_run_sha256": "076f52ce23439773b0da4d816abc5c9f314b4ecf6f450abc68dd40bebbbcce0d",
+   "vendored_sha256": "076f52ce23439773b0da4d816abc5c9f314b4ecf6f450abc68dd40bebbbcce0d",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "halo_review/build_halo_science.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_halo_review_20261203/scripts/build_halo_science.py",
+   "as_run_sha256": "e11f33256a779e89459956f46e0f226f9e30cdc41e501075acb5939952121ba1",
+   "vendored_sha256": "6b550cd7367180b12243f3da874951d00b1319bcd0faa5510289147249db8e69",
+   "root_rewrites": 3
+  },
+  {
+   "vendored": "halo_review/publish_halo_views.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_halo_review_20261203/scripts/publish_halo_views.py",
+   "as_run_sha256": "1c961e33ba97edd66dda5192cd43b639ce29a45ec6510f095bf280dbf5e98620",
+   "vendored_sha256": "ce87e6b91a664c74d360fa2fe5929e6641769035ac5f4676b8377b92822223d7",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "instanseg_restored/build_scientific_tables.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_instanseg_restored_20261203/scripts/build_scientific_tables.py",
+   "as_run_sha256": "25e04e71f64a51b0636dad3d03cc888c8e899125c2bb41b848d1df3e3da574c9",
+   "vendored_sha256": "79542306401ab9fe8c2cbb624a7cf86497e87775991b0f3f2db36ca3c0676f65",
+   "root_rewrites": 4
+  },
+  {
+   "vendored": "ki67_deployment/app_phenotype_rules.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/app_phenotype_rules.py",
+   "as_run_sha256": "0e1153193af71b17b056af002d71575b04702206da7da3ebac84b38f63c59c04",
+   "vendored_sha256": "983ea8865b960f5ff67a3c9945299da315e7e4746d737c37eb433ed32ac682a2",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "ki67_deployment/assemble_pubapp_sources.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/assemble_pubapp_sources.py",
+   "as_run_sha256": "f80f879a8e8088aa722851785268e483ef3e6a091764ec3ac5ec5f200359f32d",
+   "vendored_sha256": "f80f879a8e8088aa722851785268e483ef3e6a091764ec3ac5ec5f200359f32d",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "ki67_deployment/build_geometry_sources.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/build_geometry_sources.py",
+   "as_run_sha256": "0e0c1a41718d2a3b640a19b04e7f06fffb0e6b1c0243a8d5fb270a62da3b2026",
+   "vendored_sha256": "0e0c1a41718d2a3b640a19b04e7f06fffb0e6b1c0243a8d5fb270a62da3b2026",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "ki67_deployment/build_scientific_inputs.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/build_scientific_inputs.py",
+   "as_run_sha256": "c8877b67ecd7b4f0e80f40ccaa09d9de5fae846056705e838afeb8150ba9b952",
+   "vendored_sha256": "91dabbcd1d15222824398f65b54c9fab7c0bdece2f3f28717689270371cdea9f",
+   "root_rewrites": 4
+  },
+  {
+   "vendored": "ki67_deployment/compile_cohort.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/compile_cohort.py",
+   "as_run_sha256": "f7ec0bc8000cb02b51df2526671dea24dc42958147275a46cff0b91eef9cb3d9",
+   "vendored_sha256": "f7ec0bc8000cb02b51df2526671dea24dc42958147275a46cff0b91eef9cb3d9",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "ki67_deployment/final_state_guard.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/final_state_guard.py",
+   "as_run_sha256": "81e0c5ded03df211b389e82e55b68c9018491c8cb4c15c6e89225323a0a7ad3a",
+   "vendored_sha256": "81e0c5ded03df211b389e82e55b68c9018491c8cb4c15c6e89225323a0a7ad3a",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "ki67_deployment/finalize_cell_annotations.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/finalize_cell_annotations.py",
+   "as_run_sha256": "2c3a538ba21b1bd3727afdab5ae20e1bb3c36ba9fda767496d08b37112b6097b",
+   "vendored_sha256": "2c3a538ba21b1bd3727afdab5ae20e1bb3c36ba9fda767496d08b37112b6097b",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "ki67_deployment/native_object_features.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/native_object_features.py",
+   "as_run_sha256": "18a64a1b0865dc7f299dc769d7f6dfdaf2c5f44b56b56c4ac74a76bcdd34a6e0",
+   "vendored_sha256": "4f3b8c0d18aa3a4cf69e03719a87ade9bc393bd751d751a88e4f6422d0b71f0e",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "ki67_deployment/prepare_assays.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/prepare_assays.py",
+   "as_run_sha256": "0621437e26a55383bde2bb345657a89263828b653048f2fdf80fa5b45b639419",
+   "vendored_sha256": "e94051e6e83753a5597ea4308aac9af9f12d91d8e2488bd34c439aac94790042",
+   "root_rewrites": 3
+  },
+  {
+   "vendored": "ki67_deployment/public_vocabulary.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/public_vocabulary.py",
+   "as_run_sha256": "05bb6276607a45ecb1bc2112a5b2650e0cbb4b43df28c8503d672665da4f4eaf",
+   "vendored_sha256": "094bd8aa0dcd56039333e51152c1d7ff2ab196c17fa14b45cc8e623aab21121d",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "ki67_deployment/single_object_census.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/single_object_census.py",
+   "as_run_sha256": "1c63b54cdbb4d9f1a80591aff19f71aa4325542e4ac5a3b91d9ef9d77b420572",
+   "vendored_sha256": "94e28db9f5896194be11a0d603fb3dcb8854028cfd2489431d7cff8a8fd0762e",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "ki67_deployment/verified_reference_tables.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/verified_reference_tables.py",
+   "as_run_sha256": "610dbf1dc85f44ec74cca3190d24ba99cae36122b04c4808401bdebbb1ebf4cd",
+   "vendored_sha256": "ebbb719692f2bc0835286a815604c97ab4f47c5971186f3ed6e4ed53ef68d2a5",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "ki67_deployment/verify_final_distances.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/verify_final_distances.py",
+   "as_run_sha256": "ffcfb0e155a080c98faff2c1b6df0627bcef758a8a3414bcfdbc49fe3fff5d29",
+   "vendored_sha256": "ffcfb0e155a080c98faff2c1b6df0627bcef758a8a3414bcfdbc49fe3fff5d29",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "ki67_deployment/verify_final_state.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/verify_final_state.py",
+   "as_run_sha256": "4e9eec093b7a309d11bf3b808c08498631f063a1bfc64df0829d86cc274df3cf",
+   "vendored_sha256": "93eb11619f52513aca4ef03ac821f1dfb9f7110ce106c8018073f9f5b0fb59c1",
+   "root_rewrites": 3
+  },
+  {
+   "vendored": "ki67_deployment/verify_source_closure.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_registered_ki67_20261203/deployment/verify_source_closure.py",
+   "as_run_sha256": "ef7fe50f846f499fcf9b5b71f879e35ea0bf37ab61517c86793fcb966e1560eb",
+   "vendored_sha256": "ef7fe50f846f499fcf9b5b71f879e35ea0bf37ab61517c86793fcb966e1560eb",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "marker_refit/check_native_channel_planes.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/ji_fig1_spatial_marker_refit_20261201/analysis/check_native_channel_planes.py",
+   "as_run_sha256": "65c44902eae03fd804876f315085daf70bc21d676ed1fdfb427efd19da289713",
+   "vendored_sha256": "2ae2d5c4bed3c6a11ff1243ac52154e9dcbe235979a221093867489fd705eefb",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "recompute/exclusion_gate.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/exclusion_gate.py",
+   "as_run_sha256": "b0796231f745e47d06c50b56243392c0c9d68027ed6673800745210cadd81f54",
+   "vendored_sha256": "b871bab3b25d1564eedc6c8747177048838ffe17b4cf225a93f2bf5e14565a70",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "recompute/geometry-build/build_geometry_sources.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/geometry-build/build_geometry_sources.py",
+   "as_run_sha256": "800fd105534b02c4cd46d29bcf870c456466e909f0d32eaab03b45c4bd9db75b",
+   "vendored_sha256": "2e53835e9095c1663ccc018d676bc8a837500b7e33f7913ff3d3f15a39646297",
+   "root_rewrites": 3
+  },
+  {
+   "vendored": "recompute/geometry-build/cache.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/geometry-build/cache.py",
+   "as_run_sha256": "4afcafa4e2d72d06d38cef3c3b5a0cc9284154429fe9a5741ab2cf356602deaa",
+   "vendored_sha256": "8794e59be2a894acbf0da115f69eff4c5eb195cff23bb5a0c494e1ee911188de",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "recompute/geometry-build/pack_donor.R",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/geometry-build/pack_donor.R",
+   "as_run_sha256": "1d5ee0fab9133738a351bbbe3f00d7bd7f2d195b760650d820011e09e85e5233",
+   "vendored_sha256": "1d5ee0fab9133738a351bbbe3f00d7bd7f2d195b760650d820011e09e85e5233",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "recompute/preflight/benchmark_geometry.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/preflight/benchmark_geometry.py",
+   "as_run_sha256": "4f02d347aa2b6c1a5ab2a13e191f017ac0048c5d527ca61c48ad9ae71901fcb1",
+   "vendored_sha256": "11be8e81c1f0bfc75686d59af620a0e7741d6e46d02540c516ce0d405e18ba48",
+   "root_rewrites": 3
+  },
+  {
+   "vendored": "recompute/scripts/app_source_donors.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/app_source_donors.py",
+   "as_run_sha256": "db28da16cbaee70d944bf782b5ab0c38bc8844df9069955a255b28b1b65b00c7",
+   "vendored_sha256": "63281a00a64e5fdd48e42875d5f644fde78e8171de104f917263d9d222556b1c",
+   "root_rewrites": 4
+  },
+  {
+   "vendored": "recompute/scripts/bind_final_source.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/bind_final_source.py",
+   "as_run_sha256": "b8439a8ca843ff674b8c3200923ed8068f2fff50423671bd3fed346a00b86792",
+   "vendored_sha256": "b5a5453520d1832a1ae38d84120f9e1349f8ee6977aadd543d904bef800e7221",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "recompute/scripts/compile_app_source.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/compile_app_source.py",
+   "as_run_sha256": "19452f91b4fa1bb1a051d1069bf52bb9f1376f8523cb2a02d28129e40fff2909",
+   "vendored_sha256": "7506083496920e3c260f7984e936f6913038fa02818550d1191c18cd39edebce",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "recompute/scripts/gate_materialized.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/gate_materialized.py",
+   "as_run_sha256": "58795a0dd7950ee6920ba68e818afacfcecbe580de6e20cc45795824a706ee0d",
+   "vendored_sha256": "0aa2d91b338a54b8c635e7e08eee5719a2e363a843b5987f278dd791f9f9f8a7",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "recompute/scripts/run_workbook_pinned.sh",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/run_workbook_pinned.sh",
+   "as_run_sha256": "4298750a038667514fba26723c93f0bd02e67ed8bcac618a79fb0e87298e02ff",
+   "vendored_sha256": "4ca33eb04ddd81480f2220c8c81d1e0d6ea81bb140e56f4c635e74479f0f805e",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "recompute/scripts/scientific/certify_typing.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/scientific/certify_typing.py",
+   "as_run_sha256": "cbf104fab039a7c8e6955a8eee3069a1b96b1bb7d618442f376794326a829016",
+   "vendored_sha256": "cbf104fab039a7c8e6955a8eee3069a1b96b1bb7d618442f376794326a829016",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "recompute/scripts/scientific/cohort.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/scientific/cohort.py",
+   "as_run_sha256": "39eccd02f1cc6d0ee7d9c701c78a292cf9951c9fad94eba6b741cac22937de7c",
+   "vendored_sha256": "5f1cc7f4b5facec15c2ffa955a95894a502b07bb0256c3cf3568233184508c36",
+   "root_rewrites": 4
+  },
+  {
+   "vendored": "recompute/scripts/scientific/donor_tables.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/scientific/donor_tables.py",
+   "as_run_sha256": "ede5a67abc4abfc1ca3299bb4957c9b66f878eb99aa0450f0f04a387ff507159",
+   "vendored_sha256": "95b3498e0702ca2bd9942d7248220a6c8fb0aa88c362058c93687307ec1fd501",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "recompute/scripts/scientific/final_science.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/scientific/final_science.py",
+   "as_run_sha256": "3e95cb95ece1553b911d06234b0686b6c05f3d52a96c3191da71edaf6b7b4081",
+   "vendored_sha256": "2d92c5614f359bf4fa217a6294038e5612cff0a85df987f16363c0101ffe4699",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "recompute/scripts/scientific/recompute.sh",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/scientific/recompute.sh",
+   "as_run_sha256": "4159e94906810544b2294d15dac987f6465fcbbbd72744447f466a8252cb2ed2",
+   "vendored_sha256": "8545b2fbd1ed5d87047844ffb51a5510dddb54b25f12ba3450b1e049cc5a6e18",
+   "root_rewrites": 6
+  },
+  {
+   "vendored": "recompute/scripts/scientific/verify_lymphatic_channels.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/scientific/verify_lymphatic_channels.py",
+   "as_run_sha256": "ee04ae36774d80cb43ea3bac33fb82dec0dc6a70d04d2e254721864b147f8fb3",
+   "vendored_sha256": "208e65ff40e5dc20c147c3be98709a740c04012e68f058ddfcecc0373027ecd7",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "recompute/scripts/scientific/workbook_readback.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/scientific/workbook_readback.py",
+   "as_run_sha256": "297cf96a5c59f9fe41d363a540d577724b603c87e8b0f72fb8a68518a818b2e0",
+   "vendored_sha256": "2119f3ae908aaad4d449f25b59962d48343845df7c8b6777731b951edaed6fb3",
+   "root_rewrites": 4
+  },
+  {
+   "vendored": "recompute/scripts/verify_source_and_workbook.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/verify_source_and_workbook.py",
+   "as_run_sha256": "c754e8ce50f45ecf11559246459b2eea013cd5c06c7d2cde0de7df366143dcaa",
+   "vendored_sha256": "c754e8ce50f45ecf11559246459b2eea013cd5c06c7d2cde0de7df366143dcaa",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "recompute/scripts/workbook_cell_profiles.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/workbook_cell_profiles.py",
+   "as_run_sha256": "a63b8266b69275c50437490b8aa98b3bfd071e1cf46b75c5fb04d41d7a672cdb",
+   "vendored_sha256": "25b0d00ffba1a6712fb7e204b35ead2a7c6e260aebdbd66a525ea09fc3df679c",
+   "root_rewrites": 2
+  },
+  {
+   "vendored": "recompute/scripts/workbook_donor_results.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/workbook_donor_results.py",
+   "as_run_sha256": "bdd0bec38bb0accf07c5d8c0425b634f0a7dffcc6dedbe46ed814d5fa1364cf4",
+   "vendored_sha256": "9bebfcab28cd28ded662c5b06bf0fba4af80e7d79f380225b3242098d59ccf4d",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "recompute/scripts/workbook_leiden_sensitivity.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/workbook_leiden_sensitivity.py",
+   "as_run_sha256": "87a9b85b398b6cdf12613fc5c0e95457c997c57b080a1137ebbf87ed3149000f",
+   "vendored_sha256": "9dfb2a39d69066851d023616539daa32f6bb517c72bd79db76c300331f108324",
+   "root_rewrites": 1
+  },
+  {
+   "vendored": "recompute/scripts/workbook_pinned_trajectory.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/scripts/workbook_pinned_trajectory.py",
+   "as_run_sha256": "98827e1bd53508fc86442e79f33e48a4257015549c1baf2af5775cd0b3a9586c",
+   "vendored_sha256": "98827e1bd53508fc86442e79f33e48a4257015549c1baf2af5775cd0b3a9586c",
+   "root_rewrites": 0
+  },
+  {
+   "vendored": "recompute/spatial_delta/build_spatial_delta.py",
+   "as_run_checkout": "data_checkout",
+   "as_run_path": "output/v33_recompute_20261204/spatial_delta/build_spatial_delta.py",
+   "as_run_sha256": "9544ac08ed5dbfb4f8664b0e6d4e6b3b2f036e4fade920c956605eea7fef6155",
+   "vendored_sha256": "23b8d79d19388eea534beb28796add809d2460cfb8392562e495a7e6e312daed",
+   "root_rewrites": 4
+  },
+  {
+   "vendored": "work_checkout_v33/anatomy_memberships.py",
+   "as_run_checkout": "work_checkout",
+   "as_run_path": "scripts/uniform/v33/anatomy_memberships.py",
+   "as_run_sha256": "0b14e9464b6c9195d9a36893cb1965f4e58a28c7cd07fe44a9afe41664722f44",
+   "vendored_sha256": "0b14e9464b6c9195d9a36893cb1965f4e58a28c7cd07fe44a9afe41664722f44",
+   "root_rewrites": 0
+  }
+ ]
+}

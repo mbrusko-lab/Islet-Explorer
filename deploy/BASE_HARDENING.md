@@ -202,6 +202,44 @@ At that point the owner had stopped dev and both PubApps services were
 persistently masked. The later verified activations are recorded above.
 Old releases are not eligible rollback targets until rebuilt and reverified.
 
+## 2026-12-07: Node 24.22.3 and the WebSocket packages
+
+The image gate of `Shiny App CI` had failed since the November releases, and a
+current Grype database also fails the runtime image that dev and production run
+(`split-runtime-20261105-v2`, `sha256:e14329ba…`). Every fixable High/Critical
+finding is in the Shiny Server runtime:
+
+- Node 24.22.2 (`/opt/shiny-server/ext/node/bin/node`): seven High CVEs
+  (CVE-2026-126051, -123874, -123865, -123863, -123866, -123872, -123864), fixed in
+  the November security release 24.22.3 (2026-11-10);
+- websocket-driver 0.7.5 (`/opt/shiny-server/node_modules/websocket-driver`, under
+  faye-websocket 0.11.4): GHSA-v36f-rjg3-3v46 (Critical) and GHSA-c4gv-fww2-jp3r,
+  GHSA-9g4r-f5gq-qjrr (High), fixed in 0.8.0; GHSA-v674-7268-hvqh and
+  GHSA-7487-9gcw-9w8w (High), fixed in 0.8.1; and three High advisories published
+  2026-12-03/04, GHSA-j7r2-xppq-m353 (fixed in 0.8.2), GHSA-mxfr-rg9v-vp3c and
+  GHSA-pgmr-8h6h-x8vv (fixed in 0.8.3).
+
+The build now uses Node v24.22.3. Its `node-v24.22.3-linux-x64.tar.xz` SHA-256 was taken
+from the official [checksum list](https://nodejs.org/dist/v24.22.3/SHASUMS256.txt) and
+matched a download; it bundles the same npm 11.19.1. (24.23.0, 2026-11-30, is a later
+minor release that is not marked as a security release.)
+
+`package.json` adds websocket-driver `0.8.3` as an override (faye-websocket's range
+`>=0.5.1` admits it) and moves the direct dependency permessage-deflate from 0.1.7 to
+`0.2.0`. Driver 0.8.x requires websocket-extensions `>=0.2.0`, which resolves to 0.3.0.
+websocket-extensions 0.3.0's API stays compatible: sessions receive an optional options
+argument, and the header parser rejects invalid parameter values instead of quoting
+them. permessage-deflate 0.2.0 was published with that release (2026-11-16) and adds
+the decompressed-length limit (`maxLength`, default 64 MiB) that driver 0.8.x passes
+through websocket-extensions. Under 0.1.7 a compressed frame would be inflated in full
+before the driver's own length check.
+
+The lock was regenerated from the previous pinned copy with Node 24.22.3's npm
+(`npm install --package-lock-only --ignore-scripts`). It differs only in those three
+packages and the root entry's permessage-deflate range, and `npm ci --dry-run` accepted
+it. `lib/proxy/sockjs.js` is unchanged; `require('permessage-deflate')` keeps its
+interface.
+
 ## Original base review
 
 The inspected `rocker/shiny:4.5.1` base contained Shiny Server 1.5.24.1034,

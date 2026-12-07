@@ -27,24 +27,27 @@ source_url=https://api.github.com/repos/rstudio/shiny-server/tarball/$source_rev
 # 2026-10-25 adds a fifth pin, body-parser 2.4.0 as an override (GHSA-27r3-jxmh-p828),
 # whose dependency range moves qs to 6.16.1; see BASE_HARDENING.md.
 # 2026-11-01 moves the follow-redirects override to 1.16.2 (GHSA-mrwp-f3q8-3g9p); see BASE_HARDENING.md.
+# 2026-12-07 moves permessage-deflate to 0.2.0 and adds a websocket-driver 0.8.3 override
+# (GHSA-v36f-rjg3-3v46 and seven High advisories), whose range moves websocket-extensions to 0.3.0;
+# see BASE_HARDENING.md.
 upstream_package_sha256=191d5ee18b8b1263a3fff0109634e55f2bec78e13f3db004b751c8c0342bb714
 upstream_shrinkwrap_sha256=914bc927be865cb448c2eceff03fad641b93bea962c2bbacc485a14309a6b4fd
 pinned_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/shiny-server
-pinned_package_sha256=b346526e15c01031143d04d381d8b70c6e7b85bba8e11c0ab0883230e68dd475
-pinned_shrinkwrap_sha256=359025ba5e91a2f82fafd77a513e3a75183d223168bcc8550c5c892af1bd57e9
+pinned_package_sha256=59c82cd7f2338bebcebc6e38b803c09c64a021f52f0e8689671091e96ea19f40
+pinned_shrinkwrap_sha256=26493689d712361a7d19c6017bf3d089a37f59c00a2c989a06e6f25e2f939f08
 # 2026-10-24: the WebSocket transport offers permessage-deflate (the app's figure messages
 # shrink about five times on the wire, see BASE_HARDENING.md). The pinned manifest adds
-# permessage-deflate 0.1.7 (its one dependency, safe-buffer, is already locked), and
+# permessage-deflate (0.2.0 since 2026-12-07; its one dependency, safe-buffer, is already locked), and
 # lib/proxy/sockjs.js gets a six-line option block passed through SockJS to faye-websocket.
 # Both the upstream file and the patched result are hash-checked.
 upstream_sockjs_sha256=f5bc3729f08b2110f34d0196cb2e8b27a305792c4f7e255ac23e60d04795a253
 patched_sockjs_sha256=9c671905f16d61cb1b93c71717b2762266d0f08cf31e2cffc5635b01f7f2af32
 # The source revision's .nvmrc names v24.20.0. Since 2026-11-01 the build uses a later patch
-# release of the same LTS line, v24.22.2, which carries the October 2026 Node.js security
-# release (CVE-2026-111497, -105482, -105483, -106069); see BASE_HARDENING.md.
+# release of the same LTS line. Since 2026-12-07 that is v24.22.3, the November 2026 security
+# release (seven High CVEs against v24.22.2, e.g. CVE-2026-126051); see BASE_HARDENING.md.
 upstream_node_version=v24.20.0
-node_version=v24.22.2
-node_sha256=48cc0e21e048790e54c0cf5749c2725005313d652651c40b7a21feb9697aaf75
+node_version=v24.22.3
+node_sha256=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb
 node_url=https://nodejs.org/dist/$node_version/node-$node_version-linux-x64.tar.xz
 work_dir=$(mktemp -d /tmp/islet-shiny-build.XXXXXXXX)
 trap 'rm -rf "$work_dir"' EXIT
@@ -173,7 +176,8 @@ pathlib.Path(dest, 'build-provenance.json').write_text(json.dumps({
     'dependency_policy': ('upstream npm-shrinkwrap.json regenerated with five security pins '
                           '(handlebars 4.7.10, compression 1.8.2, proxy-addr 2.0.8, follow-redirects 1.16.2, '
                           'body-parser 2.4.0 with qs 6.16.1) '
-                          'plus permessage-deflate 0.1.7 for WebSocket compression (lib/proxy/sockjs.js '
+                          'and websocket-driver 0.8.3 as an override (websocket-extensions 0.3.0), '
+                          'plus permessage-deflate 0.2.0 for WebSocket compression (lib/proxy/sockjs.js '
                           'patched, both hashes checked); npm ci; omit dev at runtime'),
     'upstream_package_json_sha256': upstream_package,
     'upstream_npm_shrinkwrap_sha256': upstream_shrinkwrap,

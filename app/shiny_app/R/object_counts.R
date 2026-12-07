@@ -43,12 +43,10 @@ analysed_singles <- function(d) {
   d
 }
 
-# These source fields reconcile the full census, including objects without a classified endocrine cell.
-V33_SINGLE_TYPE_COLUMNS <- c(SINGLE_TYPE_COLUMNS,
-  "Endocrine, subtype undetermined" = "singles_Endocrine_subtype_undetermined",
-  "Other supported lineage" = "singles_other_supported_lineage", "Unresolved identity" = "singles_unresolved_identity",
-  "Panel undetected" = "singles_panel_undetected", "Missing cell identity" = "singles_missing_identity",
-  "Multiple eligible intra cells" = "singles_multiple_eligible_cells", "No eligible intra cells" = "singles_no_eligible_cells")
+# The v33 census (schema 2) follows the object class rule (object_class_rule.R): each Single holds exactly one intra
+# cell that passes cell QC and is one of the four endocrine types, which is the Single's type. The edge split says
+# whether that cell passes the 5 µm edge inset; a Single whose cell is in the inset is still a Single.
+SINGLE_EDGE_COLUMNS <- c("singles_endocrine_cell_edge_eligible", "singles_endocrine_cell_edge_excluded")
 
 current_single_census <- function(d) "single_census_schema" %in% names(d)
 
@@ -59,7 +57,7 @@ single_display_columns <- function(d) {
 object_counts_export <- function(d) {
   if (is.null(d)) return(NULL)
   columns <- single_display_columns(d)
-  hidden <- c(setdiff(V33_SINGLE_TYPE_COLUMNS, SINGLE_TYPE_COLUMNS), "singles_Endocrine", "singles_excluded", "singles_not_analysed")
+  hidden <- c("singles_Endocrine", "singles_excluded", "singles_not_analysed")
   d <- d[setdiff(names(d), c(hidden, paste0("proportion_", hidden)))]
   d$singles_classified_endocrine <- rowSums(d[unname(columns)])
   denominator <- d$singles_classified_endocrine
@@ -71,9 +69,13 @@ object_counts_export <- function(d) {
 single_census_header <- function(d) {
   denominator <- "Each cell-type proportion is a fraction of the donor's Singles with a named endocrine type. A blank proportion means there were none."
   if (current_single_census(d)) return(c(
-    "Each retained Single object is counted once. Only Islets and Clusters enter the endocrine object selector.",
-    denominator, "Each Single with a named endocrine type has exactly one eligible intra cell. Singles have no peri region.",
-    "Columns for eligible cells and eligible nuclei count objects with that support. Nuclear eligibility is measured independently of cell identity."))
+    paste("Object class: the object's intra whole cells that pass cell QC and are Beta, Alpha, Delta or CHGA+",
+          "hormone-negative, counted before the edge inset. Single: one such cell. Islet: two or more and a core area",
+          ">= 962 um2. Cluster: two or more, smaller. Objects with none are not counted."),
+    "Each Single is counted once, under the type of its one such cell. Only Islets and Clusters enter the endocrine object selector.",
+    denominator, "Singles have no peri region.",
+    paste("The edge columns count Singles whose cell passes, or falls inside, the 5 um edge inset that governs",
+          "analysis eligibility; a Single whose cell is in the inset is still a Single.")))
   c("Islet: >= 2 whole cells and >= 35 um; Cluster: >= 2 cells, smaller; Single: one endocrine cell",
     "Single cell types come from the historical single-cell census.", denominator)
 }
@@ -87,27 +89,27 @@ read_object_counts <- function(path, manifest) {
   d <- utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE)
   if (current) {
     entry <- manifest$single_object_census
-    schema <- "pancfloyd.single_object_membership/1"
+    schema <- SINGLE_CENSUS_SCHEMA
     if (!identical(entry$schema, schema) || !identical(entry$file, basename(path)) ||
         !identical(entry$sha256, digest::digest(file = path, algo = "sha256", serialize = FALSE)) ||
         !identical(entry$typing_ready_sha256, manifest$typing_ready_sha256) ||
         !identical(entry$scientific_ready_sha256, manifest$scientific_ready_sha256)) {
       stop("Single object census does not match the current release.")
     }
-    support <- c("singles_with_eligible_cells", "singles_one_eligible_cell", "singles_with_eligible_nuclei",
-                 "singles_with_eligible_cells_without_eligible_nuclei")
-    fields <- c("singles", unname(V33_SINGLE_TYPE_COLUMNS), support)
-    if (!all(c("single_census_schema", fields) %in% names(d)) || anyNA(d$single_census_schema) ||
+    fields <- c("islets", "clusters", "singles", unname(SINGLE_TYPE_COLUMNS), SINGLE_EDGE_COLUMNS)
+    if (!all(c("single_census_schema", "tissue_area_mm2", fields) %in% names(d)) || anyNA(d$single_census_schema) ||
         !all(d$single_census_schema == schema) || anyNA(d$case_id) || anyDuplicated(d$case_id) ||
         nrow(d) != manifest$donors || anyNA(d[fields]) ||
         !all(vapply(d[fields], function(x) is.numeric(x) && all(is.finite(x) & x >= 0 & x == floor(x)), logical(1))) ||
+        !is.numeric(d$tissue_area_mm2) || any(!is.finite(d$tissue_area_mm2) | d$tissue_area_mm2 <= 0) ||
         sum(d$singles) != entry$objects ||
-        any(rowSums(d[unname(V33_SINGLE_TYPE_COLUMNS)]) != d$singles) ||
-        any(d$singles != d$singles_with_eligible_cells + d$singles_no_eligible_cells) ||
-        any(d$singles_with_eligible_cells != d$singles_one_eligible_cell + d$singles_multiple_eligible_cells) ||
-        any(d$singles_with_eligible_cells != d$singles_with_eligible_nuclei + d$singles_with_eligible_cells_without_eligible_nuclei)) {
+        any(rowSums(d[unname(SINGLE_TYPE_COLUMNS)]) != d$singles) ||
+        any(rowSums(d[SINGLE_EDGE_COLUMNS]) != d$singles)) {
       stop("Single object census is incomplete or does not reconcile.")
     }
+    # Every served object, Singles included, must agree with the class rule and with this census.
+    check_object_classes(read_object_classes(dirname(path), manifest), d, manifest)
+    for (k in c("islets", "clusters", "singles")) d[[paste0(k, "_per_mm2")]] <- d[[k]] / d$tissue_area_mm2
   } else {
     if (current_single_census(d)) stop("Current Single object census requires a matching release.")
     d <- analysed_singles(d)
@@ -131,8 +133,12 @@ object_counts_card_ui <- function(ns) {
         tags$p("Counts Islets, Clusters and Singles per donor or per mm² of section tissue. The donor status filter applies."),
         tags$p("In the cell-type chart, each bar shows the percentage of a donor’s Singles with a named endocrine type belonging to each type.",
           "A donor with no Singles with a named endocrine type has no bar.",
-          if (root_has_v33_review()) "Exactly one eligible intra cell supplies each displayed Single’s endocrine type."
-          else "Cell types come from the historical single-cell census."))),
+          if (root_has_v33_review()) "A Single’s type is that of its one intra cell that passes cell QC and is Beta, Alpha, Delta or CHGA+ hormone-negative."
+          else "Cell types come from the historical single-cell census."),
+        if (root_has_v33_review()) tags$p(
+          "An object’s class counts only its intra whole cells that pass cell QC and are Beta, Alpha, Delta or CHGA+ hormone-negative,",
+          "before the edge inset: one makes a Single; two or more make an Islet if the core area is at least 962 µm², otherwise a Cluster.",
+          "Objects with none are not counted."))),
       downloadButton(ns("dl_object_counts"), "CSV", class = "btn-sm btn-outline-secondary",
                      style = "font-size: 11px; padding: 2px 8px;")
     ),

@@ -345,6 +345,14 @@ validate_reviewed_object_cohort <- function(source_root, prepared, endocrine, ou
       stop("Reviewed ", column, " census disagrees with saved outlines.", call. = FALSE)
     }
   }
+  # The object class rule (owner, 2026-12-07; app/shiny_app/R/object_class_rule.R): every served object, Singles
+  # included, agrees with its QC-passing endocrine intra cells and core area, and no object without one is served.
+  release <- jsonlite::read_json(file.path(source_root, "uniform_release.json"), simplifyVector = TRUE)
+  if (!identical(release$single_object_census$schema, SINGLE_CENSUS_SCHEMA)) {
+    stop("The reviewed root was built under a superseded object class rule (Single census ",
+         release$single_object_census$schema %||% "absent", ").", call. = FALSE)
+  }
+  check_object_classes(read_object_classes(source_root, release), census, release, outlines)
   # Singles are inventoried individually in the geometry and donor census.
   # The object plots and per-object cell exports cover Islets and Clusters.
   measured_classes <- outlines$object_class != "EndocrineSingle"
@@ -462,7 +470,7 @@ release_passthrough_files <- function(schema, source_root) {
                     "donor_metadata.csv", "uniform_release.json", "endocrine_objects_by_donor.csv",
                     "protein_phenotype_rules.csv", release_workbook_files(source_root)),
        optional = c("macrophage_intra_reportability.csv", "phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
-                    "endocrine_object_audit.json"))
+                    "endocrine_object_audit.json", "endocrine_object_classes.csv"))
 }
 
 # The image bundle: every file of the image tree plus, for each OME-TIFF that is a symlink, the XML and
@@ -738,6 +746,7 @@ build_release <- function(options) {
   source(file.path(repo_root, "app", "shiny_app", "R", "utils_safe_join.R"), local = globalenv())
   source(file.path(repo_root, "app", "shiny_app", "R", "01_runtime_data_backend.R"), local = globalenv())
   source(file.path(repo_root, "app", "shiny_app", "R", "data_loading.R"), local = globalenv())
+  source(file.path(repo_root, "app", "shiny_app", "R", "object_class_rule.R"), local = globalenv())
   # prep_data() adds the phenotype group aggregates ("All endocrine cells", "All T cells", "All macrophages"; app
   # commit 82ce23e), whose root-aware helpers live in 00_globals.R. Evaluate exactly those definitions, as
   # verify_release_parity.R does, rather than the UI stack.

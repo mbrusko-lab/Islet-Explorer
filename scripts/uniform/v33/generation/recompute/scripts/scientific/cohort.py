@@ -102,7 +102,7 @@ def expected_cohort():
 def anatomy(tag):
     f=tag+'.parquet'; retired=ROSTER.loc[ROSTER.donor.eq(tag),'object_uuid'].tolist()
     # The object call removes the objects it leaves without a class, and gives every other object its final class and name.
-    unclassified=object_calls.unclassified(tag);dead=retired+unclassified;reclassed=object_calls.changed(tag)
+    no_endocrine=object_calls.no_qc_endocrine_cell(tag);dead=retired+no_endocrine;reclassed=object_calls.changed(tag)
     edited=bool(dead) or bool(reclassed)
     changes=bytag(DELTA/'surviving_peri_contours.parquet',tag)
     pairs=bytag(DELTA/'membership_delta.parquet',tag)
@@ -186,7 +186,7 @@ def anatomy(tag):
     assert sha(OLD/'structure_context'/f)==structure['cell_context_sha256']
     link(OLD/'structure_context'/f,NEW/'structure_context'/f)
     row=dict(donor=tag,retired=retired,cells=len(active),objects=len(g),memberships=len(m),reconstructed_peri=len(changes),structure_masks_sha256=mask_record,coverage_sha256=sha(NEW/'structure_coverage'/f),geometry_sha256=sha(NEW/'geometry'/f),inventory_sha256=sha(TYP/'inventory'/f),final_context_sha256=sha(TYP/'cell_context'/f))
-    if not object_calls.served():row.update(unclassified=unclassified,class_changes=reclassed)
+    if not object_calls.served():row.update(no_qc_endocrine_cell=no_endocrine,class_changes=reclassed)
     writej(NEW/'anatomy_receipts'/(tag+'.json'),row);print('ANATOMY',tag,len(g),flush=True)
     return row
 

@@ -7,7 +7,7 @@ def launch(tag):
     tick=time.monotonic();f=tag+'.parquet';j=tag+'.json'
     ageom=jd(NEW/'anatomy_receipts'/j);roster=ageom['retired'];m=read(NEW/'memberships'/f)
     # The object call removes objects without a qualifying cell and gives the others their final class and name.
-    reclassed=ageom.get('class_changes',[]);dead=roster+ageom.get('unclassified',[]);edited=bool(dead) or bool(reclassed)
+    reclassed=ageom.get('class_changes',[]);dead=roster+ageom.get('no_qc_endocrine_cell',[]);edited=bool(dead) or bool(reclassed)
     geo=read(NEW/'geometry'/f);cells=read(NEW/'inventory'/f);objects=object_calls.apply(tag,read(OLD/'objects'/f).drop(index=roster))
     assert cells.index.is_unique and geo.index.equals(objects.index)
     nearest=nearest_islets(geo,np.mean(native_calibration(tag)))
@@ -66,7 +66,7 @@ def launch(tag):
         pd.testing.assert_frame_equal(drill,old_drill,check_dtype=False,check_index_type=False)
     maybe_save(drill,NEW/'drilldown'/f,OLD/'drilldown'/f,edited,False)
     receipt=dict(donor=tag,public_vocabulary_sha256=sha(REPO/'app/shiny_app/config/v33_cell_labels.json'),source_ready_sha256=sha(TYP/'READY.json'),source_geometry_sha256=ageom['geometry_sha256'],input_inventory=ageom['inventory_sha256'],physical=phys,nuclear=nuc,objects=len(objects),cells=len(cells),eligible_pairs=int(objects.eligible_pair_current.sum()),memberships=len(m),changed_labels=0,retired=roster,all_cores_associated=bool(objects.reviewed_core_cells_all.gt(0).all()),changed_boundary_distances=count_changed,elapsed_seconds=time.monotonic()-tick)
-    if not object_calls.served():receipt.update(unclassified=ageom['unclassified'],class_changes=reclassed)
+    if not object_calls.served():receipt.update(no_qc_endocrine_cell=ageom['no_qc_endocrine_cell'],class_changes=reclassed)
     receipt['files_sha256']={k:sha(NEW/k/f) for k in ['inventory','memberships','spatial_cells','signed_distances','drilldown','geometry','structure_context','structure_coverage','objects']}
     writej(NEW/'receipts'/j,receipt);print('TABLES',tag,count_changed,flush=True)
     return receipt

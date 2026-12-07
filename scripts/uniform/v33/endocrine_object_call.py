@@ -119,7 +119,7 @@ def check_calls(rows, labels, rule):
     if named.final_name.duplicated().any():
         raise ValueError("Duplicate final name")
     if rows.loc[rows.final_class.isna(), "disposition"].ne(NO_QC_ENDOCRINE_CELL).any():
-        raise ValueError("An unclassified object lacks its disposition")
+        raise ValueError("An object without a final class lacks its disposition")
 
 
 def summarize(calls):

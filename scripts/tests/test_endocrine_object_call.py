@@ -182,9 +182,9 @@ class GenerationReaderTest(unittest.TestCase):
         _, objects = toy_donor()
         return objects.drop(index=uid(5))[["new_class", "new_name"]].astype("string")
 
-    def test_apply_drops_unclassified_objects_and_writes_final_classes(self):
+    def test_apply_drops_objects_without_a_qc_endocrine_cell_and_writes_final_classes(self):
         self.assertFalse(self.calls.served())
-        self.assertEqual(self.calls.unclassified("ND_1"), [uid(3)])
+        self.assertEqual(self.calls.no_qc_endocrine_cell("ND_1"), [uid(3)])
         self.assertEqual(self.calls.changed("ND_1"), sorted([uid(1), uid(4)]))
         self.assertEqual(self.calls.totals(), {"all_objects": 3, "islets": 1, "clusters": 1, "singles": 1})
         self.assertEqual(self.calls.owners(), 2)

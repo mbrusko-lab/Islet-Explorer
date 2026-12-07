@@ -60,8 +60,8 @@ def make_donor(task):
     members = read(src["members"])
     objects_path = SCIENCE / "objects" / f"{tag}.parquet"
     objects = object_calls.apply(tag, read(objects_path, ["new_name", "new_class", "corrected_core_complete"]).drop(index=retired))
-    unclassified, changed = object_calls.unclassified(tag), object_calls.changed(tag)
-    dead = [*retired, *unclassified]
+    no_endocrine, changed = object_calls.no_qc_endocrine_cell(tag), object_calls.changed(tag)
+    dead = [*retired, *no_endocrine]
     cal = json.loads(src["calibration"].read_text())
     tissues = json.loads(src["coverage"].read_text())["features"]
     tissue, = (shape(x["geometry"]) for x in tissues if x["properties"]["name"] == "Tissue")
@@ -156,7 +156,7 @@ def replay(files, retired, changes):
     by_donor = {}
     for file in files:
         tag = file.stem
-        dead = [*retired.loc[retired.donor.eq(tag), "object_uuid"], *object_calls.unclassified(tag)]
+        dead = [*retired.loc[retired.donor.eq(tag), "object_uuid"], *object_calls.no_qc_endocrine_cell(tag)]
         old = read(file).set_index(ID).sort_index()
         objects = read(SCIENCE / "geometry" / file.name, ["new_class"]).drop(index=dead)
         objects["new_class"] = object_calls.donor(tag).final_class.reindex(objects.index).astype(object)
@@ -249,7 +249,7 @@ def main():
                   "signed_cohort_after_in_memory_replay": totals, "replayed_donors": donor_totals}
         if not object_calls.served():
             report["object_call"] = {"rule": object_calls.rule(), "receipt_sha256": object_calls.receipt_sha256(),
-                                     "unclassified_objects": sum(len(object_calls.unclassified(t)) for t in donors),
+                                     "no_qc_endocrine_cell_objects": sum(len(object_calls.no_qc_endocrine_cell(t)) for t in donors),
                                      "class_changes": sum(len(object_calls.changed(t)) for t in donors)}
         for name in tables:
             dest = HERE/name

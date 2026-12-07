@@ -30,7 +30,7 @@ def owners():
     return totals['islets'] + totals['clusters']
 
 
-def unclassified():
+def no_qc_endocrine_cell():
     calls = object_calls.calls()
     return set(calls.index[calls.final_class.isna()])
 
@@ -71,7 +71,7 @@ def feature_tables(tags, schema):
     frame = registered.collect(SHARDS, tags, 'features')
     assert frame.qupath_object_id.is_unique and len(frame) == owners()
     assert not frame.qupath_object_id.isin(pd.read_csv(ROOT/'retired_clusters.csv').object_uuid).any()
-    assert not frame.qupath_object_id.isin(unclassified()).any()
+    assert not frame.qupath_object_id.isin(no_qc_endocrine_cell()).any()
     named = frame[['n_core_' + c for c in producer.ENDO]].sum(axis=1)
     assert frame.n_endocrine_core.eq(named).all()
     assert frame.eligible_pair_current.eq(frame.core_complete & named.gt(0) & frame.total_cells_peri.gt(0)).all()
@@ -227,7 +227,7 @@ def main():
     assert len(pair_records)==owners()
     audit=read(BASE/'analysis-source/endocrine_object_audit.json')
     retired=set(pd.read_csv(ROOT/'retired_clusters.csv').object_uuid)
-    audit['retained_uncertain']=[r for r in audit['retained_uncertain'] if r['object_id'] not in retired|unclassified()]
+    audit['retained_uncertain']=[r for r in audit['retained_uncertain'] if r['object_id'] not in retired|no_qc_endocrine_cell()]
     if not object_calls.served():
         calls=object_calls.calls()
         for r in audit['retained_uncertain']:r['object_name']=calls.at[r['object_id'],'final_name']
@@ -242,7 +242,7 @@ def main():
         summary['single_object_census'].update(schema=census_schema(),objects=int(census_table.singles.sum()))
         summary.update(singles_counted_not_analysed=int(census_table.singles.sum()),object_inventory=OBJECT_INVENTORY,
                        object_call={'rule':object_calls.rule(),'receipt_sha256':object_calls.receipt_sha256(),
-                                    **object_class_table(census_table),'not_served':len(unclassified()),
+                                    **object_class_table(census_table),'no_qc_endocrine_cell':len(no_qc_endocrine_cell()),
                                     'class_changes':int(object_calls.calls().class_changed.sum())})
         assert summary['object_call']['classified']==object_calls.totals()['all_objects']
     summary.update(**sig,objects=len(frame),eligible_pairs=eligible,embedding_objects=eligible,

@@ -62,8 +62,8 @@ def donor(tag):
     return calls().loc[lambda frame: frame.donor.eq(tag)]
 
 
-def unclassified(tag):
-    """Objects of a donor with no qualifying cell, in UUID order."""
+def no_qc_endocrine_cell(tag):
+    """Objects of a donor without a QC-passing endocrine intra cell (disposition no_qc_endocrine_cell), in UUID order."""
     rows = donor(tag)
     return sorted(rows.index[rows.final_class.isna()])
 
@@ -75,13 +75,13 @@ def changed(tag):
 
 
 def affected_donors():
-    """Donors with an unclassified or class-changed object."""
+    """Donors with an object that has no QC-passing endocrine intra cell or whose class changed."""
     rows = calls()
     return sorted(set(rows.donor[rows.final_class.isna() | rows.class_changed]))
 
 
 def apply(tag, objects, columns=("new_class", "new_name")):
-    """Drop the donor's unclassified objects from an object-indexed table and write the final class and name.
+    """Drop the donor's objects without a QC-passing endocrine intra cell from an object-indexed table and write the final class and name.
 
     The table must hold exactly the donor's objects kept after the retirements.
     """
@@ -92,7 +92,7 @@ def apply(tag, objects, columns=("new_class", "new_name")):
     if not (objects[served_class].astype(object).eq(rows.served_class.reindex(objects.index).astype(object)).all()
             and objects[served_name].astype(object).eq(rows.served_name.reindex(objects.index).astype(object)).all()):
         raise ValueError(f"{tag}: object table does not hold the served classes and names")
-    kept = objects.drop(index=unclassified(tag)).copy()
+    kept = objects.drop(index=no_qc_endocrine_cell(tag)).copy()
     # Keep each column's dtype, so that a table rewritten under the served rule keeps its bytes.
     for column, final in [(served_class, "final_class"), (served_name, "final_name")]:
         kept[column] = rows[final].reindex(kept.index).astype(objects[column].dtype)

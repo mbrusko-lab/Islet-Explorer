@@ -178,6 +178,7 @@ jobs:
               ("public_cell_labels", "test_v33_public_cell_labels.py"),
               ("balanced_pseudotime", "test_balanced_pseudotime.py"),
               ("v33_generation", "test_v33_generation_vendored.py"),
+              ("endocrine_object_call", "test_endocrine_object_call.py"),
           ):
               suite = unittest.defaultTestLoader.discover("scripts/tests", pattern=pattern)
               result = unittest.TextTestRunner(verbosity=2).run(suite)

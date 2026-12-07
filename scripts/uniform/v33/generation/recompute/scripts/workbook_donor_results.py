@@ -10,6 +10,7 @@ from scipy.stats import t as student
 import statsmodels.api as sm
 from statsmodels.stats.multitest import multipletests
 import roots;ROOT=roots.RUN;OUT=ROOT/'analysis';STAGE=ROOT/'analysis-source'
+import object_calls
 TERMS={'const':'Intercept (ND female, age 0 years)','group_AAb':'AAb+ vs ND','group_T1D':'T1D vs ND','age_years':'Age (per year)','male':'Male vs female'}
 GROUPS=('ND','Aab+','T1D'); ENDO=('Alpha cell','Beta cell','Delta cell','CHGA+ hormone-negative')
 FILES=('object_scores','donor_scores','model','leiden_stability','endpoints','contrasts','cluster_composition','marker_profiles')
@@ -43,7 +44,7 @@ def contrasts(d,omit=None):
     frame=pd.DataFrame(rows);frame['p_adj']=multipletests(frame.p_value,method='fdr_bh')[1];return frame
 
 def run():
-    a=ad.read_h5ad(STAGE/'islet_explorer.h5ad');obs=a.obs.reset_index(drop=True).copy();assert len(obs)==5011 and obs.qupath_object_id.is_unique
+    a=ad.read_h5ad(STAGE/'islet_explorer.h5ad');obs=a.obs.reset_index(drop=True).copy();assert len(obs)==object_calls.owners() and obs.qupath_object_id.is_unique
     retirement=pd.read_csv(ROOT/'retired_clusters.csv');assert not set(obs.qupath_object_id)&set(retirement.object_uuid)
     ids=obs.qupath_object_id.astype(str);names=list(a.uns['phenotype_names']);counts=pd.DataFrame(np.asarray(a.obsm['phenotype_counts']),columns=names,index=ids);assert np.isfinite(counts).all().all() and (counts.to_numpy()==counts.to_numpy().astype(int)).all();counts=counts.astype(int)
     assert np.array_equal(counts.sum(axis=1),obs.total_cells_core)

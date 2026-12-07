@@ -11,7 +11,7 @@ src=Path(os.environ['ISLET_DATA_ROOT'])/'barlow_islet_features.csv'
 app=Path(os.environ.get('WORKBOOK_APP_PYTHON','/app-python'));sys.path.insert(0,str(app))
 import paga_pseudotime as p
 
-barlow=pd.read_csv(src);assert len(barlow)==5011 and barlow.qupath_object_id.is_unique and barlow.islet_id.is_unique
+barlow=pd.read_csv(src);assert len(barlow)==int(os.environ['V33_OWNER_OBJECTS']) and barlow.qupath_object_id.is_unique and barlow.islet_id.is_unique
 frozen=pd.read_csv('/inputs/retired_clusters.csv');assert not set(frozen.object_uuid)&set(barlow.qupath_object_id)
 assert version('scanpy')=='1.12.3' and version('fa2-modified')=='0.4'
 primary=p.compute_pseudotime(1,None);assert 'error' not in primary,primary.get('error')

@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Run the v33 generation chain into a new V33_RUN, in the order and with the concurrency of the December 4 recompute
-# (output/v33_recompute_20261204). Usage: run_generation.sh [first-step]. Environment and checks: README.md.
+# (output/v33_recompute_20261204), with the object call after the exclusion freeze. Usage: run_generation.sh [first-step].
+# V33_OBJECT_RULE is served (keep the served classes, which must reproduce the served generation) or qc-endocrine
+# (the owner's rule of 2026-12-07; see endocrine_object_call.py). Environment and checks: README.md.
 set -euo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd -- "$here/../../../.." && pwd)"
 : "${V33_RUN:?V33_RUN is not set}" "${V33_DATA_CHECKOUT:?V33_DATA_CHECKOUT is not set}"
 : "${V33_WORK_CHECKOUT:?V33_WORK_CHECKOUT is not set}"
 : "${V33_TYPING_PYTHON:?V33_TYPING_PYTHON is not set}" "${V33_NATIVE_PYTHON:?V33_NATIVE_PYTHON is not set}"
+case "${V33_OBJECT_RULE:?V33_OBJECT_RULE (served or qc-endocrine) is not set}" in
+  served|qc-endocrine) ;;
+  *) echo "Unknown V33_OBJECT_RULE: $V33_OBJECT_RULE" >&2; exit 1 ;;
+esac
 app_rev=${V33_APP_SOURCE_REV:-2708fe802e76256c3bcbaa3f8ce554f747677c13}
 from=${1:-1}
 
@@ -25,12 +31,22 @@ checkout() {  # code checkouts the December 4 run imported unchanged, at fixed r
 checkout "$V33_DATA_CHECKOUT/output/v33_registered_ki67_20261203/release/app-src" 2555aad81284bac980b84f111d009a7e21c99c61
 checkout "$V33_DATA_CHECKOUT/tmp/pubapp-endocrine-core-eligibility" 5d4a7f6992cf7d45887e6bd6c1514bc7a7bf79e4
 
+# The code revision of this run. The owner's rule runs from committed code only (plan decision 7).
+code_paths=("$here" "$repo/scripts/uniform/v33/endocrine_object_call.py" "$repo/scripts/uniform/v33/core_crosswalk.py"
+  "$repo/app/shiny_app/config/v33_cell_labels.json")
+dirty=$(git --no-optional-locks -C "$repo" status --porcelain -- "${code_paths[@]}")
+if [ "$V33_OBJECT_RULE" = qc-endocrine ] && [ -n "$dirty" ]; then
+  echo "Uncommitted generation code; the owner's rule runs from committed code only:" >&2; echo "$dirty" >&2; exit 1
+fi
+
 if [ "$from" -eq 1 ]; then
   : "${V33_BENCHMARK:?V33_BENCHMARK (the preflight geometry benchmark JSON to bind) is not set}"
   [ ! -e "$V33_RUN" ] || { echo "$V33_RUN exists; a generation is written into a new directory" >&2; exit 1; }
   # On December 4 these step folders also held the step scripts, so they existed before their steps ran.
   mkdir -p "$V33_RUN/logs" "$V33_RUN/preflight" "$V33_RUN/spatial_delta" "$V33_RUN/geometry-build"
   cp -- "$V33_BENCHMARK" "$V33_RUN/preflight/geometry-benchmark.json"
+  { echo "rule=$V33_OBJECT_RULE"; echo "revision=$(git --no-optional-locks -C "$repo" rev-parse HEAD)"
+    echo "uncommitted:"; echo "$dirty"; } > "$V33_RUN/logs/code-revision.txt"
   git -C "$repo" worktree add --detach "$V33_RUN/app-source" "$app_rev"
 fi
 checkout "$V33_RUN/app-source" "$(git -C "$repo" rev-parse "$app_rev^{commit}")"
@@ -55,6 +71,10 @@ join() { if [ -n "$bg" ]; then local pid=$bg; bg=; wait "$pid"; fi; }
 py=$V33_TYPING_PYTHON
 r=$here/recompute
 step exclusion-freeze "$py" "$r/exclusion_gate.py" --freeze
+ki67=$V33_DATA_CHECKOUT/output/v33_registered_ki67_20261203
+step object-call "$py" "$repo/scripts/uniform/v33/endocrine_object_call.py" --inventory "$ki67/typing/inventory" \
+  --objects "$ki67/deployment/scientific/objects" --roster "$V33_RUN/retired_clusters.csv" \
+  --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json" --rule "$V33_OBJECT_RULE" --out "$V33_RUN/object_call"
 step spatial-delta "$py" "$r/spatial_delta/build_spatial_delta.py"
 step recompute bash "$r/scripts/scientific/recompute.sh"
 step cell-profiles-baseline "$py" "$r/scripts/workbook_cell_profiles.py" baseline

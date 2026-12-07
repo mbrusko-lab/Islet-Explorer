@@ -14,15 +14,64 @@ import roots
 sys.path.insert(0, str(roots.CODE / "data_checkout_uniform"))
 from verified_label_counts import census
 from endocrine_composition import require_valid_composition
-from single_object_census import current_table_file
+from single_object_census import current_table_file, schema as census_schema
+import object_calls
 
 AUDIT = ROOT / 'embedding-audit'
+OBJECT_INVENTORY = ('Endocrine objects classed by their intra whole cells that pass cell QC and are typed Beta, Alpha, Delta '
+                    'or CHGA+ hormone-negative, counted before the edge inset: one makes a Single; two or more make a Cluster, '
+                    'or an Islet at a core area of at least 962 µm². Objects with none are not served. Graphs require a complete '
+                    'islet or cluster with at least one measured, named intra endocrine cell and at least one measured peri cell.')
+
+
+def owners():
+    """Islets and Clusters after the object call."""
+    totals = object_calls.totals()
+    return totals['islets'] + totals['clusters']
+
+
+def unclassified():
+    calls = object_calls.calls()
+    return set(calls.index[calls.final_class.isna()])
+
+
+CLASS_TYPES = {'Beta cell': 'qc_endocrine_Beta_cell', 'Alpha cell': 'qc_endocrine_Alpha_cell',
+               'Delta cell': 'qc_endocrine_Delta_cell', 'CHGA+ hormone-negative': 'qc_endocrine_CHGAplus_hormone-negative'}
+
+
+def object_class_table(census):
+    """One row per served object with the counts that give its class, for the release builder and the app loader
+    (app/shiny_app/R/object_class_rule.R). Objects without a qualifying cell are not served and not listed."""
+    calls = object_calls.calls()
+    kept = calls.loc[calls.final_class.notna()].copy()
+    assert sorted(c.split('__', 1)[1] for c in calls if c.startswith('qc_endocrine__')) == sorted(CLASS_TYPES)
+    table = pd.DataFrame({'case_id': kept.donor.str.rsplit('_', n=1).str[1].astype(int),
+                          'object_uuid': kept.index.astype(str), 'object_name': kept.final_name.astype(str),
+                          'object_class': kept.final_class.astype(str), 'core_area_um2': kept.core_area_um2.astype(float),
+                          'qc_endocrine_core_cells': kept.qc_endocrine_core_cells.astype('int64'),
+                          **{dst: kept['qc_endocrine__' + src].astype('int64') for src, dst in CLASS_TYPES.items()}})
+    table = table.sort_values(['case_id', 'object_uuid'], kind='stable').reset_index(drop=True)
+    singles = table.object_class.eq('EndocrineSingle')
+    by_donor = table.groupby('case_id').object_class.value_counts().unstack(fill_value=0)
+    census = census.set_index('case_id')
+    for column, cls in [('islets', 'Islet'), ('clusters', 'EndocrineCluster'), ('singles', 'EndocrineSingle')]:
+        assert by_donor.get(cls, pd.Series(0, index=by_donor.index)).reindex(census.index, fill_value=0).eq(census[column]).all(), column
+    for src, dst in CLASS_TYPES.items():
+        typed = table.loc[singles & table[dst].eq(1)].groupby('case_id').size().reindex(census.index, fill_value=0)
+        assert typed.eq(census['singles_' + src.replace(' ', '_').replace('+', 'plus')]).all(), src
+    path = STAGE / 'endocrine_object_classes.csv'
+    table.to_csv(path, index=False)
+    reread = pd.read_csv(path, float_precision='round_trip')
+    assert reread.core_area_um2.equals(table.core_area_um2) and len(reread) == len(table)
+    return {'schema': 'pancfloyd.endocrine_object_classes/1', 'file': path.name, 'sha256': digest(path),
+            'classified': len(table)}
 
 
 def feature_tables(tags, schema):
     frame = registered.collect(SHARDS, tags, 'features')
-    assert frame.qupath_object_id.is_unique and len(frame) == 5011
+    assert frame.qupath_object_id.is_unique and len(frame) == owners()
     assert not frame.qupath_object_id.isin(pd.read_csv(ROOT/'retired_clusters.csv').object_uuid).any()
+    assert not frame.qupath_object_id.isin(unclassified()).any()
     named = frame[['n_core_' + c for c in producer.ENDO]].sum(axis=1)
     assert frame.n_endocrine_core.eq(named).all()
     assert frame.eligible_pair_current.eq(frame.core_complete & named.gt(0) & frame.total_cells_peri.gt(0)).all()
@@ -42,7 +91,7 @@ def feature_tables(tags, schema):
 
 def atlas_tables(tags, labels, frequencies, schema):
     atlas=ad.concat([ad.read_h5ad(SHARDS/(tag+'.h5ad')) for tag in tags],join='outer',merge='same')
-    assert atlas.obs_names.is_unique and atlas.n_obs==5011
+    assert atlas.obs_names.is_unique and atlas.n_obs==owners()
     atlas.obs.index.name=None
     for key,values in {'phenotype_names':labels,'public_broad_classes':schema['figure_classes'],
                        'endocrine_labels':producer.ENDO,'morphology_names':list(producer.a.MORPHOLOGY)}.items():
@@ -63,6 +112,8 @@ def atlas_tables(tags, labels, frequencies, schema):
         'scientific_sha256':digest(SCI/'READY.json'),'source_sha256':digest(Path(__file__)),
         'retired_roster_sha256':digest(ROOT/'retired_clusters.csv'),
         'composition_builder_sha256':digest(registered.SOURCE)}
+    if not object_calls.served():
+        atlas.uns['data_provenance']['object_call_sha256']=object_calls.receipt_sha256()
     def store(name):
         final=STAGE/name
         partial=final.with_suffix('.next.h5ad')
@@ -99,6 +150,9 @@ def checked_reportability(tags,baseline):
     exclusions=pd.MultiIndex.from_frame(roster[['donor','object_uuid']])
     assert len(exclusions)==12 and old.loc[exclusions].qc_measured_intra_macrophage_ratio.eq(1).all()
     retained=old.drop(exclusions)
+    calls=object_calls.calls()
+    removed=pd.MultiIndex.from_arrays([calls.donor[calls.final_class.isna()],calls.index[calls.final_class.isna()]],names=['donor','object_uuid'])
+    retained=retained.drop(removed)
     current=[]
     for tag in tags:
         obj=pd.read_parquet(SCI/'objects'/(tag+'.parquet'),columns=['new_name','new_class','physical_core'])
@@ -119,9 +173,13 @@ def checked_reportability(tags,baseline):
     out=current.set_index(['donor','object_uuid'],verify_integrity=True)
     assert out.index.sort_values().equals(retained.index.sort_values())
     src=retained.loc[out.index].copy()
+    # Names and classes are those of the served data except where the object call changed the class.
+    stable=~out.index.get_level_values('object_uuid').isin(calls.index[calls.class_changed])
     for dest,column in [('qc_eligible_intra_cells','intra_cells'),('qc_measured_intra_macrophages','intra_macrophages'),
                         ('object_name','object_name'),('object_class','object_class')]:
-        np.testing.assert_array_equal(src[dest],out[column])
+        np.testing.assert_array_equal(src[dest][stable],out[column][stable])
+    if not object_calls.served():
+        src['object_name']=out.object_name;src['object_class']=out.object_class
     ratio=out.intra_macrophages.div(out.intra_cells.where(out.intra_cells>0))
     np.testing.assert_allclose(src.qc_measured_intra_macrophage_ratio,ratio,equal_nan=True)
     src['qc_measured_intra_macrophage_ratio']=ratio
@@ -134,7 +192,8 @@ def checked_reportability(tags,baseline):
         'source_unreportable':int(review.eq('Source-reviewed unreportable').sum()),'source_reportable':int(review.eq('Source-reviewed reportable').sum()),
         'missing_denominator':int(ratio.isna().sum()),'raw_macrophage_only':int(ratio.eq(1).sum()),
         'biologically_reported_at_100_percent':int(frame.biological_intra_macrophage_fraction.eq(1).sum()),
-        'authorized_retirement_roster_sha256':digest(ROOT/'retired_clusters.csv')}
+        'authorized_retirement_roster_sha256':digest(ROOT/'retired_clusters.csv'),
+        **({} if object_calls.served() else {'object_call_sha256':object_calls.receipt_sha256()})}
 
 
 def main():
@@ -163,12 +222,15 @@ def main():
     counts=census(typed.parent/'inventory',typed)
     dump(STAGE/'verified_cell_label_counts.json',counts)
     census_table=current_table_file(SHARDS,STAGE,tags)
-    assert int(census_table.singles.sum())==4738
+    assert int(census_table.singles.sum())==object_calls.totals()['singles']
     pair_records=set(zip(frame.qupath_object_id,frame.islet_id))
-    assert len(pair_records)==5011
+    assert len(pair_records)==owners()
     audit=read(BASE/'analysis-source/endocrine_object_audit.json')
     retired=set(pd.read_csv(ROOT/'retired_clusters.csv').object_uuid)
-    audit['retained_uncertain']=[r for r in audit['retained_uncertain'] if r['object_id'] not in retired]
+    audit['retained_uncertain']=[r for r in audit['retained_uncertain'] if r['object_id'] not in retired|unclassified()]
+    if not object_calls.served():
+        calls=object_calls.calls()
+        for r in audit['retained_uncertain']:r['object_name']=calls.at[r['object_id'],'final_name']
     audit['authorized_object_retirements']=sorted(retired)
     audit['retirement_roster_sha256']=digest(ROOT/'retired_clusters.csv')
     dump(STAGE/'endocrine_object_audit.json',audit)
@@ -176,6 +238,13 @@ def main():
     summary['macrophage_intra_reportability']=checked_reportability(tags,summary['macrophage_intra_reportability'])
     sig={'typing_ready_sha256':digest(typed),'scientific_ready_sha256':digest(SCI/'READY.json')}
     summary['single_object_census'].update(**sig,sha256=digest(STAGE/'endocrine_objects_by_donor.csv'))
+    if not object_calls.served():
+        summary['single_object_census'].update(schema=census_schema(),objects=int(census_table.singles.sum()))
+        summary.update(singles_counted_not_analysed=int(census_table.singles.sum()),object_inventory=OBJECT_INVENTORY,
+                       object_call={'rule':object_calls.rule(),'receipt_sha256':object_calls.receipt_sha256(),
+                                    **object_class_table(census_table),'not_served':len(unclassified()),
+                                    'class_changes':int(object_calls.calls().class_changed.sum())})
+        assert summary['object_call']['classified']==object_calls.totals()['all_objects']
     summary.update(**sig,objects=len(frame),eligible_pairs=eligible,embedding_objects=eligible,
                    independent_final_state_sha256=digest(SCI/'final_state_verification.json'),
                    source_object_features=digest(SCI/'features/core_peri_by_object.parquet'),

@@ -31,6 +31,7 @@ from native_object_features import nearest_islets,native_calibration
 from verify_final_distances import calculate,source_hash
 sys.path.insert(0,str(roots.CODE/'halo_review'))
 from publish_halo_views import uniform_signed_distance
+import object_calls
 PARENT=['assigned_core_uuid','native_parent_kind','display_parent','display_name','display_region']
 ID=['donor','endocrine_object_uuid','cell_uuid','region']
 LAYERS=['pdpn','cd31','cd34','nerve','collagen']
@@ -95,20 +96,33 @@ def crop_area(dataset,roi):
     independent=shapely.area(shapely.intersection(bars,roi)).sum()
     np.testing.assert_allclose(val,independent,rtol=2e-10,atol=1e-7)
     return float(val)
+def expected_cohort():
+    """The cohort totals the run must reach: the input gate's under the served rule, else the spatial delta's replay."""
+    return GATE['cohort_expected'] if object_calls.served() else jd(DELTA/'verification.json')['signed_cohort_after_in_memory_replay']
 def anatomy(tag):
-    f=tag+'.parquet'; dead=ROSTER.loc[ROSTER.donor.eq(tag),'object_uuid'].tolist()
+    f=tag+'.parquet'; retired=ROSTER.loc[ROSTER.donor.eq(tag),'object_uuid'].tolist()
+    # The object call removes the objects it leaves without a class, and gives every other object its final class and name.
+    unclassified=object_calls.unclassified(tag);dead=retired+unclassified;reclassed=object_calls.changed(tag)
+    edited=bool(dead) or bool(reclassed)
     changes=bytag(DELTA/'surviving_peri_contours.parquet',tag)
     pairs=bytag(DELTA/'membership_delta.parquet',tag)
     parents=bytag(DELTA/'cell_parent_delta.parquet',tag).set_index('cell_uuid',verify_integrity=True)
-    g=read(OLD/'geometry'/f).drop(index=dead)
+    g=read(OLD/'geometry'/f).drop(index=retired)
+    g=object_calls.apply(tag,g)
     for c in changes.itertuples():
-        assert hashlib.sha256(g.at[c.object_uuid,'core_plus_peri_wkb']).hexdigest()==c.previous_intra_plus_peri_sha256
+        if pd.isna(c.previous_intra_plus_peri_sha256):assert pd.isna(g.at[c.object_uuid,'core_plus_peri_wkb'])
+        else:assert hashlib.sha256(g.at[c.object_uuid,'core_plus_peri_wkb']).hexdigest()==c.previous_intra_plus_peri_sha256
         g.at[c.object_uuid,'core_plus_peri_wkb']=c.intra_plus_peri_wkb
-    maybe_save(g,NEW/'geometry'/f,OLD/'geometry'/f,bool(dead))
+    # An object that is no longer an Islet or Cluster loses its peri layer.
+    lost=g.index[g.new_class.eq('EndocrineSingle')&g.core_plus_peri_wkb.notna()]
+    assert set(lost)<=set(reclassed)
+    g.loc[lost,'core_plus_peri_wkb']=None
+    assert g.core_plus_peri_wkb.notna().eq(g.new_class.ne('EndocrineSingle')).all()
+    maybe_save(g,NEW/'geometry'/f,OLD/'geometry'/f,edited)
     m=read(OLD/'memberships'/f)
-    if dead:m=apply_members(m,pairs)
+    if edited:m=apply_members(m,pairs)
     assert m.endocrine_object_uuid.isin(g.index).all()
-    maybe_save(m,NEW/'memberships'/f,OLD/'memberships'/f,bool(dead),False)
+    maybe_save(m,NEW/'memberships'/f,OLD/'memberships'/f,edited,False)
     with LIMIT:
         for src,dest in [(BASE/'typing/inventory',TYP/'inventory'),(OLD/'inventory',NEW/'inventory')]:
             if src==BASE/'typing/inventory':assert sha(src/f)==TBASE['inventory_sha256'][tag]
@@ -126,7 +140,24 @@ def anatomy(tag):
     structure=STRUCT[tag]
     assert sha(OLD/'structure_coverage'/f)==structure['coverage_sha256']
     cov=read(OLD/'structure_coverage'/f)
+    blocks=list(dict.fromkeys(zip(cov.region,cov.structure_mask)))
     cov=cov.loc[~cov.object_id.isin(dead)].copy()
+    old_geometry=read(OLD/'geometry'/f,['core_plus_peri_wkb'])
+    gained=[c.object_uuid for c in changes.itertuples() if pd.isna(c.previous_intra_plus_peri_sha256)]
+    if edited:
+        # Final names and classes; the peri rows of a lost layer go, and a gained layer gets rows to measure below.
+        named=cov.object_id.isin(reclassed)
+        cov.loc[named,'object_name']=cov.loc[named,'object_id'].map(g.new_name).to_numpy()
+        cov.loc[named,'object_class']=cov.loc[named,'object_id'].map(g.new_class).to_numpy()
+        cov=cov.loc[~(cov.object_id.isin(lost)&cov.region.ne('core'))]
+        template=cov.iloc[:0]
+        rows=[dict(image=cov.image.iloc[0],object_id=uid,object_name=g.at[uid,'new_name'],object_class=g.at[uid,'new_class'],region=region,structure_mask=layer,
+                   region_area_um2=np.nan,structure_area_um2=np.nan,structure_area_pct=np.nan) for uid in gained for region in ['peri','core_plus_peri'] for layer in LAYERS]
+        if rows:cov=pd.concat([cov,pd.DataFrame(rows,columns=template.columns).astype(template.dtypes.to_dict())],ignore_index=True)
+        order=pd.Series(range(len(g)),index=g.index)
+        rank={b:i for i,b in enumerate(blocks)}
+        assert set(zip(cov.region,cov.structure_mask))<=set(rank)
+        cov=cov.assign(_block=[rank[b] for b in zip(cov.region,cov.structure_mask)],_object=cov.object_id.map(order).to_numpy()).sort_values(['_block','_object'],kind='stable').drop(columns=['_block','_object']).reset_index(drop=True)
     source_masks=DEP/'endocrine-retirements/final-rims/scientific/native_masks'/tag
     mask_record={x['layer']:x['corrected_sha256'] for x in structure['masks']}
     for layer in LAYERS:
@@ -136,22 +167,26 @@ def anatomy(tag):
         with LIMIT,open_mask(path) as src:
             for c in changes.itertuples():
                 core=shapely.from_wkb(g.at[c.object_uuid,'core_wkb'])
-                prior=shapely.from_wkb(read(OLD/'geometry'/f,['core_plus_peri_wkb']).at[c.object_uuid,'core_plus_peri_wkb'])
+                new=c.object_uuid in gained
+                prior=None if new else shapely.from_wkb(old_geometry.at[c.object_uuid,'core_plus_peri_wkb'])
                 final=shapely.from_wkb(c.intra_plus_peri_wkb)
                 pitch=c.pixel_width_um*c.pixel_height_um
-                for region,old_roi,roi in [('core',core,core),('peri',prior.difference(core),shapely.from_wkb(c.peri_wkb)),('core_plus_peri',prior.union(core),final.union(core))]:
+                for region,old_roi,roi in [('core',core,core),('peri',None if new else prior.difference(core),shapely.from_wkb(c.peri_wkb)),('core_plus_peri',None if new else prior.union(core),final.union(core))]:
                     key=cov.object_id.eq(c.object_uuid)&cov.region.eq(region)&cov.structure_mask.eq(layer)
                     assert key.sum()==1
-                    oldv=crop_area(src,old_roi)*pitch
-                    np.testing.assert_allclose([old_roi.area*pitch,oldv],cov.loc[key,['region_area_um2','structure_area_um2']].iloc[0].values.astype(float),rtol=1e-8,atol=2e-6)
+                    if old_roi is not None:
+                        oldv=crop_area(src,old_roi)*pitch
+                        np.testing.assert_allclose([old_roi.area*pitch,oldv],cov.loc[key,['region_area_um2','structure_area_um2']].iloc[0].values.astype(float),rtol=1e-8,atol=2e-6)
+                    else:assert cov.loc[key,'region_area_um2'].isna().all()
                     raw=crop_area(src,roi)*pitch;area=roi.area*pitch
                     cov.loc[key,['region_area_um2','structure_area_um2','structure_area_pct']]=[area,raw,100*raw/area if area>0 else np.nan]
-    maybe_save(cov,NEW/'structure_coverage'/f,OLD/'structure_coverage'/f,bool(dead),False)
-    assert set(cov.object_id)==set(g.index)
+    maybe_save(cov,NEW/'structure_coverage'/f,OLD/'structure_coverage'/f,edited,False)
+    assert set(cov.object_id)==set(g.index) and cov.region_area_um2.notna().all()
     assert len(cov)==5*(len(g)+2*int(g.new_class.ne('EndocrineSingle').sum()))
     assert sha(OLD/'structure_context'/f)==structure['cell_context_sha256']
     link(OLD/'structure_context'/f,NEW/'structure_context'/f)
-    row=dict(donor=tag,retired=dead,cells=len(active),objects=len(g),memberships=len(m),reconstructed_peri=len(changes),structure_masks_sha256=mask_record,coverage_sha256=sha(NEW/'structure_coverage'/f),geometry_sha256=sha(NEW/'geometry'/f),inventory_sha256=sha(TYP/'inventory'/f),final_context_sha256=sha(TYP/'cell_context'/f))
+    row=dict(donor=tag,retired=retired,cells=len(active),objects=len(g),memberships=len(m),reconstructed_peri=len(changes),structure_masks_sha256=mask_record,coverage_sha256=sha(NEW/'structure_coverage'/f),geometry_sha256=sha(NEW/'geometry'/f),inventory_sha256=sha(TYP/'inventory'/f),final_context_sha256=sha(TYP/'cell_context'/f))
+    if not object_calls.served():row.update(unclassified=unclassified,class_changes=reclassed)
     writej(NEW/'anatomy_receipts'/(tag+'.json'),row);print('ANATOMY',tag,len(g),flush=True)
     return row
 

@@ -1,4 +1,10 @@
-"""Materialize only the geometry, membership and parent deltas for the twelve UUID retirements."""
+"""Materialize only the geometry, membership and parent deltas for the twelve UUID retirements and the object call.
+
+The object call (object_calls.py) adds two kinds of change. An object without a qualifying cell leaves the tables
+like a retired cluster. A kept object whose class changes is renamed, and gains or loses its peri band when it
+becomes or stops being an Islet or Cluster; the bands of the Islets and Clusters near it are rebuilt. Under the
+served rule the call changes nothing, and the tables and receipt are those of December 4.
+"""
 import hashlib
 import json
 import multiprocessing
@@ -27,10 +33,12 @@ sys.path.insert(0, str(HELPERS.parent))
 from build_halo_science import current_members, new_bands
 sys.path.insert(0, str(roots.CODE / "recompute/preflight"))
 from benchmark_geometry import SCIENCE, canonical_digest, digest_file, paths
+import object_calls
 
 PARENT = ["assigned_core_uuid", "native_parent_kind", "display_parent", "display_name", "display_region"]
 ID = ["donor", "endocrine_object_uuid", "cell_uuid", "region"]
 MEMBER_STATE = ["core_complete", "edge_adjusted_physical_eligible", "edge_adjusted_nucleus_eligible"]
+SINGLE = "EndocrineSingle"
 
 
 def read(path, cols=None):
@@ -51,26 +59,37 @@ def make_donor(task):
     spatial = read(src["cells"], PARENT + ["x_um", "y_um", *MEMBER_STATE[1:]])
     members = read(src["members"])
     objects_path = SCIENCE / "objects" / f"{tag}.parquet"
-    objects = read(objects_path, ["new_name", "new_class", "corrected_core_complete"]).drop(index=retired)
+    objects = object_calls.apply(tag, read(objects_path, ["new_name", "new_class", "corrected_core_complete"]).drop(index=retired))
+    unclassified, changed = object_calls.unclassified(tag), object_calls.changed(tag)
+    dead = [*retired, *unclassified]
     cal = json.loads(src["calibration"].read_text())
     tissues = json.loads(src["coverage"].read_text())["features"]
     tissue, = (shape(x["geometry"]) for x in tissues if x["properties"]["name"] == "Tissue")
     loaded = time.monotonic()
     assert old.index.is_unique and spatial.index.is_unique
     assert old.loc[retired].new_class.eq("EndocrineCluster").all()
-    geo = old.drop(index=retired).copy()
+    geo = old.drop(index=dead).copy()
+    geo["new_class"] = objects.new_class.reindex(geo.index)
+    geo["new_name"] = objects.new_name.reindex(geo.index)
     all_intra = pd.Series(shapely.from_wkb(old.core_wkb.to_numpy()), index=old.index)
     intra = all_intra.loc[geo.index]
-    before_owners = set(old.index[old.new_class.ne("EndocrineSingle")])
-    peri, _ = new_bands(objects, intra, all_intra, {}, set(retired), geo, cal["x_um_per_pixel"], tissue, before_owners)
+    before_owners = set(old.index[old.new_class.ne(SINGLE)])
+    owners = set(objects.index[objects.new_class.ne(SINGLE)])
+    # A class change keeps the core, so updated holds the unchanged core of each changed object.
+    peri, _ = new_bands(objects, intra, all_intra, {uid: intra[uid] for uid in changed}, set(dead) & before_owners,
+                        geo, cal["x_um_per_pixel"], tissue, before_owners)
+    assert geo.core_plus_peri_wkb.notna().eq(geo.index.isin(owners)).all()
     built = time.monotonic()
 
     original_parents = spatial[PARENT].copy()
-    detached = set(spatial.index[spatial.assigned_core_uuid.isin(retired)])
-    spatial.loc[spatial.index.isin(detached), "assigned_core_uuid"] = None
+    # Cells of a removed Islet or Cluster are released into the bands around it. Cells of a removed Single may
+    # already be peri cells of a band, which current_members keeps, so they are reviewed but not released.
+    detached = set(spatial.index[spatial.assigned_core_uuid.isin(set(dead) & before_owners)])
+    spatial.loc[spatial.assigned_core_uuid.isin(dead), "assigned_core_uuid"] = None
+    reviewed = set(changed) | (set(dead) - before_owners)
     revised, _ = current_members(tag, members, spatial, objects, intra, geo, peri, spatial[["x_um", "y_um"]],
-                                 set(retired), set(), detached, set())
-    assert not spatial.assigned_core_uuid.isin(retired).any() and not spatial.display_parent.isin(retired).any()
+                                 set(dead), set(), detached, reviewed)
+    assert not spatial.assigned_core_uuid.isin(dead).any() and not spatial.display_parent.isin(dead).any()
     changed = original_parents.fillna("").ne(spatial[PARENT].fillna("")).any(axis=1)
     parents = pd.concat([original_parents.loc[changed].add_prefix("previous_"),
                          spatial.loc[changed, PARENT].add_prefix("final_")], axis=1)
@@ -86,32 +105,44 @@ def make_donor(task):
     pd.testing.assert_frame_equal(before_index.loc[common, MEMBER_STATE], after_index.loc[common, MEMBER_STATE])
     drop = before_index.loc[before_index.index.difference(after_index.index)].reset_index().assign(action="remove")
     add = after_index.loc[after_index.index.difference(before_index.index)].reset_index().assign(action="add")
-    assert drop.endocrine_object_uuid.isin(retired).all()
+    # A membership is removed only with its object, with a rebuilt or removed band, or when its cell's core became
+    # an Islet or Cluster (a cell in such a core is no other object's peri cell).
+    promoted = set(spatial.index[spatial.assigned_core_uuid.isin(set(changed) & owners)])
+    removable = drop.endocrine_object_uuid.isin(dead) | drop.region.eq("peri") & (
+        drop.endocrine_object_uuid.isin(set(peri)) | ~drop.endocrine_object_uuid.isin(owners) | drop.cell_uuid.isin(promoted))
+    assert removable.all(), drop.loc[~removable].head()
+    if object_calls.served():
+        assert drop.endocrine_object_uuid.isin(retired).all()
     difference = pd.concat([drop, add], ignore_index=True).rename(columns={"region": "source_region_key"})
     difference["region"] = difference.source_region_key.map({"core": "intra", "peri": "peri"})
     assert difference.region.notna().all()
 
-    checked = {obj["uuid"]: obj for obj in benchmark["donor_results_by_tag"][tag]["retained_neighbors"]}
-    assert set(peri) == set(checked)
+    # The preflight benchmark covers the twelve retirements only.
+    checked = {obj["uuid"]: obj for obj in benchmark["donor_results_by_tag"][tag]["retained_neighbors"]} if object_calls.served() else {}
+    if object_calls.served():
+        assert set(peri) == set(checked)
     boundaries = []
     for uid, band in sorted(peri.items()):
         full = geo.at[uid, "core_plus_peri_wkb"]
         intra_wkb = geo.at[uid, "core_wkb"]
         old_full = old.at[uid, "core_plus_peri_wkb"]
-        old_peri = shapely.from_wkb(old_full).difference(intra[uid])
-        row = checked[uid]
-        assert sha_bytes(shapely.normalize(band).wkb) == row["new_peri_shape_sha256"]
-        exact = revised.loc[revised.region.eq("peri") & revised.endocrine_object_uuid.eq(uid)]
-        assert canonical_digest(sorted(exact.cell_uuid)) == row["member_sha256"]
-        assert canonical_digest(sorted(exact.loc[exact.edge_adjusted_physical_eligible, "cell_uuid"])) == row["eligible_member_sha256"]
+        gained = uid not in before_owners
+        assert gained == pd.isna(old_full)
+        old_peri = None if gained else shapely.from_wkb(old_full).difference(intra[uid])
+        if uid in checked:
+            row = checked[uid]
+            assert sha_bytes(shapely.normalize(band).wkb) == row["new_peri_shape_sha256"]
+            exact = revised.loc[revised.region.eq("peri") & revised.endocrine_object_uuid.eq(uid)]
+            assert canonical_digest(sorted(exact.cell_uuid)) == row["member_sha256"]
+            assert canonical_digest(sorted(exact.loc[exact.edge_adjusted_physical_eligible, "cell_uuid"])) == row["eligible_member_sha256"]
         assert shapely.from_wkb(full).equals(intra[uid].union(band))
         square = cal["x_um_per_pixel"] * cal["y_um_per_pixel"]
         boundaries.append(dict(donor=tag, object_uuid=uid, object_name=geo.at[uid, "new_name"],
                                object_class=geo.at[uid, "new_class"], coordinate_unit="level-0 image pixels",
                                pixel_width_um=cal["x_um_per_pixel"], pixel_height_um=cal["y_um_per_pixel"],
-                               previous_intra_plus_peri_sha256=sha_bytes(old_full), intra_sha256=sha_bytes(intra_wkb),
+                               previous_intra_plus_peri_sha256=None if gained else sha_bytes(old_full), intra_sha256=sha_bytes(intra_wkb),
                                peri_wkb=band.wkb, peri_sha256=sha_bytes(band.wkb), intra_plus_peri_wkb=full,
-                               intra_plus_peri_sha256=sha_bytes(full), previous_peri_um2=old_peri.area * square,
+                               intra_plus_peri_sha256=sha_bytes(full), previous_peri_um2=float("nan") if gained else old_peri.area * square,
                                final_peri_um2=band.area * square))
     timing = {"input_seconds": loaded-start, "geometry_seconds": built-loaded, "membership_parent_seconds": rebuilt-built,
               "delta_validation_seconds": time.monotonic()-rebuilt}
@@ -125,9 +156,11 @@ def replay(files, retired, changes):
     by_donor = {}
     for file in files:
         tag = file.stem
-        dead = retired.loc[retired.donor.eq(tag), "object_uuid"]
+        dead = [*retired.loc[retired.donor.eq(tag), "object_uuid"], *object_calls.unclassified(tag)]
         old = read(file).set_index(ID).sort_index()
         objects = read(SCIENCE / "geometry" / file.name, ["new_class"]).drop(index=dead)
+        objects["new_class"] = object_calls.donor(tag).final_class.reindex(objects.index).astype(object)
+        assert objects.new_class.notna().all()
         local = changes.loc[changes.donor.eq(tag)].drop(columns="region").rename(columns={"source_region_key": "region"}).set_index(ID)
         minus = local.loc[local.action.eq("remove"), MEMBER_STATE].sort_index()
         plus = local.loc[local.action.eq("add"), MEMBER_STATE].sort_index()
@@ -168,14 +201,15 @@ def main():
         for role, path in paths(tag).items():
             assert digest_file(path) == sources[role]["sha256"], f"Source file changed: {path}"
     expected = {"donor_results_by_tag": {r["donor"]: r for r in benchmark["donor_results"]}}
-    tasks = [(tag, rows.object_uuid.tolist(), expected) for tag, rows in retired.groupby("donor")]
+    donors = sorted(set(retired.donor) | set(object_calls.affected_donors()))
+    tasks = [(tag, retired.loc[retired.donor.eq(tag), "object_uuid"].tolist(), expected) for tag in donors]
     workers = benchmark["fastest_tested_workers"]
     with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
         results = list(pool.map(make_donor, tasks))
     boundaries = pd.DataFrame([r for geom, *_ in results for r in geom]).sort_values(["donor", "object_uuid"])
     differences = pd.concat([r[1] for r in results]).sort_values(["donor","endocrine_object_uuid","action","cell_uuid"])
     parents = pd.concat([r[2] for r in results]).sort_values(["donor","cell_uuid"])
-    assert len(boundaries)==7 and boundaries.object_uuid.is_unique
+    assert (len(boundaries)==7 or not object_calls.served()) and boundaries.object_uuid.is_unique
     assert not parents.duplicated(["donor","cell_uuid"]).any()
     assert not differences.duplicated(["donor","endocrine_object_uuid","cell_uuid"]).any()
     written = time.monotonic()
@@ -190,10 +224,18 @@ def main():
         assert len(inputs) == 20
         replay_begin = time.monotonic()
         totals, donor_totals = replay(inputs, retired, read(temp/"membership_delta.parquet"))
-        assert totals == gate["cohort_expected"], (totals, gate["cohort_expected"])
-        report = {"scope": "Geometry, analytical memberships and parent deltas for the 12 authorized cluster retirements. The donor tables apply to the signed baseline only.",
+        if object_calls.served():
+            assert totals == gate["cohort_expected"], (totals, gate["cohort_expected"])
+            scope = "Geometry, analytical memberships and parent deltas for the 12 authorized cluster retirements. The donor tables apply to the signed baseline only."
+            apply = "Drop the 12 roster UUIDs and their peri layers; replace both saved geometries for each listed surviving object. Apply membership changes keyed by donor, object UUID, cell UUID and source_region_key. For each listed cell compare previous_* then assign final_* in the existing parent fields. A null original or final native parent is valid."
+        else:
+            assert {key: totals[key] for key in object_calls.totals()} == object_calls.totals(), (totals, object_calls.totals())
+            assert totals["cell_outlines"] == gate["cohort_expected"]["cell_outlines"]
+            scope = "Geometry, analytical memberships and parent deltas for the 12 authorized cluster retirements and the object call. The donor tables apply to the signed baseline only."
+            apply = "Drop the 12 roster UUIDs, the objects the object call leaves without a class, and their peri layers. Give every other object its final class and name from the object call; an object that is no longer an Islet or Cluster loses its peri layer. Replace both saved geometries for each listed object; a null previous footprint marks a gained peri layer. Apply membership changes keyed by donor, object UUID, cell UUID and source_region_key. For each listed cell compare previous_* then assign final_* in the existing parent fields. A null original or final native parent is valid."
+        report = {"scope": scope,
                   "coordinate_system": "QuPath level-0 registered image pixels in WKB; areas are calibrated µm². intra_plus_peri_wkb is the complete outer footprint.",
-                  "apply": "Drop the 12 roster UUIDs and their peri layers; replace both saved geometries for each listed surviving object. Apply membership changes keyed by donor, object UUID, cell UUID and source_region_key. For each listed cell compare previous_* then assign final_* in the existing parent fields. A null original or final native parent is valid.",
+                  "apply": apply,
                   "receipt_kind": "per-donor delta verified by full-cohort in-memory replay",
                   "retired_roster_path": str(roster_path), "retired_roster_sha256": digest_file(roster_path),
                   "baseline_sha256": gate["baseline_sha256"], "input_gate_sha256": digest_file(gate_path),
@@ -205,6 +247,10 @@ def main():
                   "outputs": {name: {"sha256": digest_file(temp/name), "rows": len(df)} for name,df in tables.items()},
                   "membership_changes": differences.groupby(["action","region"]).size().rename("count").reset_index().to_dict("records"),
                   "signed_cohort_after_in_memory_replay": totals, "replayed_donors": donor_totals}
+        if not object_calls.served():
+            report["object_call"] = {"rule": object_calls.rule(), "receipt_sha256": object_calls.receipt_sha256(),
+                                     "unclassified_objects": sum(len(object_calls.unclassified(t)) for t in donors),
+                                     "class_changes": sum(len(object_calls.changed(t)) for t in donors)}
         for name in tables:
             dest = HERE/name
             if dest.exists():

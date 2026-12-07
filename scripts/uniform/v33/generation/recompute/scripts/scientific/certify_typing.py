@@ -3,7 +3,7 @@ from cohort import *
 import copy
 r=copy.deepcopy(TBASE)
 donors=[jd(NEW/'anatomy_receipts'/(tag+'.json')) for tag in sorted(r['donors'])]
-assert len(donors)==20 and sum(x['objects'] for x in donors)==9749 and sum(x['cells'] for x in donors)==3525894
+assert len(donors)==20 and sum(x['objects'] for x in donors)==expected_cohort()['all_objects'] and sum(x['cells'] for x in donors)==3525894
 for name in ['inventory','geometry','memberships','structure_coverage']:
     share_dir(NEW/name,TYP/'anatomy/scientific'/name)
 manifest=TYP/'anatomy/manifest.json'

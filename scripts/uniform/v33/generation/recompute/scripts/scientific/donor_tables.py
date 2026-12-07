@@ -5,16 +5,27 @@ from verify_final_state import verify_memberships,verify_counts,verify_geometry,
 POLICY=jd(roots.REPO/'app/shiny_app/config/v33_cell_labels.json')
 def launch(tag):
     tick=time.monotonic();f=tag+'.parquet';j=tag+'.json'
-    ageom=jd(NEW/'anatomy_receipts'/j);dead=ageom['retired'];m=read(NEW/'memberships'/f)
-    geo=read(NEW/'geometry'/f);cells=read(NEW/'inventory'/f);objects=read(OLD/'objects'/f).drop(index=dead)
+    ageom=jd(NEW/'anatomy_receipts'/j);roster=ageom['retired'];m=read(NEW/'memberships'/f)
+    # The object call removes objects without a qualifying cell and gives the others their final class and name.
+    reclassed=ageom.get('class_changes',[]);dead=roster+ageom.get('unclassified',[]);edited=bool(dead) or bool(reclassed)
+    geo=read(NEW/'geometry'/f);cells=read(NEW/'inventory'/f);objects=object_calls.apply(tag,read(OLD/'objects'/f).drop(index=roster))
     assert cells.index.is_unique and geo.index.equals(objects.index)
     nearest=nearest_islets(geo,np.mean(native_calibration(tag)))
     for name in nearest:objects[name]=nearest.loc[objects.index,name]
     type_counts(objects,m,cells);exclude_undetermined_from_named_counts(objects,m,cells);broad_counts(objects,m,cells)
-    pre=read(OLD/'objects'/f).loc[objects.index]
+    pre_all=read(OLD/'objects'/f);pre=pre_all.loc[objects.index]
     delta=bytag(DELTA/'membership_delta.parquet',tag)
-    same=objects.index.difference(delta.loc[delta.action.eq('add'),'endocrine_object_uuid'])
-    pd.testing.assert_frame_equal(objects.loc[same],pre.loc[same],check_dtype=False,check_exact=False,atol=1e-10,rtol=1e-12)
+    # Objects whose class or memberships are unchanged keep every value, except the nearest-Islet values of an
+    # object whose nearest Islet is no longer an Islet.
+    same=objects.index.difference(pd.Index(sorted(set(delta.endocrine_object_uuid)|set(reclassed))))
+    nearest_cols=list(nearest)
+    islets_before=set(pre_all.index[pre_all.new_class.eq('Islet')]);islets_after=set(objects.index[objects.new_class.eq('Islet')])
+    rest=[c for c in objects.columns if c not in nearest_cols]
+    pd.testing.assert_frame_equal(objects.loc[same,rest],pre.loc[same,rest],check_dtype=False,check_exact=False,atol=1e-10,rtol=1e-12)
+    if islets_after<=islets_before:
+        lost=islets_before-islets_after
+        stable=same[~(pre.loc[same,'nearest_centroid_islet_uuid'].isin(lost)|pre.loc[same,'nearest_edge_islet_uuid'].isin(lost)).to_numpy()]
+        pd.testing.assert_frame_equal(objects.loc[stable,nearest_cols],pre.loc[stable,nearest_cols],check_dtype=False,check_exact=False,atol=1e-10,rtol=1e-12)
     phys=int(cells.edge_adjusted_physical_eligible.sum());nuc=int(cells.edge_adjusted_nucleus_eligible.sum())
     verify_counts(cells,objects,m,POLICY)
     retired,removed_cells=exclusions(tag,DEP/'endocrine-retirements/final-rims')
@@ -28,22 +39,22 @@ def launch(tag):
     for name in ['x_um','y_um']:pd.testing.assert_series_equal(dist[name],spatial[name])
     before=dist.signed_dist.to_numpy(copy=True);dist['assigned_core_uuid']=cells.assigned_core_uuid
     count_changed=0
-    if dead:
+    if edited:
         pts=shapely.points(dist[['x_um','y_um']].to_numpy()/.3774)
         for name,classes in [('signed_dist',['Islet','EndocrineCluster']),('signed_dist_islet',['Islet'])]:
             prim=uniform_signed_distance(geo,pts,dist.assigned_core_uuid,classes)
             alt=calculate(pts,geo.loc[geo.new_class.isin(classes)],dist.assigned_core_uuid)
             np.testing.assert_allclose(prim,alt,rtol=0,atol=1e-7)
-            if name=='signed_dist_islet':np.testing.assert_allclose(dist[name],prim,rtol=0,atol=1e-7)
+            if name=='signed_dist_islet' and islets_before==islets_after:np.testing.assert_allclose(dist[name],prim,rtol=0,atol=1e-7)
             dist[name]=prim;spatial[name]=prim
         count_changed=int((np.abs(before-dist.signed_dist)>1e-7).sum())
     else:
         assert ageom['geometry_sha256']==old_sig['geometry_sha256'] and source_hash(dist)==old_sig['inputs']
     for name in ['signed_dist','signed_dist_islet']:np.testing.assert_allclose(dist[name],spatial[name],rtol=0,atol=1e-7)
-    maybe_save(dist,NEW/'signed_distances'/f,OLD/'signed_distances'/f,bool(dead))
+    maybe_save(dist,NEW/'signed_distances'/f,OLD/'signed_distances'/f,edited)
     proof=dict(donor=tag,points=len(dist),geometry_sha256=ageom['geometry_sha256'],values_sha256=sha(NEW/'signed_distances'/f),inputs=source_hash(dist),parent_values_sha256=old_sig['values_sha256'],changed_boundary_distances=count_changed)
     writej(NEW/'signed_distances'/j,proof)
-    with GATE_IO:maybe_save(spatial,NEW/'spatial_cells'/f,OLD/'spatial_cells'/f,bool(dead))
+    with GATE_IO:maybe_save(spatial,NEW/'spatial_cells'/f,OLD/'spatial_cells'/f,edited)
     old_drill=read(OLD/'drilldown'/f)
     drill=m.rename(columns={'endocrine_object_uuid':'object_id'}).copy()
     drill['object_name']=drill.object_id.map(objects.new_name);drill['object_class']=drill.object_id.map(objects.new_class)
@@ -51,10 +62,11 @@ def launch(tag):
         cols=reference.columns.intersection(old_drill.columns).difference(drill.columns)
         if len(cols):drill=drill.join(reference[cols],on='cell_uuid',validate='many_to_one')
     drill=drill.loc[:,old_drill.columns]
-    if not dead:
+    if not edited:
         pd.testing.assert_frame_equal(drill,old_drill,check_dtype=False,check_index_type=False)
-    maybe_save(drill,NEW/'drilldown'/f,OLD/'drilldown'/f,bool(dead),False)
-    receipt=dict(donor=tag,public_vocabulary_sha256=sha(REPO/'app/shiny_app/config/v33_cell_labels.json'),source_ready_sha256=sha(TYP/'READY.json'),source_geometry_sha256=ageom['geometry_sha256'],input_inventory=ageom['inventory_sha256'],physical=phys,nuclear=nuc,objects=len(objects),cells=len(cells),eligible_pairs=int(objects.eligible_pair_current.sum()),memberships=len(m),changed_labels=0,retired=dead,all_cores_associated=bool(objects.reviewed_core_cells_all.gt(0).all()),changed_boundary_distances=count_changed,elapsed_seconds=time.monotonic()-tick)
+    maybe_save(drill,NEW/'drilldown'/f,OLD/'drilldown'/f,edited,False)
+    receipt=dict(donor=tag,public_vocabulary_sha256=sha(REPO/'app/shiny_app/config/v33_cell_labels.json'),source_ready_sha256=sha(TYP/'READY.json'),source_geometry_sha256=ageom['geometry_sha256'],input_inventory=ageom['inventory_sha256'],physical=phys,nuclear=nuc,objects=len(objects),cells=len(cells),eligible_pairs=int(objects.eligible_pair_current.sum()),memberships=len(m),changed_labels=0,retired=roster,all_cores_associated=bool(objects.reviewed_core_cells_all.gt(0).all()),changed_boundary_distances=count_changed,elapsed_seconds=time.monotonic()-tick)
+    if not object_calls.served():receipt.update(unclassified=ageom['unclassified'],class_changes=reclassed)
     receipt['files_sha256']={k:sha(NEW/k/f) for k in ['inventory','memberships','spatial_cells','signed_distances','drilldown','geometry','structure_context','structure_coverage','objects']}
     writej(NEW/'receipts'/j,receipt);print('TABLES',tag,count_changed,flush=True)
     return receipt

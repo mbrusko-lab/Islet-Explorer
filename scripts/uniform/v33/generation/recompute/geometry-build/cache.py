@@ -8,6 +8,7 @@ import sqlite3
 import subprocess
 import roots
 from build_geometry_sources import BASE,CACHE,COUNTS,GSON,HERE,OLD,RUN,SCI,LAYERS,plan,read,share,sha,write_json
+import object_calls
 import numpy as np
 import pandas as pd
 import shapely
@@ -25,7 +26,7 @@ def unpack(blob):
 def pack(tag):
     r=read(COUNTS/(tag+".json"));case=r["case_id"]
     path=GP/(case+".gpkg")
-    if r["retired"]:
+    if r["gson_sha256"] != r["baseline_gson_sha256"]:
         tmp=path.with_suffix(".writing.gpkg")
         if tmp.exists():
             raise RuntimeError("Partial cache from a different invocation: "+str(tmp))
@@ -80,7 +81,7 @@ def audit(tag):
             assert shapely.from_wkb(wkb).equals(expected), (tag,key)
     owners=geometry.index[geometry.new_class.ne("EndocrineSingle")]
     assert seen == structural_keys | set(geometry.index) | set(owners+"_exp20um")
-    assert all(uid not in seen and uid+"_exp20um" not in seen for uid in r["retired"])
+    assert all(uid not in seen and uid+"_exp20um" not in seen for uid in r["retired"]+r.get("unclassified",[]))
     for i in range(0,len(compare_native_ids),2000):
         ids=compare_native_ids[i:i+2000]
         actual=shapely.from_wkb(compare_native_wkb[i:i+2000])
@@ -125,14 +126,20 @@ def seal():
         records.append(a)
         art.append(f.name+"  "+a["gpkg_sha256"])
         sourcehash.append(dict(path="gson/"+f.stem+".geojson.gz",bytes=(GSON/(f.stem+".geojson.gz")).stat().st_size,sha256=r["gson_sha256"]))
-    assert len(records)==20 and sum(r["layer_counts"]["IsletExpanded"] for r in records)==5011
+    final=object_calls.totals();owners=final["islets"]+final["clusters"]
+    assert len(records)==20 and sum(r["layer_counts"]["IsletExpanded"] for r in records)==owners
     verify = dict(gpkg_donors=20, native_masks=sum(r["native_masks"] for r in records),
         native_structure_features=sum(r["verified_structure_features"] for r in records),
-        retained_islets_and_clusters=5011,changed_peri_boundaries=sum(len(read(COUNTS/(r["donor"]+".json"))["updated_peri"]) for r in records),
+        retained_islets_and_clusters=owners,changed_peri_boundaries=sum(len(read(COUNTS/(r["donor"]+".json"))["updated_peri"]) for r in records),
         excluded_clusters=sum(len(read(COUNTS/(r["donor"]+".json"))["retired"]) for r in records),
         gpkg_reused_donors=sum(r["reused_baseline_cache"] for r in records),baseline_runtime_geometry_tree_sha256=source_proto["sha256"],
         donor_receipts=records,spatial_delta_sha256=sha(RUN/"spatial_delta/verification.json"))
-    assert (verify["native_masks"],verify["changed_peri_boundaries"],verify["excluded_clusters"],verify["gpkg_reused_donors"])==(100,7,12,12)
+    if object_calls.served():
+        assert (verify["native_masks"],verify["changed_peri_boundaries"],verify["excluded_clusters"],verify["gpkg_reused_donors"])==(100,7,12,12)
+    else:
+        contours=len(pd.read_parquet(RUN/"spatial_delta/surviving_peri_contours.parquet"))
+        assert (verify["native_masks"],verify["changed_peri_boundaries"],verify["excluded_clusters"])==(100,contours,12)
+        verify.update(object_call_sha256=object_calls.receipt_sha256(),unclassified_objects=sum(len(read(COUNTS/(r["donor"]+".json"))["unclassified"]) for r in records))
     write_json(HERE/"verification.json",verify)
     tree=dict(type="tree",relative_path="geometry",sha256=hashlib.sha256("\n".join(art).encode()).hexdigest(),
             file_count=len(records),bytes=sum(p.stat().st_size for p in GP.glob("*.gpkg")),startup_verify=True,

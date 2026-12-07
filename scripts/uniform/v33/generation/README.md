@@ -5,6 +5,9 @@ This folder holds the code that built the served v33 data generation, as it ran.
 producer commit `51daed7`. Until it was committed here, the code existed only in output folders and working
 trees.
 
+Since 2026-12-07 the run also takes an object call, which sets each endocrine object's class (see "Object call"
+below). Under `V33_OBJECT_RULE=served` the code reproduces the served generation.
+
 ## Contents
 
 | Folder | As-run location | Role |
@@ -19,8 +22,9 @@ trees.
 sha256 of the copy here.
 
 The copies differ from what ran only in how they find their locations. Absolute paths, and paths a script derived
-from its own location, now come from `roots.py`, which reads them from the environment. 14 of the 45 files are
-byte-identical.
+from its own location, now come from `roots.py`, which reads them from the environment. 13 of the 45 files were
+byte-identical when vendored. Files edited since then for the object call carry a `changed` note in
+`AS_RUN.json`.
 
 The run also imports modules of this repository, unchanged, from three checkouts at fixed revisions.
 `run_generation.sh` refuses to start unless each is clean and at its revision:
@@ -42,8 +46,10 @@ The run also imports modules of this repository, unchanged, from three checkouts
 | `V33_NATIVE_PYTHON` | The image2image interpreter (rasterio, tifffile, OpenCV). |
 | `V33_BENCHMARK` | The preflight geometry benchmark that the spatial delta binds (`preflight/geometry-benchmark.json`). |
 | `V33_APP_SOURCE_REV` | Optional. The revision of the run's `app-source`; default `2708fe8`. |
+| `V33_OBJECT_RULE` | `served` or `qc-endocrine`: the rule of the object call (below). |
 
-`run_generation.sh [first-step]` runs the 18 steps in the December 4 order, writing one log per step to
+`run_generation.sh [first-step]` runs 19 steps: the December 4 order, with the object call after the exclusion
+freeze. It writes one log per step to
 `V33_RUN/logs`. The run takes about 35 minutes on the workstation. Two features of that order matter:
 
 - The donor app producer runs concurrently with the geometry steps, because it polls for the component counts
@@ -57,6 +63,25 @@ The pinned workbook trajectory runs offline in the analysis image `e14329ba…`,
 result differs from the CPU result, by up to 5.1 in `X_protein_pca`, which changes the protein UMAP and Leiden. The
 served generation was fitted on the CPU, so the driver exports `CUDA_VISIBLE_DEVICES=` (empty). The composition
 UMAP and Leiden used by the app do not depend on it.
+
+## Object call
+
+`scripts/uniform/v33/endocrine_object_call.py` writes `V33_RUN/object_call/`: one row per object kept after the
+12 exclusions, with its served and final class and name, its counts and its disposition. `object_calls.py` is how
+the later steps read it.
+
+- **`served`** keeps every served class and name. The run must reproduce the served generation (see "Replay
+  check").
+- **`qc-endocrine`** is the owner's rule of 2026-12-07. An object's class counts only its intra whole cells that
+  pass cell QC and are Beta, Alpha, Delta or CHGA+ hormone-negative, before the edge inset. With no such cell the
+  object has no class: its disposition is `no_qc_endocrine_cell`, and like the 12 exclusions it leaves every served
+  table. One cell makes a Single. Two or more make an Islet at a core area of at least 962 µm², otherwise a
+  Cluster. A changed class gets a new name after the highest number of that class in the image; UUIDs never
+  change. No cell is retyped.
+
+Under `qc-endocrine` the steps rebuild the peri bands, memberships, distances, structure coverage, geometry and app
+sources around every object that gains or loses Islet or Cluster status, and the Single census uses schema 2: the
+Singles by the type of their one endocrine cell, and whether that cell passes the edge inset.
 
 ## Replay check
 

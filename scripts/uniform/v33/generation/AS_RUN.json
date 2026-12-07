@@ -126,7 +126,8 @@
    "as_run_path": "output/v33_registered_ki67_20261203/deployment/single_object_census.py",
    "as_run_sha256": "1c63b54cdbb4d9f1a80591aff19f71aa4325542e4ac5a3b91d9ef9d77b420572",
    "vendored_sha256": "94e28db9f5896194be11a0d603fb3dcb8854028cfd2489431d7cff8a8fd0762e",
-   "root_rewrites": 1
+   "root_rewrites": 1,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "ki67_deployment/verified_reference_tables.py",
@@ -182,7 +183,8 @@
    "as_run_path": "output/v33_recompute_20261204/geometry-build/build_geometry_sources.py",
    "as_run_sha256": "800fd105534b02c4cd46d29bcf870c456466e909f0d32eaab03b45c4bd9db75b",
    "vendored_sha256": "2e53835e9095c1663ccc018d676bc8a837500b7e33f7913ff3d3f15a39646297",
-   "root_rewrites": 3
+   "root_rewrites": 3,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/geometry-build/cache.py",
@@ -190,7 +192,8 @@
    "as_run_path": "output/v33_recompute_20261204/geometry-build/cache.py",
    "as_run_sha256": "4afcafa4e2d72d06d38cef3c3b5a0cc9284154429fe9a5741ab2cf356602deaa",
    "vendored_sha256": "8794e59be2a894acbf0da115f69eff4c5eb195cff23bb5a0c494e1ee911188de",
-   "root_rewrites": 2
+   "root_rewrites": 2,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/geometry-build/pack_donor.R",
@@ -230,7 +233,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/compile_app_source.py",
    "as_run_sha256": "19452f91b4fa1bb1a051d1069bf52bb9f1376f8523cb2a02d28129e40fff2909",
    "vendored_sha256": "7506083496920e3c260f7984e936f6913038fa02818550d1191c18cd39edebce",
-   "root_rewrites": 1
+   "root_rewrites": 1,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/gate_materialized.py",
@@ -246,7 +250,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/run_workbook_pinned.sh",
    "as_run_sha256": "4298750a038667514fba26723c93f0bd02e67ed8bcac618a79fb0e87298e02ff",
    "vendored_sha256": "4ca33eb04ddd81480f2220c8c81d1e0d6ea81bb140e56f4c635e74479f0f805e",
-   "root_rewrites": 2
+   "root_rewrites": 2,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/scientific/certify_typing.py",
@@ -254,7 +259,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/scientific/certify_typing.py",
    "as_run_sha256": "cbf104fab039a7c8e6955a8eee3069a1b96b1bb7d618442f376794326a829016",
    "vendored_sha256": "cbf104fab039a7c8e6955a8eee3069a1b96b1bb7d618442f376794326a829016",
-   "root_rewrites": 0
+   "root_rewrites": 0,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/scientific/cohort.py",
@@ -262,7 +268,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/scientific/cohort.py",
    "as_run_sha256": "39eccd02f1cc6d0ee7d9c701c78a292cf9951c9fad94eba6b741cac22937de7c",
    "vendored_sha256": "5f1cc7f4b5facec15c2ffa955a95894a502b07bb0256c3cf3568233184508c36",
-   "root_rewrites": 4
+   "root_rewrites": 4,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/scientific/donor_tables.py",
@@ -270,7 +277,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/scientific/donor_tables.py",
    "as_run_sha256": "ede5a67abc4abfc1ca3299bb4957c9b66f878eb99aa0450f0f04a387ff507159",
    "vendored_sha256": "95b3498e0702ca2bd9942d7248220a6c8fb0aa88c362058c93687307ec1fd501",
-   "root_rewrites": 1
+   "root_rewrites": 1,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/scientific/final_science.py",
@@ -278,7 +286,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/scientific/final_science.py",
    "as_run_sha256": "3e95cb95ece1553b911d06234b0686b6c05f3d52a96c3191da71edaf6b7b4081",
    "vendored_sha256": "2d92c5614f359bf4fa217a6294038e5612cff0a85df987f16363c0101ffe4699",
-   "root_rewrites": 1
+   "root_rewrites": 1,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/scientific/recompute.sh",
@@ -310,7 +319,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/verify_source_and_workbook.py",
    "as_run_sha256": "c754e8ce50f45ecf11559246459b2eea013cd5c06c7d2cde0de7df366143dcaa",
    "vendored_sha256": "c754e8ce50f45ecf11559246459b2eea013cd5c06c7d2cde0de7df366143dcaa",
-   "root_rewrites": 0
+   "root_rewrites": 0,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/workbook_cell_profiles.py",
@@ -326,7 +336,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/workbook_donor_results.py",
    "as_run_sha256": "bdd0bec38bb0accf07c5d8c0425b634f0a7dffcc6dedbe46ed814d5fa1364cf4",
    "vendored_sha256": "9bebfcab28cd28ded662c5b06bf0fba4af80e7d79f380225b3242098d59ccf4d",
-   "root_rewrites": 1
+   "root_rewrites": 1,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/workbook_leiden_sensitivity.py",
@@ -334,7 +345,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/workbook_leiden_sensitivity.py",
    "as_run_sha256": "87a9b85b398b6cdf12613fc5c0e95457c997c57b080a1137ebbf87ed3149000f",
    "vendored_sha256": "9dfb2a39d69066851d023616539daa32f6bb517c72bd79db76c300331f108324",
-   "root_rewrites": 1
+   "root_rewrites": 1,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/scripts/workbook_pinned_trajectory.py",
@@ -342,7 +354,8 @@
    "as_run_path": "output/v33_recompute_20261204/scripts/workbook_pinned_trajectory.py",
    "as_run_sha256": "98827e1bd53508fc86442e79f33e48a4257015549c1baf2af5775cd0b3a9586c",
    "vendored_sha256": "98827e1bd53508fc86442e79f33e48a4257015549c1baf2af5775cd0b3a9586c",
-   "root_rewrites": 0
+   "root_rewrites": 0,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "recompute/spatial_delta/build_spatial_delta.py",
@@ -350,7 +363,8 @@
    "as_run_path": "output/v33_recompute_20261204/spatial_delta/build_spatial_delta.py",
    "as_run_sha256": "9544ac08ed5dbfb4f8664b0e6d4e6b3b2f036e4fade920c956605eea7fef6155",
    "vendored_sha256": "23b8d79d19388eea534beb28796add809d2460cfb8392562e495a7e6e312daed",
-   "root_rewrites": 4
+   "root_rewrites": 4,
+   "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes."
   },
   {
    "vendored": "work_checkout_v33/anatomy_memberships.py",

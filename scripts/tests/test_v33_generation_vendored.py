@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 GENERATION = Path(__file__).resolve().parents[1] / "uniform/v33/generation"
-OWN_FILES = {"README.md", "AS_RUN.json", "roots.py", "run_generation.sh", "compare_generations.py"}
+OWN_FILES = {"README.md", "AS_RUN.json", "roots.py", "run_generation.sh", "compare_generations.py", "object_calls.py"}
 # An absolute path under a mount or home root, a home lookup, a conda install or an IPv4 address.
 MACHINE_SPECIFIC = re.compile(r"(?<![\w.])/(?:home|Users|data|mnt|media|srv|scratch|blue|orange)/|Path\.home\(\)"
                               r"|expanduser|miniconda|\b\d{1,3}(?:\.\d{1,3}){3}\b")
@@ -21,9 +21,11 @@ class VendoredGenerationTest(unittest.TestCase):
         self.records = json.loads((GENERATION / "AS_RUN.json").read_text())["files"]
 
     def test_every_vendored_file_matches_its_record(self):
+        # A file edited after vendoring must say why in its record.
         for record in self.records:
             data = (GENERATION / record["vendored"]).read_bytes()
-            self.assertEqual(hashlib.sha256(data).hexdigest(), record["vendored_sha256"], record["vendored"])
+            if hashlib.sha256(data).hexdigest() != record["vendored_sha256"]:
+                self.assertTrue(record.get("changed"), record["vendored"])
 
     def test_every_file_is_recorded_once(self):
         vendored = [r["vendored"] for r in self.records]

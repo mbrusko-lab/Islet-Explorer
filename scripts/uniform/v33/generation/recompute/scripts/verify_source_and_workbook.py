@@ -15,7 +15,7 @@ def donor(tag):
     validation.SUMMARY=SHARDS
     rec=validation.donor(tag)
     f=tag+'.parquet'
-    cols=['assigned_core_uuid','phenotype','public_broad_class','subtype_status','edge_adjusted_physical_eligible','edge_adjusted_nucleus_eligible']
+    cols=['assigned_core_uuid','phenotype','public_broad_class','subtype_status','edge_adjusted_physical_eligible','edge_adjusted_nucleus_eligible','qc_typing_eligible']
     singles=classify(pd.read_parquet(SCI/'objects'/f),pd.read_parquet(SCI/'memberships'/f),pd.read_parquet(SCI/'inventory'/f,columns=cols))
     published=pd.read_csv(STAGE/'endocrine_objects_by_donor.csv').set_index('case_id').loc[int(tag.split('_')[-1])]
     for k,n in summarize(singles).items():
@@ -49,8 +49,9 @@ def main():
         tags=sorted(read(ROOT/'typing/READY.json')['donors'])
         with ProcessPoolExecutor(8) as pool:
             records=list(pool.map(donor,tags))
-        assert len(records)==20 and sum(r['objects'] for r in records)==5011 and sum(r['singles'] for r in records)==4738
-        assert sum(r['complete_core_peri_records'] for r in records)==349948
+        cohort=read(SCI/'READY.json')['cohort']
+        assert len(records)==20 and sum(r['objects'] for r in records)==cohort['islets_and_clusters'] and sum(r['singles'] for r in records)==cohort['singles']
+        assert sum(r['complete_core_peri_records'] for r in records)==cohort['eligible_intra_memberships_islets_clusters']+cohort['eligible_peri_memberships_islets_clusters']
         rec=wb.result()
     assert rec['n_fitted']==manifest['eligible_pairs']
     dump(ROOT/'source_closure.json',{'pass':True,'typing_ready_sha256':digest(ROOT/'typing/READY.json'),'scientific_ready_sha256':digest(SCI/'READY.json'),

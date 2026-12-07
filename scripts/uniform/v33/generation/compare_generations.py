@@ -94,6 +94,8 @@ class Normalizer:
         for record in json.loads(as_run.read_text())["files"]:
             as_run_path = str(checkouts[record["as_run_checkout"]] / record["as_run_path"])
             self.mapping[record["vendored_sha256"]] = record["as_run_sha256"]
+            # A file changed since vendoring (its record says how) stands for the same step script.
+            self.mapping[hashlib.sha256((code / record["vendored"]).read_bytes()).hexdigest()] = record["as_run_sha256"]
             self.paths[str(code / record["vendored"])] = as_run_path
             self.code[as_run_path] = record["as_run_sha256"]
 

@@ -14,6 +14,56 @@ from uuid import UUID
 
 PREFIX = {"Islet": "Islet", "EndocrineCluster": "Cluster", "EndocrineSingle": "Single"}
 AREA_THRESHOLD_UM2 = Decimal("962")
+NO_QC_ENDOCRINE_CELL = "no_qc_endocrine_cell"
+
+
+def classify_object(core_area_um2, qc_endocrine_core_cells):
+    """Return the class of an endocrine object, or None when it has no qualifying cell.
+
+    Owner rule, 2026-12-07: the count is the object's intra whole cells that pass cell QC
+    and are typed Beta, Alpha, Delta or CHGA+ hormone-negative, counted before the edge
+    inset. It is the same rule before and after cell QC, for Singles, Clusters and Islets.
+    0 cells: no class. 1 cell: Single. 2 or more: Islet when the calibrated core area is
+    at least 962 µm² (all of the core, QC-failed cells included), otherwise Cluster.
+    """
+    count = int(qc_endocrine_core_cells)
+    if count != qc_endocrine_core_cells or count < 0:
+        raise ValueError(f"Invalid qualifying cell count {qc_endocrine_core_cells!r}")
+    area = Decimal(str(core_area_um2))
+    if not area.is_finite() or area <= 0:
+        raise ValueError(f"Invalid calibrated area {core_area_um2!r}")
+    if count == 0:
+        return None
+    if count == 1:
+        return "EndocrineSingle"
+    return "Islet" if area >= AREA_THRESHOLD_UM2 else "EndocrineCluster"
+
+
+def rename_changed(names, changed):
+    """Name objects whose class changed, as build_crosswalk does.
+
+    names: every (image, name) already used, including retired objects, so that no
+    earlier name is reused. changed: (image, object_id, new_class) for each object
+    whose class changed. New names continue after the highest number of their class
+    in that image, in (image, object_id) order. Returns {(image, object_id): name}.
+    """
+    reserved = defaultdict(int)
+    prefixes = {value: key for key, value in PREFIX.items()}
+    for image, name in names:
+        prefix, sep, suffix = name.rpartition("_")
+        if not sep or prefix not in prefixes or not suffix.isdecimal():
+            raise ValueError(f"Unexpected object name {name} in {image}")
+        key = (image, prefixes[prefix])
+        reserved[key] = max(reserved[key], int(suffix))
+    result = {}
+    for image, uid, new_class in sorted(changed, key=lambda row: (row[0], str(UUID(row[1])))):
+        if new_class not in PREFIX:
+            raise ValueError(f"Unknown class {new_class} for {image} {uid}")
+        if (image, uid) in result:
+            raise ValueError(f"Duplicate class change for {image} {uid}")
+        reserved[image, new_class] += 1
+        result[image, uid] = f"{PREFIX[new_class]}_{reserved[image, new_class]}"
+    return result
 
 
 def build_crosswalk(rows, previous):

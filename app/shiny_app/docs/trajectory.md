@@ -764,7 +764,11 @@ under `tmp/ufrc-release-20260908/artifacts/`, containing exactly the original
 15 donor images. These workstation routes are local configuration; no public
 service deployment or candidate promotion is part of this checkpoint.
 
-## 13. ND-referenced balanced pseudotime (current), 2026-12-04
+## 13. ND-referenced balanced pseudotime: method and December 4 registration, 2026-12-04
+
+The values in this section are those of the December 4 registration. The served fit is the
+December 7 refit of the same method under the endocrine object class rule; section 14 gives its
+values beside these.
 
 The Trajectory tab shows one registered ordering, method id `nd_reference_balanced_percentile`.
 It is an explicit score with fixed donor weights and fixed feature weights. The ordering uses no
@@ -983,8 +987,8 @@ the first fit. They protect rebuilds only. They are not evidence that the order 
 | `no_effect_rejection_rate` | No-effect simulation. Share of the 1,000 datasets with Kruskal-Wallis H on the donor medians above 5.991, the asymptotic 5% point for three groups. | 0.0450 | ≤ 0.08 |
 | `no_effect_status_median_min` | Same simulation. Lowest of the three state means of the donor median pseudotime. | 0.4961 | ≥ 0.47 |
 | `no_effect_status_median_max` | Same simulation. Highest of the three state means. | 0.5057 | ≤ 0.53 |
-| `no_effect_size_class_min` | Same simulation. Lowest mean pseudotime among seven classes of the endocrine cell count. | 0.4760 | ≥ 0.45 |
-| `no_effect_size_class_max` | Same simulation. Highest mean pseudotime among the seven classes. | 0.5340 | ≤ 0.55 |
+| `no_effect_size_class_min` | Same simulation. Lowest mean pseudotime among seven classes of the endocrine cell count (six from December 7, section 14). | 0.4760 | ≥ 0.45 |
+| `no_effect_size_class_max` | Same simulation. Highest mean pseudotime among the seven classes (six from December 7). | 0.5340 | ≤ 0.55 |
 | `variant_min_spearman` | Nine setting variants are refitted. Lowest Spearman with the registered score. | 0.9774 | ≥ 0.95 |
 | `tail_min_donors` | The objects with pseudotime 0.05 or below, and those with 0.95 or above. Lower donor count of the two tails. | 6 | ≥ 5 |
 | `tail_max_donor_share` | Same tails. Largest share of a tail's donor weight held by one donor. | 0.3601 | ≤ 0.50 |
@@ -1342,7 +1346,7 @@ Registered checks of this handling (ready):
 
 | Check | Value | Key |
 |---|---:|---|
-| Mean pseudotime in the seven endocrine-count classes when no effect exists | 0.476 to 0.534 | `measurements.no_effect_simulation.mean_pseudotime_by_endocrine_count` |
+| Mean pseudotime in the seven endocrine-count classes when no effect exists (December 7: six classes, 0.486 to 0.529) | 0.476 to 0.534 | `measurements.no_effect_simulation.mean_pseudotime_by_endocrine_count` |
 | Spearman with the registered score: exact matching up to 2 cells, up to 5 cells, none | 0.9992, 0.9991, 0.9968 | `measurements.setting_variants` |
 | Spearman with the registered score when the size plane holds the cell count only | 0.9967 | `measurements.setting_variants` |
 | Mean Spearman of the score with the endocrine cell count inside ND donors | +0.037 | `guards.reference_donor_size_spearman_abs_mean` |
@@ -1419,6 +1423,9 @@ Software of the registered fit (ready, `fit.software` and `display_graph.softwar
 numpy 2.3.5, pandas 2.3.3, scipy 1.16.3; scanpy 1.12.3, anndata 0.12.6, igraph 1.0.0, leidenalg
 0.12.0, fa2-modified 0.4.
 
+The December 7 refit (section 14) ran the same four steps on the reprocessed generation with
+`scripts/uniform/v33/generation/pseudotime/run_pseudotime.sh`, from committed code.
+
 ### The display graph and what it is not
 
 The PAGA card draws a registered picture of the two half-scores. The producer builds it with
@@ -1462,8 +1469,8 @@ The app reads the registered values and fits nothing. The interfaces are describ
   mode the plotted value is the fraction the registered test describes, and the line under the
   scatter is the registered result of that feature. In the other modes the line reads "Marker
   means and cell-type ratios are not tested against the score."
-- The status line gives the eligible objects, the objects on the axis and the donors: 4,635, 2,039
-  and 20 on the registered data.
+- The status line gives the eligible objects, the objects on the axis and the donors: 3,850, 1,897
+  and 20 on the data registered on 2026-12-07 (4,635, 2,039 and 20 on December 4).
 - The hover of a point adds its largest one-cell shift and its two flags.
 - Trend lines, the status strips and the heatmap use the donor weights.
 - "Pseudotime by donor" shows one box per donor with the donor median and the donor's retained
@@ -1474,3 +1481,230 @@ The app reads the registered values and fits nothing. The interfaces are describ
   `R/paga_layout.R` remain in the tree as the unused live engine. Nothing reachable from `app.R`
   or a module calls them. `barlow_features()` in `R/barlow_pseudotime.R` stays in use: it serves
   the feature table of the cell-type fractions and ratios.
+
+## 14. December 7 refit under the endocrine object class rule, 2026-12-07
+
+The served fit is this refit. The method, its settings, its seed and its guards are those of section 13; section 13 keeps the values of the December 4 registration. This section gives the values of both registrations side by side. It states methods, definitions and measurements. It does not say what a measurement means for disease.
+
+### What changed
+
+- **Object classes (owner rule, 2026-12-07).** An object's class is assigned from its intra cells that pass cell QC and are typed Beta, Alpha, Delta or CHGA⁺ hormone-negative: none, no class (disposition `no_qc_endocrine_cell`; kept in the object call and the QuPath project, not served); one, EndocrineSingle; two or more, Islet when the core area is at least 962 µm², otherwise EndocrineCluster. The served December 4 classes counted all cell outlines. `docs/v33_endocrine_object_call_20261207.md` gives the rule and the before-and-after counts. The source table of the fit holds the anatomical Islets and EndocrineClusters, so it has 3,851 rows instead of 5,011.
+- **Objects cut by the acquisition edge (owner decision, 2026-12-07).** The 304 objects whose core the corrected edge audit marks incomplete keep their December 4 class in the scientific tables and are neither counted nor served. None of them was a composition object on December 4: an incomplete intra region already excluded each one. They leave the source table of the fit and the denominator of `chga_hormone_negative`.
+- **One-cell size class dropped (owner decision, 2026-12-07).** No Islet or EndocrineCluster holds one QC-passing endocrine cell, so the no-effect simulation's class of objects with one endocrine cell is empty; it was removed rather than left empty. Six classes remain: 2, 3 to 5, 6 to 10, 11 to 30, 31 to 100 and more than 100. The guard limits are unchanged.
+- **Ties at the score precision (correction).** The rank statistics between donors (Kruskal-Wallis H, the status-order Spearman and the exact Mann-Whitney tests) use donor medians rounded to the score's 9 decimals, in the producer and in the reconstruction. Before, two donor medians equal at that precision could be split by a rounding difference of about 1e-16 and ranked apart. The reconstruction also lists size associations for donors with 10 or more objects, as the method states; it had used 15.
+- **Effect of the two producer changes alone.** The December 7 producer was run on the December 4 source table. The eight workbook tables are byte-identical to the December 4 registration. Its receipt differs in the producer and fit hashes, in the no-effect size-class minimum (the one-cell class held the lowest mean, 0.4760; without it the minimum is 0.4896), and in the relabelling test's null draws: the endocrine-half Kruskal-Wallis H was reached by 1,963 instead of 1,973 of 20,000 draws (p 0.0982 instead of 0.0987), and the null means changed in the fourth to sixth decimal.
+
+### Registered files
+
+The refit was built and registered in the generation's `pseudotime/analysis/` (`output/v33_post_qc_objects_20261207/generation4/`, not tracked) by `scripts/uniform/v33/generation/pseudotime/run_pseudotime.sh`.
+
+| File | Content | sha256 |
+|---|---|---|
+| `analysis/workbook_object_scores.csv` | 3,850 rows, one per composition object | `d39f371f6bae6a76a38b3720d814d4dcd6c82ee7ef25a793aafea2898bb96170` |
+| `analysis/workbook_donor_scores.csv` | 20 rows, one per donor | `2c9c7aeda76a7c4c5338b49665efd201e29dc81149229ad1571d967bd777b574` |
+| `analysis/workbook_ready.json` | method, settings, guards, measurements, feature results, hashes | `fb4da41bd3ab35f5fa8783a68f61043ef9e18cc585fb22c95c6835a0a18cac43` |
+| `analysis-source/barlow_islet_features.csv` | source table of the fit, 3,851 rows | `50f1e1f007ce8d0a2242060aabe7020414ae641ab1ef7c3233cfe9f158abc49f` |
+
+### Counts (ready)
+
+| Quantity | December 4 | December 7 | Key |
+|---|---|---|---|
+| Rows of the source table (anatomical Islets and EndocrineClusters) | 5,011 | 3,851 | `n_objects` |
+| Composition objects (`eligible_pair_current` true) | 4,635 | 3,850 | `n_composition_objects` |
+| Objects on the axis | 2,039 | 1,897 | `n_fitted` |
+| Objects on the axis, ND | 1,167 | 1,086 | `fitted_by_status` |
+| Objects on the axis, Aab+ | 775 | 730 | `fitted_by_status` |
+| Objects on the axis, T1D | 97 | 81 | `fitted_by_status` |
+| Reference: ND donors, objects | 7, 1,167 | 7, 1,086 | `reference` |
+| Physically eligible tissue cells | 3,151,781 | 3,151,781 | `physically_eligible_tissue_cells` |
+| Named intra endocrine cells of the composition objects | 105,433 | 94,331 | `named_intra_endocrine_cells` |
+
+### Checks of the registered values (verification)
+
+| Check | December 4 | December 7 | Key |
+|---|---:|---:|---|
+| Distinct scores | 2,036 | 1,892 | `distinct_scores` |
+| Lowest pseudotime | 0.000347 | 0.000368 | `pseudotime_range` |
+| Highest pseudotime | 0.999038 | 0.998864 | `pseudotime_range` |
+| ND-weighted mean of the score | -9.4e-12 | -4.4e-12 | `nd_weighted_mean_score` |
+| Largest error of the rebuilt pseudotime | 1.1e-16 | 1.1e-16 | `max_abs_percentile_error` |
+| Largest error of the rebuilt half-scores | 8.9e-16 | 8.9e-16 | `max_abs_half_score_error` |
+| Largest error of the ND means | 6.9e-17 | 1.4e-16 | `max_abs_reference_mean_error` |
+
+The independent reconstruction (`scripts/uniform/reconstruct_balanced_pseudotime.R`) passed 104 of 104 comparisons at a tolerance of 1e-09 (`independent_reconstruction.json`).
+
+### Rebuild guards (ready, `guards`)
+
+All fourteen guards passed in both registrations. The limits are unchanged.
+
+| Guard | December 4 | December 7 | Limit |
+|---|---:|---:|---|
+| `leave_one_donor_out_min_spearman` | 0.9948 | 0.9949 | ≥ 0.98 |
+| `leave_one_donor_out_max_object_change` | 0.1274 | 0.1246 | ≤ 0.2 |
+| `leave_one_donor_out_max_p95_change` | 0.0523 | 0.0501 | ≤ 0.08 |
+| `leave_one_input_out_min_spearman` | 0.9465 | 0.9484 | ≥ 0.9 |
+| `largest_input_share` | 0.2087 | 0.2090 | ≤ 0.25 |
+| `reference_donor_size_spearman_abs_mean` | 0.0367 | 0.0483 | ≤ 0.1 |
+| `no_effect_rejection_rate` | 0.0450 | 0.0560 | ≤ 0.08 |
+| `no_effect_status_median_min` | 0.4961 | 0.4916 | ≥ 0.47 |
+| `no_effect_status_median_max` | 0.5057 | 0.5030 | ≤ 0.53 |
+| `no_effect_size_class_min` | 0.4760 | 0.4859 | ≥ 0.45 |
+| `no_effect_size_class_max` | 0.5340 | 0.5287 | ≤ 0.55 |
+| `variant_min_spearman` | 0.9774 | 0.9793 | ≥ 0.95 |
+| `tail_min_donors` | 6 | 5 | ≥ 5 |
+| `tail_max_donor_share` | 0.3601 | 0.4255 | ≤ 0.5 |
+
+`no_effect_size_class_min` and `no_effect_size_class_max` are taken over seven classes on December 4 and over six on December 7.
+
+### Leaving one donor out (ready, `measurements.leave_one_donor_out`)
+
+December 4: 20 refits, 38,741 object-refits. December 7: 20 refits, 36,043 object-refits.
+
+| State of the omitted donor | Refits | Lowest Spearman (omitted donor) | Largest change of one object | Highest 95th percentile of the change | Objects moved more than 0.10 | Objects moved more than 0.05 |
+|---|---:|---:|---:|---:|---:|---:|
+| ND, December 4 | 7 | 0.9948 (112) | 0.127 | 0.052 | 6 | 332 |
+| ND, December 7 | 7 | 0.9949 (112) | 0.125 | 0.050 | 3 | 289 |
+| Aab+, December 4 | 7 | 0.9997 (6521) | 0.035 | 0.014 | 0 | 0 |
+| Aab+, December 7 | 7 | 0.9997 (6521) | 0.040 | 0.014 | 0 | 0 |
+| T1D, December 4 | 6 | 0.9996 (6533) | 0.040 | 0.017 | 0 | 0 |
+| T1D, December 7 | 6 | 0.9995 (6533) | 0.044 | 0.018 | 0 | 0 |
+
+### Setting variants (ready, `measurements.setting_variants`)
+
+| Setting changed | Spearman, December 4 | Spearman, December 7 | H, December 4 | H, December 7 |
+|---|---:|---:|---:|---:|
+| 150 neighbours | 0.9972 | 0.9968 | 8.08 | 7.05 |
+| 300 neighbours | 0.9969 | 0.9968 | 8.67 | 7.56 |
+| exact matching up to 2 endocrine cells | 0.9992 | 0.9993 | 8.08 | 8.08 |
+| exact matching up to 5 endocrine cells | 0.9991 | 0.9991 | 8.34 | 8.13 |
+| no exact matching | 0.9968 | 0.9977 | 8.08 | 8.08 |
+| size is the cell count only | 0.9967 | 0.9962 | 8.62 | 7.83 |
+| z-score in place of the percentile | 0.9774 | 0.9793 | 8.63 | 7.81 |
+| immune fractions of typed cells | 0.9979 | 0.9982 | 8.62 | 7.81 |
+| immune cells in peri only | 0.9857 | 0.9865 | 8.93 | 7.81 |
+
+### No-effect simulation (ready, `measurements.no_effect_simulation`)
+
+| Quantity | December 4 | December 7 |
+|---|---:|---:|
+| Mean donor median pseudotime, ND | 0.496 | 0.492 |
+| Mean donor median pseudotime, Aab+ | 0.506 | 0.502 |
+| Mean donor median pseudotime, T1D | 0.496 | 0.503 |
+| Datasets | 1,000 | 1,000 |
+| Rejection rate (H above 5.991) | 0.045 | 0.056 |
+| Share of datasets reaching the observed H | 0.014 | 0.025 |
+| Mean status-order Spearman | 0.010 | 0.048 |
+
+| Typed intra endocrine cells | Mean pseudotime, December 4 | Mean pseudotime, December 7 |
+|---|---:|---:|
+| 1 | 0.476 | class removed |
+| 2 | 0.492 | 0.492 |
+| 3 to 5 | 0.500 | 0.496 |
+| 6 to 10 | 0.499 | 0.496 |
+| 11 to 30 | 0.490 | 0.488 |
+| 31 to 100 | 0.490 | 0.486 |
+| more than 100 | 0.534 | 0.529 |
+
+### Tails (ready, `measurements.tails`)
+
+| Tail | Objects, Dec 4 | Objects, Dec 7 | Donors, Dec 4 | Donors, Dec 7 | Largest donor share, Dec 4 | Largest donor share, Dec 7 |
+|---|---:|---:|---:|---:|---:|---:|
+| Pseudotime 0.05 or below | 110 | 100 | 12 | 12 | 0.278 | 0.295 |
+| Pseudotime 0.95 or above | 22 | 18 | 6 | 5 | 0.360 | 0.425 |
+
+### Disease-state measurements (ready, `measurements.disease_states`)
+
+| State | Donors | Median of the donor medians (range), Dec 4 | Median of the donor medians (range), Dec 7 | % objects below 0.5, Dec 4 | % objects below 0.5, Dec 7 |
+|---|---:|---:|---:|---:|---:|
+| ND | 7 | 0.286 (0.192–0.518) | 0.276 (0.186–0.495) | 70.4 | 71.5 |
+| Aab+ | 7 | 0.458 (0.204–0.803) | 0.443 (0.183–0.852) | 58.7 | 59.9 |
+| T1D | 6 | 0.762 (0.426–0.896) | 0.819 (0.333–0.881) | 25.8 | 19.8 |
+
+| Measurement | December 4 | December 7 |
+|---|---:|---:|
+| Kruskal-Wallis H on the donor medians | 8.080 | 7.556 |
+| Asymptotic p | 0.0176 | 0.0229 |
+| Exact Mann-Whitney p, ND vs Aab+ (Holm) | 0.1282 (0.2564) | 0.1649 (0.3298) |
+| Exact Mann-Whitney p, ND vs T1D (Holm) | 0.0047 (0.0140) | 0.0047 (0.0140) |
+| Exact Mann-Whitney p, Aab+ vs T1D (Holm) | 0.1807 (0.2564) | 0.2343 (0.3298) |
+
+### Relabelling test (ready, `measurements.relabelling_test`)
+
+Donor disease states relabelled 20,000 times (December 4: 20,000).
+
+| Statistic | Observed, Dec 4 | Observed, Dec 7 | Draws reaching it, Dec 4 | Draws reaching it, Dec 7 | p, Dec 4 | p, Dec 7 |
+|---|---:|---:|---:|---:|---:|---:|
+| Kruskal-Wallis H | 8.0803 | 7.5558 | 173 | 231 | 0.0087 | 0.0116 |
+| Status-order Spearman | 0.6521 | 0.6306 | 20 | 29 | 0.0010 | 0.0015 |
+| Kruskal-Wallis H, endocrine half | 4.0598 | 4.0025 | 1,973 | 2,031 | 0.0987 | 0.1016 |
+| Kruskal-Wallis H, immune half | 6.3367 | 8.0510 | 464 | 157 | 0.0232 | 0.0079 |
+
+### One-cell changes (ready, `measurements.one_cell_changes`)
+
+| Change | Objects, Dec 4 | Objects, Dec 7 | Median change, Dec 4 | Median change, Dec 7 | % moving > 0.10, Dec 4 | % moving > 0.10, Dec 7 |
+|---|---:|---:|---:|---:|---:|---:|
+| one CD8a Tcell added | 2,039 | 1,897 | +0.102 | +0.097 | 50.7 | 47.7 |
+| one CD8a Tcell removed | 455 | 435 | -0.067 | -0.067 | 33.2 | 31.5 |
+| one CD4 Tcell added | 2,039 | 1,897 | +0.105 | +0.098 | 52.4 | 48.7 |
+| one CD4 Tcell removed | 448 | 429 | -0.076 | -0.075 | 36.2 | 31.0 |
+| one B cell added | 2,039 | 1,897 | +0.184 | +0.174 | 83.0 | 84.2 |
+| one B cell removed | 89 | 84 | -0.096 | -0.090 | 48.3 | 46.4 |
+| one Macrophage_LGALS3+ added | 2,039 | 1,897 | +0.070 | +0.066 | 28.5 | 22.3 |
+| one Macrophage_LGALS3+ removed | 856 | 816 | -0.057 | -0.055 | 20.9 | 16.7 |
+| one Macrophage_LGALS3- added | 2,039 | 1,897 | +0.031 | +0.030 | 3.9 | 2.2 |
+| one Macrophage_LGALS3- removed | 1,519 | 1,434 | -0.029 | -0.028 | 4.1 | 2.0 |
+| one Beta cell called Alpha cell | 1,671 | 1,671 | +0.068 | +0.065 | 42.0 | 41.2 |
+| one Alpha cell called Beta cell | 1,021 | 1,021 | -0.026 | -0.024 | 16.8 | 16.6 |
+| one Beta cell called Delta cell | 1,671 | 1,671 | +0.059 | +0.058 | 38.3 | 37.9 |
+| one Delta cell called Beta cell | 1,117 | 1,117 | -0.036 | -0.034 | 20.3 | 19.7 |
+| one Beta cell called CHGA+ hormone-negative | 1,671 | 1,671 | +0.187 | +0.178 | 73.3 | 72.8 |
+| one CHGA+ hormone-negative called Beta cell | 326 | 326 | -0.101 | -0.096 | 50.0 | 48.5 |
+
+### Other registered measurements (ready, `measurements`)
+
+| Measurement | December 4 | December 7 | Key |
+|---|---:|---:|---|
+| Spearman between the two half-scores | 0.0353 | 0.0393 | `spearman_between_halves` |
+| Donor-weighted correlation between the halves | 0.2761 | 0.2801 | `donor_weighted_correlation_between_halves` |
+| Spearman with the Beta share, all objects | -0.6585 | -0.6980 | `beta_share` |
+| Spearman with the Beta share, 10 or more endocrine cells | -0.7446 | -0.7415 | `beta_share` |
+| Objects flagged: few endocrine cells | 494 | 352 | `flags.few_endocrine_cells` |
+| Objects flagged: outside the ND size range | 23 | 22 | `flags.outside_nd_size_range` |
+| Objects flagged: outside the ND endocrine-count range | 15 | 15 | `flags.outside_nd_endocrine_count_range` |
+| Objects flagged: outside the ND all-cell range | 23 | 22 | `flags.outside_nd_all_cell_range` |
+| ND endocrine-count range | 1–448 | 2–448 | `flags` |
+| Median one-cell shift | 0.217 | 0.206 | `flags` |
+
+### Retained share by donor (ready, `retained_share_by_donor`)
+
+The "Pseudotime by donor" card gives each donor's objects on the axis over the donor's composition objects (eligible Islets and EndocrineClusters). Singles are in neither count.
+
+| Donor | State | On the axis / composition objects, Dec 4 | %, Dec 4 | On the axis / composition objects, Dec 7 | %, Dec 7 |
+|---|---|---:|---:|---:|---:|
+| 112 | ND | 273 / 359 | 76.0 | 258 / 326 | 79.1 |
+| 6232 | ND | 83 / 145 | 57.2 | 80 / 126 | 63.5 |
+| 6356 | ND | 454 / 573 | 79.2 | 422 / 505 | 83.6 |
+| 6479 | ND | 114 / 169 | 67.5 | 103 / 144 | 71.5 |
+| 6516 | ND | 92 / 155 | 59.4 | 87 / 133 | 65.4 |
+| 6539 | ND | 92 / 116 | 79.3 | 81 / 92 | 88.0 |
+| 6548 | ND | 59 / 87 | 67.8 | 55 / 75 | 73.3 |
+| 6090 | Aab+ | 188 / 257 | 73.2 | 178 / 221 | 80.5 |
+| 6450 | Aab+ | 26 / 253 | 10.3 | 22 / 192 | 11.5 |
+| 6505 | Aab+ | 191 / 312 | 61.2 | 177 / 262 | 67.6 |
+| 6521 | Aab+ | 18 / 137 | 13.1 | 15 / 120 | 12.5 |
+| 6538 | Aab+ | 72 / 104 | 69.2 | 68 / 93 | 73.1 |
+| 6549 | Aab+ | 221 / 313 | 70.6 | 213 / 283 | 75.3 |
+| 6558 | Aab+ | 59 / 101 | 58.4 | 57 / 88 | 64.8 |
+| 6520 | T1D | 21 / 199 | 10.6 | 17 / 148 | 11.5 |
+| 6533 | T1D | 39 / 322 | 12.1 | 35 / 237 | 14.8 |
+| 6534 | T1D | 18 / 460 | 3.9 | 14 / 356 | 3.9 |
+| 6550 | T1D | 7 / 97 | 7.2 | 6 / 73 | 8.2 |
+| 6551 | T1D | 5 / 191 | 2.6 | 5 / 152 | 3.3 |
+| 6563 | T1D | 7 / 285 | 2.5 | 4 / 224 | 1.8 |
+
+### Sources
+
+| Registration | `workbook_ready.json` sha256 | Verification sha256 |
+|---|---|---|
+| December 4 | `5d59d53e649374917637a5d0b5a06c01e898c24e4ed7f975c69971c33b80f1ca` | `8778e6f7988eadee15efb9e7259ed55361492bdecc46ab11fd0f377af47a76f1` |
+| December 7 | `fb4da41bd3ab35f5fa8783a68f61043ef9e18cc585fb22c95c6835a0a18cac43` | `f1c24034c4a7ba5fab259a5c07f4bedb9f2121b4716b42899c9ab321e7e15eda` |

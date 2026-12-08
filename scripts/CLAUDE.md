@@ -334,7 +334,11 @@ Registration copies these values into the workbook tables the app reads. `score`
 The script measures fourteen guards against `LIMITS`. The ready file repeats each limit under
 `guards.<name>.rule` with the measured value. The limits were set after seeing the values of the
 first fit. They guard rebuilds only. The registered values are in
-`app/shiny_app/docs/trajectory.md` section 13, "Rebuild guards".
+`app/shiny_app/docs/trajectory.md` section 13, "Rebuild guards" (December 4), and section 14
+(December 7). The two size-class guards take the mean pseudotime of the no-effect simulation in the
+`SIZE_CLASSES` of typed intra endocrine cells: 2, 3–5, 6–10, 11–30, 31–100 and more than 100. The
+class of one cell was dropped on 2026-12-07 (owner): no Islet or EndocrineCluster holds one
+QC-passing endocrine cell.
 
 | Guard | Limit | Measured on |
 |---|---:|---|
@@ -370,6 +374,9 @@ objects`, `leave-one-out refits done`, `setting variants done`, `no-effect simul
 
 - The score, the pseudotime, the flags, the one-cell shift, the feature tests, the leave-one-out
   refits and the setting variants use no random numbers.
+- Rank statistics between donors (Kruskal-Wallis H, the status-order Spearman, the exact
+  Mann-Whitney tests) use the donor medians rounded to the score's `DECIMALS` = 9 (`ranked()`), so
+  medians equal at the score's precision tie (2026-12-07). The reconstruction does the same.
 - The relabelling test and the no-effect simulation use `SEED = 20261204`. Each splits its draws
   into `CHUNKS = 40` chunks with one seed stream per chunk
   (`np.random.SeedSequence([SEED, salt]).spawn(CHUNKS)`; salt 1 for the relabelling, salt 2 for

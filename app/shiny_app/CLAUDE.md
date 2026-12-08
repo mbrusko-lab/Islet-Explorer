@@ -162,12 +162,13 @@ and `registered_graph` (TRUE); with `layout = TRUE` also `n_clusters`, `layout_k
 `max_cells`. There is no root attribute and no `is_dpt_root` column.
 
 The axis has no root object and no cell-count minimum. An eligible object is on the axis when it
-has at least one typed intra β cell. Counts on the registered data (`workbook_ready.json`):
+has at least one typed intra β cell. Counts on the data registered on 2026-12-07 (`workbook_ready.json`;
+December 4: 4,635 and 2,039; `docs/trajectory.md` section 14):
 
 | Quantity | Value | Key |
 |---|---:|---|
-| Eligible objects | 4,635 | `n_composition_objects` |
-| Objects on the axis | 2,039 | `n_fitted` |
+| Eligible objects | 3,850 | `n_composition_objects` |
+| Objects on the axis | 1,897 | `n_fitted` |
 | Donors | 20 | `n_donors` |
 
 **Status line** (`output$traj_status`). Pattern:

@@ -129,7 +129,7 @@
       "as_run_sha256": "1c63b54cdbb4d9f1a80591aff19f71aa4325542e4ac5a3b91d9ef9d77b420572",
       "vendored_sha256": "94e28db9f5896194be11a0d603fb3dcb8854028cfd2489431d7cff8a8fd0762e",
       "root_rewrites": 1,
-      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. An object reaching the image edge is not counted (owner, 2026-12-08), so the census refuses a counted Single whose cell lies within the 5 µm edge inset."
     },
     {
       "vendored": "ki67_deployment/verified_reference_tables.py",

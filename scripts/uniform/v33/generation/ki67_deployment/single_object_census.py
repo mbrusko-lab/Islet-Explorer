@@ -96,7 +96,10 @@ def summarize(rows):
     if not object_calls.served():
         counts=rows.category.value_counts().reindex(list(NAMED.values()),fill_value=0)
         assert counts.sum()==len(rows)
+        # An object reaching the image edge is not counted (owner, 2026-12-08), so every counted Single's cell lies
+        # inside the 5 µm inset of the image field: physically eligible once it passes cell QC.
         edge=rows[FLAGS[0]].astype(bool)
+        if not edge.all():raise ValueError("A counted Single's cell lies within the 5 µm edge inset: "+str(rows.index[~edge][:5].tolist()))
         return dict(single_census_schema=SCHEMA_V2,**{k:int(v) for k,v in counts.items()},
                     singles_endocrine_cell_edge_eligible=int(edge.sum()),singles_endocrine_cell_edge_excluded=int((~edge).sum()))
     counts=rows.category.value_counts().reindex(CATEGORIES,fill_value=0)

@@ -25,8 +25,8 @@ source(.find_source("R/object_counts.R"))
   d$singles_Alpha_cell <- c(0L, 0L)
   d$singles_Delta_cell <- c(1L, 0L)
   d[["singles_CHGAplus_hormone-negative"]] <- c(0L, 1L)
-  d$singles_endocrine_cell_edge_eligible <- c(2L, 0L)
-  d$singles_endocrine_cell_edge_excluded <- c(0L, 1L)
+  d$singles_endocrine_cell_edge_eligible <- c(2L, 1L)
+  d$singles_endocrine_cell_edge_excluded <- c(0L, 0L)
   d$islets_per_mm2 <- d$clusters_per_mm2 <- d$singles_per_mm2 <- 0  # recomputed on load
   d
 }
@@ -80,6 +80,9 @@ test_that("the v33 census refuses objects that break the class rule or the censu
   census <- .v33_census()
   census$singles_endocrine_cell_edge_excluded[1] <- 1L
   expect_error(read(release(census = census)), "does not reconcile")
+  census <- .v33_census()
+  census[1, c("singles_endocrine_cell_edge_eligible", "singles_endocrine_cell_edge_excluded")] <- c(1L, 1L)
+  expect_error(read(release(census = census)), "reaching the image edge is not counted")
   expect_error(read(release(schema = "pancfloyd.single_object_membership/1")), "does not match")
   current <- release()
   utils::write.csv(.v33_ledger()[-5, ], file.path(dir, OBJECT_CLASS_FILE), row.names = FALSE)

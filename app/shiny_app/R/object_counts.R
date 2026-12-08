@@ -44,8 +44,9 @@ analysed_singles <- function(d) {
 }
 
 # The v33 census (schema 2) follows the object class rule (object_class_rule.R): each Single holds exactly one intra
-# cell that passes cell QC and is one of the four endocrine types, which is the Single's type. The edge split says
-# whether that cell passes the 5 µm edge inset; a Single whose cell is in the inset is still a Single.
+# cell that passes cell QC and is one of the four endocrine types, which is the Single's type. An object that reaches
+# the image edge (its outline, or one of its cells, within 5 µm of the edge of the image field) is not counted, so
+# every counted Single's cell passes the 5 µm edge inset: the edge split's excluded column is zero.
 SINGLE_EDGE_COLUMNS <- c("singles_endocrine_cell_edge_eligible", "singles_endocrine_cell_edge_excluded")
 
 current_single_census <- function(d) "single_census_schema" %in% names(d)
@@ -71,11 +72,12 @@ single_census_header <- function(d) {
   if (current_single_census(d)) return(c(
     paste("Object class: the object's intra whole cells that pass cell QC and are Beta, Alpha, Delta or CHGA+",
           "hormone-negative, counted before the edge inset. Single: one such cell. Islet: two or more and a core area",
-          ">= 962 um2. Cluster: two or more, smaller. Objects with none are not counted."),
+          ">= 962 um2. Cluster: two or more, smaller. Objects with none are not counted, nor are objects that reach",
+          "the image edge (their outline, or one of their cells, within 5 um of the edge of the image field)."),
     "Each Single is counted once, under the type of its one such cell. Only Islets and Clusters enter the endocrine object selector.",
     denominator, "Singles have no peri region.",
-    paste("The edge columns count Singles whose cell passes, or falls inside, the 5 um edge inset that governs",
-          "analysis eligibility; a Single whose cell is in the inset is still a Single.")))
+    paste("The edge columns count Singles whose cell passes, or lies within, the 5 um edge inset; every counted",
+          "Single's cell passes it, so the excluded column is zero.")))
   c("Islet: >= 2 whole cells and >= 35 um; Cluster: >= 2 cells, smaller; Single: one endocrine cell",
     "Single cell types come from the historical single-cell census.", denominator)
 }
@@ -106,6 +108,9 @@ read_object_counts <- function(path, manifest) {
         any(rowSums(d[unname(SINGLE_TYPE_COLUMNS)]) != d$singles) ||
         any(rowSums(d[SINGLE_EDGE_COLUMNS]) != d$singles)) {
       stop("Single object census is incomplete or does not reconcile.")
+    }
+    if (any(d$singles_endocrine_cell_edge_excluded != 0)) {
+      stop("A counted Single's cell lies within the 5 um edge inset; an object reaching the image edge is not counted.")
     }
     # Every served object, Singles included, must agree with the class rule and with this census.
     check_object_classes(read_object_classes(dirname(path), manifest), d, manifest)

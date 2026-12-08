@@ -560,11 +560,11 @@ class GenerationReaderTest(unittest.TestCase):
         """The counted Singles uid(1) (after its outline change) and uid(7), as the census receives them."""
         a, b, islet = single, uid(7), uid(2)
         rows = rows or [  # cell, object, phenotype, broad class, QC pass, inside the edge inset
-            ("x1", a, "Beta cell", "Endocrine", True, True), ("y1", b, "Delta cell", "Endocrine", True, False)]
+            ("x1", a, "Beta cell", "Endocrine", True, True), ("y1", b, "Delta cell", "Endocrine", True, True)]
         held = pd.Series([r[1] for r in rows]).value_counts()
         objects = pd.DataFrame({"new_class": ["EndocrineSingle", "EndocrineSingle", "Islet"],
                                 "new_name": ["Single_10", "Single_6", "Islet_2"],
-                                "physical_core": [sum(r[5] for r in rows if r[1] == a), 0, 2],
+                                "physical_core": [sum(r[5] for r in rows if r[1] == a), sum(r[5] for r in rows if r[1] == b), 2],
                                 "reviewed_core_cells_all": [int(held.get(a, 0)), int(held.get(b, 0)), 2]},
                                index=pd.Index([a, b, islet], name="object_id"))
         inventory = pd.DataFrame([{"cell_uuid": c, "assigned_core_uuid": o, "phenotype": p, "public_broad_class": g,
@@ -585,9 +585,14 @@ class GenerationReaderTest(unittest.TestCase):
         self.assertEqual(summary["single_census_schema"], "pancfloyd.single_object_membership/2")
         self.assertEqual((summary["singles_Beta_cell"], summary["singles_Delta_cell"]), (1, 1))
         self.assertEqual(summary["singles_Alpha_cell"] + summary["singles_CHGAplus_hormone-negative"], 0)
-        # A Single whose endocrine cell lies in the edge inset stays a Single, in the excluded column.
+        # An object reaching the image edge is not counted: every counted Single's cell passes the edge inset.
         self.assertEqual((summary["singles_endocrine_cell_edge_eligible"],
-                          summary["singles_endocrine_cell_edge_excluded"]), (1, 1))
+                          summary["singles_endocrine_cell_edge_excluded"]), (2, 0))
+
+    def test_census_refuses_a_counted_single_whose_cell_lies_within_the_edge_inset(self):
+        rows = [("x1", uid(1), "Beta cell", "Endocrine", True, True), ("y1", uid(7), "Delta cell", "Endocrine", True, False)]
+        with self.assertRaisesRegex(ValueError, "within the 5 µm edge inset"):
+            self.census.summarize(self.census.classify(*self.single_tables(rows=rows)))
 
     def test_census_refuses_a_single_with_more_than_one_cell(self):
         rows = [("x1", uid(1), "Beta cell", "Endocrine", True, True), ("x2", uid(1), "Alpha cell", "Endocrine", True, True),

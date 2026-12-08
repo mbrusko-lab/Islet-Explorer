@@ -142,6 +142,40 @@ test_that("DuckDB cell-distance queries preserve in-memory results", {
   env$islet_disconnect_backend()
 })
 
+test_that("a missing distance does not discard the other distance or the tissue reference", {
+  skip_if_not_installed("DBI")
+  skip_if_not_installed("duckdb")
+  skip_if_not_installed("data.table")
+
+  root <- tempfile("islet-missing-distance-")
+  dir.create(file.path(root, "spatial"), recursive = TRUE)
+  frame <- data.frame(
+    case_id = "0112", donor_status = "ND", cell_region = "tissue",
+    phenotype = c("Macrophage", "Beta cell", "Beta cell"),
+    signed_dist = c(NA_real_, 5, 6), signed_dist_islet = c(8, 10, NA_real_)
+  )
+  write_test_parquet(file.path(root, "spatial", "cell_distance.parquet"), frame)
+  utils::write.csv(frame, file.path(root, "cell_distance.csv"), row.names = FALSE)
+  duck <- make_backend_env(root)
+  csv <- make_backend_env(root)
+  for (env in list(duck, csv)) {
+    sys.source(.find_source("R/spatial_helpers.R"), envir = env)
+    sys.source(.find_source("R/spatial_islet_immune.R"), envir = env)
+  }
+  csv$.cd_using_parquet <- function() FALSE
+  on.exit(duck$islet_disconnect_backend(), add = TRUE)
+
+  result <- csv$query_cell_distance_composition("phenotype", "Macrophage", "ND",
+                                                dist_col = "signed_dist_islet")
+  expect_equal(sum(result$comp$n), 1)
+  expect_equal(result$comp, duck$query_cell_distance_composition(
+    "phenotype", "Macrophage", "ND", dist_col = "signed_dist_islet")$comp, ignore_attr = TRUE)
+  profile <- csv$donor_distance_profile()
+  expect_equal(sum(profile$bins$n), 2)
+  expect_equal(unname(csv$donor_tissue_share(profile, "Macrophage")), 1 / 3)
+  expect_equal(unname(duck$donor_tissue_share(duck$donor_distance_profile(), "Macrophage")), 1 / 3)
+})
+
 test_that("density smoothing crosses zero and conserves each group's cells in physical distance", {
   env <- make_backend_env(tempdir())
   sys.source(.find_source("R/spatial_helpers.R"), envir = env)

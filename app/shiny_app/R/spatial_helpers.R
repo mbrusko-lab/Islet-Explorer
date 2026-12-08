@@ -178,9 +178,9 @@ cell_distance_has_islet_distance <- function() {
 }
 # In memory: the table with `signed_dist` holding the chosen distance (rows without one dropped).
 .cd_with_distance <- function(df, dist_col) {
-  if (is.null(df) || identical(dist_col, "signed_dist")) return(df)
+  if (is.null(df)) return(NULL)
   if (!(dist_col %in% CD_DISTANCE_COLUMNS) || !(dist_col %in% names(df))) return(NULL)
-  df$signed_dist <- df[[dist_col]]
+  if (!identical(dist_col, "signed_dist")) df$signed_dist <- df[[dist_col]]
   keep <- is.finite(df$signed_dist)
   if (all(keep)) df else df[keep, , drop = FALSE]
 }
@@ -213,10 +213,7 @@ load_cell_distance <- function() {
     islet_log_event("spatial_cell_distance_load_failed"); NULL
   })
   if (!is.null(df)) {
-    df <- df[is.finite(df$signed_dist), , drop = FALSE]
-    # Every analyzed cell is kept (2026-10-20): Marker+ counts and the composition share's denominator must include
-    # the cells under a retired label (unsubtyped "T cell" and "Immune", "Endocrine"), which dropping them at the
-    # loader left out (22% of CD3e+ cells). The phenotype choices are gated in cell_distance_phenotypes().
+    # Keep every analyzed cell; distance profiles filter only on their selected distance column.
     .cell_distance_cache$data <- df
   }
   df

@@ -871,6 +871,11 @@ class GenerationReaderTest(unittest.TestCase):
         parents = pd.Series([uid(6), uid(2), None, uid(7)], index=["a", "b", "c", "d"])
         large, islet = self.calls.unmeasured_depths("ND_1", parents)
         self.assertEqual((large.tolist(), islet.tolist()), ([True, False, False, False], [False] * 4))
+        ledger = self.calls.donor("ND_1").copy()
+        ledger.loc[uid(6), "final_class"] = "Islet"
+        with patch.object(self.calls, "donor", return_value=ledger):
+            large, islet = self.calls.unmeasured_depths("ND_1", parents)
+        self.assertEqual((large.tolist(), islet.tolist()), ([True, False, False, False], [True, False, False, False]))
 
     def test_a_reshaped_single_keeps_its_cell_and_releases_the_others(self):
         cores = self.calls.single_cell_cores("ND_1")

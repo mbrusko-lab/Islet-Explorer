@@ -157,7 +157,9 @@ object_counts_card_ui <- function(ns) {
         if (root_has_v33_review()) tags$p(
           "An object’s class counts only its intra whole cells that pass cell QC and are Beta, Alpha, Delta or CHGA+ hormone-negative,",
           "before the edge inset: one makes a Single; two or more make an Islet if the core area is at least 962 µm², otherwise a Cluster.",
-          "Objects with none are not counted."))),
+          "Objects with no qualifying cells, staining artifacts and objects cut by the acquisition edge are not counted.",
+          "Eligible interior holes are filled before classification, without covering neighbouring cores or excluded tissue.",
+          "Counted Islets and Clusters have a 20 µm peri-object band; Singles do not."))),
       downloadButton(ns("dl_object_counts"), "CSV", class = "btn-sm btn-outline-secondary",
                      style = "font-size: 11px; padding: 2px 8px;")
     ),

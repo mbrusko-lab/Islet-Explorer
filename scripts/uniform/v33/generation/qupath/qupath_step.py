@@ -4,10 +4,11 @@ The served generation's QuPath step (output/v33_recompute_20261204/qupath) gave 
 owner-working-project. This step copies that project, applies the object call to each donor's hierarchy in
 QuPath, checks the result against this generation's scientific tables and gives the owner the checked copy.
 
-  stage      copy the served step's certified project after checking it is unchanged, add the two exclusion classes
-             to its class list, and record the project the owner has open now after checking it holds no saved edits
+  stage      copy the served step's certified project after checking it is unchanged, add the exclusion classes to
+             its class list, and record the project the owner has open now after checking it holds no saved edits
   inputs     per donor: the call for every object, the cell parent changes, the cells whose edge-adjusted
-             eligibilities this generation's image edge changed, display geometry and measurements
+             eligibilities this generation's image edge changed, the cells of the bands that are not shown (below),
+             display geometry and measurements
   apply      edit each hierarchy, reopen it to check the call, shapes, measurements and distances, reopen it
              again to list its cells and objects and sample the image, and compare every annotation with the copy
   certify    check the reopened hierarchies against the scientific tables, the object call and the images
@@ -18,10 +19,14 @@ QuPath, checks the result against this generation's scientific tables and gives 
 
 An object that is not counted shows a class that says why, and its metadata records object_disposition and its
 served class and name:
-- 'Excluded - no QC-passing endocrine cell' (no_qc_endocrine_cell): the object keeps its name, outline and UUID, has
-  no band, holds no cells and is not in the scientific tables; the cells' distances leave it out.
-- 'Excluded - acquisition edge' (acquisition_edge_cut): the object keeps its served class, name, outline, cells, band
-  and measurements, as in the scientific tables, but is not counted.
+- 'Excluded - no QC-passing endocrine cell' (no_qc_endocrine_cell) and 'Excluded - staining artifact'
+  (staining_artifact: an object the owner identifies as a halo staining artifact, staining_artifact_objects.csv): the
+  object keeps its name, outline and UUID, has no band, holds no cells and is not in the scientific tables; the cells'
+  distances leave it out.
+- 'Excluded - acquisition edge' (acquisition_edge_cut): the object keeps its served class, name, outline, cells and
+  measurements, as in the scientific tables, but is not counted. Its 20 um band is not shown (owner, 2026-12-08), as in
+  the app: a cell displayed in it takes the display the app gives it (edge_band_view), the nearest counted band it
+  belongs to, else the tissue. The scientific tables keep the band, so the tissue around the object keeps its geometry.
 A counted Single holds one cell: one whose outline held other cells takes its cell's whole-cell outline
 (outline_cell_uuid) and the other cells move to the parents the scientific tables give them. Every object records
 qc_endocrine_core_cells.
@@ -59,10 +64,17 @@ IMAGES = roots.KI67 / "deployment/data-v33-ki67-384d2c5553bc/images"
 NEW = RUN / "scientific"
 TYPING = RUN / "typing"
 NONE = "no_qc_endocrine_cell"
+ARTIFACT = "staining_artifact"
 EDGE = "acquisition_edge_cut"
-# The classes that objects which are not counted show, and their colours (grey and lavender), as the scripts set them.
-EXCLUDED = {NONE: ("Excluded - no QC-passing endocrine cell", -8355712), EDGE: ("Excluded - acquisition edge", -4161281)}
+# The dispositions of objects without a class: they hold no cells and leave the scientific tables.
+GONE = (NONE, ARTIFACT)
+# The classes that objects which are not counted show, and their colours (grey, olive and lavender), as the scripts set
+# them.
+EXCLUDED = {NONE: ("Excluded - no QC-passing endocrine cell", -8355712), ARTIFACT: ("Excluded - staining artifact", -8355840),
+            EDGE: ("Excluded - acquisition edge", -4161281)}
 BANDED = ("Islet", "EndocrineCluster")
+# Micrometres per level-0 pixel, as the app's cell coordinates use it (assemble_pubapp_sources.reparent_edge_zone).
+PIXEL_UM = 0.3774
 # What a cell's place in the project shows: its parent, and the object and region it is displayed with.
 PARENT_FIELDS = ["native_parent_kind", "display_parent", "display_name", "display_region"]
 # Bands added for objects that become Islets or Clusters take a UUID derived from their object's UUID.
@@ -156,7 +168,7 @@ def stage():
         return copy.stat().st_nlink == 1 and not os.path.samefile(copy, SOURCE / rel) and digest(copy) == sums[rel]
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
         assert all(pool.map(same, files))
-    # The two exclusion classes join the project's class list, so the owner can show or hide them.
+    # The exclusion classes join the project's class list, so the owner can show or hide them.
     class_list = STAGE / "classifiers/classes.json"
     classes = load(class_list)
     assert not {name for name, _ in EXCLUDED.values()} & {c["name"] for c in classes["pathClasses"]}
@@ -191,6 +203,48 @@ def _setup():
     return precision, features
 
 
+def edge_band_view(tag, shown):
+    """The cells displayed in the band of an object cut by the acquisition edge, with the display the app gives them.
+
+    The rule is the app's (assemble_pubapp_sources.reparent_edge_zone, owner 2026-12-07): the nearest counted Islet or
+    Cluster band the cell belongs to (scientific memberships), by the distance of its centroid to that object's core,
+    else the tissue. A cell held by a core keeps it, and only its displayed object and region change: QuPath keeps the
+    core of an edge-cut object with its cells, so that it shows what is excluded, and only the band goes. shown: the
+    inventory's assigned_core_uuid and PARENT_FIELDS as strings ('' for none), indexed by cell UUID. Returns the
+    PARENT_FIELDS those cells take, indexed by cell UUID in order."""
+    import numpy as np
+    import pandas as pd
+    import shapely
+    rows = object_calls.donor(tag)
+    edge = rows.index[rows.disposition.eq(EDGE)]
+    cut = rows.index[rows.disposition.eq(EDGE) & rows.final_class.isin(BANDED)]
+    names = set(rows.loc[cut, "final_name"])
+    zone = shown.index[(shown.native_parent_kind.eq("peri") & shown.display_parent.isin(cut))
+                       | (shown.display_region.eq("peri") & shown.display_name.isin(names))].sort_values()
+    objects = pd.read_parquet(NEW / "objects" / (tag + ".parquet"), columns=["new_class", "new_name"])
+    assert set(objects.index) == set(rows.index[rows.final_class.notna()]), tag
+    owners = objects.index[objects.new_class.isin(BANDED) & ~objects.index.isin(edge)]
+    members = pd.read_parquet(NEW / "memberships" / (tag + ".parquet"), columns=["cell_uuid", "endocrine_object_uuid", "region"])
+    found = members.loc[members.region.eq("peri") & members.cell_uuid.isin(zone) & members.endocrine_object_uuid.isin(owners),
+                        ["cell_uuid", "endocrine_object_uuid"]].copy()
+    centroids = pd.read_parquet(NEW / "spatial_cells" / (tag + ".parquet"), columns=["x_um", "y_um"])
+    cores = pd.read_parquet(NEW / "geometry" / (tag + ".parquet"), columns=["core_wkb"])
+    assert zone.isin(centroids.index).all(), tag
+    points = shapely.points(centroids.loc[found.cell_uuid, ["x_um", "y_um"]].to_numpy() / PIXEL_UM)
+    found["distance"] = shapely.distance(points, shapely.from_wkb(cores.loc[found.endocrine_object_uuid, "core_wkb"].to_numpy()))
+    nearest = (found.sort_values(["distance", "endocrine_object_uuid"]).drop_duplicates("cell_uuid")
+               .set_index("cell_uuid").endocrine_object_uuid.reindex(zone))
+    view = shown.loc[zone, PARENT_FIELDS].copy()
+    held = view.native_parent_kind.eq("core")
+    peri = nearest.notna()
+    view["native_parent_kind"] = view.native_parent_kind.where(held, pd.Series(np.where(peri, "peri", "tissue"), index=zone))
+    view["display_parent"] = view.display_parent.where(held, nearest.fillna(""))
+    view["display_region"] = np.where(peri, "peri", "tissue")
+    view["display_name"] = nearest.map(objects.new_name).fillna("").astype(str)
+    assert not view.display_parent[~held].isin(cut).any() and not view.display_name.isin(names).any(), tag
+    return view.rename_axis("cell_uuid")
+
+
 def _inputs(tag):
     import pandas as pd
     precision, features = _setup()
@@ -205,10 +259,11 @@ def _inputs(tag):
     calls = calls.loc[calls.donor.eq(tag)].sort_index()
     objects = []
     for uid, r in calls.iterrows():
-        gone, edge = r.disposition == NONE, r.disposition == EDGE
+        gone, edge = r.disposition in GONE, r.disposition == EDGE
         assert gone == pd.isna(r.final_class) and (gone or edge) == pd.isna(r.counted_class), uid
         assert not edge or (r.final_class == r.served_class and r.final_name == r.served_name and r.outline == "object"), uid
-        banded = not gone and r.final_class in BANDED
+        # Counted Islets and Clusters have a band; an object cut by the acquisition edge shows none.
+        banded = not gone and not edge and r.final_class in BANDED
         reshaped = r.outline == "single_cell"
         single = not pd.isna(r.counted_class) and r.counted_class == "EndocrineSingle"
         assert reshaped == (single and not pd.isna(r.single_cell_uuid) and r.core_cells_all > 1), uid
@@ -229,6 +284,9 @@ def _inputs(tag):
     before = pd.read_parquet(before_file, columns=columns).fillna("").astype(str)
     after = pd.read_parquet(after_file, columns=columns).fillna("").astype(str)
     assert before.index.is_unique and before.index.equals(after.index), tag
+    # The cells displayed in the band of an edge-cut object take the display the app gives them.
+    edge_band = edge_band_view(tag, after)
+    after.loc[edge_band.index, PARENT_FIELDS] = edge_band[PARENT_FIELDS]
     moved = before.index[(before[PARENT_FIELDS] != after[PARENT_FIELDS]).any(axis=1)]
     parents = pd.concat([before.loc[moved].add_prefix("previous_"), after.loc[moved].add_prefix("final_")], axis=1)
     parents = parents.rename_axis("cell_uuid").reset_index()
@@ -248,14 +306,15 @@ def _inputs(tag):
     feature_file, precision_file = features.DEST / (tag + ".tsv.gz"), precision.OUT / (tag + ".tsv.gz")
     write(STEP / "inputs" / (tag + ".json"), dict(
         donor=tag, rule=object_calls.rule(), objects=objects, parents=parents.to_dict("records"),
-        edge_flags=edge_flags.to_dict("records"),
+        edge_flags=edge_flags.to_dict("records"), edge_band_cells=edge_band.reset_index().to_dict("records"),
         features=str(feature_file), precision=str(precision_file),
         feature_script=str(HERE / "check_native_object_features.groovy"), display_script=str(HERE / "native_display_precision.groovy"),
         source_hierarchy_sha256=stage_record["files"][rel]["sha256"], scientific_geometry_sha256=digest(NEW / "geometry" / (tag + ".parquet")),
         scientific_receipt_sha256=digest(receipt_path), feature_sha256=digest(feature_file), precision_sha256=digest(precision_file),
         object_call_sha256=object_calls.receipt_sha256(), features_summary=summary,
         precision_summary=dict(regions=proof["regions"], differences=proof["differences"])))
-    print("INPUT", tag, len(objects), "objects", len(parents), "cell parents", len(edge_flags), "cell edge flags", flush=True)
+    print("INPUT", tag, len(objects), "objects", len(parents), "cell parents", len(edge_flags), "cell edge flags",
+          len(edge_band), "cells of edge-cut bands", flush=True)
     return tag
 
 
@@ -361,6 +420,26 @@ def _certify(tag):
     assert digest(inventory_file) == load(TYPING / "READY.json")["donors"][tag]["inventory_sha256"], tag
     expected = pd.read_parquet(inventory_file, columns=fields + ["assigned_core_uuid"])
     assert expected.index.is_unique and cells.index.is_unique and len(expected) == len(cells) == proof["cells"], tag
+    # The cells displayed in the band of an edge-cut object show the display the app gives them: the one the inputs
+    # recorded, derived again here from the scientific tables. Its new peri parents are counted bands the cell belongs
+    # to, and a cell it shows in the tissue belongs to none; no cell is left in a band that is not shown.
+    band = edge_band_view(tag, expected[["assigned_core_uuid", *PARENT_FIELDS]].fillna("").astype(str))
+    recorded = pd.DataFrame(config["edge_band_cells"], columns=["cell_uuid", *PARENT_FIELDS]).set_index("cell_uuid").sort_index()
+    assert recorded.index.equals(band.index) and recorded.astype(str).equals(band.astype(str)), tag
+    members = pd.read_parquet(NEW / "memberships" / (tag + ".parquet"), columns=["cell_uuid", "endocrine_object_uuid", "region"])
+    members = members.loc[members.region.eq("peri") & members.cell_uuid.isin(band.index)]
+    owner_bands = set(object_calls.donor(tag).loc[lambda f: f.counted_class.isin(BANDED)].index)
+    pairs = set(zip(members.cell_uuid, members.endocrine_object_uuid))
+    in_band = band.loc[band.native_parent_kind.eq("peri")]
+    assert in_band.display_parent.isin(owner_bands).all() and all(pair in pairs for pair in zip(in_band.index, in_band.display_parent)), tag
+    alone = band.index[band.display_region.eq("tissue")]
+    assert not members.loc[members.cell_uuid.isin(alone), "endocrine_object_uuid"].isin(owner_bands).any(), tag
+    expected[PARENT_FIELDS] = expected[PARENT_FIELDS].astype(object)
+    expected.loc[band.index, PARENT_FIELDS] = band[PARENT_FIELDS]
+    cut = object_calls.donor(tag).loc[lambda f: f.disposition.eq(EDGE) & f.final_class.isin(BANDED)]
+    shown = expected[PARENT_FIELDS].fillna("").astype(str)
+    assert not (shown.native_parent_kind.eq("peri") & shown.display_parent.isin(cut.index)).any(), tag
+    assert not (shown.display_region.eq("peri") & shown.display_name.isin(set(cut.final_name))).any(), tag
     expected = expected.loc[cells.index]
     for name, column in zip(cells.columns, fields):
         want = expected[column].fillna("").astype(str)
@@ -390,15 +469,16 @@ def _certify(tag):
     took = current.loc[current.outline_cell_uuid.ne("")]
     assert set(took.index) == set(reshaped.index) and (took.outline_cell_uuid == reshaped.single_cell_uuid.loc[took.index]).all(), tag
     assert parity["outlines_from_cells"] == len(reshaped), tag
-    kept = calls.loc[calls.disposition.eq(NONE)]
-    listed = pd.DataFrame(sample["no_qc_endocrine_cell"], columns=["uuid", "name", "type", "served_class", "disposition", "cells",
-                                                                   "qc_endocrine_core_cells"]).set_index("uuid")
+    kept = calls.loc[calls.disposition.isin(GONE)]
+    listed = pd.DataFrame(sample["unclassed"], columns=["uuid", "name", "type", "served_class", "disposition", "cells",
+                                                        "qc_endocrine_core_cells"]).set_index("uuid")
     assert set(listed.index) == set(kept.index), tag
     if len(kept):
         listed = listed.loc[kept.index]
-        assert (listed.name == kept.served_name).all() and listed.type.eq(EXCLUDED[NONE][0]).all(), tag
-        assert (listed.served_class == kept.served_class).all() and listed.disposition.eq(NONE).all(), tag
-        assert listed.cells.eq(0).all() and listed.qc_endocrine_core_cells.eq("0").all(), tag
+        assert (listed.name == kept.served_name).all() and (listed.type == kept.disposition.map(lambda d: EXCLUDED[d][0])).all(), tag
+        assert (listed.served_class == kept.served_class).all() and (listed.disposition == kept.disposition).all(), tag
+        assert listed.cells.eq(0).all(), tag
+        assert (listed.qc_endocrine_core_cells == kept.qc_endocrine_core_cells.astype(int).astype(str)).all(), tag
     assert applied["excluded_classes"] == {k: v[0] for k, v in EXCLUDED.items()}, tag
     assert applied["acquisition_edge_cut"] == len(edge) and applied["single_cell_outlines"] == len(reshaped), tag
     assert applied["edge_flags"] == measures["edge_flags"] == len(config["edge_flags"]), tag
@@ -413,16 +493,20 @@ def _certify(tag):
     assert parity["annotations"] == sample["annotations"] == measures["annotations"], tag
     assert len(parity["removed"]) == applied["bands_removed"] and len(parity["added"]) == applied["bands_added"], tag
     assert all(row["changed"] == 0 for row in measures["distances"].values()), tag
-    islets_clusters = int(geometry.new_class.isin(BANDED).sum())
+    # Bands: the counted Islets and Clusters; those of edge-cut objects are not shown.
+    islets_clusters = int((geometry.new_class.isin(BANDED) & ~geometry.index.isin(edge.index)).sum())
+    assert applied["edge_bands_removed"] == int(edge.final_class.isin(BANDED).sum()), tag
     assert sample["peri"] == measures["features"]["bands"] == measures["bands"] == islets_clusters, tag
     assert len(current) == measures["features"]["cores"] == proof["objects"], tag
     classes = dict(Counter(current.type))
-    assert {k: v for k, v in measures["classes"].items() if k != NONE} == classes, tag
+    assert {k: v for k, v in measures["classes"].items() if k not in GONE} == classes, tag
     counted_classes = dict(Counter(counted.counted_class))
     assert measures["counted_classes"] == counted_classes, tag
     return dict(donor=tag, entry_id=acq["entry_id"], cells=len(cells), objects=len(current), classes=classes,
                 counted_classes=counted_classes, acquisition_edge_cut=len(edge), single_cell_outlines=len(reshaped),
-                no_qc_endocrine_cell=len(kept), peri=sample["peri"], annotations=sample["annotations"],
+                no_qc_endocrine_cell=int(kept.disposition.eq(NONE).sum()), staining_artifact=int(kept.disposition.eq(ARTIFACT).sum()),
+                peri=sample["peri"], annotations=sample["annotations"], edge_bands_removed=applied["edge_bands_removed"],
+                edge_band_cells=len(band),
                 bands_added=applied["bands_added"], bands_removed=applied["bands_removed"], bands_reshaped=parity["bands_reshaped"],
                 class_changes=applied["class_changes"], updated_cell_parents=len(config["parents"]),
                 updated_cell_edge_flags=len(config["edge_flags"]),
@@ -436,14 +520,17 @@ def certify():
     tags = sorted(acquisitions())
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         rows = list(pool.map(_certify, tags))
-    keys = ["cells", "objects", "no_qc_endocrine_cell", "acquisition_edge_cut", "single_cell_outlines", "peri", "annotations",
-            "bands_added", "bands_removed", "class_changes", "updated_cell_parents", "updated_cell_edge_flags"]
+    keys = ["cells", "objects", "no_qc_endocrine_cell", "staining_artifact", "acquisition_edge_cut", "single_cell_outlines",
+            "peri", "annotations", "bands_added", "bands_removed", "edge_bands_removed", "edge_band_cells", "class_changes",
+            "updated_cell_parents", "updated_cell_edge_flags"]
     totals = {k: sum(r[k] for r in rows) for k in keys}
     final, shown = object_calls.totals(), object_calls.counted_totals()
     calls = object_calls.calls()
     assert len(rows) == 20 and totals["cells"] == science["cells"] and totals["objects"] == science["objects"]
-    assert totals["objects"] == final["islets"] + final["clusters"] + final["singles"] and totals["peri"] == object_calls.owners()
+    assert totals["objects"] == final["islets"] + final["clusters"] + final["singles"] and totals["peri"] == object_calls.counted_owners()
     assert totals["no_qc_endocrine_cell"] == int(calls.disposition.eq(NONE).sum())
+    assert totals["staining_artifact"] == int(calls.disposition.eq(ARTIFACT).sum())
+    assert totals["edge_bands_removed"] == int((calls.disposition.eq(EDGE) & calls.final_class.isin(BANDED)).sum())
     assert totals["acquisition_edge_cut"] == int(calls.disposition.eq(EDGE).sum())
     assert totals["single_cell_outlines"] == int(calls.outline.eq("single_cell").sum())
     counted_classes = dict(sum((Counter(r["counted_classes"]) for r in rows), Counter()))
@@ -551,7 +638,7 @@ def _readback(tag):
     bookmarks = observed.pop("review_bookmarks")
     for record in (observed, reference):
         record["cores"] = sorted(record["cores"], key=lambda row: row["uuid"])
-        record["no_qc_endocrine_cell"] = sorted(record["no_qc_endocrine_cell"], key=lambda row: row["uuid"])
+        record["unclassed"] = sorted(record["unclassed"], key=lambda row: row["uuid"])
     assert observed == reference, (tag, [k for k in reference if observed.get(k) != reference[k]])
     pair = [RECEIPTS / (tag + "." + phase + ".cells.tsv.gz") for phase in ("owner", "final")]
     if digest(pair[0]) != digest(pair[1]):
@@ -559,7 +646,7 @@ def _readback(tag):
         new, old = [pd.read_csv(f, sep="\t", keep_default_na=False).set_index("cell_uuid").sort_index() for f in pair]
         pd.testing.assert_frame_equal(new, old)
     return dict(donor=tag, bookmarks=bookmarks, cells=observed["cells"], annotations=observed["annotations"],
-                objects=len(observed["cores"]), no_qc_endocrine_cell=len(observed["no_qc_endocrine_cell"]),
+                objects=len(observed["cores"]), unclassed=len(observed["unclassed"]),
                 hierarchy_sha256=digest(hierarchy(owner, tag)), registered_sample_sha256=observed["registered_sample_sha256"])
 
 

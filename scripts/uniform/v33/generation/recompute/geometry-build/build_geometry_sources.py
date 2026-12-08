@@ -89,7 +89,7 @@ def plan(tag):
         expected.at[uid,"core_plus_peri_wkb"] = row.intra_plus_peri_wkb
     # An object that is no longer an Islet or Cluster loses its peri layer.
     expected.loc[expected.new_class.eq(SINGLE), "core_plus_peri_wkb"] = None
-    dead = pd.Index([*deaths.index, *object_calls.no_qc_endocrine_cell(tag)], name="object_uuid")
+    dead = pd.Index([*deaths.index, *object_calls.unclassed(tag)], name="object_uuid")
     return previous, expected, dead, changes
 
 
@@ -327,7 +327,7 @@ def build(tag):
     masks = check_masks(tag)
     decision = dict(donor=tag,case_id=case,objects=len(served),bands=int(served.new_class.ne("EndocrineSingle").sum()),
          retained_single=int(served.new_class.eq("EndocrineSingle").sum()),retained_islet=int(served.new_class.eq("Islet").sum()),
-         retired=[uid for uid in dead if uid not in object_calls.no_qc_endocrine_cell(tag)], updated_peri=served_changes.index.tolist(), source_mode="rebuild with verified structural bytes" if rewritten else "immutable verified source",
+         retired=[uid for uid in dead if uid not in object_calls.unclassed(tag)], updated_peri=served_changes.index.tolist(), source_mode="rebuild with verified structural bytes" if rewritten else "immutable verified source",
          components_sha256=sha(counts),gson_sha256=sha(gson),native_structures_sha256=record["native_structures_sha256"],
          native_structure_feature_suffix_sha256=native_tail,native_masks=masks,structural_count_replays=patches,
          baseline_gson_sha256=record["gson_sha256"],baseline_components_sha256=record["components_sha256"],
@@ -335,7 +335,7 @@ def build(tag):
          spatial_delta_sha256=sha(RUN/"spatial_delta/verification.json"),
          retired_clusters_sha256=sha(RUN/"retired_clusters.csv"))
     if not object_calls.served():
-        decision.update(no_qc_endocrine_cell=object_calls.no_qc_endocrine_cell(tag), class_changes=object_calls.changed(tag),
+        decision.update(unclassed=object_calls.unclassed(tag), class_changes=object_calls.changed(tag),
                         acquisition_edge_cut=edge.tolist(), singles_given_their_cell_outline=reshaped,
                         core_completeness_changes=flipped,
                         lost_peri=[uid for uid in served.index if served.at[uid,"new_class"] == SINGLE and previous.at[uid,"new_class"] != SINGLE],

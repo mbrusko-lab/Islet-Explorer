@@ -71,7 +71,7 @@ def make_donor(task):
     # gives every membership its object's final completeness (the image-edge rule, object_calls.completeness).
     objects = object_calls.apply(tag, read(objects_path, ["new_name", "new_class", "corrected_core_complete"]).drop(index=retired),
                                  completeness=False)
-    no_endocrine, reclassed = object_calls.no_qc_endocrine_cell(tag), object_calls.changed(tag)
+    no_endocrine, reclassed = object_calls.unclassed(tag), object_calls.changed(tag)
     dead = [*retired, *no_endocrine]
     cal = json.loads(image_edges.path(tag, "fields", ".json").read_text())
     tissue = image_edges.tissue(tag)
@@ -195,7 +195,7 @@ def replay(files, retired, changes):
     by_donor = {}
     for file in files:
         tag = file.stem
-        dead = [*retired.loc[retired.donor.eq(tag), "object_uuid"], *object_calls.no_qc_endocrine_cell(tag)]
+        dead = [*retired.loc[retired.donor.eq(tag), "object_uuid"], *object_calls.unclassed(tag)]
         old = image_edges.refresh(read(file), tag, "cell_uuid").set_index(ID).sort_index()
         objects = read(SCIENCE / "geometry" / file.name, ["new_class"]).drop(index=dead)
         objects["new_class"] = object_calls.donor(tag).final_class.reindex(objects.index).astype(object)
@@ -293,7 +293,7 @@ def main():
                   "signed_cohort_after_in_memory_replay": totals, "replayed_donors": donor_totals}
         if not object_calls.served():
             report["object_call"] = {"rule": object_calls.rule(), "receipt_sha256": object_calls.receipt_sha256(),
-                                     "no_qc_endocrine_cell_objects": sum(len(object_calls.no_qc_endocrine_cell(t)) for t in donors),
+                                     "unclassed_objects": sum(len(object_calls.unclassed(t)) for t in donors),
                                      "class_changes": sum(len(object_calls.changed(t)) for t in donors),
                                      "singles_given_their_cell_outline": sum(len(object_calls.reshaped(t)) for t in donors),
                                      "acquisition_edge_cut_objects_kept_uncounted": sum(len(object_calls.edge_cut(t)) for t in donors)}

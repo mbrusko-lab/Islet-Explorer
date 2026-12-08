@@ -59,7 +59,9 @@ return {image,hierarchy,features,tag,boolean verify->
                 property(ob,'nearest_'+k+'_islet_uuid',row['nearest_'+k+'_islet_uuid'])
             }
         }
-        if(kind!='Single'){
+        // An object cut by the acquisition edge shows no band (owner, 2026-12-08).
+        if(ob.pathClass?.toString()=='Excluded - acquisition edge'){assert !bands.containsKey(ob.name+'_exp20um')}
+        else if(kind!='Single'){
             nBands++;def band=bands[ob.name+'_exp20um'];assert band
             double unionArea=row.union_area_um2.toDouble(),observed=band.ROI.geometry.area*areaScale
             assert Math.abs(observed-unionArea)<=Math.max(0.03d,(0.014*band.ROI.geometry.length+0.1)*areaScale):[tag,ob.name,observed,unionArea]

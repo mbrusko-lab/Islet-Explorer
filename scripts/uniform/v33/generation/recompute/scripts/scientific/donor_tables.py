@@ -48,7 +48,7 @@ def launch(tag):
     tick=time.monotonic();f=tag+'.parquet';j=tag+'.json'
     ageom=jd(NEW/'anatomy_receipts'/j);roster=ageom['retired'];m=read(NEW/'memberships'/f)
     # The object call removes objects without a qualifying cell and gives the others their final class and name.
-    reclassed=ageom.get('class_changes',[]);dead=roster+ageom.get('no_qc_endocrine_cell',[])
+    reclassed=ageom.get('class_changes',[]);dead=roster+ageom.get('unclassed',[])
     reshaped=ageom.get('singles_given_their_cell_outline',[]);edge=ageom.get('core_completeness_changes',[])
     assert edge==object_calls.edge_changed(tag)
     corrected=tag in image_edges.corrected()
@@ -124,7 +124,7 @@ def launch(tag):
         pd.testing.assert_frame_equal(drill,old_drill,check_dtype=False,check_index_type=False)
     maybe_save(drill,NEW/'drilldown'/f,OLD/'drilldown'/f,edited,False)
     receipt=dict(donor=tag,public_vocabulary_sha256=sha(REPO/'app/shiny_app/config/v33_cell_labels.json'),source_ready_sha256=sha(TYP/'READY.json'),source_geometry_sha256=ageom['geometry_sha256'],input_inventory=ageom['inventory_sha256'],physical=phys,nuclear=nuc,objects=len(objects),cells=len(cells),eligible_pairs=int(objects.eligible_pair_current.sum()),memberships=len(m),changed_labels=0,retired=roster,all_cores_associated=bool(objects.reviewed_core_cells_all.gt(0).all()),changed_boundary_distances=count_changed,elapsed_seconds=time.monotonic()-tick)
-    if not object_calls.served():receipt.update(no_qc_endocrine_cell=ageom['no_qc_endocrine_cell'],class_changes=reclassed,singles_given_their_cell_outline=reshaped,acquisition_edge_cut=object_calls.edge_cut(tag),core_completeness_changes=edge)
+    if not object_calls.served():receipt.update(unclassed=ageom['unclassed'],class_changes=reclassed,singles_given_their_cell_outline=reshaped,acquisition_edge_cut=object_calls.edge_cut(tag),core_completeness_changes=edge)
     if corrected:receipt.update(image_edge=dict(record_sha256=image_edges.record_sha256(),cells_newly_ineligible=len(fell),
         edge_flags_changed=object_calls.edge_flags_changed(tag),neighbourhoods_measured_again=hoods,
         objects_with_newly_ineligible_intra_cells=touched['core'],objects_with_newly_ineligible_peri_cells=touched['peri']))

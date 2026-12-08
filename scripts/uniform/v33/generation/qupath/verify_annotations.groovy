@@ -14,14 +14,15 @@ def read={folder->ProjectIO.loadProject(new File(folder,'project.qpproj'),Buffer
 def old=read(sourcePath), fresh=read(stagePath)
 def cfg=json.fromJson(new File(root,'inputs/'+tag+'.json').text,Map)
 def label={it?.pathClass?.toString()?:''}
-String NONE='no_qc_endocrine_cell', EDGE='acquisition_edge_cut', bandClass='Core and 20 um peri region'
-def excluded=[(NONE):'Excluded - no QC-passing endocrine cell',(EDGE):'Excluded - acquisition edge']
+String NONE='no_qc_endocrine_cell', ARTIFACT='staining_artifact', EDGE='acquisition_edge_cut', bandClass='Core and 20 um peri region'
+def excluded=[(NONE):'Excluded - no QC-passing endocrine cell',(ARTIFACT):'Excluded - staining artifact',(EDGE):'Excluded - acquisition edge']
 def banded=['Islet','EndocrineCluster']
 def calls=cfg.objects.collectEntries{[(it.object_uuid):it]}
-def gone={it.disposition==NONE}
+def gone={it.disposition in [NONE,ARTIFACT]}
 def finalClass={r->r.disposition in excluded.keySet()?excluded[r.disposition]:r.final_class}
 def finalName={r->gone(r)?r.served_name:r.final_name}
-def keepsBand={r->!gone(r) && r.final_class in banded}
+// Counted Islets and Clusters keep a band; an object cut by the acquisition edge shows none (owner, 2026-12-08).
+def keepsBand={r->!gone(r) && r.disposition!=EDGE && r.final_class in banded}
 def source=old.annotationObjects, staged=fresh.annotationObjects.collectEntries{[(it.ID.toString()):it]}
 assert staged.size()==fresh.annotationObjects.size() && fresh.cellObjects.size()==old.cellObjects.size()
 def removed=source.findAll{label(it)==bandClass && !keepsBand(calls[it.metadata['parent_core_uuid']])}.collect{it.ID.toString()} as Set

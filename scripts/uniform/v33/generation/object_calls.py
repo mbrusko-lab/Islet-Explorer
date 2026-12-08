@@ -1,13 +1,16 @@
 """The object call of this run (scripts/uniform/v33/endocrine_object_call.py), as the later steps read it.
 
 The call writes RUN/object_call/. Under --rule served every final class is the served class, and the run must
-reproduce the served generation. Under --rule qc-endocrine some objects change class or name, and objects without a
-qualifying cell have no class: like the retired clusters, they leave every served table.
+reproduce the served generation. Under --rule qc-endocrine some objects change class or name, and two kinds of object
+have no class (unclassed()): those without a qualifying cell (disposition no_qc_endocrine_cell) and those the owner
+identifies as staining artifacts (disposition staining_artifact, owner 2026-12-08). Like the retired clusters, they
+leave every served table and their cells are released.
 
 Two further owner rules of 2026-12-07 separate the physical tables from the counted ones:
 - An object cut by the acquisition edge (disposition acquisition_edge_cut) is excluded from all counts and not
   reclassified: it keeps its served class, name, outline, cells and band in the scientific tables (final_class), so
-  the tissue around it keeps its geometry, but has no counted class and is not served. totals() and owners()
+  the tissue around it keeps its geometry, but has no counted class and is not served. The app and the QuPath review
+  project show it without its band (owner, 2026-12-08). totals() and owners()
   count the physical objects; counted_totals() and counted_owners() count what is served. Owner, 2026-12-08: the
   edge rule refers to the edge of the image. An object is cut by it when its own outline or one of its cells reaches
   the image edge (image_edge.py); the classifier component it came from does not matter. The field is the run's
@@ -31,6 +34,10 @@ SINGLE = "EndocrineSingle"
 CLASSES = ("Islet", "EndocrineCluster", SINGLE)
 RULES = ("served", "qc-endocrine")
 EDGE_CUT = "acquisition_edge_cut"
+NO_QC_ENDOCRINE_CELL = "no_qc_endocrine_cell"
+STAINING_ARTIFACT = "staining_artifact"
+# The dispositions of the objects without a class (unclassed()).
+UNCLASSED = (NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT)
 
 
 def sha(path):
@@ -74,6 +81,10 @@ def calls():
     edge = frame.disposition.eq(EDGE_CUT)
     if frame.counted_class.notna().ne(frame.final_class.notna() & ~edge).any():
         raise ValueError("The counted classes disagree with the dispositions")
+    if frame.final_class.isna().ne(frame.disposition.isin(UNCLASSED)).any():
+        raise ValueError("An object without a class lacks its disposition, or one with a class has it")
+    if served() and frame.disposition.eq(STAINING_ARTIFACT).any():
+        raise ValueError("The served rule marked a staining artifact")
     complete = frame.core_complete.astype(bool)
     if served() and (complete.ne(frame.served_core_complete.astype(bool)).any() or edge_flags(frame).any()):
         raise ValueError("The served rule changed a core completeness or an edge flag")
@@ -95,8 +106,9 @@ def donor(tag):
     return calls().loc[lambda frame: frame.donor.eq(tag)]
 
 
-def no_qc_endocrine_cell(tag):
-    """Objects of a donor without a QC-passing endocrine intra cell (disposition no_qc_endocrine_cell), in UUID order."""
+def unclassed(tag):
+    """Objects of a donor without a class, in UUID order: those without a QC-passing endocrine intra cell (disposition
+    no_qc_endocrine_cell) and the staining artifacts (disposition staining_artifact). They leave the scientific tables."""
     rows = donor(tag)
     return sorted(rows.index[rows.final_class.isna()])
 
@@ -186,8 +198,7 @@ def released_cells(tag, assigned):
 
 
 def affected_donors():
-    """Donors with an object that has no QC-passing endocrine intra cell, or whose class, outline, core completeness or
-    edge flags changed."""
+    """Donors with an object that has no class, or whose class, outline, core completeness or edge flags changed."""
     rows = calls()
     flipped = rows.final_class.notna() & (rows.core_complete.astype(bool).ne(rows.served_core_complete.astype(bool))
                                           | edge_flags(rows))
@@ -195,7 +206,7 @@ def affected_donors():
 
 
 def apply(tag, objects, columns=("new_class", "new_name"), completeness=True):
-    """Drop the donor's objects without a QC-passing endocrine intra cell from an object-indexed table and write the final class and name.
+    """Drop the donor's objects without a class (unclassed) from an object-indexed table and write the final class and name.
 
     The table must hold exactly the donor's objects kept after the retirements. With completeness, a table that has
     corrected_core_complete, corrected_edge_member_cell or corrected_outline_crosses_inset takes the call's
@@ -210,7 +221,7 @@ def apply(tag, objects, columns=("new_class", "new_name"), completeness=True):
     if not (objects[served_class].astype(object).eq(rows.served_class.reindex(objects.index).astype(object)).all()
             and objects[served_name].astype(object).eq(rows.served_name.reindex(objects.index).astype(object)).all()):
         raise ValueError(f"{tag}: object table does not hold the served classes and names")
-    kept = objects.drop(index=no_qc_endocrine_cell(tag)).copy()
+    kept = objects.drop(index=unclassed(tag)).copy()
     # Keep each column's dtype, so that a table rewritten under the served rule keeps its bytes.
     finals = [(served_class, "final_class"), (served_name, "final_name")]
     for column, served_column, final in [("corrected_core_complete", "served_core_complete", "core_complete"),

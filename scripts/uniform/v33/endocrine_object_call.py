@@ -19,6 +19,10 @@ Owner rules, 2026-12-07 (see core_crosswalk.classify_object):
   completeness (not cut by the edge); served_core_complete is the served value, which the component also decided.
 - One cell per Single. A Single holds exactly one cell. A counted Single whose object outline holds more than one
   cell takes the whole-cell outline of its one qualifying cell (outline = single_cell); the other cells leave it.
+- Staining artifacts (owner, 2026-12-08). An object listed in --staining-artifacts (staining_artifact_objects.csv:
+  halo artifacts at confirmed bright foci) has no class whatever its cells give: disposition staining_artifact. Like
+  an object without a qualifying cell it leaves the scientific tables, its cells are released, and it is kept as a
+  record. rule_class still records what its count alone gives.
 
 --rule served keeps every served class, outline and core completeness. The generation run with it must reproduce
 the served data exactly, which shows that the generalised steps change nothing else.
@@ -34,7 +38,8 @@ import pandas as pd
 import shapely
 
 import image_edge
-from core_crosswalk import ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, PREFIX, classify_object, rename_changed
+from core_crosswalk import (ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, PREFIX, STAINING_ARTIFACT, classify_object,
+                            rename_changed)
 
 SINGLE = "EndocrineSingle"
 CLASSIFIED = "classified"
@@ -57,12 +62,13 @@ def endocrine_labels(vocabulary):
     return labels
 
 
-def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members=None, crosses=None):
+def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members=None, crosses=None, artifacts=()):
     """Return one row per retained object of a donor with its counts, class, disposition, outline and core completeness.
 
     reaches: for the qc-endocrine rule, whether each object's own outline reaches the image edge
     (image_edge.reaches_image_edge), indexed by object UUID. members and crosses: whether a cell of each object
-    crosses the 5 µm inset of the field, and whether its outline does; by default the served (audit) flags."""
+    crosses the 5 µm inset of the field, and whether its outline does; by default the served (audit) flags.
+    artifacts: UUIDs of the donor's objects that the owner identifies as staining artifacts (qc-endocrine rule)."""
     if not cells.index.is_unique or not objects.index.is_unique:
         raise ValueError(f"{tag}: duplicate cell or object key")
     if not set(OBJECT_COLUMNS) <= set(objects.columns) or not set(CELL_COLUMNS) <= set(cells.columns):
@@ -72,6 +78,11 @@ def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members
     if unknown:
         raise ValueError(f"{tag}: retired objects missing from the baseline: {sorted(unknown)}")
     kept = objects.loc[~objects.index.isin(retired)]
+    artifacts = set(artifacts)
+    if artifacts and rule != "qc-endocrine":
+        raise ValueError(f"{tag}: only the qc-endocrine rule takes staining artifacts")
+    if artifacts - set(kept.index):
+        raise ValueError(f"{tag}: staining artifacts that are not kept objects: {sorted(artifacts - set(kept.index))}")
     core = cells.loc[cells.assigned_core_uuid.notna()]
     stray = set(core.assigned_core_uuid) - set(objects.index)
     if stray:
@@ -133,11 +144,14 @@ def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members
     if rule == "qc-endocrine":
         disposition[rows.rule_class.notna() & rows.edge_cut] = ACQUISITION_EDGE_CUT
     disposition[rows.rule_class.isna()] = NO_QC_ENDOCRINE_CELL
+    # A staining artifact has no class, whatever its cells or the image edge give.
+    disposition[rows.index.isin(artifacts)] = STAINING_ARTIFACT
     rows["disposition"] = pd.array(disposition, dtype="string")
     # The class in the scientific tables: the rule's class, except that an object cut by the acquisition edge keeps its
-    # served class; an object without a qualifying cell has none.
+    # served class; an object without a qualifying cell, or a staining artifact, has none.
     edge = rows.disposition.eq(ACQUISITION_EDGE_CUT)
-    rows["final_class"] = rows.rule_class.where(~edge, rows.served_class).astype("string")
+    artifact = rows.disposition.eq(STAINING_ARTIFACT)
+    rows["final_class"] = rows.rule_class.where(~edge, rows.served_class).mask(artifact).astype("string")
     rows["counted_class"] = rows.final_class.where(rows.disposition.eq(CLASSIFIED)).astype("string")
     rows["class_changed"] = rows.final_class.notna() & rows.final_class.ne(rows.served_class)
     rows["class_changed"] = rows.class_changed.fillna(False).astype(bool)
@@ -199,8 +213,15 @@ def check_calls(rows, labels, rule):
         expected = [classify_object(a, n) for a, n in zip(rows.core_area_um2, rows.qc_endocrine_core_cells)]
         if [None if pd.isna(c) else c for c in rows.rule_class] != expected:
             raise ValueError("A rule class disagrees with its qualifying count and area")
-    edge = rows.disposition.astype(object).eq(ACQUISITION_EDGE_CUT)
-    if not (rows.final_class[~edge].fillna("") == rows.rule_class[~edge].fillna("")).all():
+    disposition = rows.disposition.astype(object)
+    edge = disposition.eq(ACQUISITION_EDGE_CUT)
+    artifact = disposition.eq(STAINING_ARTIFACT)
+    if rule == "served" and artifact.any():
+        raise ValueError("The served rule marked a staining artifact")
+    if rows.final_class[artifact].notna().any():
+        raise ValueError("A staining artifact has a class")
+    ruled = ~edge & ~artifact
+    if not (rows.final_class[ruled].fillna("") == rows.rule_class[ruled].fillna("")).all():
         raise ValueError("A final class differs from the rule's class outside the acquisition edge")
     if not (rows.final_class[edge].eq(rows.served_class[edge]).all() and rows.final_name[edge].eq(rows.served_name[edge]).all()):
         raise ValueError("An object cut by the acquisition edge was reclassified or renamed")
@@ -209,10 +230,11 @@ def check_calls(rows, labels, rule):
         raise ValueError("A final name does not match its class")
     if named.final_name.duplicated().any():
         raise ValueError("Duplicate final name")
-    disposition = rows.disposition.astype(object)
-    if disposition.eq(NO_QC_ENDOCRINE_CELL).ne(rows.final_class.isna()).any() or rows.final_class.isna().ne(rows.rule_class.isna()).any():
+    if (disposition.isin([NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT]).ne(rows.final_class.isna()).any()
+            or disposition.eq(NO_QC_ENDOCRINE_CELL).ne(rows.rule_class.isna() & ~artifact).any()):
         raise ValueError("An object without a final class lacks its disposition")
-    if rule == "served" and edge.any() or rule == "qc-endocrine" and edge.ne(rows.rule_class.notna() & rows.edge_cut).any():
+    if (rule == "served" and edge.any()
+            or rule == "qc-endocrine" and edge.ne(rows.rule_class.notna() & rows.edge_cut & ~artifact).any()):
         raise ValueError("An object cut by the acquisition edge lacks its disposition")
     counted = disposition.eq(CLASSIFIED)
     if not (rows.counted_class.notna().eq(counted).all() and rows.counted_class[counted].eq(rows.final_class[counted]).all()):
@@ -269,6 +291,7 @@ def summarize(calls):
         objects=len(calls), classified=int(calls.counted_class.notna().sum()),
         no_qc_endocrine_cell=int(disposition.get(NO_QC_ENDOCRINE_CELL, 0)),
         acquisition_edge_cut=int(disposition.get(ACQUISITION_EDGE_CUT, 0)),
+        staining_artifact=int(disposition.get(STAINING_ARTIFACT, 0)),
         core_complete_changes=dict(
             served_incomplete_now_complete=int((classed & complete & ~served_complete).sum()),
             served_complete_now_incomplete=int((classed & ~complete & served_complete).sum()),
@@ -301,6 +324,8 @@ def main(argv=None):
                         "parquet per donor; required by the qc-endocrine rule")
     parser.add_argument("--image-edge", type=Path, help="the 2026-12-02 image-edge audit folder (fields/<donor>.json "
                         "and .geojson, cells/<donor>.parquet); required by the qc-endocrine rule")
+    parser.add_argument("--staining-artifacts", type=Path, help="staining_artifact_objects.csv (donor, object_uuid, "
+                        "served_name, basis): objects the owner identifies as staining artifacts; qc-endocrine rule only")
     parser.add_argument("--rule", choices=["qc-endocrine", "served"], required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -308,6 +333,8 @@ def main(argv=None):
         parser.error(f"{args.out} is not empty")
     if args.rule == "qc-endocrine" and not (args.cell_outlines and args.geometry and args.image_edge):
         parser.error("the qc-endocrine rule needs --cell-outlines, --geometry and --image-edge")
+    if args.staining_artifacts and args.rule != "qc-endocrine":
+        parser.error("--staining-artifacts applies to the qc-endocrine rule only")
     labels = endocrine_labels(json.loads(args.vocabulary.read_text()))
     roster = pd.read_csv(args.roster, dtype=str)
     if roster.duplicated(["donor", "object_uuid"]).any():
@@ -317,6 +344,15 @@ def main(argv=None):
         raise ValueError("Inventory and object donors differ")
     if not set(roster.donor) <= set(tags):
         raise ValueError("Roster names an unknown donor")
+    artifacts = pd.DataFrame(columns=["donor", "object_uuid", "served_name", "basis"])
+    if args.staining_artifacts:
+        artifacts = pd.read_csv(args.staining_artifacts, dtype=str, keep_default_na=False)
+        if list(artifacts.columns) != ["donor", "object_uuid", "served_name", "basis"]:
+            raise ValueError("The staining-artifact list needs the columns donor, object_uuid, served_name and basis")
+        if artifacts.object_uuid.duplicated().any() or artifacts.eq("").any().any():
+            raise ValueError("The staining-artifact list repeats an object or leaves a field empty")
+        if not set(artifacts.donor) <= set(tags) or artifacts.object_uuid.isin(roster.object_uuid).any():
+            raise ValueError("The staining-artifact list names an unknown donor or a retired object")
     frames, inputs, limits, insets = [], {}, {}, {}
     for tag in tags:
         cells = pd.read_parquet(args.inventory / f"{tag}.parquet", columns=CELL_COLUMNS)
@@ -358,7 +394,12 @@ def main(argv=None):
                                image_field_corrected=corrected,
                                edge_member_cell_added=int((members & ~served_member).sum()),
                                outline_crosses_inset_added=int((crosses & ~served_cross).sum()))
-        frames.append(call_donor(tag, cells, objects, retired, labels, args.rule, reaches, members, crosses))
+        listed = artifacts.loc[artifacts.donor.eq(tag)].set_index("object_uuid")
+        if not listed.index.isin(objects.index).all() or not listed.served_name.eq(
+                objects.new_name.reindex(listed.index)).all():
+            raise ValueError(f"{tag}: a staining artifact is not the served object its list names")
+        frames.append(call_donor(tag, cells, objects, retired, labels, args.rule, reaches, members, crosses,
+                                 artifacts=listed.index))
     calls = pd.concat(frames, ignore_index=True)
     if calls.object_id.duplicated().any():
         raise ValueError("Object UUID repeated across donors")
@@ -380,6 +421,8 @@ def main(argv=None):
         rule=args.rule, rule_text=classify_object.__doc__.strip() if args.rule == "qc-endocrine" else "served classes kept",
         edge_rule_text=image_edge.__doc__.strip() if args.rule == "qc-endocrine" else "served core completeness kept",
         endocrine_labels=labels, roster_sha256=sha256(args.roster), vocabulary_sha256=sha256(args.vocabulary),
+        staining_artifacts_sha256=sha256(args.staining_artifacts) if args.staining_artifacts else None,
+        staining_artifacts=artifacts[["donor", "object_uuid", "served_name"]].to_dict("records"),
         cell_outlines_sha256=sha256(args.cell_outlines / "cell_outlines.json") if args.cell_outlines else None,
         inputs=inputs, totals=summarize(calls),
         by_donor={tag: summarize(group) for tag, group in calls.groupby("donor")},

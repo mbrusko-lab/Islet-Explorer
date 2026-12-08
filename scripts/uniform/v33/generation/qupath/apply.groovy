@@ -2,19 +2,22 @@
 // open (phase 'native-measures'). Derived from the served generation's apply.groovy
 // (output/v33_recompute_20261204/qupath), which removed twelve retired clusters. This version:
 //   - gives each served object its final class and name, and removes the measurements of the class it left;
-//   - adds the 20 um band of an object that becomes an Islet or Cluster and removes the band of one that does not;
-//   - moves cells to the parents the scientific tables give them;
+//   - adds the 20 um band of an object that becomes a counted Islet or Cluster and removes the band of one that does not
+//     (an object cut by the acquisition edge shows no band; owner, 2026-12-08);
+//   - moves cells to the parents the scientific tables give them, and the cells of the bands of edge-cut objects to the
+//     parents the app shows them with (qupath_step.edge_band_view);
 //   - writes this generation's edge-adjusted eligibilities (cell metadata) on the cells whose image edge changed them;
 //   - shows an object that is not counted with a class that says why, and records object_disposition and its served
 //     class and name in its metadata. An object without a QC-passing endocrine intra cell ('Excluded - no
-//     QC-passing endocrine cell') keeps its name, outline and UUID, holds no cells, has no band and loses its served
-//     measurements. An object cut by the acquisition edge ('Excluded - acquisition edge') keeps its served class (in
-//     metadata), name, outline, cells, band and measurements;
+//     QC-passing endocrine cell') or that the owner identifies as a staining artifact ('Excluded - staining artifact')
+//     keeps its name, outline and UUID, holds no cells, has no band and loses its served measurements. An object cut by
+//     the acquisition edge ('Excluded - acquisition edge') keeps its served class (in metadata), name, outline, cells
+//     and measurements, and has no band;
 //   - gives a counted Single whose outline held other cells the whole-cell outline of its one qualifying cell (the
 //     display geometry step replaces the outline; outline_cell_uuid names the cell) and moves the other cells out;
 //   - records each object's count of QC-passing endocrine intra cells;
 //   - recomputes the cells' signed distances to the objects of each endocrine class in the scientific tables (edge-cut
-//     objects by their served class) and to the bands.
+//     objects by their served class) and to the bands it shows.
 // The display geometry and measurement scripts it calls are vendored beside it.
 import java.awt.image.BufferedImage
 import java.util.zip.GZIPInputStream
@@ -41,10 +44,12 @@ assert tag==cfg.donor && pc.hasPixelSizeMicrons() && phase in ['apply','native-m
 boolean verify=phase!='apply'
 double sx=pc.pixelWidthMicrons, sy=pc.pixelHeightMicrons
 String unit=pc.pixelWidthUnit
-final String NONE='no_qc_endocrine_cell', EDGE='acquisition_edge_cut', bandClass='Core and 20 um peri region'
-// An object that is not counted shows a class that says why (grey: no qualifying cell; lavender: acquisition edge).
-def excluded=[(NONE):'Excluded - no QC-passing endocrine cell',(EDGE):'Excluded - acquisition edge']
-def excludedClass=[(NONE):PathClass.fromString(excluded[NONE],-8355712),(EDGE):PathClass.fromString(excluded[EDGE],-4161281)]
+final String NONE='no_qc_endocrine_cell', ARTIFACT='staining_artifact', EDGE='acquisition_edge_cut', bandClass='Core and 20 um peri region'
+// An object that is not counted shows a class that says why (grey: no qualifying cell; olive: staining artifact;
+// lavender: acquisition edge).
+def excluded=[(NONE):'Excluded - no QC-passing endocrine cell',(ARTIFACT):'Excluded - staining artifact',(EDGE):'Excluded - acquisition edge']
+def excludedClass=[(NONE):PathClass.fromString(excluded[NONE],-8355712),(ARTIFACT):PathClass.fromString(excluded[ARTIFACT],-8355840),
+                   (EDGE):PathClass.fromString(excluded[EDGE],-4161281)]
 def types=['Islet','EndocrineCluster','EndocrineSingle'], banded=['Islet','EndocrineCluster']
 def kind=['Islet':'Islet','EndocrineCluster':'Cluster','EndocrineSingle':'Single']
 def label={it?.pathClass?.toString()?:''}
@@ -58,10 +63,10 @@ def tissue=ann.findAll{label(it)=='Tissue'}
 assert tissue.size()==1 && cells.size()==byCell.size() && bandOf.size()==ann.count{label(it)==bandClass}
 def objects=cfg.objects, callOf=objects.collectEntries{[(it.object_uuid):it]}
 assert objects*.object_uuid.toSet()==cores.keySet():[tag,'the call and the hierarchy name different objects']
-def gone={it.disposition==NONE}
+def gone={it.disposition in [NONE,ARTIFACT]}
 def edge={it.disposition==EDGE}
 def counted={!gone(it) && !edge(it)}
-def finalBanded={!gone(it) && it.final_class in banded}
+def finalBanded={counted(it) && it.final_class in banded}
 def newBand={finalBanded(it) && !(it.served_class in banded)}
 def lostBand={it.served_class in banded && !finalBanded(it)}
 // Measurements and metadata that describe a served object; the measurement script writes those of the final class.
@@ -133,7 +138,7 @@ if(!verify){
         ml.close()
         callMetadata(r).each{k,v->o.metadata.put(k,v)}
     }
-    // 4. Bands of objects that are no longer Islets or Clusters (their peri cells have moved); renamed bands.
+    // 4. Bands of objects that are no longer counted Islets or Clusters (their peri cells have moved); renamed bands.
     def removed=objects.findAll(lostBand).collect{r->
         def band=bandOf.remove(r.object_uuid)
         assert band && band.name==r.served_name+'_exp20um' && band.childObjects.isEmpty():[tag,r.served_name]
@@ -161,7 +166,7 @@ def written=['qc_endocrine_core_cells','served_class_20261204','served_name_2026
 objects.each{r->
     def o=coresNow[r.object_uuid], names=o.measurementList.getNames(), held=o.childObjects.findAll{it.isCell()}
     if(gone(r)){
-        assert label(o)==excluded[NONE] && o.name==r.served_name && held.isEmpty():[tag,r.served_name]
+        assert label(o)==excluded[r.disposition] && o.name==r.served_name && held.isEmpty():[tag,r.served_name]
         assert !names.any{it in objectMeasures+isletMeasures || it.endsWith(': UID')} && !isletMetadata.any{o.metadata.containsKey(it)}:[tag,r.served_name]
     }else{
         assert label(o)==(edge(r)?excluded[EDGE]:r.final_class) && physical(o)==r.final_class && o.name==r.final_name:[tag,r.object_uuid,label(o),o.name]
@@ -205,12 +210,14 @@ for(String type in types+[bandClass]){
     distances[type]=[rows:measured.size(),changed:changed.sum()]
 }
 if(!verify)entry.saveImageData(image)
-def classes=objects.countBy{gone(it)?NONE:it.final_class}
+def classes=objects.countBy{gone(it)?it.disposition:it.final_class}
 def receipt=[donor:tag,phase:phase,cells:cells.size(),annotations:anns.size(),classes:classes,bands:bandsNow.size(),
              counted_classes:objects.findAll(counted).countBy{it.final_class},acquisition_edge_cut:objects.count(edge),
              excluded_classes:excluded,single_cell_outlines:objects.count{it.outline_cell_uuid},
              bands_added:objects.count(newBand),bands_removed:objects.count(lostBand),
-             class_changes:objects.count{!gone(it) && it.final_class!=it.served_class},no_qc_endocrine_cell:objects.count(gone),
+             edge_bands_removed:objects.count{edge(it) && it.served_class in banded},
+             class_changes:objects.count{!gone(it) && it.final_class!=it.served_class},
+             no_qc_endocrine_cell:objects.count{it.disposition==NONE},staining_artifact:objects.count{it.disposition==ARTIFACT},
              changed_parents:verify?null:cfg.parents.size(),edge_flags:cfg.edge_flags.size(),shapes:shapes,features:checked,distances:distances]
 def f=new File(dest,'receipts/'+tag+'.'+phase+'.json');def tmp=new File(f.toString()+'.partial');tmp.text=json.toJson(receipt);assert tmp.renameTo(f)
 image.server.close();System.exit(0)

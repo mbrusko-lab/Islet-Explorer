@@ -103,7 +103,7 @@ def expected_cohort():
 def anatomy(tag):
     f=tag+'.parquet'; retired=ROSTER.loc[ROSTER.donor.eq(tag),'object_uuid'].tolist()
     # The object call removes the objects it leaves without a class, and gives every other object its final class and name.
-    no_endocrine=object_calls.no_qc_endocrine_cell(tag);dead=retired+no_endocrine;reclassed=object_calls.changed(tag)
+    no_endocrine=object_calls.unclassed(tag);dead=retired+no_endocrine;reclassed=object_calls.changed(tag)
     reshaped=object_calls.reshaped(tag);edge=object_calls.edge_changed(tag)
     # On an image whose field the run corrects, the cells outside the corrected 5 µm inset lose their edge-adjusted
     # eligibilities in the inventories, memberships and figure calls (image_edges.refresh).
@@ -217,7 +217,7 @@ def anatomy(tag):
     assert sha(OLD/'structure_context'/f)==structure['cell_context_sha256']
     link(OLD/'structure_context'/f,NEW/'structure_context'/f)
     row=dict(donor=tag,retired=retired,cells=len(active),objects=len(g),memberships=len(m),reconstructed_peri=len(changes),structure_masks_sha256=mask_record,coverage_sha256=sha(NEW/'structure_coverage'/f),geometry_sha256=sha(NEW/'geometry'/f),inventory_sha256=sha(TYP/'inventory'/f),final_context_sha256=sha(TYP/'cell_context'/f))
-    if not object_calls.served():row.update(no_qc_endocrine_cell=no_endocrine,class_changes=reclassed,singles_given_their_cell_outline=reshaped,core_completeness_changes=edge)
+    if not object_calls.served():row.update(unclassed=no_endocrine,class_changes=reclassed,singles_given_their_cell_outline=reshaped,core_completeness_changes=edge)
     if corrected:
         before=read(BASE/'typing/inventory'/f,list(image_edges.FLAGS))
         row.update(figure_calls_sha256=sha(TYP/'figure_calls'/f),image_edge=dict(record_sha256=image_edges.record_sha256(),

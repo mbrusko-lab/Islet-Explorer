@@ -7,7 +7,8 @@ class. A Single holds one cell: a counted Single whose outline holds other cells
 Owner, 2026-12-08: the edge rule refers to the edge of the image. An object is cut by it when its own outline
 comes within one native pixel of the 5 µm inset of the visible field, or one of its cells crosses the inset; the
 classifier component it came from does not matter. The field is the run's image edge: the 2026-12-02 audit's, cut on
-an image whose channels do not hold valid data up to it to where they do (correct_image_edge.py).
+an image whose channels do not hold valid data up to it to where they do (correct_image_edge.py). An object the owner
+identifies as a staining artifact has no class, whatever its cells give (owner, 2026-12-08).
 """
 import importlib
 import json
@@ -27,7 +28,8 @@ V33 = ROOT / "scripts" / "uniform" / "v33"
 GENERATION = V33 / "generation"
 sys.path.insert(0, str(V33))
 import image_edge  # noqa: E402
-from core_crosswalk import ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, classify_object, rename_changed  # noqa: E402
+from core_crosswalk import (ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT, classify_object,  # noqa: E402
+                            rename_changed)
 from endocrine_object_call import call_donor, endocrine_labels, main  # noqa: E402
 
 VOCABULARY = ROOT / "app/shiny_app/config/v33_cell_labels.json"
@@ -240,6 +242,47 @@ class CallDonorTest(unittest.TestCase):
         self.assertEqual(calls.core_complete.tolist(), calls.served_core_complete.tolist())
         self.assertTrue(calls.outline_reaches_image_edge.isna().all())
         self.assertFalse(calls.disposition.eq(ACQUISITION_EDGE_CUT).any())
+
+    def test_a_staining_artifact_has_no_class_whatever_its_cells_give(self):
+        cells, objects = toy_donor()
+        calls = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine", toy_reaches(objects),
+                           artifacts=[uid(2), uid(6)]).set_index("object_id")
+        for artifact in [uid(2), uid(6)]:
+            row = calls.loc[artifact]
+            self.assertEqual(row.disposition, STAINING_ARTIFACT)
+            self.assertTrue(pd.isna(row.final_class) and pd.isna(row.counted_class) and pd.isna(row.final_name))
+            self.assertTrue(pd.isna(row.single_cell_uuid) and row.outline == "object")
+        # What its cells alone give stays on record; one that reaches the image edge is still an artifact.
+        self.assertEqual((calls.at[uid(2), "rule_class"], calls.at[uid(6), "rule_class"]), ("Islet", "EndocrineSingle"))
+        self.assertTrue(calls.at[uid(6), "edge_cut"])
+        self.assertEqual(calls.counted_class.dropna().to_dict(), {uid(1): "EndocrineSingle", uid(4): "EndocrineCluster",
+                                                                  uid(7): "EndocrineSingle"})
+        self.assertEqual(calls.at[uid(3), "disposition"], NO_QC_ENDOCRINE_CELL)
+        with self.assertRaisesRegex(ValueError, "only the qc-endocrine rule"):
+            call_donor("ND_1", cells, objects, [uid(5)], LABELS, "served", artifacts=[uid(2)])
+        with self.assertRaisesRegex(ValueError, "not kept objects"):
+            call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine", toy_reaches(objects), artifacts=[uid(5)])
+
+    def test_the_call_step_reads_the_owners_staining_artifact_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_inputs(folder)
+            listed = folder / "artifacts.csv"
+
+            def listing(uuid, name):
+                pd.DataFrame({"donor": ["ND_1"], "object_uuid": [uuid], "served_name": [name],
+                              "basis": ["test"]}).to_csv(listed, index=False)
+            listing(uid(2), "Islet_2")
+            main(call_args(folder, folder / "call") + ["--staining-artifacts", str(listed)])
+            calls = pd.read_parquet(folder / "call/object_calls.parquet").set_index("object_id")
+            self.assertEqual(calls.at[uid(2), "disposition"], STAINING_ARTIFACT)
+            receipt = json.loads((folder / "call/object_calls.json").read_text())
+            self.assertEqual((receipt["totals"]["staining_artifact"], receipt["totals"]["no_qc_endocrine_cell"]), (1, 1))
+            self.assertEqual(receipt["staining_artifacts"], [{"donor": "ND_1", "object_uuid": uid(2), "served_name": "Islet_2"}])
+            for uuid, name, error in [(uid(2), "Islet_3", "not the served object"), (uid(5), "Cluster_7", "retired object")]:
+                listing(uuid, name)
+                with self.assertRaisesRegex(ValueError, error):
+                    main(call_args(folder, folder / ("call-" + name)) + ["--staining-artifacts", str(listed)])
 
     def test_qc_failed_endocrine_identity_is_an_error(self):
         cells, objects = toy_donor()
@@ -490,7 +533,7 @@ class GenerationReaderTest(unittest.TestCase):
 
     def test_apply_drops_objects_without_a_qc_endocrine_cell_and_writes_final_classes(self):
         self.assertFalse(self.calls.served())
-        self.assertEqual(self.calls.no_qc_endocrine_cell("ND_1"), [uid(3)])
+        self.assertEqual(self.calls.unclassed("ND_1"), [uid(3)])
         self.assertEqual(self.calls.changed("ND_1"), sorted([uid(1), uid(4)]))
         self.assertEqual(self.calls.edge_cut("ND_1"), [uid(6)])
         self.assertEqual(self.calls.reshaped("ND_1"), [uid(1)])

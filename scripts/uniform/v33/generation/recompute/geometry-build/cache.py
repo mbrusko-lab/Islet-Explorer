@@ -82,7 +82,7 @@ def audit(tag):
             assert shapely.from_wkb(wkb).equals(expected), (tag,key)
     owners=geometry.index[geometry.new_class.ne("EndocrineSingle")]
     assert seen == structural_keys | set(geometry.index) | set(owners+"_exp20um")
-    assert all(uid not in seen and uid+"_exp20um" not in seen for uid in r["retired"]+r.get("no_qc_endocrine_cell",[])+r.get("acquisition_edge_cut",[]))
+    assert all(uid not in seen and uid+"_exp20um" not in seen for uid in r["retired"]+r.get("unclassed",[])+r.get("acquisition_edge_cut",[]))
     for i in range(0,len(compare_native_ids),2000):
         ids=compare_native_ids[i:i+2000]
         actual=shapely.from_wkb(compare_native_wkb[i:i+2000])
@@ -147,7 +147,7 @@ def seal():
         updated={uid for r in records for uid in read(COUNTS/(r["donor"]+".json"))["updated_peri"]}
         assert updated==served_contours,(len(updated-served_contours),len(served_contours-updated))
         assert (verify["native_masks"],verify["changed_peri_boundaries"],verify["excluded_clusters"])==(100,len(served_contours),12)
-        verify.update(object_call_sha256=object_calls.receipt_sha256(),no_qc_endocrine_cell_objects=sum(len(read(COUNTS/(r["donor"]+".json"))["no_qc_endocrine_cell"]) for r in records),
+        verify.update(object_call_sha256=object_calls.receipt_sha256(),unclassed_objects=sum(len(read(COUNTS/(r["donor"]+".json"))["unclassed"]) for r in records),
                       acquisition_edge_cut_objects=len(edge),edge_cut_changed_peri_boundaries=int(contours.object_uuid.isin(edge).sum()))
     write_json(HERE/"verification.json",verify)
     tree=dict(type="tree",relative_path="geometry",sha256=hashlib.sha256("\n".join(art).encode()).hexdigest(),

@@ -35,6 +35,7 @@ checkout "$V33_DATA_CHECKOUT/tmp/pubapp-endocrine-core-eligibility" 5d4a7f6992cf
 code_paths=("$here" "$repo/scripts/uniform/v33/endocrine_object_call.py" "$repo/scripts/uniform/v33/core_crosswalk.py"
   "$repo/scripts/uniform/v33/image_edge.py" "$repo/scripts/uniform/v33/correct_image_edge.py"
   "$repo/scripts/uniform/v33/image_edge_corrections.json" "$repo/scripts/uniform/v33/measure_valid_data.py"
+  "$repo/scripts/uniform/v33/staining_artifact_objects.csv"
   "$repo/scripts/uniform/verified_label_counts.py" "$repo/app/shiny_app/config/v33_cell_labels.json")
 dirty=$(git --no-optional-locks -C "$repo" status --porcelain -- "${code_paths[@]}")
 if [ "$V33_OBJECT_RULE" = qc-endocrine ] && [ -n "$dirty" ]; then
@@ -99,8 +100,9 @@ if [ "$V33_OBJECT_RULE" = qc-endocrine ]; then
   : "${V33_QUPATH:?V33_QUPATH (the QuPath launcher) is not set}"
   step cell-outlines "$py" "$here/qupath/cell_outlines.py" --inventory "$ki67/typing/inventory" \
     --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json"
+  # Objects the owner identifies as staining artifacts have no class (owner, 2026-12-08).
   outlines=(--cell-outlines "$V33_RUN/cell_outlines" --geometry "$ki67/deployment/scientific/geometry"
-    --image-edge "$V33_RUN/image_edge")
+    --image-edge "$V33_RUN/image_edge" --staining-artifacts "$repo/scripts/uniform/v33/staining_artifact_objects.csv")
 else
   n=$((n+1))
 fi

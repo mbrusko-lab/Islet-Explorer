@@ -56,7 +56,7 @@ def donor(tag):
     # tables uncounted (owner, 2026-12-07); under the owner's rule its core is incomplete, and no counted object's is.
     edge=obj.index.intersection(object_calls.edge_cut(tag))
     if not object_calls.served():
-        counted=obj.index.difference(edge).difference(object_calls.no_qc_endocrine_cell(tag))
+        counted=obj.index.difference(edge).difference(object_calls.unclassed(tag))
         assert not obj.loc[edge,'corrected_core_complete'].any() and obj.loc[counted,'corrected_core_complete'].all(),tag
     c=four.drop(index=edge).sum();endpoints=[{'endpoint':'chga_hormone_negative','numerator':int(c.iloc[-1]),'denominator':int(c.sum())},{'endpoint':'unclassified','numerator':int(d.phenotype.eq('Panel undetected').sum()),'denominator':len(d)}]
     for e in endpoints:e.update(case_id=caseid(tag),donor_status=status(tag),percent=100*e['numerator']/e['denominator'])

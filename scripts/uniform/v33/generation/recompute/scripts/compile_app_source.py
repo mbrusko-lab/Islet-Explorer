@@ -31,13 +31,9 @@ def owners():
     return object_calls.counted_owners()
 
 
-def no_qc_endocrine_cell():
-    calls = object_calls.calls()
-    return set(calls.index[calls.final_class.isna()])
-
-
 def not_served():
-    """Objects the app does not serve: those without a qualifying cell and those cut by the acquisition edge."""
+    """Objects the app does not serve: those without a class (no qualifying cell, or a staining artifact) and those cut
+    by the acquisition edge."""
     calls = object_calls.calls()
     return set(calls.index[calls.counted_class.isna()])
 
@@ -273,7 +269,8 @@ def main():
         summary['single_object_census'].update(schema=census_schema(),objects=int(census_table.singles.sum()))
         summary.update(singles_counted_not_analysed=int(census_table.singles.sum()),object_inventory=OBJECT_INVENTORY,
                        object_call={'rule':object_calls.rule(),'receipt_sha256':object_calls.receipt_sha256(),
-                                    **object_class_table(census_table),'no_qc_endocrine_cell':len(no_qc_endocrine_cell()),
+                                    **object_class_table(census_table),'no_qc_endocrine_cell':int(object_calls.calls().disposition.eq('no_qc_endocrine_cell').sum()),
+                                    'staining_artifact':int(object_calls.calls().disposition.eq('staining_artifact').sum()),
                                     'acquisition_edge_cut':int(object_calls.calls().disposition.eq(object_calls.EDGE_CUT).sum()),
                                     'singles_given_their_cell_outline':int(object_calls.calls().outline.eq('single_cell').sum()),
                                     'class_changes':int(object_calls.calls().class_changed.sum())})

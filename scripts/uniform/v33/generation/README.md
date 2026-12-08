@@ -80,6 +80,10 @@ the later steps read it.
   table. One cell makes a Single. Two or more make an Islet at a core area of at least 962 µm², otherwise a
   Cluster. A changed class gets a new name after the highest number of that class in the image; UUIDs never
   change. No cell is retyped.
+- **Staining artifacts** (owner, 2026-12-08). An object listed in `scripts/uniform/v33/staining_artifact_objects.csv`
+  (halo artifacts at confirmed bright foci, left for review by the December 3 artifact review) has no class whatever
+  its cells give: disposition `staining_artifact`. Like an object without a qualifying cell it leaves every served
+  table and its cells are released (`object_calls.unclassed()`); `rule_class` records what its cells give.
 - **A Single holds one cell.** A counted Single whose outline holds other detections takes the whole-cell outline of
   its one qualifying cell (`outline = single_cell`), and the other detections leave it. `qupath/cell_outlines.py`
   exports these outlines from the served generation's certified QuPath project, read without saving, before the
@@ -177,9 +181,12 @@ records `outline_cell_uuid`. An object without a QC-passing endocrine intra cell
 `Excluded - no QC-passing endocrine cell` with its name, outline and UUID, and `object_disposition =
 no_qc_endocrine_cell` and its served class in its metadata; it has no band, holds no cells and keeps none of the
 served measurements, and the cells' signed distances to the endocrine object classes leave it out, as the served
-tables do. An object cut by the acquisition edge is shown in the class `Excluded - acquisition edge` with
-`object_disposition = acquisition_edge_cut`; it keeps its served name, outline, cells, band and measurements, and
-its served class in `served_class_20261204`. Every object records `qc_endocrine_core_cells`; a changed or excluded
+tables do. A staining artifact is shown the same way in the class `Excluded - staining artifact`. An object cut by
+the acquisition edge is shown in the class `Excluded - acquisition edge` with `object_disposition =
+acquisition_edge_cut`; it keeps its served name, outline, cells and measurements, and its served class in
+`served_class_20261204`. It shows no band (owner, 2026-12-08), as in the app: a cell displayed in that band takes the
+display the app gives it, the nearest counted band it belongs to, else the tissue (`qupath_step.edge_band_view`, the
+rule of `assemble_pubapp_sources.reparent_edge_zone`); the scientific tables keep the band. Every object records `qc_endocrine_core_cells`; a changed or excluded
 object records the class and name it was served with on 2026-12-04. `apply.groovy` and `verify_annotations.groovy` are
 derived from the served step's `apply.groovy` and `verify_annotation_parents.groovy`, which removed the 12
 retired clusters; the other QuPath files are vendored (see `AS_RUN.json`).

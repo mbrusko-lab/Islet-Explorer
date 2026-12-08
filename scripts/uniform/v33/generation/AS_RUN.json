@@ -120,7 +120,8 @@
       "as_run_path": "output/v33_registered_ki67_20261203/deployment/public_vocabulary.py",
       "as_run_sha256": "05bb6276607a45ecb1bc2112a5b2650e0cbb4b43df28c8503d672665da4f4eaf",
       "vendored_sha256": "094bd8aa0dcd56039333e51152c1d7ff2ab196c17fa14b45cc8e623aab21121d",
-      "root_rewrites": 1
+      "root_rewrites": 1,
+      "changed": "Imports the label census from this checkout (roots.checkout_module): scripts/uniform/verified_label_counts.py applies the run's image edge, and the sealed app-src copy this file puts first on sys.path predates it. bound_table, epithelial_decisions and registered_halo_review are unchanged in that file."
     },
     {
       "vendored": "ki67_deployment/single_object_census.py",
@@ -241,7 +242,7 @@
       "as_run_sha256": "19452f91b4fa1bb1a051d1069bf52bb9f1376f8523cb2a02d28129e40fff2909",
       "vendored_sha256": "7506083496920e3c260f7984e936f6913038fa02818550d1191c18cd39edebce",
       "root_rewrites": 1,
-      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. The label census is this checkout's (roots.checkout_module), which applies the run's image edge; the sealed app-src copy that public_vocabulary.py puts first on sys.path predates it."
     },
     {
       "vendored": "recompute/scripts/gate_materialized.py",

@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -276,6 +277,28 @@ class GenerationImageEdgeTest(unittest.TestCase):
         stale.loc["c3", "edge_adjusted_physical_eligible"] = True  # c3 lies outside the audit's inset
         with self.assertRaisesRegex(ValueError, "does not correct"):
             self.edges.refresh(stale, "ND_1")
+
+    def test_the_label_census_is_this_checkouts(self):
+        # The sealed app-src folder some steps put first on sys.path holds an older verified_label_counts.py, which
+        # does not apply the run's image edge; every step must import this checkout's.
+        roots = importlib.import_module("roots")
+        saved = {name: sys.modules.pop(name, None) for name in ("verified_label_counts", "public_cell_labels")}
+        try:
+            roots.checkout_module("public_cell_labels")
+            counts = roots.checkout_module("verified_label_counts")
+            self.assertEqual(Path(counts.__file__).resolve(), ROOT / "scripts/uniform/verified_label_counts.py")
+            self.assertTrue(callable(counts.registered_image_edge))
+            self.assertIs(roots.checkout_module("verified_label_counts"), counts)
+            stale = types.ModuleType("verified_label_counts")
+            stale.__file__ = str(Path(self.tmp.name) / "app-src" / "verified_label_counts.py")
+            sys.modules["verified_label_counts"] = stale
+            with self.assertRaisesRegex(ImportError, "not from"):
+                roots.checkout_module("verified_label_counts")
+        finally:
+            for name, module in saved.items():
+                sys.modules.pop(name, None)
+                if module is not None:
+                    sys.modules[name] = module
 
     def test_a_band_the_corrected_tissue_no_longer_holds_whole_is_rebuilt_within_it(self):
         # Islet A's 20 µm (40 px) band reached y = 840 px; the corrected analysis Tissue ends at y = 800 px.

@@ -11,7 +11,10 @@ OUT=roots.KI67/'deployment'
 CONTRACT=OUT.parent/'release/app-src/app/shiny_app/config/v33_cell_labels.json'
 sys.path.insert(0,str(OUT.parent/'release/app-src/scripts/uniform'))
 import public_cell_labels as canonical
-from verified_label_counts import bound_table, epithelial_decisions, registered_halo_review
+# The label census is this checkout's (scripts/uniform/verified_label_counts.py, which applies the run's image edge),
+# not the older copy in the sealed app-src folder above.
+_counts=roots.checkout_module('verified_label_counts')
+bound_table,epithelial_decisions,registered_halo_review=_counts.bound_table,_counts.epithelial_decisions,_counts.registered_halo_review
 
 @lru_cache
 def reviewed_public_evidence(ready_path,manifest_hash):

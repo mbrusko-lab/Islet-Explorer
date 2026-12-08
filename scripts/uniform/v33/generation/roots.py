@@ -11,7 +11,9 @@ V33_WORK_CHECKOUT  the checkout whose output/full_dataset_v33_consolidation_2026
                    hold the v33 consolidation (image-edge masks, restored typing), the 2026-12-02 cell eligibility
                    and the frozen v29 bands.
 """
+import importlib.util
 import os
+import sys
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parent
@@ -34,3 +36,26 @@ KI67 = OUTPUT / "v33_registered_ki67_20261203"
 # fields, cell flags and QuPath layers, with the edge of a corrected image where its data is valid (image_edges.py).
 EDGE_AUDIT = WORK_CHECKOUT / "output/full_dataset_v33_consolidation_20261202/image-edge"
 IMAGE_EDGE = RUN / "image_edge"
+
+
+def checkout_module(name):
+    """This checkout's scripts/uniform/<name>.py, imported under its own name from that file.
+
+    Some steps put the sealed app-src checkout (output/v33_registered_ki67_20261203/release/app-src) first on sys.path,
+    where older copies of these modules live. A module this checkout changes for the run (verified_label_counts.py,
+    which applies the run's image edge) must be this checkout's in every step: a copy imported from anywhere else
+    is refused."""
+    path = (REPO / "scripts" / "uniform" / f"{name}.py").resolve()
+    module = sys.modules.get(name)
+    if module is None:
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            del sys.modules[name]
+            raise
+    if Path(getattr(module, "__file__", "") or "").resolve() != path:
+        raise ImportError(f"{name} was imported from {getattr(module, '__file__', None)}, not from {path}")
+    return module

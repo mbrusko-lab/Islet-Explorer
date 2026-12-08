@@ -12,7 +12,7 @@ from app_source_donors import BASE, PROJECT, ROOT, SCI, STAGE, SHARDS, dump, rea
 import compile_cohort as registered
 import roots
 sys.path.insert(0, str(roots.CODE / "data_checkout_uniform"))
-from verified_label_counts import census
+census = roots.checkout_module("verified_label_counts").census  # this checkout's, with the run's image edge
 from endocrine_composition import require_valid_composition
 from single_object_census import current_table_file, schema as census_schema
 import object_calls

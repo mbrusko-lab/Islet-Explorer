@@ -150,14 +150,7 @@ def donor_preview(tag, outline_dir, receipt, out, source_run, hold_notches=False
         raise ValueError(f"{tag}: geometry differs from its source or cell-export receipt")
     frame = pd.read_parquet(file, columns=["core_wkb", "new_name", "new_class"])
     calls = object_calls.donor(tag)
-    source_bindings = (
-        (set(calls.index), calls.served_class),
-        (set(calls.index[calls.final_class.notna()]), calls.final_class),
-    )
-    if not frame.index.is_unique or not any(
-        set(frame.index) == ids and frame.new_class.eq(classes.reindex(frame.index)).all()
-        for ids, classes in source_bindings
-    ):
+    if not object_calls.source_geometry_matches_call(frame, calls):
         raise ValueError(f"{tag}: the class ledger and geometry UUIDs disagree")
 
     def checked(path, expected):

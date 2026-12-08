@@ -26,6 +26,23 @@ import review_object_neighbors  # noqa: E402
 import qupath_step  # noqa: E402
 
 
+class SourceGeometryBinding(unittest.TestCase):
+    def test_source_geometry_accepts_per_object_served_or_candidate_classes(self):
+        donor = pd.DataFrame({
+            "served_class": ["EndocrineCluster", "EndocrineSingle"],
+            "final_class": ["EndocrineSingle", "EndocrineCluster"],
+        }, index=["changed-by-fill", "changed-by-call"])
+        geometry = pd.DataFrame({
+            "new_class": ["EndocrineCluster", "EndocrineCluster"],
+        }, index=donor.index)
+
+        self.assertTrue(cell_outlines.object_calls.source_geometry_matches_call(geometry, donor))
+
+        geometry.loc["changed-by-fill", "new_class"] = "Islet"
+        self.assertFalse(cell_outlines.object_calls.source_geometry_matches_call(geometry, donor))
+        self.assertFalse(cell_outlines.object_calls.source_geometry_matches_call(geometry.iloc[:1], donor))
+
+
 class CellOutlineOutput(unittest.TestCase):
     def test_export_writes_all_roi_artifacts_to_requested_directory(self):
         with tempfile.TemporaryDirectory() as temporary:

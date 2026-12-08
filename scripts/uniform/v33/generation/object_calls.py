@@ -77,6 +77,17 @@ def certified_geometry_sha256(run, tag):
     return observed
 
 
+def source_geometry_matches_call(geometry, donor):
+    """Bind geometry to either the full call or its final-class objects."""
+    expected_ids = {frozenset(donor.index), frozenset(donor.index[donor.final_class.notna()])}
+    if not geometry.index.is_unique or frozenset(geometry.index) not in expected_ids:
+        return False
+    expected = donor.reindex(geometry.index)
+    classes = geometry.new_class.reindex(expected.index)
+    matches = classes.eq(expected.served_class) | classes.eq(expected.final_class)
+    return bool(matches.fillna(False).all())
+
+
 @lru_cache(None)
 def receipt():
     value = json.loads((CALL / "object_calls.json").read_text())

@@ -41,12 +41,7 @@ def main(argv=None):
         donor = calls.loc[calls.donor.eq(tag)]
         if not rows.index.is_unique:
             raise ValueError(f"{tag}: repeated physical object UUID in geometry")
-        source_bindings = (
-            (set(donor.index), donor.served_class),
-            (set(donor.index[donor.final_class.notna()]), donor.final_class),
-        )
-        if not any(set(rows.index) == ids and rows.new_class.eq(classes.reindex(rows.index)).all()
-                   for ids, classes in source_bindings):
+        if not object_calls.source_geometry_matches_call(rows, donor):
             raise ValueError(f"{tag}: the geometry and call have different object classes")
         actual = dict(zip(rows.index, shapely.from_wkb(rows.core_wkb.to_numpy())))
         kept = list(donor.index[donor.counted_class.notna()])

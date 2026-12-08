@@ -143,12 +143,11 @@ def ring_census(geometries, frame, calls, dx, dy):
 
 def donor_preview(tag, outline_dir, receipt, out, source_run, hold_notches=False):
     file = source_run / "scientific/geometry" / f"{tag}.parquet"
-    source_anatomy = json.loads((source_run / "scientific/anatomy_receipts" / f"{tag}.json").read_text())
     certified = receipt["donors"][tag]
     selection = certified["selection"]
-    actual = object_calls.sha(file)
-    if actual != source_anatomy["geometry_sha256"] or actual != selection["geometry_sha256"]:
-        raise ValueError(f"{tag}: geometry differs from its anatomy or cell-export receipt")
+    actual = object_calls.certified_geometry_sha256(source_run, tag)
+    if actual != selection["geometry_sha256"]:
+        raise ValueError(f"{tag}: geometry differs from its source or cell-export receipt")
     frame = pd.read_parquet(file, columns=["core_wkb", "new_name", "new_class"])
     calls = object_calls.donor(tag)
     source_bindings = (

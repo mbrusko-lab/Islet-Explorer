@@ -167,7 +167,11 @@ class NeighborScreenOutput(unittest.TestCase):
             geometry_path = geometry_dir / "ND_1.parquet"
             geometry.to_parquet(geometry_path)
             checksum = review_object_neighbors.object_calls.sha(geometry_path)
-            (receipt_dir / "ND_1.json").write_text(json.dumps({"geometry_sha256": checksum}))
+            receipt_dir = source_run / "scientific" / "receipts"
+            receipt_dir.mkdir()
+            (receipt_dir / "ND_1.json").write_text(json.dumps({
+                "donor": "ND_1", "source_geometry_sha256": checksum,
+            }))
             calls = pd.DataFrame({
                 "donor": ["ND_1"] * 3,
                 "final_class": ["Islet", "EndocrineSingle", None],

@@ -36,11 +36,7 @@ def main(argv=None):
     near, excluded, lineage, report = [], [], [], {}
     for tag in sorted(calls.donor.unique()):
         file = args.geometry_run / "scientific/geometry" / f"{tag}.parquet"
-        support = args.geometry_run / "scientific/anatomy_receipts" / f"{tag}.json"
-        signed = pd.read_json(support, typ="series")
-        observed_sha = object_calls.sha(file)
-        if signed["geometry_sha256"] != observed_sha:
-            raise ValueError(f"{tag}: scientific geometry differs from its anatomy receipt")
+        observed_sha = object_calls.certified_geometry_sha256(args.geometry_run, tag)
         rows = pd.read_parquet(file, columns=["core_wkb", "new_class"])
         donor = calls.loc[calls.donor.eq(tag)]
         if not rows.index.is_unique:

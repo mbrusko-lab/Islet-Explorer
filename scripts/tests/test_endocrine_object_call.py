@@ -770,6 +770,15 @@ class GenerationReaderTest(unittest.TestCase):
             boxes = shapely.box(*pd.read_csv(bounds, sep="\t").to_numpy().T)
             self.assertTrue(shapely.union_all(boxes).covers(shapely.box(2.2, 0.5, 2.8, 1.5)))
             self.assertFalse(shapely.union_all(boxes).intersects(shapely.Point(8, 1)))
+            (run / "scientific/anatomy_receipts/ND_1.json").unlink()
+            source_receipts = run / "scientific/receipts"
+            source_receipts.mkdir()
+            (source_receipts / "ND_1.json").write_text(json.dumps({
+                "donor": "ND_1", "source_geometry_sha256": sha,
+            }))
+            source_output = run / "source-export"
+            (source_output / "lists").mkdir(parents=True)
+            exporter.scope("ND_1", run, [], None, source_output)
             with self.assertRaisesRegex(ValueError, "lacks certified geometry"):
                 exporter.scope("ND_1", run, [["a", "missing"]], sha, run)
 

@@ -29,6 +29,7 @@ import json
 import math
 import sys
 from functools import lru_cache
+from pathlib import Path
 
 import pandas as pd
 import shapely
@@ -52,6 +53,28 @@ UNCLASSED = (NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT)
 def sha(path):
     with open(path, "rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def certified_geometry_sha256(run, tag):
+    """Verify geometry against either the source deployment or a recomputed anatomy receipt."""
+    geometry = Path(run) / "scientific/geometry" / f"{tag}.parquet"
+    receipts = [
+        (Path(run) / "scientific/anatomy_receipts" / f"{tag}.json", "geometry_sha256"),
+        (Path(run) / "scientific/receipts" / f"{tag}.json", "source_geometry_sha256"),
+    ]
+    signed = []
+    for path, key in receipts:
+        if path.is_file():
+            record = json.loads(path.read_text())
+            if record.get("donor", tag) != tag or not record.get(key):
+                raise ValueError(f"{tag}: invalid geometry receipt {path}")
+            signed.append((path, record[key]))
+    if not signed:
+        raise FileNotFoundError(f"{tag}: no certified source geometry receipt under {run}")
+    observed = sha(geometry)
+    if any(expected != observed for _, expected in signed):
+        raise ValueError(f"{tag}: scientific geometry differs from its source receipt")
+    return observed
 
 
 @lru_cache(None)

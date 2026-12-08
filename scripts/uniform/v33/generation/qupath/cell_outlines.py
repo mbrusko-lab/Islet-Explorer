@@ -30,6 +30,7 @@ import shapely
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import roots  # noqa: E402
+import object_calls  # noqa: E402
 from qupath_step import qupath  # noqa: E402
 
 SERVED = roots.OUTPUT / "v33_recompute_20261204/qupath"
@@ -59,10 +60,7 @@ def qualifying(cells, labels):
 def scope(tag, run, groups, screened_geometry_sha, output_dir):
     """Hash-bind the complete geometry used to select pre-QC detections by their ROI envelopes."""
     file = run / "scientific/geometry" / f"{tag}.parquet"
-    receipt = run / "scientific/anatomy_receipts" / f"{tag}.json"
-    checksum = digest(file)
-    if checksum != json.loads(receipt.read_text())["geometry_sha256"]:
-        raise ValueError(f"{tag}: outline selection geometry differs from its anatomy receipt")
+    checksum = object_calls.certified_geometry_sha256(run, tag)
     if screened_geometry_sha is not None and checksum != screened_geometry_sha:
         raise ValueError(f"{tag}: outline selection geometry differs from its merge screen")
     frame = pd.read_parquet(file, columns=["core_wkb"])
@@ -103,11 +101,8 @@ def merge_screen(folder, geometry_run, run, tags):
     donors = {}
     for tag in tags:
         report = proof["donors"][tag]
-        geometry = geometry_run / "scientific/geometry" / f"{tag}.parquet"
-        anatomy = geometry_run / "scientific/anatomy_receipts" / f"{tag}.json"
-        geometry_sha = digest(geometry)
-        if (geometry_sha != json.loads(anatomy.read_text())["geometry_sha256"]
-                or report["geometry_sha256"] != geometry_sha):
+        geometry_sha = object_calls.certified_geometry_sha256(geometry_run, tag)
+        if report["geometry_sha256"] != geometry_sha:
             raise ValueError(f"{tag}: merge screen differs from the certified geometry")
         groups = []
         for owner, members in rows.loc[rows.donor.eq(tag)].groupby("survivor_uuid"):

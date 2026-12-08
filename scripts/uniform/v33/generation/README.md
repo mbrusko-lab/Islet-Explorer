@@ -85,8 +85,15 @@ the later steps read it.
   exports these outlines from the served generation's certified QuPath project, read without saving, before the
   object call; the run therefore needs `V33_QUPATH`. Where the qualifying cell rings a QC-failed detection that was
   the former core, the new outline surrounds the former core instead of lying inside it.
-- **An object cut by the acquisition edge** (core incomplete in the corrected edge audit; disposition
-  `acquisition_edge_cut`) is excluded from all counts and is not served. It is not reclassified: the scientific
+- **An object cut by the acquisition edge** (disposition `acquisition_edge_cut`) is excluded from all counts and is
+  not served. The edge is the edge of the image (owner, 2026-12-08; `scripts/uniform/v33/image_edge.py`): an object
+  is cut when its own served outline comes within one native pixel of the 5 µm inset of the visible image field,
+  or crosses it, or when one of its cells crosses the inset. The field, inset and cell flags are the 2026-12-02 edge
+  audit's (`--geometry`, `--image-edge`). The classifier component an object was split from does not matter: the
+  call's `core_complete` replaces the served `corrected_core_complete`, which the component also decided, in the
+  objects, memberships and contour source (`object_calls.apply`, `completeness`, `edge_changed`). The spatial delta
+  keeps the served value, and the anatomy step gives every membership its object's final value. An edge-cut object
+  is not reclassified: the scientific
   tables keep its served class, name, outline, cells and band, and `rule_class` records the class its cells give.
   `object_calls.totals()` and `owners()` count the objects the scientific tables hold; `counted_totals()` and
   `counted_owners()` count the served ones. The app's cell tables keep every physically eligible cell: the cells of an

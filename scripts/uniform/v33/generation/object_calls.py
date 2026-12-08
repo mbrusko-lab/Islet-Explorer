@@ -8,7 +8,11 @@ Two further owner rules of 2026-12-07 separate the physical tables from the coun
 - An object cut by the acquisition edge (disposition acquisition_edge_cut) is excluded from all counts and not
   reclassified: it keeps its served class, name, outline, cells and band in the scientific tables (final_class), so
   the tissue around it keeps its geometry, but has no counted class and is not served. totals() and owners()
-  count the physical objects; counted_totals() and counted_owners() count what is served.
+  count the physical objects; counted_totals() and counted_owners() count what is served. Owner, 2026-12-08: the
+  edge rule refers to the edge of the image. An object is cut by it when its own outline or one of its cells reaches
+  the image edge (image_edge.py); the classifier component it came from does not matter. The call's core_complete
+  replaces the served corrected_core_complete in every table (apply()); edge_changed() lists the objects whose
+  completeness changes.
 - A counted Single holds one cell. A Single whose outline held other cells takes the whole-cell outline of its one
   qualifying cell (single_cell_cores()); the other cells leave it (released_cells()).
 """
@@ -68,6 +72,11 @@ def calls():
     edge = frame.disposition.eq(EDGE_CUT)
     if frame.counted_class.notna().ne(frame.final_class.notna() & ~edge).any():
         raise ValueError("The counted classes disagree with the dispositions")
+    complete = frame.core_complete.astype(bool)
+    if served() and complete.ne(frame.served_core_complete.astype(bool)).any():
+        raise ValueError("The served rule changed a core completeness")
+    if not served() and (complete[edge].any() or not complete[frame.counted_class.notna()].all()):
+        raise ValueError("An edge-cut object is complete or a counted object is not")
     if (frame.final_class[edge].ne(frame.served_class[edge]).any() or frame.final_name[edge].ne(frame.served_name[edge]).any()
             or frame.outline[edge].ne("object").any()):
         raise ValueError("An object cut by the acquisition edge was reclassified, renamed or reshaped")
@@ -94,6 +103,19 @@ def edge_cut(tag):
     """Objects of a donor cut by the acquisition edge: in the scientific tables, but neither counted nor served."""
     rows = donor(tag)
     return sorted(rows.index[rows.disposition.eq(EDGE_CUT)])
+
+
+def completeness(tag):
+    """Final core completeness of the donor's objects with a class, by UUID: False for an object cut by the image edge."""
+    rows = donor(tag)
+    return rows.core_complete.loc[rows.final_class.notna()].astype(bool)
+
+
+def edge_changed(tag):
+    """Objects of a donor with a class whose core completeness differs from the served one, in UUID order: the image
+    edge decides it now, not the classifier component the object came from."""
+    rows = donor(tag)
+    return sorted(rows.index[rows.final_class.notna() & rows.core_complete.astype(bool).ne(rows.served_core_complete.astype(bool))])
 
 
 def counted(tag):
@@ -138,15 +160,19 @@ def released_cells(tag, assigned):
 
 
 def affected_donors():
-    """Donors with an object that has no QC-passing endocrine intra cell, whose class changed or whose outline changed."""
+    """Donors with an object that has no QC-passing endocrine intra cell, or whose class, outline or core completeness changed."""
     rows = calls()
-    return sorted(set(rows.donor[rows.final_class.isna() | rows.class_changed | rows.outline.eq("single_cell")]))
+    flipped = rows.final_class.notna() & rows.core_complete.astype(bool).ne(rows.served_core_complete.astype(bool))
+    return sorted(set(rows.donor[rows.final_class.isna() | rows.class_changed | rows.outline.eq("single_cell") | flipped]))
 
 
-def apply(tag, objects, columns=("new_class", "new_name")):
+def apply(tag, objects, columns=("new_class", "new_name"), completeness=True):
     """Drop the donor's objects without a QC-passing endocrine intra cell from an object-indexed table and write the final class and name.
 
-    The table must hold exactly the donor's objects kept after the retirements.
+    The table must hold exactly the donor's objects kept after the retirements. With completeness, a table that has
+    corrected_core_complete takes the call's core_complete. The spatial delta passes completeness=False: it keys its
+    membership changes to the baseline, whose completeness it keeps; the anatomy step gives every membership its
+    object's final completeness.
     """
     rows = donor(tag)
     if set(objects.index) != set(rows.index):
@@ -157,7 +183,12 @@ def apply(tag, objects, columns=("new_class", "new_name")):
         raise ValueError(f"{tag}: object table does not hold the served classes and names")
     kept = objects.drop(index=no_qc_endocrine_cell(tag)).copy()
     # Keep each column's dtype, so that a table rewritten under the served rule keeps its bytes.
-    for column, final in [(served_class, "final_class"), (served_name, "final_name")]:
+    finals = [(served_class, "final_class"), (served_name, "final_name")]
+    if completeness and "corrected_core_complete" in objects.columns:
+        if not objects.corrected_core_complete.astype(bool).eq(rows.served_core_complete.reindex(objects.index).astype(bool)).all():
+            raise ValueError(f"{tag}: object table does not hold the served core completeness")
+        finals.append(("corrected_core_complete", "core_complete"))
+    for column, final in finals:
         kept[column] = rows[final].reindex(kept.index).astype(objects[column].dtype)
     return kept
 

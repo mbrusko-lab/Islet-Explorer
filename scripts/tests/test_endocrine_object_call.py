@@ -4,6 +4,9 @@ Owner rules, 2026-12-07: an object's class counts only its intra whole cells tha
 Beta, Alpha, Delta or CHGA+ hormone-negative, before the edge inset; the Singles rule applies to
 Clusters and Islets. An object cut by the acquisition edge is excluded from all counts and keeps its served
 class. A Single holds one cell: a counted Single whose outline holds other cells takes its cell's outline.
+Owner, 2026-12-08: the edge rule refers to the edge of the image. An object is cut by it when its own outline
+comes within one native pixel of the 5 µm inset of the visible field, or one of its cells crosses the inset; the
+classifier component it came from does not matter.
 """
 import importlib
 import json
@@ -16,11 +19,13 @@ from uuid import UUID
 
 import pandas as pd
 import shapely
+from shapely.geometry import mapping
 
 ROOT = Path(__file__).resolve().parents[2]
 V33 = ROOT / "scripts" / "uniform" / "v33"
 GENERATION = V33 / "generation"
 sys.path.insert(0, str(V33))
+import image_edge  # noqa: E402
 from core_crosswalk import ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, classify_object, rename_changed  # noqa: E402
 from endocrine_object_call import call_donor, endocrine_labels, main  # noqa: E402
 
@@ -32,14 +37,28 @@ def uid(number):
     return str(UUID(int=number))
 
 
+# The toy image: a 1000 px square field at 0.5 µm per pixel, so the 5 µm inset lies 10 px inside its edge and the
+# one-native-pixel reach limit 11 px inside.
+PITCH = 0.5
+FIELD = shapely.box(0, 0, 1000, 1000)
+INSET = shapely.box(10, 10, 990, 990)
+OUTLINES = {1: (300, 300, 400, 400), 2: (500, 500, 600, 600), 3: (700, 700, 720, 720),
+            4: (11.2, 400, 40, 430),  # 1.2 px inside the inset: beyond the one-pixel tolerance
+            5: (800, 100, 850, 150),
+            6: (10.6, 600, 40, 630),  # 0.6 px inside the inset: within one native pixel of it
+            7: (100, 100, 110, 110)}
+
+
 def toy_donor():
-    """uid(5) is retired; uid(6) is cut by the acquisition edge; uid(7) is a Single with one detection."""
+    """uid(5) is retired; uid(6)'s outline comes within one pixel of the inset; uid(7) is a Single with one
+    detection; the served tables left uid(2) incomplete for its classifier component only."""
     objects = pd.DataFrame({
         "new_class": ["EndocrineCluster", "Islet", "EndocrineSingle", "EndocrineSingle", "EndocrineCluster",
                       "EndocrineCluster", "EndocrineSingle"],
         "new_name": ["Cluster_3", "Islet_2", "Single_9", "Single_4", "Cluster_7", "Cluster_5", "Single_6"],
         "core_area_um2": [5000.0, 1500.0, 50.0, 300.0, 700.0, 400.0, 40.0],
-        "corrected_core_complete": [True, True, True, True, True, False, True],
+        "corrected_core_complete": [True, False, True, True, True, False, True],
+        "corrected_edge_member_cell": [False] * 7,
     }, index=pd.Index([uid(i) for i in range(1, 8)], name="object_id"))
     cells = [  # object, QC pass, phenotype
         (1, True, "Beta cell"), (1, True, "Unresolved identity"), (1, True, "Endocrine"),
@@ -57,33 +76,77 @@ def toy_donor():
     return frame, objects
 
 
+def toy_geometry():
+    """The toy objects' served core outlines in level-0 pixels."""
+    return pd.DataFrame({"core_wkb": [shapely.box(*OUTLINES[i]).wkb for i in range(1, 8)]},
+                        index=pd.Index([uid(i) for i in range(1, 8)], name="object_id"))
+
+
+def toy_reaches(objects):
+    """Whether each toy object's own outline reaches the toy image's edge."""
+    outlines = shapely.from_wkb(toy_geometry().loc[objects.index, "core_wkb"].to_numpy())
+    return pd.Series(image_edge.reaches_image_edge(outlines, image_edge.reach_limit(FIELD, PITCH, PITCH)), index=objects.index)
+
+
 def call_args(folder, out):
     return ["--inventory", str(folder / "inventory"), "--objects", str(folder / "objects"),
             "--roster", str(folder / "roster.csv"), "--rule", "qc-endocrine", "--out", str(out),
-            "--vocabulary", str(VOCABULARY), "--cell-outlines", str(folder / "cell_outlines")]
+            "--vocabulary", str(VOCABULARY), "--cell-outlines", str(folder / "cell_outlines"),
+            "--geometry", str(folder / "geometry"), "--image-edge", str(folder / "image-edge")]
 
 
 def write_outlines(folder, cells, shape=None):
     """Whole-cell outlines of the qualifying cells, as qupath/cell_outlines.py writes them (level-0 pixels)."""
     (folder / "cell_outlines").mkdir(parents=True, exist_ok=True)
     qualifying = cells.loc[cells.qc_typing_eligible & cells.phenotype.isin(LABELS)].index
-    shapes = [shape or shapely.box(10 * i, 0, 10 * i + 8, 8) for i in range(len(qualifying))]
+    shapes = [shape or shapely.box(200 + 10 * i, 200, 208 + 10 * i, 208) for i in range(len(qualifying))]
     pd.DataFrame({"cell_uuid": qualifying, "cell_wkb": shapely.to_wkb(shapes),
                   "area_px": shapely.area(shapes)}).to_parquet(folder / "cell_outlines/ND_1.parquet")
     (folder / "cell_outlines/cell_outlines.json").write_text("{}\n")
 
 
-def write_call(folder):
-    """Run the call step under the owner's rule on the toy donor, uid(5) retired, into folder/object_call."""
-    cells, objects = toy_donor()
-    for name in ["inventory", "objects"]:
+def write_field(folder, inset=INSET):
+    """The toy image's visible field and 5 µm inset, as the 2026-12-02 edge audit stores them."""
+    (folder / "fields").mkdir(parents=True, exist_ok=True)
+    (folder / "fields/ND_1.json").write_text(json.dumps(
+        {"donor": "ND_1", "width": 1000, "height": 1000, "x_um_per_pixel": PITCH, "y_um_per_pixel": PITCH,
+         "visible_field_inset_um": 5.0}))
+    (folder / "fields/ND_1.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"name": "Visible image field"}, "geometry": mapping(FIELD)},
+        {"type": "Feature", "properties": {"name": "5 µm inset"}, "geometry": mapping(inset)}]}))
+
+
+def write_inputs(folder, cells=None, objects=None, outline_cells=None, shape=None, crossing=()):
+    """The call step's inputs for the toy donor, uid(5) retired: cells in crossing cross the 5 µm inset."""
+    toy_cells, toy_objects = toy_donor()
+    cells = toy_cells if cells is None else cells
+    objects = toy_objects if objects is None else objects
+    for name in ["inventory", "objects", "geometry", "image-edge/cells"]:
         (folder / name).mkdir(parents=True)
     cells.to_parquet(folder / "inventory/ND_1.parquet")
     objects.to_parquet(folder / "objects/ND_1.parquet")
+    toy_geometry().to_parquet(folder / "geometry/ND_1.parquet")
+    write_field(folder / "image-edge")
+    pd.DataFrame({"outside_visible_inset": cells.index.isin(list(crossing))},
+                 index=cells.index).to_parquet(folder / "image-edge/cells/ND_1.parquet")
     pd.DataFrame({"donor": ["ND_1"], "object_uuid": [uid(5)]}).to_csv(folder / "roster.csv", index=False)
-    write_outlines(folder, cells)
+    write_outlines(folder, cells if outline_cells is None else outline_cells, shape)
+
+
+def write_call(folder):
+    """Run the call step under the owner's rule on the toy donor, uid(5) retired, into folder/object_call."""
+    write_inputs(folder)
     main(call_args(folder, folder / "object_call"))
     return folder / "object_call"
+
+
+def call(cells=None, objects=None, rule="qc-endocrine"):
+    """call_donor on the toy donor, uid(5) retired, indexed by object UUID."""
+    toy_cells, toy_objects = toy_donor()
+    cells = toy_cells if cells is None else cells
+    objects = toy_objects if objects is None else objects
+    reaches = toy_reaches(objects) if rule == "qc-endocrine" else None
+    return call_donor("ND_1", cells, objects, [uid(5)], LABELS, rule, reaches).set_index("object_id")
 
 
 class ClassRuleTest(unittest.TestCase):
@@ -113,8 +176,7 @@ class ClassRuleTest(unittest.TestCase):
 
 class CallDonorTest(unittest.TestCase):
     def test_only_qc_passing_endocrine_identities_count(self):
-        cells, objects = toy_donor()
-        calls = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine").set_index("object_id")
+        calls = call()
         self.assertNotIn(uid(5), calls.index)
         self.assertEqual(calls.qc_endocrine_core_cells.to_dict(), {uid(1): 1, uid(2): 2, uid(3): 0, uid(4): 2,
                                                                    uid(6): 1, uid(7): 1})
@@ -136,8 +198,7 @@ class CallDonorTest(unittest.TestCase):
                                                          uid(6): False, uid(7): False})
 
     def test_an_object_cut_by_the_acquisition_edge_keeps_its_served_class_uncounted(self):
-        cells, objects = toy_donor()
-        calls = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine").set_index("object_id")
+        calls = call()
         edge = calls.loc[uid(6)]
         self.assertEqual(edge.disposition, ACQUISITION_EDGE_CUT)
         self.assertEqual((edge.final_class, edge.final_name), ("EndocrineCluster", "Cluster_5"))
@@ -151,32 +212,40 @@ class CallDonorTest(unittest.TestCase):
                                                                   uid(4): "EndocrineCluster", uid(7): "EndocrineSingle"})
 
     def test_a_counted_single_with_other_cells_takes_its_cells_outline(self):
-        cells, objects = toy_donor()
-        calls = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine").set_index("object_id")
+        calls = call()
         self.assertEqual(calls.outline[calls.outline.eq("single_cell")].index.tolist(), [uid(1)])
         self.assertEqual(calls.at[uid(1), "single_cell_uuid"], "c0")
         # A Single with one detection keeps its outline.
         self.assertEqual((calls.at[uid(7), "outline"], calls.at[uid(7), "single_cell_uuid"]), ("object", "c16"))
 
-    def test_served_rule_keeps_every_class(self):
-        cells, objects = toy_donor()
-        calls = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "served")
+    def test_served_rule_keeps_every_class_and_completeness(self):
+        calls = call(rule="served")
         self.assertEqual(calls.final_class.tolist(), calls.served_class.tolist())
         self.assertFalse(calls.class_changed.any() or calls.renamed.any())
+        self.assertEqual(calls.core_complete.tolist(), calls.served_core_complete.tolist())
+        self.assertTrue(calls.outline_reaches_image_edge.isna().all())
+        self.assertFalse(calls.disposition.eq(ACQUISITION_EDGE_CUT).any())
 
     def test_qc_failed_endocrine_identity_is_an_error(self):
         cells, objects = toy_donor()
         cells.loc["c4", "phenotype"] = "Beta cell"
         with self.assertRaisesRegex(ValueError, "QC-failed"):
-            call_donor("ND_1", cells, objects, [], LABELS, "qc-endocrine")
+            call_donor("ND_1", cells, objects, [], LABELS, "qc-endocrine", toy_reaches(objects))
 
     def test_unknown_parent_or_retirement_is_an_error(self):
         cells, objects = toy_donor()
         with self.assertRaisesRegex(ValueError, "retired"):
-            call_donor("ND_1", cells, objects, [uid(99)], LABELS, "qc-endocrine")
+            call_donor("ND_1", cells, objects, [uid(99)], LABELS, "qc-endocrine", toy_reaches(objects))
         cells.loc["c13", "assigned_core_uuid"] = uid(98)
         with self.assertRaisesRegex(ValueError, "unknown objects"):
-            call_donor("ND_1", cells, objects, [], LABELS, "qc-endocrine")
+            call_donor("ND_1", cells, objects, [], LABELS, "qc-endocrine", toy_reaches(objects))
+
+    def test_the_owners_rule_needs_each_objects_image_edge_test(self):
+        cells, objects = toy_donor()
+        with self.assertRaisesRegex(ValueError, "image-edge test"):
+            call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine")
+        with self.assertRaisesRegex(ValueError, "image-edge test"):
+            call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine", toy_reaches(objects).drop(index=uid(2)))
 
     def test_command_writes_calls_changes_and_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -190,26 +259,124 @@ class CallDonorTest(unittest.TestCase):
             self.assertEqual((totals["acquisition_edge_cut"], totals["singles_given_their_cell_outline"]), (1, 1))
             self.assertEqual(totals["acquisition_edge_cut_by_rule_class"], {"EndocrineSingle": 1})
             self.assertEqual((totals["singles_by_type"]["Beta cell"], totals["singles_by_type"]["Delta cell"]), (1, 1))
+            self.assertEqual(totals["core_complete_changes"], {"served_incomplete_now_complete": 1,
+                                                               "served_complete_now_incomplete": 0,
+                                                               "now_complete_by_rule_class": {"Islet": 1}})
+            self.assertIn("edge of the image", receipt["edge_rule_text"])
+            self.assertEqual(set(receipt["inputs"]["ND_1"]), {"inventory_sha256", "objects_sha256", "geometry_sha256",
+                                                             "image_field_sha256", "image_field_calibration_sha256",
+                                                             "image_edge_cells_sha256"})
+            # uid(2) changes completeness only.
             changes = pd.read_csv(out / "object_call_changes.csv")
-            self.assertEqual(sorted(changes.object_id), sorted([uid(1), uid(3), uid(4), uid(6)]))
+            self.assertEqual(sorted(changes.object_id), sorted([uid(1), uid(2), uid(3), uid(4), uid(6)]))
             cores = pd.read_parquet(out / "single_cell_cores.parquet")
             self.assertEqual((cores.object_id.tolist(), cores.cell_uuid.tolist()), ([uid(1)], ["c0"]))
             with self.assertRaises(SystemExit):  # the step refuses to write over an earlier call
                 main(call_args(Path(tmp), out))
 
     def test_a_single_needs_its_cells_outline_as_one_polygon(self):
-        cells, objects = toy_donor()
+        cells, _ = toy_donor()
         for shape, message in [(None, "no exported outline"), (shapely.MultiPolygon([shapely.box(0, 0, 1, 1), shapely.box(3, 3, 4, 4)]), "one valid polygon")]:
             with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp)
-                for name in ["inventory", "objects"]:
-                    (folder / name).mkdir(parents=True)
-                cells.to_parquet(folder / "inventory/ND_1.parquet")
-                objects.to_parquet(folder / "objects/ND_1.parquet")
-                pd.DataFrame({"donor": ["ND_1"], "object_uuid": [uid(5)]}).to_csv(folder / "roster.csv", index=False)
-                write_outlines(folder, cells.drop(index="c0") if shape is None else cells, shape)
+                write_inputs(folder, outline_cells=cells.drop(index="c0") if shape is None else cells, shape=shape)
                 with self.assertRaisesRegex(ValueError, message):
                     main(call_args(folder, folder / "object_call"))
+
+    def test_the_owners_rule_needs_the_geometry_and_the_image_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_inputs(folder)
+            args = call_args(folder, folder / "object_call")
+            for flag in ["--geometry", "--image-edge"]:
+                with self.subTest(flag=flag), self.assertRaises(SystemExit):
+                    i = args.index(flag)
+                    main(args[:i] + args[i + 2:])
+
+
+class ImageEdgeTest(unittest.TestCase):
+    """Owner, 2026-12-08: the edge rule refers to the edge of the image."""
+
+    def test_an_outline_within_one_native_pixel_of_the_inset_reaches_the_edge(self):
+        limit = image_edge.reach_limit(FIELD, PITCH, PITCH)
+        boxes = [shapely.box(9.5, 400, 40, 430),   # crosses the inset
+                 shapely.box(10.6, 400, 40, 430),  # inside the inset, within one pixel of it
+                 shapely.box(11.2, 400, 40, 430),  # beyond one pixel
+                 shapely.box(400, 988.6, 430, 989.6)]  # within one pixel of the inset at the far side
+        self.assertEqual(image_edge.reaches_image_edge(boxes, limit).tolist(), [True, True, False, True])
+
+    def test_the_tolerance_is_one_native_pixel_of_the_finer_axis(self):
+        # At 0.5 by 0.25 µm per pixel the inset lies 10 px in x and 20 px in y inside the field, and the tolerance is
+        # 0.25 µm: one pixel in y, half a pixel in x.
+        limit = image_edge.reach_limit(FIELD, 0.5, 0.25)
+        boxes = [shapely.box(10.4, 400, 40, 430), shapely.box(10.6, 400, 40, 430),
+                 shapely.box(400, 20.9, 430, 40), shapely.box(400, 21.1, 430, 40)]
+        self.assertEqual(image_edge.reaches_image_edge(boxes, limit).tolist(), [True, False, True, False])
+
+    def test_the_stored_field_is_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_field(folder)
+            visible, dx, dy = image_edge.field(folder, "ND_1")
+            self.assertTrue(visible.equals(FIELD) and (dx, dy) == (PITCH, PITCH))
+            write_field(folder, inset=shapely.box(12, 12, 988, 988))
+            with self.assertRaisesRegex(ValueError, "stored inset"):
+                image_edge.field(folder, "ND_1")
+
+    def test_an_object_within_one_pixel_of_the_inset_is_cut_though_inside_it(self):
+        calls = call()
+        self.assertTrue(INSET.covers(shapely.box(*OUTLINES[6])))
+        self.assertTrue(calls.at[uid(6), "outline_reaches_image_edge"])
+        self.assertEqual(calls.at[uid(6), "disposition"], ACQUISITION_EDGE_CUT)
+        self.assertFalse(calls.at[uid(6), "core_complete"])
+
+    def test_an_object_just_beyond_one_pixel_is_counted(self):
+        calls = call()
+        self.assertFalse(calls.at[uid(4), "outline_reaches_image_edge"])
+        self.assertTrue(calls.at[uid(4), "core_complete"])
+        self.assertEqual(calls.at[uid(4), "counted_class"], "EndocrineCluster")
+
+    def test_the_classifier_component_does_not_decide(self):
+        calls = call()
+        self.assertFalse(calls.at[uid(2), "served_core_complete"])
+        self.assertTrue(calls.at[uid(2), "core_complete"])
+        self.assertEqual((calls.at[uid(2), "counted_class"], calls.at[uid(2), "final_name"]), ("Islet", "Islet_2"))
+
+    def test_a_cell_crossing_the_inset_cuts_its_object(self):
+        _, objects = toy_donor()
+        objects.loc[uid(4), "corrected_edge_member_cell"] = True
+        calls = call(objects=objects)
+        self.assertFalse(calls.at[uid(4), "outline_reaches_image_edge"])
+        self.assertEqual(calls.at[uid(4), "disposition"], ACQUISITION_EDGE_CUT)
+        self.assertEqual((calls.at[uid(4), "final_class"], calls.at[uid(4), "final_name"]), ("EndocrineSingle", "Single_4"))
+        self.assertTrue(pd.isna(calls.at[uid(4), "counted_class"]))
+
+    def test_an_object_reaching_the_edge_is_cut_though_served_complete(self):
+        calls = call()
+        self.assertTrue(calls.at[uid(1), "served_core_complete"])
+        geometry = toy_geometry()
+        geometry.loc[uid(1), "core_wkb"] = shapely.box(300, 10.5, 400, 100).wkb
+        _, objects = toy_donor()
+        reaches = pd.Series(image_edge.reaches_image_edge(shapely.from_wkb(geometry.loc[objects.index, "core_wkb"].to_numpy()),
+                                                          image_edge.reach_limit(FIELD, PITCH, PITCH)), index=objects.index)
+        cells, _ = toy_donor()
+        moved = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine", reaches).set_index("object_id")
+        self.assertEqual(moved.at[uid(1), "disposition"], ACQUISITION_EDGE_CUT)
+        self.assertEqual(moved.at[uid(1), "outline"], "object")
+
+    def test_the_audits_member_flag_must_match_the_cells_crossing_the_inset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_inputs(folder, crossing=["c6"])  # an Alpha cell of uid(2), whose flag is not set
+            with self.assertRaisesRegex(ValueError, "member-cell flag"):
+                main(call_args(folder, folder / "object_call"))
+
+    def test_a_singles_cell_outline_must_not_reach_the_edge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_inputs(folder, shape=shapely.box(300, 10.5, 308, 18))
+            with self.assertRaisesRegex(ValueError, "cell outline reaches the image edge"):
+                main(call_args(folder, folder / "object_call"))
 
 
 class GenerationReaderTest(unittest.TestCase):
@@ -267,6 +434,25 @@ class GenerationReaderTest(unittest.TestCase):
         self.assertEqual(out.new_name.to_dict(), {uid(1): "Single_10", uid(2): "Islet_2", uid(4): "Cluster_8",
                                                   uid(6): "Cluster_5", uid(7): "Single_6"})
         self.assertTrue((out.dtypes == "string").all())
+
+    def test_completeness_follows_the_image_edge(self):
+        self.assertEqual(self.calls.completeness("ND_1").to_dict(),
+                         {uid(1): True, uid(2): True, uid(4): True, uid(6): False, uid(7): True})
+        self.assertEqual(self.calls.edge_changed("ND_1"), [uid(2)])
+        self.assertEqual(self.calls.affected_donors(), ["ND_1"])
+
+    def test_apply_writes_the_final_completeness_unless_asked_to_keep_the_served_one(self):
+        _, objects = toy_donor()
+        table = objects.drop(index=uid(5))[["new_class", "new_name", "corrected_core_complete"]]
+        out = self.calls.apply("ND_1", table)
+        self.assertEqual(out.corrected_core_complete.to_dict(),
+                         {uid(1): True, uid(2): True, uid(4): True, uid(6): False, uid(7): True})
+        self.assertEqual(out.corrected_core_complete.dtype, table.corrected_core_complete.dtype)
+        kept = self.calls.apply("ND_1", table, completeness=False)
+        self.assertFalse(kept.at[uid(2), "corrected_core_complete"])
+        table.loc[uid(7), "corrected_core_complete"] = False
+        with self.assertRaisesRegex(ValueError, "served core completeness"):
+            self.calls.apply("ND_1", table)
 
     def test_a_reshaped_single_keeps_its_cell_and_releases_the_others(self):
         cores = self.calls.single_cell_cores("ND_1")

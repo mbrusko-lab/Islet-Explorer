@@ -103,8 +103,8 @@ def anatomy(tag):
     f=tag+'.parquet'; retired=ROSTER.loc[ROSTER.donor.eq(tag),'object_uuid'].tolist()
     # The object call removes the objects it leaves without a class, and gives every other object its final class and name.
     no_endocrine=object_calls.no_qc_endocrine_cell(tag);dead=retired+no_endocrine;reclassed=object_calls.changed(tag)
-    reshaped=object_calls.reshaped(tag)
-    edited=bool(dead) or bool(reclassed) or bool(reshaped)
+    reshaped=object_calls.reshaped(tag);edge=object_calls.edge_changed(tag)
+    edited=bool(dead) or bool(reclassed) or bool(reshaped) or bool(edge)
     changes=bytag(DELTA/'surviving_peri_contours.parquet',tag)
     pairs=bytag(DELTA/'membership_delta.parquet',tag)
     parents=bytag(DELTA/'cell_parent_delta.parquet',tag).set_index('cell_uuid',verify_integrity=True)
@@ -127,7 +127,15 @@ def anatomy(tag):
     assert g.core_plus_peri_wkb.notna().eq(g.new_class.ne('EndocrineSingle')).all()
     maybe_save(g,NEW/'geometry'/f,OLD/'geometry'/f,edited)
     m=read(OLD/'memberships'/f)
-    if edited:m=apply_members(m,pairs)
+    if edited:
+        m=apply_members(m,pairs)
+        # Every membership takes its object's final completeness: the image edge decides it, not the classifier
+        # component the object came from (owner, 2026-12-08). The spatial delta kept the baseline value.
+        final=object_calls.completeness(tag)
+        assert set(final.index)==set(g.index) and m.endocrine_object_uuid.isin(final.index).all()
+        kept=~m.endocrine_object_uuid.isin(edge)
+        assert m.loc[kept,'core_complete'].eq(m.loc[kept,'endocrine_object_uuid'].map(final)).all()
+        m['core_complete']=m.endocrine_object_uuid.map(final).astype(m.core_complete.dtype)
     assert m.endocrine_object_uuid.isin(g.index).all()
     maybe_save(m,NEW/'memberships'/f,OLD/'memberships'/f,edited,False)
     with LIMIT:
@@ -201,7 +209,7 @@ def anatomy(tag):
     assert sha(OLD/'structure_context'/f)==structure['cell_context_sha256']
     link(OLD/'structure_context'/f,NEW/'structure_context'/f)
     row=dict(donor=tag,retired=retired,cells=len(active),objects=len(g),memberships=len(m),reconstructed_peri=len(changes),structure_masks_sha256=mask_record,coverage_sha256=sha(NEW/'structure_coverage'/f),geometry_sha256=sha(NEW/'geometry'/f),inventory_sha256=sha(TYP/'inventory'/f),final_context_sha256=sha(TYP/'cell_context'/f))
-    if not object_calls.served():row.update(no_qc_endocrine_cell=no_endocrine,class_changes=reclassed,singles_given_their_cell_outline=reshaped)
+    if not object_calls.served():row.update(no_qc_endocrine_cell=no_endocrine,class_changes=reclassed,singles_given_their_cell_outline=reshaped,core_completeness_changes=edge)
     writej(NEW/'anatomy_receipts'/(tag+'.json'),row);print('ANATOMY',tag,len(g),flush=True)
     return row
 

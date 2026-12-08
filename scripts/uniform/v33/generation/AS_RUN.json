@@ -186,7 +186,7 @@
       "as_run_sha256": "800fd105534b02c4cd46d29bcf870c456466e909f0d32eaab03b45c4bd9db75b",
       "vendored_sha256": "2e53835e9095c1663ccc018d676bc8a837500b7e33f7913ff3d3f15a39646297",
       "root_rewrites": 3,
-      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. Owner, 2026-12-08: the edge rule refers to the edge of the image. An object is cut by it when its own outline or one of its cells reaches the image edge (scripts/uniform/v33/image_edge.py); the call's core_complete replaces the served corrected_core_complete, which the classifier component also decided."
     },
     {
       "vendored": "recompute/geometry-build/cache.py",
@@ -273,7 +273,7 @@
       "as_run_sha256": "39eccd02f1cc6d0ee7d9c701c78a292cf9951c9fad94eba6b741cac22937de7c",
       "vendored_sha256": "5f1cc7f4b5facec15c2ffa955a95894a502b07bb0256c3cf3568233184508c36",
       "root_rewrites": 4,
-      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. Owner, 2026-12-08: the edge rule refers to the edge of the image. An object is cut by it when its own outline or one of its cells reaches the image edge (scripts/uniform/v33/image_edge.py); the call's core_complete replaces the served corrected_core_complete, which the classifier component also decided."
     },
     {
       "vendored": "recompute/scripts/scientific/donor_tables.py",
@@ -282,7 +282,7 @@
       "as_run_sha256": "ede5a67abc4abfc1ca3299bb4957c9b66f878eb99aa0450f0f04a387ff507159",
       "vendored_sha256": "95b3498e0702ca2bd9942d7248220a6c8fb0aa88c362058c93687307ec1fd501",
       "root_rewrites": 1,
-      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. Owner, 2026-12-08: the edge rule refers to the edge of the image. An object is cut by it when its own outline or one of its cells reaches the image edge (scripts/uniform/v33/image_edge.py); the call's core_complete replaces the served corrected_core_complete, which the classifier component also decided."
     },
     {
       "vendored": "recompute/scripts/scientific/final_science.py",
@@ -369,7 +369,7 @@
       "as_run_sha256": "9544ac08ed5dbfb4f8664b0e6d4e6b3b2f036e4fade920c956605eea7fef6155",
       "vendored_sha256": "23b8d79d19388eea534beb28796add809d2460cfb8392562e495a7e6e312daed",
       "root_rewrites": 4,
-      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. Owner, 2026-12-08: the edge rule refers to the edge of the image. An object is cut by it when its own outline or one of its cells reaches the image edge (scripts/uniform/v33/image_edge.py); the call's core_complete replaces the served corrected_core_complete, which the classifier component also decided."
     },
     {
       "vendored": "work_checkout_v33/anatomy_memberships.py",

@@ -3,7 +3,9 @@
 The object call removes objects without a qualifying cell like retired clusters, renames and reclassifies the objects
 whose class changed, and gives or takes their peri layers (object_calls.py). A reshaped Single's intra feature takes its
 one cell's outline. The app's contour source and component counts hold the served (counted) objects only: an object cut
-by the acquisition edge stays in the scientific geometry but leaves them. Under the served rule nothing changes.
+by the acquisition edge stays in the scientific geometry but leaves them. A served object that the image edge, not the
+classifier component, now leaves complete gets core_complete true (owner, 2026-12-08). Under the served rule nothing
+changes.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -106,14 +108,16 @@ def classification(cls, peri):
     return "IsletExpanded" if peri else (SINGLE if cls == SINGLE else "Islet")
 
 
-def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, cells=None):
+def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, cells=None, complete=None):
     """The registered producer wrote all endocrine features first, followed by all original structure features.
 
     With copy_to, write the features of final in its order: its cores, then the peri layers of its Islets and
     Clusters. A renamed or reclassified object gets its final name, class and classification, and a gained peri
     layer gets a feature in the producer's form. A reshaped Single (in cells, mapped to its assigned cell count) gets
-    its final intra outline and count."""
+    its final intra outline and count. An object whose core completeness changed (in complete, mapped to its final
+    value) gets it on its intra feature."""
     cells = cells or {}
+    complete = complete or {}
     with gzip.open(path, "rb") as source:
         data = source.read()
     assert data.startswith(PREFIX + FEATURE) and data.endswith(b"]}")
@@ -169,6 +173,8 @@ def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, ce
                     assert len(parts) == 2
                     contents = parts[0] + b',"geometry":' + shapely.to_geojson(shapely.from_wkb(final.at[uid, "core_wkb"])).encode() + b'}'
                     updates["assigned_instanseg_cells"] = int(cells[uid])
+                if not peri and uid in complete:
+                    updates["core_complete"] = bool(complete[uid])
                 if (name, cls) != (geom.at[uid, "new_name"]+("_exp20um" if peri else ""), geom.at[uid, "new_class"]):
                     updates.update(name=name, object_class=cls, classification={"name": classification(cls, peri)})
                 if updates:
@@ -176,6 +182,8 @@ def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, ce
                     ident, old_props = properties_bytes(head)
                     values = json.loads(old_props)
                     assert compact(values) == old_props, (path.name, key)
+                    if "core_complete" in updates:
+                        assert values["core_complete"] is (not updates["core_complete"]), (path.name, key)
                     values.update(updates)
                     contents = ident + b',"properties":' + compact(values) + sep + tail_geometry
             else:
@@ -297,14 +305,18 @@ def build(tag):
     objects = pd.read_parquet(SCI/"objects"/(tag+".parquet"), columns=["reviewed_core_cells_all"]) if reshaped else None
     cells = {uid: int(objects.at[uid, "reviewed_core_cells_all"]) for uid in reshaped}
     assert all(n == 1 for n in cells.values()), tag
-    rewritten = bool(len(dead)) or bool(object_calls.changed(tag)) or bool(reshaped) or bool(len(edge))
+    # A served object whose completeness changed was left incomplete by its classifier component only: it is complete.
+    flipped = [uid for uid in object_calls.edge_changed(tag) if uid in served.index]
+    complete = object_calls.completeness(tag).loc[flipped].to_dict()
+    assert all(complete.values()), tag
+    rewritten = bool(len(dead)) or bool(object_calls.changed(tag)) or bool(reshaped) or bool(len(edge)) or bool(flipped)
     if not rewritten:
         assert changes.empty
         share(src_gson, gson)
         native_tail, properties = check_gson(gson,expected)
     else:
         temp = gson.with_suffix(".writing.gz")
-        native_tail, _ = check_gson(src_gson, previous, temp, served_dead, served_changes, served, cells)
+        native_tail, _ = check_gson(src_gson, previous, temp, served_dead, served_changes, served, cells, complete)
         assert temp.exists()
         check_tail, properties = check_gson(temp, served)
         assert native_tail == check_tail
@@ -325,6 +337,7 @@ def build(tag):
     if not object_calls.served():
         decision.update(no_qc_endocrine_cell=object_calls.no_qc_endocrine_cell(tag), class_changes=object_calls.changed(tag),
                         acquisition_edge_cut=edge.tolist(), singles_given_their_cell_outline=reshaped,
+                        core_completeness_changes=flipped,
                         lost_peri=[uid for uid in served.index if served.at[uid,"new_class"] == SINGLE and previous.at[uid,"new_class"] != SINGLE],
                         gained_peri=[uid for uid in served_changes.index if pd.isna(previous.at[uid,"core_plus_peri_wkb"])])
     write_json(HERE/"receipts"/(tag+".json"),decision)

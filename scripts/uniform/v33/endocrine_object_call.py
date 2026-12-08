@@ -7,16 +7,20 @@ Owner rules, 2026-12-07 (see core_crosswalk.classify_object):
   class, disposition no_qc_endocrine_cell; the object leaves the scientific tables and is kept as a record. One
   cell: Single. Two or more: Islet at a core area of at least 962 µm², otherwise Cluster. No cell is retyped. A
   changed class gets a new name by the crosswalk rule; UUIDs never change.
-- Acquisition edge. An object cut by the acquisition edge (the corrected edge audit finds its core incomplete) is
-  excluded from all counts: disposition acquisition_edge_cut and no counted class. Its visible cells cannot give its
-  class, so it is not reclassified: it keeps its served class, name, outline, cells and band in the scientific
-  tables, and the tissue around it keeps its geometry (the bands of the objects near it, the cells' distances to
-  islets). It is left out of every count, object list and analysis. rule_class records what its count alone gives.
+- Acquisition edge (owner, 2026-12-08: the edge rule refers to the edge of the image). An object is cut by the
+  acquisition edge when it reaches the edge of the image itself: its own outline comes within one native pixel of
+  the 5 µm inset of the visible field, or one of its cells crosses the inset (image_edge.py). The classifier
+  component it was split from does not matter. Such an object is excluded from all counts: disposition
+  acquisition_edge_cut and no counted class. Its visible cells cannot give its class, so it is not reclassified: it
+  keeps its served class, name, outline, cells and band in the scientific tables, and the tissue around it keeps its
+  geometry (the bands of the objects near it, the cells' distances to islets). It is left out of every count, object
+  list and analysis. rule_class records what its count alone gives. core_complete is the object's final core
+  completeness (not cut by the edge); served_core_complete is the served value, which the component also decided.
 - One cell per Single. A Single holds exactly one cell. A counted Single whose object outline holds more than one
   cell takes the whole-cell outline of its one qualifying cell (outline = single_cell); the other cells leave it.
 
---rule served keeps every served class and outline. The generation run with it must reproduce the served data
-exactly, which shows that the generalised steps change nothing else.
+--rule served keeps every served class, outline and core completeness. The generation run with it must reproduce
+the served data exactly, which shows that the generalised steps change nothing else.
 
 Writes object_calls.parquet, single_cell_cores.parquet, object_call_changes.csv and object_calls.json to --out.
 """
@@ -28,12 +32,13 @@ from pathlib import Path
 import pandas as pd
 import shapely
 
+import image_edge
 from core_crosswalk import ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, PREFIX, classify_object, rename_changed
 
 SINGLE = "EndocrineSingle"
 CLASSIFIED = "classified"
 CELL_COLUMNS = ["assigned_core_uuid", "qc_typing_eligible", "phenotype"]
-OBJECT_COLUMNS = ["new_class", "new_name", "core_area_um2", "corrected_core_complete"]
+OBJECT_COLUMNS = ["new_class", "new_name", "core_area_um2", "corrected_core_complete", "corrected_edge_member_cell"]
 CORE_COLUMNS = ["object_id", "donor", "cell_uuid", "core_wkb", "area_px"]
 
 
@@ -50,8 +55,11 @@ def endocrine_labels(vocabulary):
     return labels
 
 
-def call_donor(tag, cells, objects, retired, labels, rule):
-    """Return one row per retained object of a donor with its counts, class, disposition and outline."""
+def call_donor(tag, cells, objects, retired, labels, rule, reaches=None):
+    """Return one row per retained object of a donor with its counts, class, disposition, outline and core completeness.
+
+    reaches: for the qc-endocrine rule, whether each object's own outline reaches the image edge
+    (image_edge.reaches_image_edge), indexed by object UUID."""
     if not cells.index.is_unique or not objects.index.is_unique:
         raise ValueError(f"{tag}: duplicate cell or object key")
     if not set(OBJECT_COLUMNS) <= set(objects.columns) or not set(CELL_COLUMNS) <= set(cells.columns):
@@ -88,10 +96,20 @@ def call_donor(tag, cells, objects, retired, labels, rule):
     rows["qc_endocrine_core_cells"] = per_object(qualifying)
     for label in labels:
         rows["qc_endocrine__" + label] = per_object(qualifying.loc[qualifying.phenotype.eq(label)])
-    complete = kept.corrected_core_complete
-    if complete.isna().any():
+    served_complete, member = kept.corrected_core_complete, kept.corrected_edge_member_cell
+    if served_complete.isna().any() or member.isna().any():
         raise ValueError(f"{tag}: an object lacks its edge audit")
-    rows["edge_cut"] = ~complete.astype(bool)
+    rows["served_core_complete"] = served_complete.astype(bool)
+    rows["edge_member_cell"] = member.astype(bool)
+    if rule == "served":
+        rows["outline_reaches_image_edge"] = pd.array([pd.NA] * len(rows), dtype="boolean")
+        rows["core_complete"] = rows.served_core_complete
+    else:
+        if reaches is None or not set(rows.index) <= set(reaches.index) or reaches.reindex(rows.index).isna().any():
+            raise ValueError(f"{tag}: an object lacks its image-edge test")
+        rows["outline_reaches_image_edge"] = pd.array(reaches.reindex(rows.index).astype(bool), dtype="boolean")
+        rows["core_complete"] = ~(rows.outline_reaches_image_edge.astype(bool) | rows.edge_member_cell)
+    rows["edge_cut"] = ~rows.core_complete
     if rule == "served":
         ruled = rows.served_class.astype(object)
     elif rule == "qc-endocrine":
@@ -148,6 +166,14 @@ def check_calls(rows, labels, rule):
         raise ValueError("Per-type counts do not add up to the qualifying count")
     if not (rows.qc_endocrine_core_cells.le(rows.core_cells_qc) & rows.core_cells_qc.le(rows.core_cells_all)).all():
         raise ValueError("Qualifying cells exceed QC-passing or assigned cells")
+    if rows.core_complete.isna().any() or rows.core_complete.astype(bool).eq(rows.edge_cut.astype(bool)).any():
+        raise ValueError("An object lacks its core completeness")
+    if rule == "served" and rows.core_complete.ne(rows.served_core_complete).any():
+        raise ValueError("The served rule changed a core completeness")
+    if rule == "qc-endocrine":
+        reached = rows.outline_reaches_image_edge.astype(bool) | rows.edge_member_cell.astype(bool)
+        if rows.core_complete.astype(bool).eq(reached).any():
+            raise ValueError("A core completeness disagrees with the image-edge rule")
     if rule == "qc-endocrine":
         expected = [classify_object(a, n) for a, n in zip(rows.core_area_um2, rows.qc_endocrine_core_cells)]
         if [None if pd.isna(c) else c for c in rows.rule_class] != expected:
@@ -170,6 +196,8 @@ def check_calls(rows, labels, rule):
     counted = disposition.eq(CLASSIFIED)
     if not (rows.counted_class.notna().eq(counted).all() and rows.counted_class[counted].eq(rows.final_class[counted]).all()):
         raise ValueError("A counted class differs from the final class of a counted object")
+    if rule == "qc-endocrine" and not rows.core_complete[counted].astype(bool).all():
+        raise ValueError("A counted object reaches the image edge")
     if rule == "served":
         if rows.outline.ne("object").any() or rows.single_cell_uuid.notna().any():
             raise ValueError("The served rule changed an outline")
@@ -214,10 +242,17 @@ def summarize(calls):
         table = pd.crosstab(calls.served_class, calls[column].fillna(empty))
         return {s: {f: int(v) for f, v in row.items() if v} for s, row in table.iterrows()}
 
+    classed = calls.final_class.notna()
+    complete, served_complete = calls.core_complete.astype(bool), calls.served_core_complete.astype(bool)
     return dict(
         objects=len(calls), classified=int(calls.counted_class.notna().sum()),
         no_qc_endocrine_cell=int(disposition.get(NO_QC_ENDOCRINE_CELL, 0)),
         acquisition_edge_cut=int(disposition.get(ACQUISITION_EDGE_CUT, 0)),
+        core_complete_changes=dict(
+            served_incomplete_now_complete=int((classed & complete & ~served_complete).sum()),
+            served_complete_now_incomplete=int((classed & ~complete & served_complete).sum()),
+            now_complete_by_rule_class={k: int(v) for k, v in
+                                        calls.loc[classed & complete & ~served_complete, "rule_class"].value_counts().items()}),
         acquisition_edge_cut_by_class={k: int(v) for k, v in calls.loc[edge, "final_class"].value_counts().items()},
         acquisition_edge_cut_by_rule_class={k: int(v) for k, v in calls.loc[edge, "rule_class"].value_counts().items()},
         rule_classes={k: int(ruled.get(k, 0)) for k in ["Islet", "EndocrineCluster", SINGLE, "none"]},
@@ -238,13 +273,17 @@ def main(argv=None):
     parser.add_argument("--vocabulary", type=Path, required=True, help="app/shiny_app/config/v33_cell_labels.json")
     parser.add_argument("--cell-outlines", type=Path, help="cell outline directory (qupath/cell_outlines.py); "
                         "required by the qc-endocrine rule")
+    parser.add_argument("--geometry", type=Path, help="object geometry directory (core_wkb in level-0 pixels), one "
+                        "parquet per donor; required by the qc-endocrine rule")
+    parser.add_argument("--image-edge", type=Path, help="the 2026-12-02 image-edge audit folder (fields/<donor>.json "
+                        "and .geojson, cells/<donor>.parquet); required by the qc-endocrine rule")
     parser.add_argument("--rule", choices=["qc-endocrine", "served"], required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.out.exists() and any(args.out.iterdir()):
         parser.error(f"{args.out} is not empty")
-    if args.rule == "qc-endocrine" and not args.cell_outlines:
-        parser.error("the qc-endocrine rule needs --cell-outlines")
+    if args.rule == "qc-endocrine" and not (args.cell_outlines and args.geometry and args.image_edge):
+        parser.error("the qc-endocrine rule needs --cell-outlines, --geometry and --image-edge")
     labels = endocrine_labels(json.loads(args.vocabulary.read_text()))
     roster = pd.read_csv(args.roster, dtype=str)
     if roster.duplicated(["donor", "object_uuid"]).any():
@@ -254,25 +293,52 @@ def main(argv=None):
         raise ValueError("Inventory and object donors differ")
     if not set(roster.donor) <= set(tags):
         raise ValueError("Roster names an unknown donor")
-    frames, inputs = [], {}
+    frames, inputs, limits = [], {}, {}
     for tag in tags:
         cells = pd.read_parquet(args.inventory / f"{tag}.parquet", columns=CELL_COLUMNS)
         objects = pd.read_parquet(args.objects / f"{tag}.parquet")
         retired = roster.loc[roster.donor.eq(tag), "object_uuid"]
-        frames.append(call_donor(tag, cells, objects, retired, labels, args.rule))
         inputs[tag] = dict(inventory_sha256=sha256(args.inventory / f"{tag}.parquet"),
                            objects_sha256=sha256(args.objects / f"{tag}.parquet"))
+        reaches = None
+        if args.rule == "qc-endocrine":
+            # Each object's own outline against the image edge: its served core outline before any reshaping.
+            outlines = pd.read_parquet(args.geometry / f"{tag}.parquet", columns=["core_wkb"])
+            if not set(objects.index) <= set(outlines.index):
+                raise ValueError(f"{tag}: an object lacks its outline")
+            visible, dx, dy = image_edge.field(args.image_edge, tag)
+            limits[tag] = image_edge.reach_limit(visible, dx, dy)
+            reaches = pd.Series(image_edge.reaches_image_edge(shapely.from_wkb(outlines.loc[objects.index, "core_wkb"].to_numpy()),
+                                                              limits[tag]), index=objects.index)
+            # The object's cells crossing the inset, by the current assignment, must be the edge audit's member flag.
+            crossing = pd.read_parquet(args.image_edge / "cells" / f"{tag}.parquet", columns=["outside_visible_inset"])
+            if not cells.index.isin(crossing.index).all():
+                raise ValueError(f"{tag}: a cell lacks its image-edge test")
+            crossed = set(cells.assigned_core_uuid[crossing.outside_visible_inset.reindex(cells.index).to_numpy(dtype=bool)].dropna())
+            if (objects.index.isin(crossed) != objects.corrected_edge_member_cell.astype(bool).to_numpy()).any():
+                raise ValueError(f"{tag}: the edge audit's member-cell flag differs from the current cell assignment")
+            inputs[tag].update(geometry_sha256=sha256(args.geometry / f"{tag}.parquet"),
+                               image_field_sha256=sha256(args.image_edge / "fields" / f"{tag}.geojson"),
+                               image_field_calibration_sha256=sha256(args.image_edge / "fields" / f"{tag}.json"),
+                               image_edge_cells_sha256=sha256(args.image_edge / "cells" / f"{tag}.parquet"))
+        frames.append(call_donor(tag, cells, objects, retired, labels, args.rule, reaches))
     calls = pd.concat(frames, ignore_index=True)
     if calls.object_id.duplicated().any():
         raise ValueError("Object UUID repeated across donors")
     cores = single_cell_cores(calls, args.cell_outlines) if args.rule == "qc-endocrine" else pd.DataFrame(columns=CORE_COLUMNS)
+    for tag, rows in cores.groupby("donor"):
+        # The edge is decided on the served outline; a Single's cell outline inside it must not reach the edge either.
+        if image_edge.reaches_image_edge(shapely.from_wkb(rows.core_wkb.to_numpy()), limits[tag]).any():
+            raise ValueError(f"{tag}: a Single's cell outline reaches the image edge")
     args.out.mkdir(parents=True, exist_ok=True)
     calls.to_parquet(args.out / "object_calls.parquet", index=False, compression="zstd")
     cores.to_parquet(args.out / "single_cell_cores.parquet", index=False, compression="zstd")
-    changes = calls.loc[calls.class_changed | calls.disposition.ne(CLASSIFIED) | calls.outline.eq("single_cell")]
+    changes = calls.loc[calls.class_changed | calls.disposition.ne(CLASSIFIED) | calls.outline.eq("single_cell")
+                        | calls.core_complete.ne(calls.served_core_complete)]
     changes.to_csv(args.out / "object_call_changes.csv", index=False)
     receipt = dict(
         rule=args.rule, rule_text=classify_object.__doc__.strip() if args.rule == "qc-endocrine" else "served classes kept",
+        edge_rule_text=image_edge.__doc__.strip() if args.rule == "qc-endocrine" else "served core completeness kept",
         endocrine_labels=labels, roster_sha256=sha256(args.roster), vocabulary_sha256=sha256(args.vocabulary),
         cell_outlines_sha256=sha256(args.cell_outlines / "cell_outlines.json") if args.cell_outlines else None,
         inputs=inputs, totals=summarize(calls),

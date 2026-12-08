@@ -61,7 +61,10 @@ def make_donor(task):
     spatial = read(src["cells"], PARENT + ["x_um", "y_um", *MEMBER_STATE[1:]])
     members = read(src["members"])
     objects_path = SCIENCE / "objects" / f"{tag}.parquet"
-    objects = object_calls.apply(tag, read(objects_path, ["new_name", "new_class", "corrected_core_complete"]).drop(index=retired))
+    # The delta keeps the baseline completeness: a membership that stays keeps its state here, and the anatomy step
+    # gives every membership its object's final completeness (the image-edge rule, object_calls.completeness).
+    objects = object_calls.apply(tag, read(objects_path, ["new_name", "new_class", "corrected_core_complete"]).drop(index=retired),
+                                 completeness=False)
     no_endocrine, reclassed = object_calls.no_qc_endocrine_cell(tag), object_calls.changed(tag)
     dead = [*retired, *no_endocrine]
     cal = json.loads(src["calibration"].read_text())

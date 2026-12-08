@@ -6,8 +6,9 @@ POLICY=jd(roots.REPO/'app/shiny_app/config/v33_cell_labels.json')
 EDGE=roots.WORK_CHECKOUT/'output/full_dataset_v33_consolidation_20261202/image-edge'
 def reshape_features(tag,objects,geo,members,reshaped):
     """Measure a reshaped Single on its cell outline, as instanseg_restored/build_scientific_tables.add_features measures
-    a new core: area, edge completeness (its member cell, its outline against the 5 µm inset, its unchanged ancestry)
-    and the 20, 100 and 250 µm neighbourhoods. A cell outline inside a complete core stays complete; stop otherwise."""
+    a new core: area, the edge flags of its cell and its outline against the 5 µm inset, and the 20, 100 and 250 µm
+    neighbourhoods. Its completeness is the object call's: the image edge decides it on the served outline (owner,
+    2026-12-08), and the call checked that the cell outline does not reach the edge either. Stop if a flag disagrees."""
     cal=jd(EDGE/'fields'/(tag+'.json'));dx,dy=cal['x_um_per_pixel'],cal['y_um_per_pixel']
     field,inset=[shape(f['geometry']) for f in jd(EDGE/'fields'/(tag+'.geojson'))['features']]
     edge=read(EDGE/'cells'/(tag+'.parquet'),['outside_visible_inset'])
@@ -17,10 +18,9 @@ def reshape_features(tag,objects,geo,members,reshaped):
         g=shapely.from_wkb(geo.at[uid,'core_wkb'])
         np.testing.assert_allclose(g.area*dx*dy,geo.at[uid,'core_area_um2'],rtol=1e-12)
         flags=dict(corrected_edge_member_cell=bool(edge.at[core[uid],'outside_visible_inset']),corrected_outline_crosses_inset=not inset.covers(g))
-        ancestry=bool(objects.at[uid,'corrected_preclip_edge_component']) or bool(objects.at[uid,'preclip_ancestry_unresolved'])
+        assert not any(flags.values()),(tag,uid,'a reshaped Single crosses the 5 µm inset')
         objects.at[uid,'core_area_um2']=geo.at[uid,'core_area_um2']
         for k,v in flags.items():objects.at[uid,k]=v
-        objects.at[uid,'corrected_core_complete']=not (ancestry or any(flags.values()))
         for radius in (20,100,250):
             buf=g.buffer(radius/dx,quad_segs=16);wanted=buf.area*dx*dy;observed=buf.intersection(field).area*dx*dy
             objects.at[uid,f'neighborhood_requested_area_{radius}_um2']=wanted
@@ -33,7 +33,10 @@ def launch(tag):
     ageom=jd(NEW/'anatomy_receipts'/j);roster=ageom['retired'];m=read(NEW/'memberships'/f)
     # The object call removes objects without a qualifying cell and gives the others their final class and name.
     reclassed=ageom.get('class_changes',[]);dead=roster+ageom.get('no_qc_endocrine_cell',[])
-    reshaped=ageom.get('singles_given_their_cell_outline',[]);edited=bool(dead) or bool(reclassed) or bool(reshaped)
+    reshaped=ageom.get('singles_given_their_cell_outline',[]);edge=ageom.get('core_completeness_changes',[])
+    assert edge==object_calls.edge_changed(tag)
+    edited=bool(dead) or bool(reclassed) or bool(reshaped) or bool(edge)
+    # apply() also gives every object its final completeness: the image edge decides it (owner, 2026-12-08).
     geo=read(NEW/'geometry'/f);cells=read(NEW/'inventory'/f);objects=object_calls.apply(tag,read(OLD/'objects'/f).drop(index=roster))
     assert cells.index.is_unique and geo.index.equals(objects.index)
     if reshaped:objects=reshape_features(tag,objects,geo,m,reshaped)
@@ -44,7 +47,7 @@ def launch(tag):
     delta=bytag(DELTA/'membership_delta.parquet',tag)
     # Objects whose class or memberships are unchanged keep every value, except the nearest-Islet values of an
     # object whose nearest Islet is no longer an Islet.
-    same=objects.index.difference(pd.Index(sorted(set(delta.endocrine_object_uuid)|set(reclassed)|set(reshaped))))
+    same=objects.index.difference(pd.Index(sorted(set(delta.endocrine_object_uuid)|set(reclassed)|set(reshaped)|set(edge))))
     nearest_cols=list(nearest)
     islets_before=set(pre_all.index[pre_all.new_class.eq('Islet')]);islets_after=set(objects.index[objects.new_class.eq('Islet')])
     rest=[c for c in objects.columns if c not in nearest_cols]
@@ -96,7 +99,7 @@ def launch(tag):
         pd.testing.assert_frame_equal(drill,old_drill,check_dtype=False,check_index_type=False)
     maybe_save(drill,NEW/'drilldown'/f,OLD/'drilldown'/f,edited,False)
     receipt=dict(donor=tag,public_vocabulary_sha256=sha(REPO/'app/shiny_app/config/v33_cell_labels.json'),source_ready_sha256=sha(TYP/'READY.json'),source_geometry_sha256=ageom['geometry_sha256'],input_inventory=ageom['inventory_sha256'],physical=phys,nuclear=nuc,objects=len(objects),cells=len(cells),eligible_pairs=int(objects.eligible_pair_current.sum()),memberships=len(m),changed_labels=0,retired=roster,all_cores_associated=bool(objects.reviewed_core_cells_all.gt(0).all()),changed_boundary_distances=count_changed,elapsed_seconds=time.monotonic()-tick)
-    if not object_calls.served():receipt.update(no_qc_endocrine_cell=ageom['no_qc_endocrine_cell'],class_changes=reclassed,singles_given_their_cell_outline=reshaped,acquisition_edge_cut=object_calls.edge_cut(tag))
+    if not object_calls.served():receipt.update(no_qc_endocrine_cell=ageom['no_qc_endocrine_cell'],class_changes=reclassed,singles_given_their_cell_outline=reshaped,acquisition_edge_cut=object_calls.edge_cut(tag),core_completeness_changes=edge)
     receipt['files_sha256']={k:sha(NEW/k/f) for k in ['inventory','memberships','spatial_cells','signed_distances','drilldown','geometry','structure_context','structure_coverage','objects']}
     writej(NEW/'receipts'/j,receipt);print('TABLES',tag,count_changed,flush=True)
     return receipt

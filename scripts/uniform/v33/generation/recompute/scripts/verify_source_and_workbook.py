@@ -5,6 +5,7 @@ import os
 import pandas as pd
 from app_source_donors import ADAPTER, BASE, ROOT, SCI, STAGE, SHARDS, read, dump, digest, wait_file
 import verify_source_closure as validation
+import object_calls
 from single_object_census import classify,summarize
 
 def donor(tag):
@@ -16,7 +17,9 @@ def donor(tag):
     rec=validation.donor(tag)
     f=tag+'.parquet'
     cols=['assigned_core_uuid','phenotype','public_broad_class','subtype_status','edge_adjusted_physical_eligible','edge_adjusted_nucleus_eligible','qc_typing_eligible']
-    singles=classify(pd.read_parquet(SCI/'objects'/f),pd.read_parquet(SCI/'memberships'/f),pd.read_parquet(SCI/'inventory'/f,columns=cols))
+    # The census counts served objects: an object cut by the acquisition edge stays in the scientific tables uncounted.
+    objects=pd.read_parquet(SCI/'objects'/f).drop(index=object_calls.edge_cut(tag))
+    singles=classify(objects,pd.read_parquet(SCI/'memberships'/f),pd.read_parquet(SCI/'inventory'/f,columns=cols))
     published=pd.read_csv(STAGE/'endocrine_objects_by_donor.csv').set_index('case_id').loc[int(tag.split('_')[-1])]
     for k,n in summarize(singles).items():
         assert published[k]==n,(tag,k)
@@ -49,9 +52,14 @@ def main():
         tags=sorted(read(ROOT/'typing/READY.json')['donors'])
         with ProcessPoolExecutor(8) as pool:
             records=list(pool.map(donor,tags))
-        cohort=read(SCI/'READY.json')['cohort']
-        assert len(records)==20 and sum(r['objects'] for r in records)==cohort['islets_and_clusters'] and sum(r['singles'] for r in records)==cohort['singles']
-        assert sum(r['complete_core_peri_records'] for r in records)==cohort['eligible_intra_memberships_islets_clusters']+cohort['eligible_peri_memberships_islets_clusters']
+        # The app serves the counted objects: an object cut by the acquisition edge stays in the scientific tables
+        # (and in their cohort totals) uncounted.
+        counted=object_calls.counted_totals()
+        served=pd.concat([pd.read_parquet(SCI/'objects'/(t+'.parquet'),columns=['new_class','physical_core','physical_peri']).drop(index=object_calls.edge_cut(t)) for t in tags])
+        banded=served.loc[served.new_class.ne('EndocrineSingle')]
+        assert len(served)==counted['all_objects'] and len(banded)==counted['islets']+counted['clusters']
+        assert len(records)==20 and sum(r['objects'] for r in records)==len(banded) and sum(r['singles'] for r in records)==counted['singles']
+        assert sum(r['complete_core_peri_records'] for r in records)==int(banded.physical_core.sum()+banded.physical_peri.sum())
         rec=wb.result()
     assert rec['n_fitted']==manifest['eligible_pairs']
     dump(ROOT/'source_closure.json',{'pass':True,'typing_ready_sha256':digest(ROOT/'typing/READY.json'),'scientific_ready_sha256':digest(SCI/'READY.json'),

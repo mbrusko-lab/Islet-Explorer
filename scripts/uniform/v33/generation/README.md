@@ -80,10 +80,25 @@ the later steps read it.
   table. One cell makes a Single. Two or more make an Islet at a core area of at least 962 µm², otherwise a
   Cluster. A changed class gets a new name after the highest number of that class in the image; UUIDs never
   change. No cell is retyped.
+- **A Single holds one cell.** A counted Single whose outline holds other detections takes the whole-cell outline of
+  its one qualifying cell (`outline = single_cell`), and the other detections leave it. `qupath/cell_outlines.py`
+  exports these outlines from the served generation's certified QuPath project, read without saving, before the
+  object call; the run therefore needs `V33_QUPATH`. Where the qualifying cell rings a QC-failed detection that was
+  the former core, the new outline surrounds the former core instead of lying inside it.
+- **An object cut by the acquisition edge** (core incomplete in the corrected edge audit; disposition
+  `acquisition_edge_cut`) is excluded from all counts and is not served. It is not reclassified: the scientific
+  tables keep its served class, name, outline, cells and band, and `rule_class` records the class its cells give.
+  `object_calls.totals()` and `owners()` count the objects the scientific tables hold; `counted_totals()` and
+  `counted_owners()` count the served ones. The app's cell tables keep every physically eligible cell: the cells of an
+  edge-cut object, and the band cells of an edge-cut Islet or Cluster, are shown with served objects only (their
+  served core, else the nearest served band, else tissue; `assemble_pubapp_sources.reparent_edge_zone`, rebuilt
+  independently by `verify_source_closure.served_view`).
 
 Under `qc-endocrine` the steps rebuild the peri bands, memberships, distances, structure coverage, geometry and app
-sources around every object that gains or loses Islet or Cluster status, and the Single census uses schema 2: the
-Singles by the type of their one endocrine cell, and whether that cell passes the edge inset.
+sources around every object that gains or loses Islet or Cluster status or takes its cell's outline, and the Single
+census uses schema 2: the Singles by the type of their one endocrine cell, and whether that cell passes the edge
+inset. The release's class table (`endocrine_object_classes.csv`) lists each served object with its intra cells and
+qualifying cells; the release builder, validator and app loader refuse a Single with more than one cell.
 
 ## Balanced pseudotime
 
@@ -113,8 +128,10 @@ the eight tables and their record must match it (see its docstring for what may 
 run after `run_generation.sh`, with the generation's variables, `V33_QUPATH` (the QuPath launcher) and
 `V33_OWNER_PROJECT` (the path the owner opens, a symbolic link), and writes `V33_RUN/qupath/`:
 
-1. `stage` checks that the owner's path names the project the served generation's QuPath step certified
-   (`output/v33_recompute_20261204/qupath`), unchanged, and copies it.
+1. `stage` copies the project the served generation's QuPath step certified (`output/v33_recompute_20261204/qupath`)
+   after checking it is unchanged, adds the two exclusion classes to its class list, and records the project the
+   owner's path names now: its hierarchies must equal its certificate (no saved edits), and `promote` refuses if its
+   files changed after staging.
 2. `inputs` prepares each donor's edits: the call for every object, the cell parent changes, and the display
    polygons and measurements from the generation's scientific tables.
 3. `apply` edits each hierarchy in QuPath (`apply.groovy`), reopens it to check the call, shapes, measurements and
@@ -125,11 +142,15 @@ run after `run_generation.sh`, with the generation's variables, `V33_QUPATH` (th
 5. `working` copies the certified project for the owner; `promote check|exchange|rollback` points the owner's path
    at that copy or back, and `readback` reopens it through the owner's path.
 
-Each served object takes its final class and name. An object without a QC-passing endocrine intra cell keeps its
-class, name, outline and UUID, with `object_disposition = no_qc_endocrine_cell` in its metadata; it has no band,
-holds no cells and keeps none of the served measurements, and the cells' signed distances to the endocrine object
-classes leave it out, as the served tables do. Every object records `qc_endocrine_core_cells`; a changed object
-records the class and name it was served with on 2026-12-04. `apply.groovy` and `verify_annotations.groovy` are
+Each counted object takes its final class and name; a Single that takes its cell's outline holds that one cell and
+records `outline_cell_uuid`. An object without a QC-passing endocrine intra cell is shown in the class
+`Excluded - no QC-passing endocrine cell` with its name, outline and UUID, and `object_disposition =
+no_qc_endocrine_cell` and its served class in its metadata; it has no band, holds no cells and keeps none of the
+served measurements, and the cells' signed distances to the endocrine object classes leave it out, as the served
+tables do. An object cut by the acquisition edge is shown in the class `Excluded - acquisition edge` with
+`object_disposition = acquisition_edge_cut`; it keeps its served name, outline, cells, band and measurements, and
+its served class in `served_class_20261204`. Every object records `qc_endocrine_core_cells`; a changed or excluded
+object records the class and name it was served with on 2026-12-04. `apply.groovy` and `verify_annotations.groovy` are
 derived from the served step's `apply.groovy` and `verify_annotation_parents.groovy`, which removed the 12
 retired clusters; the other QuPath files are vendored (see `AS_RUN.json`).
 

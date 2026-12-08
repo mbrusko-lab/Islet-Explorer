@@ -41,7 +41,8 @@ def pack(tag):
 def audit(tag):
     r=read(COUNTS/(tag+".json"));case=r["case_id"]
     g=GP/(case+".gpkg")
-    geometry=pd.read_parquet(SCI/"geometry"/(tag+".parquet")).sort_index()
+    # The cache holds the served (counted) objects: an object cut by the acquisition edge is not served.
+    geometry=pd.read_parquet(SCI/"geometry"/(tag+".parquet")).drop(index=r.get("acquisition_edge_cut",[])).sort_index()
     native=pd.read_csv(BASE/"native-structures"/(tag+".tsv.gz"),sep="\t").set_index("object_id",verify_integrity=True)
     props=pd.read_parquet(HERE/"receipts"/(tag+".properties.parquet"))
     structural_keys=set(native.index)
@@ -81,7 +82,7 @@ def audit(tag):
             assert shapely.from_wkb(wkb).equals(expected), (tag,key)
     owners=geometry.index[geometry.new_class.ne("EndocrineSingle")]
     assert seen == structural_keys | set(geometry.index) | set(owners+"_exp20um")
-    assert all(uid not in seen and uid+"_exp20um" not in seen for uid in r["retired"]+r.get("no_qc_endocrine_cell",[]))
+    assert all(uid not in seen and uid+"_exp20um" not in seen for uid in r["retired"]+r.get("no_qc_endocrine_cell",[])+r.get("acquisition_edge_cut",[]))
     for i in range(0,len(compare_native_ids),2000):
         ids=compare_native_ids[i:i+2000]
         actual=shapely.from_wkb(compare_native_wkb[i:i+2000])
@@ -113,7 +114,7 @@ def seal():
         columns = {"reviewed_core_cells_all":"assigned_instanseg_cells","corrected_core_complete":"core_complete",
                    "endocrine_evidence_review_flag":"endocrine_evidence_review_flag","endocrine_evidence_review_reason":"endocrine_evidence_review_reason"}
         feature_path=SCI/"objects"/(tag+".parquet")
-        feature=pd.read_parquet(feature_path,columns=list(columns)).rename(columns=columns).sort_index()
+        feature=pd.read_parquet(feature_path,columns=list(columns)).rename(columns=columns).drop(index=r.get("acquisition_edge_cut",[])).sort_index()
         props=pd.read_parquet(HERE/"receipts"/(tag+".properties.parquet")).sort_index()
         assert feature.index.tolist()==props.index.tolist()
         for col in columns.values():
@@ -126,7 +127,7 @@ def seal():
         records.append(a)
         art.append(f.name+"  "+a["gpkg_sha256"])
         sourcehash.append(dict(path="gson/"+f.stem+".geojson.gz",bytes=(GSON/(f.stem+".geojson.gz")).stat().st_size,sha256=r["gson_sha256"]))
-    final=object_calls.totals();owners=final["islets"]+final["clusters"]
+    owners=object_calls.counted_owners()
     assert len(records)==20 and sum(r["layer_counts"]["IsletExpanded"] for r in records)==owners
     verify = dict(gpkg_donors=20, native_masks=sum(r["native_masks"] for r in records),
         native_structure_features=sum(r["verified_structure_features"] for r in records),

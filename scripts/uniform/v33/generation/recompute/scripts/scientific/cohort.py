@@ -103,12 +103,19 @@ def anatomy(tag):
     f=tag+'.parquet'; retired=ROSTER.loc[ROSTER.donor.eq(tag),'object_uuid'].tolist()
     # The object call removes the objects it leaves without a class, and gives every other object its final class and name.
     no_endocrine=object_calls.no_qc_endocrine_cell(tag);dead=retired+no_endocrine;reclassed=object_calls.changed(tag)
-    edited=bool(dead) or bool(reclassed)
+    reshaped=object_calls.reshaped(tag)
+    edited=bool(dead) or bool(reclassed) or bool(reshaped)
     changes=bytag(DELTA/'surviving_peri_contours.parquet',tag)
     pairs=bytag(DELTA/'membership_delta.parquet',tag)
     parents=bytag(DELTA/'cell_parent_delta.parquet',tag).set_index('cell_uuid',verify_integrity=True)
     g=read(OLD/'geometry'/f).drop(index=retired)
     g=object_calls.apply(tag,g)
+    # A reshaped Single's intra outline is its one qualifying cell's whole-cell outline (owner, 2026-12-07).
+    cores=object_calls.single_cell_cores(tag);dx,dy=native_calibration(tag)
+    assert list(cores.index)==reshaped and g.loc[reshaped,'new_class'].eq('EndocrineSingle').all()
+    former_core=g.loc[reshaped,'core_wkb'].copy()
+    g.loc[reshaped,'core_wkb']=cores.core_wkb.reindex(reshaped).to_numpy()
+    g.loc[reshaped,'core_area_um2']=(cores.area_px.reindex(reshaped)*dx*dy).to_numpy()
     for c in changes.itertuples():
         if pd.isna(c.previous_intra_plus_peri_sha256):assert pd.isna(g.at[c.object_uuid,'core_plus_peri_wkb'])
         else:assert hashlib.sha256(g.at[c.object_uuid,'core_plus_peri_wkb']).hexdigest()==c.previous_intra_plus_peri_sha256
@@ -163,8 +170,16 @@ def anatomy(tag):
     for layer in LAYERS:
         path=source_masks/(layer+'.tif')
         with LIMIT:assert sha(path)==mask_record[layer]
-        if not len(changes):continue
+        if not len(changes) and not len(reshaped):continue
         with LIMIT,open_mask(path) as src:
+            for uid in reshaped:
+                # The intra rows of a reshaped Single are measured on its cell outline; the former values are checked first.
+                old_roi,roi=shapely.from_wkb(former_core[uid]),shapely.from_wkb(g.at[uid,'core_wkb'])
+                key=cov.object_id.eq(uid)&cov.region.eq('core')&cov.structure_mask.eq(layer)
+                assert key.sum()==1
+                np.testing.assert_allclose([old_roi.area*dx*dy,crop_area(src,old_roi)*dx*dy],cov.loc[key,['region_area_um2','structure_area_um2']].iloc[0].values.astype(float),rtol=1e-8,atol=2e-6)
+                raw=crop_area(src,roi)*dx*dy;area=roi.area*dx*dy
+                cov.loc[key,['region_area_um2','structure_area_um2','structure_area_pct']]=[area,raw,100*raw/area]
             for c in changes.itertuples():
                 core=shapely.from_wkb(g.at[c.object_uuid,'core_wkb'])
                 new=c.object_uuid in gained
@@ -186,7 +201,7 @@ def anatomy(tag):
     assert sha(OLD/'structure_context'/f)==structure['cell_context_sha256']
     link(OLD/'structure_context'/f,NEW/'structure_context'/f)
     row=dict(donor=tag,retired=retired,cells=len(active),objects=len(g),memberships=len(m),reconstructed_peri=len(changes),structure_masks_sha256=mask_record,coverage_sha256=sha(NEW/'structure_coverage'/f),geometry_sha256=sha(NEW/'geometry'/f),inventory_sha256=sha(TYP/'inventory'/f),final_context_sha256=sha(TYP/'cell_context'/f))
-    if not object_calls.served():row.update(no_qc_endocrine_cell=no_endocrine,class_changes=reclassed)
+    if not object_calls.served():row.update(no_qc_endocrine_cell=no_endocrine,class_changes=reclassed,singles_given_their_cell_outline=reshaped)
     writej(NEW/'anatomy_receipts'/(tag+'.json'),row);print('ANATOMY',tag,len(g),flush=True)
     return row
 

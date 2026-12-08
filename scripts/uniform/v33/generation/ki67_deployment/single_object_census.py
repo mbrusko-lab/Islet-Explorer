@@ -1,8 +1,9 @@
 """Count each retained anatomical Single once using final intra membership and endpoint eligibility.
 
 Under the served object rule this is census schema 1. Under the QC-endocrine object rule (object_calls.py) every
-Single holds exactly one QC-passing intra cell of the four endocrine types, which gives the Single its type: schema 2
-counts the Singles by that type and splits them by whether that cell passes the 5 µm edge inset.
+counted Single holds exactly one cell, a QC-passing intra cell of the four endocrine types, which gives the Single its
+type: schema 2 counts the Singles by that type and splits them by whether that cell passes the 5 µm edge inset.
+Objects cut by the acquisition edge are not counted.
 """
 import hashlib
 import json
@@ -71,6 +72,10 @@ def classify_typed(objects,membership,inventory):
     """Schema 2: each Single's type is that of its one QC-passing endocrine intra cell, counted before the edge inset."""
     singles=objects.loc[objects.new_class.eq("EndocrineSingle"),["new_name","physical_core","reviewed_core_cells_all"]]
     assert singles.index.is_unique and inventory.index.is_unique
+    # Only counted Singles are served (an object cut by the acquisition edge is not), and a Single holds one cell.
+    counted=object_calls.calls().counted_class.reindex(singles.index)
+    if not counted.eq("EndocrineSingle").fillna(False).all():raise ValueError("The census was given a Single that is not counted")
+    if not singles.reviewed_core_cells_all.eq(1).all():raise ValueError("A Single holds more than one cell: "+str(singles.loc[singles.reviewed_core_cells_all.ne(1),"new_name"].head().tolist()))
     memb=membership[membership.region.eq("core") & membership.endocrine_object_uuid.isin(singles.index)].set_index("cell_uuid",verify_integrity=True)
     cells=inventory.loc[memb.index,[*COLS,"qc_typing_eligible"]]
     assert cells.assigned_core_uuid.eq(memb.endocrine_object_uuid).all()

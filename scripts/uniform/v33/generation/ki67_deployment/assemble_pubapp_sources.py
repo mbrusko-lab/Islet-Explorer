@@ -18,6 +18,7 @@ from build_scientific_tables import ENDO,IMMUNE
 from build_geometry_sources import LAYERS, valid_components
 from public_vocabulary import vocabulary,verified_labels
 from single_object_census import classify as single_object_categories, summarize as single_object_counts
+import object_calls
 
 STAGE=OUT/'analysis-source'
 META=PROJECT/'tmp/v28-release/data-v28/donor_metadata.csv'
@@ -56,6 +57,33 @@ def prepare_cohort(science):
     return labels,(counts/total).to_dict()
 
 
+SHOWN=['assigned_core_uuid','display_parent','display_name','display_region','native_parent_kind']
+def reparent_edge_zone(sv,memb,physical,served,geom,edge_cut):
+    """Owner, 2026-12-07: an object cut by the acquisition edge is excluded from all counts and is not served. Its cells
+    are whole cells (the 5 µm inset already removes truncated ones), so they stay in the app's cell tables, whose
+    whole-tissue counts are the registered denominators. The app shows them with served objects only, by the rule of
+    build_halo_science.current_members: a cell's served core parent, else the nearest served band (by distance to the
+    band's core), else none; core for an Islet or Cluster, peri in a served band, else tissue. This applies to the
+    intra cells of every edge-cut object and the band cells of edge-cut Islets and Clusters. The scientific tables are
+    not changed. Returns the cell table and the parent fields of the cells it changed."""
+    banded=physical.index[physical.new_class.ne('EndocrineSingle')].intersection(edge_cut)
+    peri=memb.loc[memb.region.eq('peri')]
+    zone=sv.index[sv.assigned_core_uuid.isin(edge_cut)].union(pd.Index(peri.loc[peri.endocrine_object_uuid.isin(banded),'cell_uuid'])).intersection(sv.index)
+    cand=peri.loc[peri.cell_uuid.isin(zone)&peri.endocrine_object_uuid.isin(served.index),['cell_uuid','endocrine_object_uuid']].copy()
+    points=shapely.points(sv.loc[cand.cell_uuid,['x_um','y_um']].to_numpy()/.3774)
+    cand['distance']=shapely.distance(points,shapely.from_wkb(geom.loc[cand.endocrine_object_uuid,'core_wkb'].to_numpy()))
+    nearest=cand.sort_values(['distance','endocrine_object_uuid']).drop_duplicates('cell_uuid').set_index('cell_uuid').endocrine_object_uuid.reindex(zone)
+    core=sv.loc[zone,'assigned_core_uuid']
+    core=core.where(core.isin(served.index))
+    spatial=core.mask(core.isin(served.index[served.new_class.eq('EndocrineSingle')]))
+    sv.loc[zone,'assigned_core_uuid']=core
+    sv.loc[zone,'display_parent']=core.where(core.notna(),nearest)
+    sv.loc[zone,'native_parent_kind']=np.select([core.notna(),nearest.notna()],['core','peri'],default='tissue')
+    sv.loc[zone,'display_region']=np.select([spatial.notna(),nearest.notna()],['core','peri'],default='tissue')
+    sv.loc[zone,'display_name']=spatial.where(spatial.notna(),nearest).map(served.new_name)
+    names=set(physical.loc[edge_cut,'new_name'])
+    assert not sv.display_name.isin(names).any() and not sv.display_parent.isin(edge_cut).any() and not sv.assigned_core_uuid.isin(edge_cut).any()
+    return sv,sv.loc[zone,SHOWN].rename_axis('cell_uuid')
 def setup_folder(stage):
     for folder in ['cells','donors','images','gson','cell_types']:
         (stage/folder).mkdir(parents=True,exist_ok=True)
@@ -65,6 +93,8 @@ def donor_source(tag,science,stage,shards,labels,freqs,donors):
     schema=verified_labels(labels)
     inv=pd.read_parquet(science/'inventory'/file)
     objects=pd.read_parquet(science/'objects'/file)
+    # Owner, 2026-12-07: an object cut by the acquisition edge stays in the scientific tables but is not served.
+    edge_cut=pd.Index(object_calls.edge_cut(tag));physical=objects;objects=objects.drop(index=edge_cut)
     current_names=set(str(case)+'_'+name for name in objects.loc[objects.new_class.isin(['Islet','EndocrineCluster']),'new_name'])
     signature=digest(OUT.parent/'typing/READY.json')
     for directory in [stage/'cells',shards/'trajectory_cells']:
@@ -77,6 +107,12 @@ def donor_source(tag,science,stage,shards,labels,freqs,donors):
     geom=pd.read_parquet(anatomy_path(tag,'geometry')).loc[objects.index]
     sv=pd.read_parquet(science/'spatial_cells'/file)
     sv=sv.loc[inv.edge_adjusted_physical_eligible].copy()
+    memb=pd.read_parquet(science/'memberships'/file)
+    shown=sv.iloc[:0][SHOWN].rename_axis('cell_uuid')
+    if len(edge_cut):
+        sv,shown=reparent_edge_zone(sv,memb,physical,objects,geom,edge_cut)
+    edge_zone=dict(cells_shown_without_the_edge_cut_objects=len(shown),
+                   by_display_region={k:int(v) for k,v in shown.display_region.value_counts().sort_index().items()})
     for src,key in CONTEXT.items():
         center=src.replace('_coverage_if_centered','_centroid')
         assert sv.loc[sv[center],src].notna().all()
@@ -84,12 +120,11 @@ def donor_source(tag,science,stage,shards,labels,freqs,donors):
         assert sv[key].between(0,1).all()
     measured=pd.read_parquet(OUT/'assays'/file).loc[sv.index]
     scales=pd.read_csv(OUT/'assays'/(tag+'.scales.csv')).set_index('marker').level_raw
-    memb=pd.read_parquet(science/'memberships'/file)
-    member=memb[memb.edge_adjusted_physical_eligible].copy()
+    member=memb[memb.edge_adjusted_physical_eligible & memb.endocrine_object_uuid.isin(objects.index)].copy()
     sample=member[['endocrine_object_uuid','cell_uuid','region']].join(sv[['x_um','y_um','phenotype','public_broad_class','public_subtype_status','public_display_label','generic_epithelial_marker_evidence','Ki67_pos',*FLAGS,*a.OVERLAP_COLUMNS]],on='cell_uuid',validate='many_to_one').join(measured,on='cell_uuid',validate='many_to_one')
     groups=sample.groupby('endocrine_object_uuid',sort=False)
     empty=sample.iloc[:0]
-    area=pd.read_parquet(anatomy_path(tag,'structure_coverage'))
+    area=pd.read_parquet(anatomy_path(tag,'structure_coverage'));area=area.loc[area.object_id.isin(objects.index)]
     components=pd.read_parquet(OUT/'component_counts'/file).set_index(['object_id','region','structure_mask'])
     area=area.set_index(['object_id','region','structure_mask']).join(components,how='left',validate='one_to_one').sort_index()
     assert area.component_count.notna().all()
@@ -223,6 +258,11 @@ def donor_source(tag,science,stage,shards,labels,freqs,donors):
     census=dict(case_id=case,donor_status=status,tissue_area_mm2=area_status['tissue_area_mm2'],
                 islets=int(objects.new_class.eq('Islet').sum()),clusters=int(objects.new_class.eq('EndocrineCluster').sum()),
                 singles=len(single_rows),**single_object_counts(single_rows))
+    if not object_calls.served():
+        folder=shards/'edge_cut';folder.mkdir(exist_ok=True,parents=True)
+        # The parent fields the app shows for these cells, which differ from the scientific inventory's.
+        save(shown.astype('string').reset_index(),folder/file,False)
+        (folder/(tag+'.json')).write_text(json.dumps(dict(donor=tag,objects=edge_cut.tolist(),**edge_zone),indent=2)+'\n')
     for k in ['islets','clusters','singles']:census[k+'_per_mm2']=census[k]/census['tissue_area_mm2']
     (shards/(tag+'.json')).write_text(json.dumps(census,indent=2)+'\n')
     print(tag,len(obs),len(tissue),flush=True)

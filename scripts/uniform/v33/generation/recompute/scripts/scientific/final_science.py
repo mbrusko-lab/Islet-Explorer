@@ -49,7 +49,7 @@ def combine():
         lin.loc[stale,col]=lin.loc[stale,'object_id'].map(byid[col]).to_numpy()
     for col in ['image','new_name','new_class']:assert lin[col].eq(lin.object_id.map(byid[col])).all()
     save(lin,NEW/'lineage/active_source_to_object.parquet',False)
-    counts=pd.DataFrame([{k:v for k,v in r.items() if k not in ['files_sha256','retired','no_qc_endocrine_cell','class_changes']} for r in rows])
+    counts=pd.DataFrame([{k:v for k,v in r.items() if k not in ['files_sha256','retired','no_qc_endocrine_cell','class_changes','singles_given_their_cell_outline','acquisition_edge_cut']} for r in rows])
     counts['repaired_single']=counts.donor.map({tag:jd(OLD/'receipts'/(tag+'.json'))['repaired_single'] for tag in tags})
     tmp=NEW/'features/donor_census.partial.csv';counts.to_csv(tmp,index=False);tmp.replace(NEW/'features/donor_census.csv')
     active=obs.new_class.ne('EndocrineSingle');expect=expected_cohort()
@@ -61,10 +61,17 @@ def combine():
     report=pd.read_csv(report_path).set_index('object_uuid',verify_integrity=True).loc[obs.object_id].copy()
     denom=obs.physical_core.to_numpy();mac=(obs['core_count__Macrophage_LGALS3+']+obs['core_count__Macrophage_LGALS3-']).to_numpy()
     val=np.divide(mac,denom,out=np.full(len(denom),np.nan),where=denom>0)
-    np.testing.assert_array_equal(denom,report.qc_eligible_intra_cells);np.testing.assert_array_equal(mac,report.qc_measured_intra_macrophages)
-    np.testing.assert_allclose(val,report.qc_measured_intra_macrophage_ratio,equal_nan=True)
+    # A reshaped Single holds one endocrine cell: its counts are measured again, and a review of its former outline's
+    # macrophage fraction no longer applies, so it is a standard measured endpoint. Every other object keeps its values.
+    reshaped=obs.object_id.isin(object_calls.calls().index[object_calls.calls().outline.eq('single_cell')]).to_numpy();keep=~reshaped
+    np.testing.assert_array_equal(denom[keep],report.qc_eligible_intra_cells.to_numpy()[keep]);np.testing.assert_array_equal(mac[keep],report.qc_measured_intra_macrophages.to_numpy()[keep])
+    np.testing.assert_allclose(val[keep],report.qc_measured_intra_macrophage_ratio.to_numpy()[keep],equal_nan=True)
+    if reshaped.any():
+        assert (denom[reshaped]<=1).all() and (mac[reshaped]==0).all()
+        report.loc[reshaped,'intra_macrophage_reportability']='Standard measured endpoint'
+        report.loc[reshaped,['intra_macrophage_review_status','intra_macrophage_review_reason']]=np.nan
     available=~report.intra_macrophage_reportability.eq('Source-reviewed unreportable').to_numpy()
-    bio=np.where(available,val,np.nan);np.testing.assert_allclose(bio,report.biological_intra_macrophage_fraction,equal_nan=True)
+    bio=np.where(available,val,np.nan);np.testing.assert_allclose(bio[keep],report.biological_intra_macrophage_fraction.to_numpy()[keep],equal_nan=True)
     if not object_calls.served():report['object_name']=obs.new_name.to_numpy();report['object_class']=obs.new_class.to_numpy()
     report['qc_eligible_intra_cells']=denom;report['qc_measured_intra_macrophages']=mac;report['qc_measured_intra_macrophage_ratio']=val;report['biological_intra_macrophage_fraction']=bio;report.index.name='object_uuid'
     rpath=NEW/'features/macrophage_intra_reportability.csv';report.reset_index().to_csv(rpath,index=False)

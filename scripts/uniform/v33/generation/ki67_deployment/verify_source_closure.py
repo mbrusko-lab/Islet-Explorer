@@ -5,6 +5,8 @@ from pathlib import Path
 import anndata as ad
 import numpy as np
 import pandas as pd
+import shapely
+import object_calls
 from assemble_pubapp_sources import OUT,SCI,STAGE,SUMMARY,FLAGS,CONTEXT,a
 from public_vocabulary import vocabulary
 from final_state_guard import filehash,final_state
@@ -23,6 +25,32 @@ def compare_cell_fields(frame,src):
     for col in IDENTITY+PARENTS:
         strings_equal(frame[col],ref[col],col)
 
+def served_view(tag,physical,spatial,members,obj,edge_cut):
+    """The parent fields the app shows for each cell, rebuilt from the scientific tables. Owner, 2026-12-07: an object
+    cut by the acquisition edge is not served. Its intra cells, and the band cells of an edge-cut Islet or Cluster, are
+    shown with served objects only: a cell's served core parent, else the nearest served band (by distance to the
+    band's core), else none; core for an Islet or Cluster, peri in a served band, else tissue. Every cell stays listed."""
+    served=obj.drop(index=edge_cut)
+    view=physical[PARENTS].copy()
+    if not len(edge_cut):
+        return view,pd.Index([])
+    peri=members.loc[members.region.eq('peri')]
+    cut=obj.index[obj.new_class.isin(['Islet','EndocrineCluster'])].intersection(edge_cut)
+    zone=physical.index[physical.assigned_core_uuid.isin(edge_cut)].union(pd.Index(peri.loc[peri.endocrine_object_uuid.isin(cut),'cell_uuid'])).intersection(physical.index)
+    geo=pd.read_parquet(SCI/'geometry'/(tag+'.parquet'),columns=['core_wkb'])
+    near=peri.loc[peri.cell_uuid.isin(zone)&peri.endocrine_object_uuid.isin(served.index),['cell_uuid','endocrine_object_uuid']].copy()
+    xy=spatial.loc[near.cell_uuid,['x_um','y_um']].to_numpy()/.3774
+    near['d']=[shapely.from_wkb(w).distance(shapely.Point(x,y)) for w,(x,y) in zip(geo.loc[near.endocrine_object_uuid,'core_wkb'],xy)]
+    nearest=near.sort_values(['d','endocrine_object_uuid']).groupby('cell_uuid').endocrine_object_uuid.first().reindex(zone)
+    core=physical.loc[zone,'assigned_core_uuid'].where(lambda c:c.isin(served.index))
+    named=core.where(core.isin(served.index[served.new_class.ne('EndocrineSingle')]))
+    view.loc[zone,'assigned_core_uuid']=core
+    view.loc[zone,'display_parent']=core.where(core.notna(),nearest)
+    view.loc[zone,'native_parent_kind']=np.where(core.notna(),'core',np.where(nearest.notna(),'peri','tissue'))
+    view.loc[zone,'display_region']=np.where(named.notna(),'core',np.where(nearest.notna(),'peri','tissue'))
+    view.loc[zone,'display_name']=named.where(named.notna(),nearest).map(served.new_name)
+    return view,zone
+
 def donor(tag):
     case=int(tag.rsplit('_',1)[1]);file=tag+'.parquet'
     inv=pd.read_parquet(SCI/'inventory'/file)
@@ -30,13 +58,18 @@ def donor(tag):
     physical=inv.loc[inv.edge_adjusted_physical_eligible]
     members=pd.read_parquet(SCI/'memberships'/file)
     obj=pd.read_parquet(SCI/'objects'/file)
-    active=obj.loc[obj.new_class.isin(['Islet','EndocrineCluster'])]
+    edge_cut=pd.Index(object_calls.edge_cut(tag))
+    view,zone=served_view(tag,physical,spatial,members,obj,edge_cut)
+    listed=physical.copy();listed[PARENTS]=view
+    active=obj.drop(index=edge_cut).loc[lambda o:o.new_class.isin(['Islet','EndocrineCluster'])]
     members=members.loc[members.edge_adjusted_physical_eligible & members.endocrine_object_uuid.isin(active.index)].copy()
     native=pd.read_parquet(OUT/'assays'/file)
     tissue=pd.read_csv(STAGE/'donors'/(str(case)+'.csv'),low_memory=False).set_index('cell_uuid')
     cells=pd.read_parquet(STAGE/'cell_types'/(str(case)+'.parquet')).set_index('object_id')
-    assert tissue.index.is_unique and cells.index.is_unique and set(physical.index)==set(tissue.index)==set(cells.index)
-    compare_cell_fields(tissue,physical);compare_cell_fields(cells,physical)
+    assert tissue.index.is_unique and cells.index.is_unique and set(listed.index)==set(tissue.index)==set(cells.index)
+    compare_cell_fields(tissue,listed);compare_cell_fields(cells,listed)
+    edge_names=set(obj.loc[edge_cut,'new_name'])
+    assert not tissue.display_name.isin(edge_names).any() and not tissue.display_parent.isin(edge_cut).any() and not tissue.assigned_core_uuid.isin(edge_cut).any()
     for name,axis in [('X_centroid','x_um'),('Y_centroid','y_um')]:
         np.testing.assert_allclose(tissue[name],spatial.loc[tissue.index,axis],atol=1e-6,rtol=0)
     expected_keys={str(case)+'_'+name:uid for uid,name in active.new_name.items()}
@@ -67,7 +100,7 @@ def donor(tag):
     expected=members.rename(columns={'endocrine_object_uuid':'qupath_object_id','region':'cell_region'}).set_index(k)
     actual=f.set_index(k)
     assert actual.index.is_unique and expected.index.is_unique and actual.index.sort_values().equals(expected.index.sort_values())
-    f=f.set_index('cell_uuid',drop=False);compare_cell_fields(f,physical)
+    f=f.set_index('cell_uuid',drop=False);compare_cell_fields(f,listed)
     for c in FLAGS:
         np.testing.assert_array_equal(f[c],physical.loc[f.index,c])
     for c in ['Ki67_pos',*a.MARKERS]:
@@ -99,7 +132,9 @@ def donor(tag):
         np.testing.assert_allclose(h.X[indices],means,rtol=1e-6,atol=1e-7,equal_nan=True)
         np.testing.assert_array_equal(sub.in_composition_embedding,active.loc[uid,'eligible_pair_current'])
         h.file.close()
-    return {'donor':tag,'source_cells':len(tissue),'objects':len(active),'complete_core_peri_records':len(f),'parent_fields':PARENTS,'cell_csv_sha256':{k:filehash(v) for k,v in cell_paths.items()}}
+    return {'donor':tag,'source_cells':len(tissue),'objects':len(active),'complete_core_peri_records':len(f),'parent_fields':PARENTS,
+            'acquisition_edge_cut':len(edge_cut),'cells_shown_without_the_edge_cut_objects':len(zone),
+            'cell_csv_sha256':{k:filehash(v) for k,v in cell_paths.items()}}
 
 def main():
     typing=OUT.parent/'typing/READY.json';binding=final_state(SCI,typing)

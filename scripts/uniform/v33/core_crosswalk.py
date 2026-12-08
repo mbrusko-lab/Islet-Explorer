@@ -15,6 +15,8 @@ from uuid import UUID
 PREFIX = {"Islet": "Islet", "EndocrineCluster": "Cluster", "EndocrineSingle": "Single"}
 AREA_THRESHOLD_UM2 = Decimal("962")
 NO_QC_ENDOCRINE_CELL = "no_qc_endocrine_cell"
+# An object cut by the acquisition edge (corrected edge audit: core incomplete) is not counted (owner, 2026-12-07).
+ACQUISITION_EDGE_CUT = "acquisition_edge_cut"
 
 
 def classify_object(core_area_um2, qc_endocrine_core_cells):

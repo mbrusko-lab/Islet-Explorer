@@ -3,6 +3,14 @@
 The call writes RUN/object_call/. Under --rule served every final class is the served class, and the run must
 reproduce the served generation. Under --rule qc-endocrine some objects change class or name, and objects without a
 qualifying cell have no class: like the retired clusters, they leave every served table.
+
+Two further owner rules of 2026-12-07 separate the physical tables from the counted ones:
+- An object cut by the acquisition edge (disposition acquisition_edge_cut) is excluded from all counts and not
+  reclassified: it keeps its served class, name, outline, cells and band in the scientific tables (final_class), so
+  the tissue around it keeps its geometry, but has no counted class and is not served. totals() and owners()
+  count the physical objects; counted_totals() and counted_owners() count what is served.
+- A counted Single holds one cell. A Single whose outline held other cells takes the whole-cell outline of its one
+  qualifying cell (single_cell_cores()); the other cells leave it (released_cells()).
 """
 import hashlib
 import json
@@ -16,6 +24,7 @@ CALL = roots.RUN / "object_call"
 SINGLE = "EndocrineSingle"
 CLASSES = ("Islet", "EndocrineCluster", SINGLE)
 RULES = ("served", "qc-endocrine")
+EDGE_CUT = "acquisition_edge_cut"
 
 
 def sha(path):
@@ -53,8 +62,15 @@ def calls():
     frame = pd.read_parquet(path).set_index("object_id")
     if not frame.index.is_unique:
         raise ValueError("Repeated object UUID in the object call")
-    if served() and (frame.final_class.isna().any() or frame.class_changed.any() or frame.renamed.any()):
-        raise ValueError("The served rule changed a class or a name")
+    if served() and (frame.final_class.isna().any() or frame.class_changed.any() or frame.renamed.any()
+                     or frame.counted_class.ne(frame.final_class).any() or frame.outline.ne("object").any()):
+        raise ValueError("The served rule changed a class, a name or an outline")
+    edge = frame.disposition.eq(EDGE_CUT)
+    if frame.counted_class.notna().ne(frame.final_class.notna() & ~edge).any():
+        raise ValueError("The counted classes disagree with the dispositions")
+    if (frame.final_class[edge].ne(frame.served_class[edge]).any() or frame.final_name[edge].ne(frame.served_name[edge]).any()
+            or frame.outline[edge].ne("object").any()):
+        raise ValueError("An object cut by the acquisition edge was reclassified, renamed or reshaped")
     return frame
 
 
@@ -74,10 +90,57 @@ def changed(tag):
     return sorted(rows.index[rows.class_changed])
 
 
-def affected_donors():
-    """Donors with an object that has no QC-passing endocrine intra cell or whose class changed."""
+def edge_cut(tag):
+    """Objects of a donor cut by the acquisition edge: in the scientific tables, but neither counted nor served."""
+    rows = donor(tag)
+    return sorted(rows.index[rows.disposition.eq(EDGE_CUT)])
+
+
+def counted(tag):
+    """Objects of a donor with a counted class, in UUID order: the objects the app serves."""
+    rows = donor(tag)
+    return sorted(rows.index[rows.counted_class.notna()])
+
+
+def reshaped(tag):
+    """Singles of a donor that take the whole-cell outline of their one qualifying cell, in UUID order."""
+    rows = donor(tag)
+    return sorted(rows.index[rows.outline.eq("single_cell")])
+
+
+@lru_cache(None)
+def _cores():
+    path = CALL / "single_cell_cores.parquet"
+    if sha(path) != receipt()["outputs"]["single_cell_cores.parquet"]:
+        raise ValueError("single_cell_cores.parquet differs from its receipt")
+    frame = pd.read_parquet(path).set_index("object_id", verify_integrity=True)
     rows = calls()
-    return sorted(set(rows.donor[rows.final_class.isna() | rows.class_changed]))
+    expected = rows.loc[rows.outline.eq("single_cell"), "single_cell_uuid"].astype(str)
+    if set(frame.index) != set(expected.index) or not frame.cell_uuid.eq(expected.reindex(frame.index)).all():
+        raise ValueError("The Single cell outlines do not match the object call")
+    return frame
+
+
+def single_cell_cores(tag):
+    """Object UUID -> (cell_uuid, core_wkb in level-0 pixels, area_px) for the donor's reshaped Singles."""
+    return _cores().loc[lambda frame: frame.donor.eq(tag), ["cell_uuid", "core_wkb", "area_px"]]
+
+
+def released_cells(tag, assigned):
+    """Cells (index of the assigned_core_uuid series) that leave a reshaped Single: every cell assigned to it but its one cell."""
+    cores = single_cell_cores(tag)
+    inside = assigned[assigned.isin(cores.index)]
+    keep = cores.cell_uuid.reindex(inside.to_numpy()).to_numpy()
+    released = inside.index[inside.index.to_numpy() != keep]
+    if len(inside) - len(released) != len(cores):
+        raise ValueError(f"{tag}: a reshaped Single does not hold its qualifying cell")
+    return released
+
+
+def affected_donors():
+    """Donors with an object that has no QC-passing endocrine intra cell, whose class changed or whose outline changed."""
+    rows = calls()
+    return sorted(set(rows.donor[rows.final_class.isna() | rows.class_changed | rows.outline.eq("single_cell")]))
 
 
 def apply(tag, objects, columns=("new_class", "new_name")):
@@ -100,14 +163,28 @@ def apply(tag, objects, columns=("new_class", "new_name")):
 
 
 def owners():
-    """Islets and Clusters after the call."""
+    """Islets and Clusters of the scientific tables after the call, edge-cut objects included."""
     final = totals()
     return final["islets"] + final["clusters"]
 
 
 def totals():
-    """Final class counts of the call: all classified objects and each class."""
-    rows = calls()
-    counts = rows.final_class.value_counts()
-    return dict(all_objects=int(rows.final_class.notna().sum()), islets=int(counts.get("Islet", 0)),
+    """Physical class counts of the call: every object with a class, edge-cut objects included, and each class."""
+    return _count(calls().final_class)
+
+
+def counted_owners():
+    """Islets and Clusters the app serves: counted objects only."""
+    final = counted_totals()
+    return final["islets"] + final["clusters"]
+
+
+def counted_totals():
+    """Counted class counts: the objects the app serves."""
+    return _count(calls().counted_class)
+
+
+def _count(classes):
+    counts = classes.value_counts()
+    return dict(all_objects=int(classes.notna().sum()), islets=int(counts.get("Islet", 0)),
                 clusters=int(counts.get("EndocrineCluster", 0)), singles=int(counts.get(SINGLE, 0)))

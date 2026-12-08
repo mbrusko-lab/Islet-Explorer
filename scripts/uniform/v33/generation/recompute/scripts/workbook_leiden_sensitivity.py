@@ -24,7 +24,7 @@ def prepare():
     a=ad.read_h5ad(SOURCE);o=a.obs; source_order=list(a.uns['endocrine_labels']);assert set(source_order)=={'Alpha cell','Beta cell','Delta cell','CHGA+ hormone-negative'} and len(source_order)==4
     cnt=np.asarray(a.obsm['phenotype_counts'],float)[:,[list(a.uns['phenotype_names']).index(k) for k in source_order]]
     fit=(o.total_cells_core>=1)&(o.total_cells_peri>0)&o.core_complete.eq(True)&(cnt.sum(axis=1)>0)
-    assert o.shape[0]==object_calls.owners() and o.qupath_object_id.is_unique and fit.equals(o.in_composition_embedding.astype(bool))
+    assert o.shape[0]==object_calls.counted_owners() and o.qupath_object_id.is_unique and fit.equals(o.in_composition_embedding.astype(bool))
     assert set(o.qupath_object_id).isdisjoint(pd.read_csv(ROOT/'retired_clusters.csv').object_uuid)
     assert {'Islet','EndocrineCluster'}==set(o.object_class)
     shares=cnt[fit]/cnt[fit].sum(axis=1)[:,None];assert np.allclose(shares.sum(axis=1),1.)
@@ -52,7 +52,7 @@ def run(workers):
     # Barlow and atlas sources use the same sorted 20-donor object order. The four
     # integer count columns are available immediately; verify them against AnnData
     # before accepting any perturbation or the selected resolution.
-    frame=pd.read_csv(ROOT/'analysis-source/barlow_islet_features.csv');assert len(frame)==object_calls.owners() and frame.qupath_object_id.is_unique
+    frame=pd.read_csv(ROOT/'analysis-source/barlow_islet_features.csv');assert len(frame)==object_calls.counted_owners() and frame.qupath_object_id.is_unique
     columns=['n_core_'+s for s in ('Alpha cell','Beta cell','Delta cell','CHGA+ hormone-negative')]
     used=frame.loc[frame.eligible_pair_current].copy();v=used[columns].to_numpy(float);early_shares=v/v.sum(axis=1)[:,None];early_ids=used.qupath_object_id.astype(str).to_numpy(dtype='U');early_donors=used.case_id.astype(str).to_numpy(dtype='U')
     np.savez(WORK/'input.npz',shares=early_shares,donor=early_donors,uuid=early_ids)

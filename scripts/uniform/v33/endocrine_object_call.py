@@ -1,17 +1,24 @@
 """Assign every v33 endocrine object its class from its QC-passing endocrine intra cells.
 
-Owner rule, 2026-12-07 (see core_crosswalk.classify_object): count the object's intra whole
-cells that pass cell QC and carry one of the four endocrine identities of the public label
-vocabulary (Beta, Alpha, Delta, CHGA+ hormone-negative), before the edge inset. No such
-cell: no class, kept as a record with disposition no_qc_endocrine_cell and left out of
-every count. One cell: Single. Two or more: Islet at a core area of at least 962 µm²,
-otherwise Cluster. No cell is retyped. A changed class gets a new name by the crosswalk
-rule; UUIDs never change.
+Owner rules, 2026-12-07 (see core_crosswalk.classify_object):
 
---rule served keeps every served class. The generation run with it must reproduce the
-served data exactly, which shows that the generalised steps change nothing else.
+- Class. Count the object's intra whole cells that pass cell QC and carry one of the four endocrine identities of the
+  public label vocabulary (Beta, Alpha, Delta, CHGA+ hormone-negative), before the edge inset. No such cell: no
+  class, disposition no_qc_endocrine_cell; the object leaves the scientific tables and is kept as a record. One
+  cell: Single. Two or more: Islet at a core area of at least 962 µm², otherwise Cluster. No cell is retyped. A
+  changed class gets a new name by the crosswalk rule; UUIDs never change.
+- Acquisition edge. An object cut by the acquisition edge (the corrected edge audit finds its core incomplete) is
+  excluded from all counts: disposition acquisition_edge_cut and no counted class. Its visible cells cannot give its
+  class, so it is not reclassified: it keeps its served class, name, outline, cells and band in the scientific
+  tables, and the tissue around it keeps its geometry (the bands of the objects near it, the cells' distances to
+  islets). It is left out of every count, object list and analysis. rule_class records what its count alone gives.
+- One cell per Single. A Single holds exactly one cell. A counted Single whose object outline holds more than one
+  cell takes the whole-cell outline of its one qualifying cell (outline = single_cell); the other cells leave it.
 
-Writes object_calls.parquet, object_call_changes.csv and object_calls.json to --out.
+--rule served keeps every served class and outline. The generation run with it must reproduce the served data
+exactly, which shows that the generalised steps change nothing else.
+
+Writes object_calls.parquet, single_cell_cores.parquet, object_call_changes.csv and object_calls.json to --out.
 """
 import argparse
 import hashlib
@@ -19,13 +26,15 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import shapely
 
-from core_crosswalk import NO_QC_ENDOCRINE_CELL, PREFIX, classify_object, rename_changed
+from core_crosswalk import ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, PREFIX, classify_object, rename_changed
 
 SINGLE = "EndocrineSingle"
 CLASSIFIED = "classified"
 CELL_COLUMNS = ["assigned_core_uuid", "qc_typing_eligible", "phenotype"]
-OBJECT_COLUMNS = ["new_class", "new_name", "core_area_um2"]
+OBJECT_COLUMNS = ["new_class", "new_name", "core_area_um2", "corrected_core_complete"]
+CORE_COLUMNS = ["object_id", "donor", "cell_uuid", "core_wkb", "area_px"]
 
 
 def sha256(path):
@@ -42,7 +51,7 @@ def endocrine_labels(vocabulary):
 
 
 def call_donor(tag, cells, objects, retired, labels, rule):
-    """Return one row per retained object of a donor with its counts and final class."""
+    """Return one row per retained object of a donor with its counts, class, disposition and outline."""
     if not cells.index.is_unique or not objects.index.is_unique:
         raise ValueError(f"{tag}: duplicate cell or object key")
     if not set(OBJECT_COLUMNS) <= set(objects.columns) or not set(CELL_COLUMNS) <= set(cells.columns):
@@ -79,15 +88,28 @@ def call_donor(tag, cells, objects, retired, labels, rule):
     rows["qc_endocrine_core_cells"] = per_object(qualifying)
     for label in labels:
         rows["qc_endocrine__" + label] = per_object(qualifying.loc[qualifying.phenotype.eq(label)])
+    complete = kept.corrected_core_complete
+    if complete.isna().any():
+        raise ValueError(f"{tag}: an object lacks its edge audit")
+    rows["edge_cut"] = ~complete.astype(bool)
     if rule == "served":
-        final = rows.served_class.astype(object)
+        ruled = rows.served_class.astype(object)
     elif rule == "qc-endocrine":
-        final = pd.Series([classify_object(a, n) for a, n in zip(rows.core_area_um2, rows.qc_endocrine_core_cells)],
+        ruled = pd.Series([classify_object(a, n) for a, n in zip(rows.core_area_um2, rows.qc_endocrine_core_cells)],
                           index=rows.index, dtype=object)
     else:
         raise ValueError(f"Unknown rule {rule}")
-    rows["final_class"] = pd.array(final.where(final.notna(), None), dtype="string")
-    rows["disposition"] = pd.array([CLASSIFIED if c is not None else NO_QC_ENDOCRINE_CELL for c in final], dtype="string")
+    rows["rule_class"] = pd.array(ruled.where(ruled.notna(), None), dtype="string")
+    disposition = pd.Series(CLASSIFIED, index=rows.index, dtype=object)
+    if rule == "qc-endocrine":
+        disposition[rows.rule_class.notna() & rows.edge_cut] = ACQUISITION_EDGE_CUT
+    disposition[rows.rule_class.isna()] = NO_QC_ENDOCRINE_CELL
+    rows["disposition"] = pd.array(disposition, dtype="string")
+    # The class in the scientific tables: the rule's class, except that an object cut by the acquisition edge keeps its
+    # served class; an object without a qualifying cell has none.
+    edge = rows.disposition.eq(ACQUISITION_EDGE_CUT)
+    rows["final_class"] = rows.rule_class.where(~edge, rows.served_class).astype("string")
+    rows["counted_class"] = rows.final_class.where(rows.disposition.eq(CLASSIFIED)).astype("string")
     rows["class_changed"] = rows.final_class.notna() & rows.final_class.ne(rows.served_class)
     rows["class_changed"] = rows.class_changed.fillna(False).astype(bool)
     changed = [(tag, uid, cls) for uid, cls in rows.loc[rows.class_changed, "final_class"].items()]
@@ -98,12 +120,25 @@ def call_donor(tag, cells, objects, retired, labels, rule):
     rows.loc[rows.final_class.isna(), "final_name"] = pd.NA
     rows["renamed"] = rows.final_name.notna() & rows.final_name.ne(rows.served_name)
     rows["renamed"] = rows.renamed.fillna(False).astype(bool)
+    # The one qualifying cell of each object the rule makes a Single, and the counted Singles whose outline holds
+    # other cells. The served rule keeps every served outline, and its Singles may hold no qualifying cell or two.
+    rows["single_cell_uuid"] = pd.array([pd.NA] * len(rows), dtype="string")
+    reshape = pd.Series(False, index=rows.index)
+    if rule == "qc-endocrine":
+        singles = rows.rule_class.eq(SINGLE).fillna(False)
+        one = qualifying.loc[qualifying.assigned_core_uuid.isin(rows.index[singles])]
+        if one.assigned_core_uuid.duplicated().any() or len(one) != int(singles.sum()):
+            raise ValueError(f"{tag}: a Single does not hold exactly one qualifying cell")
+        rows["single_cell_uuid"] = pd.array(pd.Series(one.index, index=one.assigned_core_uuid).reindex(rows.index), dtype="string")
+        reshape = rows.counted_class.eq(SINGLE).fillna(False) & rows.core_cells_all.gt(1)
+    rows["outline"] = pd.array(["single_cell" if r else "object" for r in reshape], dtype="string")
     check_calls(rows, labels, rule)
     return rows.reset_index()
 
 
 def check_calls(rows, labels, rule):
-    """Invariant: every final class agrees with the qualifying count and the core area."""
+    """Invariants: every class agrees with the qualifying count and the core area, every object without a counted
+    class carries its disposition, and every counted Single holds one cell."""
     per_type = rows[["qc_endocrine__" + label for label in labels]].sum(axis=1)
     if not per_type.eq(rows.qc_endocrine_core_cells).all():
         raise ValueError("Per-type counts do not add up to the qualifying count")
@@ -111,27 +146,83 @@ def check_calls(rows, labels, rule):
         raise ValueError("Qualifying cells exceed QC-passing or assigned cells")
     if rule == "qc-endocrine":
         expected = [classify_object(a, n) for a, n in zip(rows.core_area_um2, rows.qc_endocrine_core_cells)]
-        if [None if pd.isna(c) else c for c in rows.final_class] != expected:
-            raise ValueError("A final class disagrees with its qualifying count and area")
+        if [None if pd.isna(c) else c for c in rows.rule_class] != expected:
+            raise ValueError("A rule class disagrees with its qualifying count and area")
+    edge = rows.disposition.astype(object).eq(ACQUISITION_EDGE_CUT)
+    if not (rows.final_class[~edge].fillna("") == rows.rule_class[~edge].fillna("")).all():
+        raise ValueError("A final class differs from the rule's class outside the acquisition edge")
+    if not (rows.final_class[edge].eq(rows.served_class[edge]).all() and rows.final_name[edge].eq(rows.served_name[edge]).all()):
+        raise ValueError("An object cut by the acquisition edge was reclassified or renamed")
     named = rows.loc[rows.final_class.notna()]
     if not all(name.rsplit("_", 1)[0] == PREFIX[cls] for name, cls in zip(named.final_name, named.final_class)):
         raise ValueError("A final name does not match its class")
     if named.final_name.duplicated().any():
         raise ValueError("Duplicate final name")
-    if rows.loc[rows.final_class.isna(), "disposition"].ne(NO_QC_ENDOCRINE_CELL).any():
+    disposition = rows.disposition.astype(object)
+    if disposition.eq(NO_QC_ENDOCRINE_CELL).ne(rows.final_class.isna()).any() or rows.final_class.isna().ne(rows.rule_class.isna()).any():
         raise ValueError("An object without a final class lacks its disposition")
+    if rule == "served" and edge.any() or rule == "qc-endocrine" and edge.ne(rows.rule_class.notna() & rows.edge_cut).any():
+        raise ValueError("An object cut by the acquisition edge lacks its disposition")
+    counted = disposition.eq(CLASSIFIED)
+    if not (rows.counted_class.notna().eq(counted).all() and rows.counted_class[counted].eq(rows.final_class[counted]).all()):
+        raise ValueError("A counted class differs from the final class of a counted object")
+    if rule == "served":
+        if rows.outline.ne("object").any() or rows.single_cell_uuid.notna().any():
+            raise ValueError("The served rule changed an outline")
+        return
+    singles = rows.counted_class.eq(SINGLE).fillna(False)
+    if rows.single_cell_uuid[singles].isna().any() or rows.single_cell_uuid.notna().ne(rows.rule_class.eq(SINGLE).fillna(False)).any():
+        raise ValueError("A Single lacks its qualifying cell")
+    if (rows.outline.eq("single_cell") & ~singles).any() or (singles & rows.core_cells_all.gt(1) & rows.outline.ne("single_cell")).any():
+        raise ValueError("A counted Single holds more than one cell")
+
+
+def single_cell_cores(calls, outlines):
+    """The whole-cell outline of each Single that takes it, from the exported cell outlines."""
+    take = calls.loc[calls.outline.eq("single_cell"), ["object_id", "donor", "single_cell_uuid"]]
+    frames = []
+    for tag, rows in take.groupby("donor", sort=True):
+        cells = pd.read_parquet(outlines / f"{tag}.parquet").set_index("cell_uuid", verify_integrity=True)
+        missing = set(rows.single_cell_uuid) - set(cells.index)
+        if missing:
+            raise ValueError(f"{tag}: no exported outline for {sorted(missing)[:3]}")
+        picked = cells.loc[rows.single_cell_uuid.astype(str)]
+        shapes = shapely.from_wkb(picked.cell_wkb.to_numpy())
+        if not (shapely.is_valid(shapes).all() and (shapely.get_type_id(shapes) == 3).all() and (shapely.area(shapes) > 0).all()):
+            raise ValueError(f"{tag}: a Single's cell outline is not one valid polygon")
+        frames.append(pd.DataFrame({"object_id": rows.object_id.to_numpy(), "donor": tag,
+                                    "cell_uuid": rows.single_cell_uuid.astype(str).to_numpy(),
+                                    "core_wkb": picked.cell_wkb.to_numpy(), "area_px": picked.area_px.to_numpy()}))
+    cores = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=CORE_COLUMNS)
+    return cores[CORE_COLUMNS].sort_values(["donor", "object_id"], ignore_index=True)
 
 
 def summarize(calls):
-    matrix = pd.crosstab(calls.served_class, calls.final_class.fillna("none"))
+    """final_classes: every object with a class in the scientific tables, edge-cut objects included with their served
+    class; counted_classes: the objects counted and served; rule_classes: what each object's count alone gives."""
     final = calls.final_class.fillna("none").value_counts()
+    ruled = calls.rule_class.fillna("none").value_counts()
+    edge = calls.disposition.eq(ACQUISITION_EDGE_CUT)
+    counted = calls.counted_class.fillna("not_counted").value_counts()
+    disposition = calls.disposition.value_counts()
+
+    def matrix(column, empty):
+        table = pd.crosstab(calls.served_class, calls[column].fillna(empty))
+        return {s: {f: int(v) for f, v in row.items() if v} for s, row in table.iterrows()}
+
     return dict(
-        objects=len(calls), classified=int(calls.final_class.notna().sum()),
-        no_qc_endocrine_cell=int(calls.final_class.isna().sum()),
+        objects=len(calls), classified=int(calls.counted_class.notna().sum()),
+        no_qc_endocrine_cell=int(disposition.get(NO_QC_ENDOCRINE_CELL, 0)),
+        acquisition_edge_cut=int(disposition.get(ACQUISITION_EDGE_CUT, 0)),
+        acquisition_edge_cut_by_class={k: int(v) for k, v in calls.loc[edge, "final_class"].value_counts().items()},
+        acquisition_edge_cut_by_rule_class={k: int(v) for k, v in calls.loc[edge, "rule_class"].value_counts().items()},
+        rule_classes={k: int(ruled.get(k, 0)) for k in ["Islet", "EndocrineCluster", SINGLE, "none"]},
         final_classes={k: int(final.get(k, 0)) for k in ["Islet", "EndocrineCluster", SINGLE, "none"]},
+        counted_classes={k: int(counted.get(k, 0)) for k in ["Islet", "EndocrineCluster", SINGLE, "not_counted"]},
         class_changes=int(calls.class_changed.sum()), renamed=int(calls.renamed.sum()),
-        served_to_final={s: {f: int(v) for f, v in row.items() if v} for s, row in matrix.iterrows()},
-        singles_by_type={c.split("__", 1)[1]: int(calls.loc[calls.final_class.eq(SINGLE), c].sum())
+        singles_given_their_cell_outline=int(calls.outline.eq("single_cell").sum()),
+        served_to_final=matrix("final_class", "none"), served_to_counted=matrix("counted_class", "not_counted"),
+        singles_by_type={c.split("__", 1)[1]: int(calls.loc[calls.counted_class.eq(SINGLE).fillna(False), c].sum())
                          for c in calls.columns if c.startswith("qc_endocrine__")})
 
 
@@ -141,11 +232,15 @@ def main(argv=None):
     parser.add_argument("--objects", type=Path, required=True, help="object table directory, one parquet per donor")
     parser.add_argument("--roster", type=Path, required=True, help="retired_clusters.csv (donor, object_uuid)")
     parser.add_argument("--vocabulary", type=Path, required=True, help="app/shiny_app/config/v33_cell_labels.json")
+    parser.add_argument("--cell-outlines", type=Path, help="cell outline directory (qupath/cell_outlines.py); "
+                        "required by the qc-endocrine rule")
     parser.add_argument("--rule", choices=["qc-endocrine", "served"], required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.out.exists() and any(args.out.iterdir()):
         parser.error(f"{args.out} is not empty")
+    if args.rule == "qc-endocrine" and not args.cell_outlines:
+        parser.error("the qc-endocrine rule needs --cell-outlines")
     labels = endocrine_labels(json.loads(args.vocabulary.read_text()))
     roster = pd.read_csv(args.roster, dtype=str)
     if roster.duplicated(["donor", "object_uuid"]).any():
@@ -166,16 +261,20 @@ def main(argv=None):
     calls = pd.concat(frames, ignore_index=True)
     if calls.object_id.duplicated().any():
         raise ValueError("Object UUID repeated across donors")
+    cores = single_cell_cores(calls, args.cell_outlines) if args.rule == "qc-endocrine" else pd.DataFrame(columns=CORE_COLUMNS)
     args.out.mkdir(parents=True, exist_ok=True)
     calls.to_parquet(args.out / "object_calls.parquet", index=False, compression="zstd")
-    changes = calls.loc[calls.class_changed | calls.final_class.isna()]
+    cores.to_parquet(args.out / "single_cell_cores.parquet", index=False, compression="zstd")
+    changes = calls.loc[calls.class_changed | calls.disposition.ne(CLASSIFIED) | calls.outline.eq("single_cell")]
     changes.to_csv(args.out / "object_call_changes.csv", index=False)
     receipt = dict(
         rule=args.rule, rule_text=classify_object.__doc__.strip() if args.rule == "qc-endocrine" else "served classes kept",
         endocrine_labels=labels, roster_sha256=sha256(args.roster), vocabulary_sha256=sha256(args.vocabulary),
+        cell_outlines_sha256=sha256(args.cell_outlines / "cell_outlines.json") if args.cell_outlines else None,
         inputs=inputs, totals=summarize(calls),
         by_donor={tag: summarize(group) for tag, group in calls.groupby("donor")},
-        outputs={name: sha256(args.out / name) for name in ["object_calls.parquet", "object_call_changes.csv"]})
+        outputs={name: sha256(args.out / name)
+                 for name in ["object_calls.parquet", "single_cell_cores.parquet", "object_call_changes.csv"]})
     (args.out / "object_calls.json").write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n")
     print(json.dumps(receipt["totals"], indent=1))
 

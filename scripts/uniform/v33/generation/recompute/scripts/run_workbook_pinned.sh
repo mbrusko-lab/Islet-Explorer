@@ -2,8 +2,9 @@
 set -eu
 n=$(realpath "${V33_RUN:?V33_RUN is not set}")
 here=$(realpath "$(dirname "$0")")
-# The Islets and Clusters of the object call (object_calls.py), which the producer checks its input against.
-owners=$(PYTHONPATH="$here/../.." "${V33_TYPING_PYTHON:?V33_TYPING_PYTHON is not set}" -c 'import object_calls; print(object_calls.owners())')
+# The counted Islets and Clusters of the object call (object_calls.py), which the producer checks its input against: an
+# object cut by the acquisition edge is not served.
+owners=$(PYTHONPATH="$here/../.." "${V33_TYPING_PYTHON:?V33_TYPING_PYTHON is not set}" -c 'import object_calls; print(object_calls.counted_owners())')
 podman run --rm --network none --read-only --userns=keep-id --user 1001:1001 --tmpfs /tmp:rw,exec,size=3g \
   --env HOME=/tmp --env NUMBA_CACHE_DIR=/tmp/numba --env MPLCONFIGDIR=/tmp/mpl \
   --env OPENBLAS_NUM_THREADS=1 --env OMP_NUM_THREADS=1 --env NUMBA_NUM_THREADS=1 --env MKL_NUM_THREADS=1 \

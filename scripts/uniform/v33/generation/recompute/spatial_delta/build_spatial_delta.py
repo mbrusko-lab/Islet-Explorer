@@ -1,9 +1,11 @@
 """Materialize only the geometry, membership and parent deltas for the twelve UUID retirements and the object call.
 
-The object call (object_calls.py) adds two kinds of change. An object without a qualifying cell leaves the tables
+The object call (object_calls.py) adds three kinds of change. An object without a qualifying cell leaves the tables
 like a retired cluster. A kept object whose class changes is renamed, and gains or loses its peri band when it
-becomes or stops being an Islet or Cluster; the bands of the Islets and Clusters near it are rebuilt. Under the
-served rule the call changes nothing, and the tables and receipt are those of December 4.
+becomes or stops being an Islet or Cluster; the bands of the Islets and Clusters near it are rebuilt. A Single whose
+outline held other cells takes the whole-cell outline of its one qualifying cell: the other cells leave its core and
+are released into the bands they lie in, like the cells of a removed Islet or Cluster. Under the served rule the call
+changes nothing, and the tables and receipt are those of December 4.
 """
 import hashlib
 import json
@@ -60,7 +62,7 @@ def make_donor(task):
     members = read(src["members"])
     objects_path = SCIENCE / "objects" / f"{tag}.parquet"
     objects = object_calls.apply(tag, read(objects_path, ["new_name", "new_class", "corrected_core_complete"]).drop(index=retired))
-    no_endocrine, changed = object_calls.no_qc_endocrine_cell(tag), object_calls.changed(tag)
+    no_endocrine, reclassed = object_calls.no_qc_endocrine_cell(tag), object_calls.changed(tag)
     dead = [*retired, *no_endocrine]
     cal = json.loads(src["calibration"].read_text())
     tissues = json.loads(src["coverage"].read_text())["features"]
@@ -72,11 +74,20 @@ def make_donor(task):
     geo["new_class"] = objects.new_class.reindex(geo.index)
     geo["new_name"] = objects.new_name.reindex(geo.index)
     all_intra = pd.Series(shapely.from_wkb(old.core_wkb.to_numpy()), index=old.index)
-    intra = all_intra.loc[geo.index]
+    # A reshaped Single's core is its one cell's whole-cell outline. The outline lies inside the former core up to
+    # the native coordinate grid, except where the cell rings another detection that was the former core; there it
+    # surrounds it. Either way it meets the former core.
+    cores = object_calls.single_cell_cores(tag)
+    if len(cores):
+        assert objects.loc[cores.index, "new_class"].eq(SINGLE).all()
+        geo.loc[cores.index, "core_wkb"] = cores.core_wkb
+        new_cores = pd.Series(shapely.from_wkb(cores.core_wkb.to_numpy()), index=cores.index)
+        assert all(all_intra[uid].distance(new_cores[uid]) <= 0.05 for uid in cores.index), tag
+    intra = pd.Series(shapely.from_wkb(geo.core_wkb.to_numpy()), index=geo.index)
     before_owners = set(old.index[old.new_class.ne(SINGLE)])
     owners = set(objects.index[objects.new_class.ne(SINGLE)])
-    # A class change keeps the core, so updated holds the unchanged core of each changed object.
-    peri, _ = new_bands(objects, intra, all_intra, {uid: intra[uid] for uid in changed}, set(dead) & before_owners,
+    # updated holds the current core of each reclassed object: its former core, or a reshaped Single's cell outline.
+    peri, _ = new_bands(objects, intra, all_intra, {uid: intra[uid] for uid in reclassed}, set(dead) & before_owners,
                         geo, cal["x_um_per_pixel"], tissue, before_owners)
     assert geo.core_plus_peri_wkb.notna().eq(geo.index.isin(owners)).all()
     built = time.monotonic()
@@ -86,8 +97,16 @@ def make_donor(task):
     # already be peri cells of a band, which current_members keeps, so they are reviewed but not released.
     detached = set(spatial.index[spatial.assigned_core_uuid.isin(set(dead) & before_owners)])
     spatial.loc[spatial.assigned_core_uuid.isin(dead), "assigned_core_uuid"] = None
-    reviewed = set(changed) | (set(dead) - before_owners)
-    revised, _ = current_members(tag, members, spatial, objects, intra, geo, peri, spatial[["x_um", "y_um"]],
+    # The cells a reshaped Single no longer holds leave its core and are released into the bands they lie in.
+    # A cell of a former Islet or Cluster lay in no band and is released; a cell of a former Single may already be a
+    # peri cell of a band, which current_members keeps.
+    released = object_calls.released_cells(tag, spatial.assigned_core_uuid)
+    from_owner = original_parents.loc[released, "assigned_core_uuid"].isin(before_owners).to_numpy()
+    spatial.loc[released, "assigned_core_uuid"] = None
+    detached |= set(released[from_owner])
+    prior = members.loc[~(members.region.eq("core") & members.cell_uuid.isin(released))]
+    reviewed = set(reclassed) | (set(dead) - before_owners) | set(cores.index)
+    revised, _ = current_members(tag, prior, spatial, objects, intra, geo, peri, spatial[["x_um", "y_um"]],
                                  set(dead), set(), detached, reviewed)
     assert not spatial.assigned_core_uuid.isin(dead).any() and not spatial.display_parent.isin(dead).any()
     changed = original_parents.fillna("").ne(spatial[PARENT].fillna("")).any(axis=1)
@@ -107,9 +126,10 @@ def make_donor(task):
     add = after_index.loc[after_index.index.difference(before_index.index)].reset_index().assign(action="add")
     # A membership is removed only with its object, with a rebuilt or removed band, or when its cell's core became
     # an Islet or Cluster (a cell in such a core is no other object's peri cell).
-    promoted = set(spatial.index[spatial.assigned_core_uuid.isin(set(changed) & owners)])
+    promoted = set(spatial.index[spatial.assigned_core_uuid.isin(set(reclassed) & owners)])
     removable = drop.endocrine_object_uuid.isin(dead) | drop.region.eq("peri") & (
         drop.endocrine_object_uuid.isin(set(peri)) | ~drop.endocrine_object_uuid.isin(owners) | drop.cell_uuid.isin(promoted))
+    removable |= drop.region.eq("core") & drop.cell_uuid.isin(released) & drop.endocrine_object_uuid.isin(cores.index)
     assert removable.all(), drop.loc[~removable].head()
     if object_calls.served():
         assert drop.endocrine_object_uuid.isin(retired).all()
@@ -232,7 +252,7 @@ def main():
             assert {key: totals[key] for key in object_calls.totals()} == object_calls.totals(), (totals, object_calls.totals())
             assert totals["cell_outlines"] == gate["cohort_expected"]["cell_outlines"]
             scope = "Geometry, analytical memberships and parent deltas for the 12 authorized cluster retirements and the object call. The donor tables apply to the signed baseline only."
-            apply = "Drop the 12 roster UUIDs, the objects the object call leaves without a class, and their peri layers. Give every other object its final class and name from the object call; an object that is no longer an Islet or Cluster loses its peri layer. Replace both saved geometries for each listed object; a null previous footprint marks a gained peri layer. Apply membership changes keyed by donor, object UUID, cell UUID and source_region_key. For each listed cell compare previous_* then assign final_* in the existing parent fields. A null original or final native parent is valid."
+            apply = "Drop the 12 roster UUIDs, the objects the object call leaves without a class, and their peri layers. Give every other object its final class and name from the object call; an object that is no longer an Islet or Cluster loses its peri layer. A Single listed in the object call's single_cell_cores.parquet takes that intra outline (its one qualifying cell's whole-cell outline), and its other cells leave its intra layer. Replace both saved geometries for each listed object; a null previous footprint marks a gained peri layer. Apply membership changes keyed by donor, object UUID, cell UUID and source_region_key. For each listed cell compare previous_* then assign final_* in the existing parent fields. A null original or final native parent is valid."
         report = {"scope": scope,
                   "coordinate_system": "QuPath level-0 registered image pixels in WKB; areas are calibrated µm². intra_plus_peri_wkb is the complete outer footprint.",
                   "apply": apply,
@@ -250,7 +270,9 @@ def main():
         if not object_calls.served():
             report["object_call"] = {"rule": object_calls.rule(), "receipt_sha256": object_calls.receipt_sha256(),
                                      "no_qc_endocrine_cell_objects": sum(len(object_calls.no_qc_endocrine_cell(t)) for t in donors),
-                                     "class_changes": sum(len(object_calls.changed(t)) for t in donors)}
+                                     "class_changes": sum(len(object_calls.changed(t)) for t in donors),
+                                     "singles_given_their_cell_outline": sum(len(object_calls.reshaped(t)) for t in donors),
+                                     "acquisition_edge_cut_objects_kept_uncounted": sum(len(object_calls.edge_cut(t)) for t in donors)}
         for name in tables:
             dest = HERE/name
             if dest.exists():

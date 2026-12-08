@@ -18,6 +18,7 @@ sys.path.insert(0, str(roots.CODE / "ki67_deployment"))
 import pandas as pd
 import pyarrow as pa
 import assemble_pubapp_sources as producer
+import object_calls
 from build_scientific_inputs import digest
 from finalize_cell_annotations import COLS, enrich
 
@@ -65,7 +66,15 @@ def annotations(tag):
     case = str(int(tag.split("_")[-1]))
     inv = pd.read_parquet(science_path(tag, "inventory"), columns=[
         "phenotype", "public_broad_class", "edge_adjusted_physical_eligible", *COLS])
-    reference = inv.loc[inv.edge_adjusted_physical_eligible]
+    reference = inv.loc[inv.edge_adjusted_physical_eligible].copy()
+    if not object_calls.served():
+        # The cells of objects cut by the acquisition edge, which the app shows with served objects only
+        # (assemble_pubapp_sources.reparent_edge_zone); verify_source_closure.py rebuilds these fields independently.
+        shown = pd.read_parquet(SHARDS / "edge_cut" / (tag + ".parquet")).set_index("cell_uuid")
+        assert list(shown.columns) == producer.SHOWN and shown.index.is_unique and shown.index.isin(reference.index).all(), tag
+        for column in producer.SHOWN:
+            reference[column] = reference[column].astype("string")
+            reference.loc[shown.index, column] = shown[column]
     path = STAGE / "cell_types" / (case + ".parquet")
     frame = pd.read_parquet(path).set_index("object_id")
     producer.save(enrich(frame, reference).rename_axis("object_id").reset_index(), path, False)

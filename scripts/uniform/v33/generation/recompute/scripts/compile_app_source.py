@@ -20,19 +20,26 @@ import object_calls
 AUDIT = ROOT / 'embedding-audit'
 OBJECT_INVENTORY = ('Endocrine objects classed by their intra whole cells that pass cell QC and are typed Beta, Alpha, Delta '
                     'or CHGA+ hormone-negative, counted before the edge inset: one makes a Single; two or more make a Cluster, '
-                    'or an Islet at a core area of at least 962 µm². Objects with none are not served. Graphs require a complete '
-                    'islet or cluster with at least one measured, named intra endocrine cell and at least one measured peri cell.')
+                    'or an Islet at a core area of at least 962 µm². Objects with none are not served. A Single holds one cell, '
+                    'and its outline is that cell\'s whole-cell outline. Objects cut by the acquisition edge are not counted or '
+                    'served. Graphs require a complete islet or cluster with at least one measured, named intra endocrine cell '
+                    'and at least one measured peri cell.')
 
 
 def owners():
-    """Islets and Clusters after the object call."""
-    totals = object_calls.totals()
-    return totals['islets'] + totals['clusters']
+    """Islets and Clusters the app serves: counted objects only."""
+    return object_calls.counted_owners()
 
 
 def no_qc_endocrine_cell():
     calls = object_calls.calls()
     return set(calls.index[calls.final_class.isna()])
+
+
+def not_served():
+    """Objects the app does not serve: those without a qualifying cell and those cut by the acquisition edge."""
+    calls = object_calls.calls()
+    return set(calls.index[calls.counted_class.isna()])
 
 
 CLASS_TYPES = {'Beta cell': 'qc_endocrine_Beta_cell', 'Alpha cell': 'qc_endocrine_Alpha_cell',
@@ -41,15 +48,27 @@ CLASS_TYPES = {'Beta cell': 'qc_endocrine_Beta_cell', 'Alpha cell': 'qc_endocrin
 
 def object_class_table(census):
     """One row per served object with the counts that give its class, for the release builder and the app loader
-    (app/shiny_app/R/object_class_rule.R). Objects without a qualifying cell are not served and not listed."""
+    (app/shiny_app/R/object_class_rule.R). Objects without a qualifying cell and objects cut by the acquisition edge
+    are not served and not listed."""
     calls = object_calls.calls()
-    kept = calls.loc[calls.final_class.notna()].copy()
+    kept = calls.loc[calls.counted_class.notna()].copy()
     assert sorted(c.split('__', 1)[1] for c in calls if c.startswith('qc_endocrine__')) == sorted(CLASS_TYPES)
+    # The served object as the scientific tables hold it: a Single that took its cell's outline has that outline's
+    # area, and every Single holds one cell (owner, 2026-12-07).
+    served = pd.concat([pd.read_parquet(SCI / 'objects' / (tag + '.parquet'),
+                                        columns=['new_class', 'new_name', 'core_area_um2', 'reviewed_core_cells_all'])
+                        for tag in sorted(kept.donor.unique())]).loc[kept.index]
+    assert served.new_class.eq(kept.counted_class).all() and served.new_name.eq(kept.final_name).all()
+    same = kept.outline.eq('object').to_numpy()
+    np.testing.assert_array_equal(served.core_area_um2.to_numpy()[same], kept.core_area_um2.to_numpy()[same])
     table = pd.DataFrame({'case_id': kept.donor.str.rsplit('_', n=1).str[1].astype(int),
                           'object_uuid': kept.index.astype(str), 'object_name': kept.final_name.astype(str),
-                          'object_class': kept.final_class.astype(str), 'core_area_um2': kept.core_area_um2.astype(float),
+                          'object_class': kept.counted_class.astype(str), 'core_area_um2': served.core_area_um2.astype(float),
+                          'intra_cells': served.reviewed_core_cells_all.astype('int64'),
                           'qc_endocrine_core_cells': kept.qc_endocrine_core_cells.astype('int64'),
                           **{dst: kept['qc_endocrine__' + src].astype('int64') for src, dst in CLASS_TYPES.items()}})
+    singles = table.object_class.eq('EndocrineSingle')
+    assert table.intra_cells[singles].eq(1).all() and table.intra_cells.ge(table.qc_endocrine_core_cells).all()
     table = table.sort_values(['case_id', 'object_uuid'], kind='stable').reset_index(drop=True)
     singles = table.object_class.eq('EndocrineSingle')
     by_donor = table.groupby('case_id').object_class.value_counts().unstack(fill_value=0)
@@ -71,7 +90,7 @@ def feature_tables(tags, schema):
     frame = registered.collect(SHARDS, tags, 'features')
     assert frame.qupath_object_id.is_unique and len(frame) == owners()
     assert not frame.qupath_object_id.isin(pd.read_csv(ROOT/'retired_clusters.csv').object_uuid).any()
-    assert not frame.qupath_object_id.isin(no_qc_endocrine_cell()).any()
+    assert not frame.qupath_object_id.isin(not_served()).any()
     named = frame[['n_core_' + c for c in producer.ENDO]].sum(axis=1)
     assert frame.n_endocrine_core.eq(named).all()
     assert frame.eligible_pair_current.eq(frame.core_complete & named.gt(0) & frame.total_cells_peri.gt(0)).all()
@@ -151,11 +170,13 @@ def checked_reportability(tags,baseline):
     assert len(exclusions)==12 and old.loc[exclusions].qc_measured_intra_macrophage_ratio.eq(1).all()
     retained=old.drop(exclusions)
     calls=object_calls.calls()
-    removed=pd.MultiIndex.from_arrays([calls.donor[calls.final_class.isna()],calls.index[calls.final_class.isna()]],names=['donor','object_uuid'])
+    # Objects without a qualifying cell and objects cut by the acquisition edge are not served.
+    gone=calls.counted_class.isna()
+    removed=pd.MultiIndex.from_arrays([calls.donor[gone],calls.index[gone]],names=['donor','object_uuid'])
     retained=retained.drop(removed)
     current=[]
     for tag in tags:
-        obj=pd.read_parquet(SCI/'objects'/(tag+'.parquet'),columns=['new_name','new_class','physical_core'])
+        obj=pd.read_parquet(SCI/'objects'/(tag+'.parquet'),columns=['new_name','new_class','physical_core']).drop(index=object_calls.edge_cut(tag))
         cells=pd.read_parquet(SCI/'inventory'/(tag+'.parquet'),columns=['assigned_core_uuid','edge_adjusted_physical_eligible','phenotype','subtype_status'])
         members=pd.read_parquet(SCI/'memberships'/(tag+'.parquet'),filters=[('region','==','core')])
         assert members.cell_uuid.is_unique
@@ -173,15 +194,25 @@ def checked_reportability(tags,baseline):
     out=current.set_index(['donor','object_uuid'],verify_integrity=True)
     assert out.index.sort_values().equals(retained.index.sort_values())
     src=retained.loc[out.index].copy()
-    # Names and classes are those of the served data except where the object call changed the class.
-    stable=~out.index.get_level_values('object_uuid').isin(calls.index[calls.class_changed])
+    # Names and classes are those of the served data except where the object call changed the class. A reshaped
+    # Single holds one endocrine cell: its counts are measured again, and a review of its former outline's
+    # macrophage fraction no longer applies, so it is a standard measured endpoint.
+    uids=out.index.get_level_values('object_uuid')
+    reshaped=uids.isin(calls.index[calls.outline.eq('single_cell')])
+    stable=~uids.isin(calls.index[calls.class_changed])&~reshaped
     for dest,column in [('qc_eligible_intra_cells','intra_cells'),('qc_measured_intra_macrophages','intra_macrophages'),
                         ('object_name','object_name'),('object_class','object_class')]:
         np.testing.assert_array_equal(src[dest][stable],out[column][stable])
+    ratio=out.intra_macrophages.div(out.intra_cells.where(out.intra_cells>0))
+    np.testing.assert_allclose(src.qc_measured_intra_macrophage_ratio[~reshaped],ratio[~reshaped],equal_nan=True)
     if not object_calls.served():
         src['object_name']=out.object_name;src['object_class']=out.object_class
-    ratio=out.intra_macrophages.div(out.intra_cells.where(out.intra_cells>0))
-    np.testing.assert_allclose(src.qc_measured_intra_macrophage_ratio,ratio,equal_nan=True)
+        assert out.intra_cells[reshaped].le(1).all() and out.intra_macrophages[reshaped].eq(0).all()
+        for dest,column in [('qc_eligible_intra_cells','intra_cells'),('qc_measured_intra_macrophages','intra_macrophages')]:
+            src.loc[reshaped,dest]=out.loc[reshaped,column].to_numpy()
+        src.loc[reshaped,'biological_intra_macrophage_fraction']=ratio[reshaped].to_numpy()
+        src.loc[reshaped,'intra_macrophage_reportability']='Standard measured endpoint'
+        src.loc[reshaped,['intra_macrophage_review_status','intra_macrophage_review_reason']]=np.nan
     src['qc_measured_intra_macrophage_ratio']=ratio
     frame=src.reset_index()[list(previous.columns)]
     target=STAGE/path.name
@@ -222,12 +253,12 @@ def main():
     counts=census(typed.parent/'inventory',typed)
     dump(STAGE/'verified_cell_label_counts.json',counts)
     census_table=current_table_file(SHARDS,STAGE,tags)
-    assert int(census_table.singles.sum())==object_calls.totals()['singles']
+    assert int(census_table.singles.sum())==object_calls.counted_totals()['singles']
     pair_records=set(zip(frame.qupath_object_id,frame.islet_id))
     assert len(pair_records)==owners()
     audit=read(BASE/'analysis-source/endocrine_object_audit.json')
     retired=set(pd.read_csv(ROOT/'retired_clusters.csv').object_uuid)
-    audit['retained_uncertain']=[r for r in audit['retained_uncertain'] if r['object_id'] not in retired|no_qc_endocrine_cell()]
+    audit['retained_uncertain']=[r for r in audit['retained_uncertain'] if r['object_id'] not in retired|not_served()]
     if not object_calls.served():
         calls=object_calls.calls()
         for r in audit['retained_uncertain']:r['object_name']=calls.at[r['object_id'],'final_name']
@@ -243,8 +274,10 @@ def main():
         summary.update(singles_counted_not_analysed=int(census_table.singles.sum()),object_inventory=OBJECT_INVENTORY,
                        object_call={'rule':object_calls.rule(),'receipt_sha256':object_calls.receipt_sha256(),
                                     **object_class_table(census_table),'no_qc_endocrine_cell':len(no_qc_endocrine_cell()),
+                                    'acquisition_edge_cut':int(object_calls.calls().disposition.eq(object_calls.EDGE_CUT).sum()),
+                                    'singles_given_their_cell_outline':int(object_calls.calls().outline.eq('single_cell').sum()),
                                     'class_changes':int(object_calls.calls().class_changed.sum())})
-        assert summary['object_call']['classified']==object_calls.totals()['all_objects']
+        assert summary['object_call']['classified']==object_calls.counted_totals()['all_objects']
     summary.update(**sig,objects=len(frame),eligible_pairs=eligible,embedding_objects=eligible,
                    independent_final_state_sha256=digest(SCI/'final_state_verification.json'),
                    source_object_features=digest(SCI/'features/core_peri_by_object.parquet'),

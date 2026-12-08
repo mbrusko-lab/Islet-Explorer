@@ -1,8 +1,9 @@
 """The endocrine object call: the class rule, the call step, and how the generation reads the call.
 
-Owner rule, 2026-12-07: an object's class counts only its intra whole cells that pass cell QC and are
+Owner rules, 2026-12-07: an object's class counts only its intra whole cells that pass cell QC and are
 Beta, Alpha, Delta or CHGA+ hormone-negative, before the edge inset; the Singles rule applies to
-Clusters and Islets.
+Clusters and Islets. An object cut by the acquisition edge is excluded from all counts and keeps its served
+class. A Single holds one cell: a counted Single whose outline holds other cells takes its cell's outline.
 """
 import importlib
 import json
@@ -14,12 +15,13 @@ from pathlib import Path
 from uuid import UUID
 
 import pandas as pd
+import shapely
 
 ROOT = Path(__file__).resolve().parents[2]
 V33 = ROOT / "scripts" / "uniform" / "v33"
 GENERATION = V33 / "generation"
 sys.path.insert(0, str(V33))
-from core_crosswalk import NO_QC_ENDOCRINE_CELL, classify_object, rename_changed  # noqa: E402
+from core_crosswalk import ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, classify_object, rename_changed  # noqa: E402
 from endocrine_object_call import call_donor, endocrine_labels, main  # noqa: E402
 
 VOCABULARY = ROOT / "app/shiny_app/config/v33_cell_labels.json"
@@ -31,11 +33,14 @@ def uid(number):
 
 
 def toy_donor():
+    """uid(5) is retired; uid(6) is cut by the acquisition edge; uid(7) is a Single with one detection."""
     objects = pd.DataFrame({
-        "new_class": ["EndocrineCluster", "Islet", "EndocrineSingle", "EndocrineSingle", "EndocrineCluster"],
-        "new_name": ["Cluster_3", "Islet_2", "Single_9", "Single_4", "Cluster_7"],
-        "core_area_um2": [5000.0, 1500.0, 50.0, 300.0, 700.0],
-    }, index=pd.Index([uid(i) for i in range(1, 6)], name="object_id"))
+        "new_class": ["EndocrineCluster", "Islet", "EndocrineSingle", "EndocrineSingle", "EndocrineCluster",
+                      "EndocrineCluster", "EndocrineSingle"],
+        "new_name": ["Cluster_3", "Islet_2", "Single_9", "Single_4", "Cluster_7", "Cluster_5", "Single_6"],
+        "core_area_um2": [5000.0, 1500.0, 50.0, 300.0, 700.0, 400.0, 40.0],
+        "corrected_core_complete": [True, True, True, True, True, False, True],
+    }, index=pd.Index([uid(i) for i in range(1, 8)], name="object_id"))
     cells = [  # object, QC pass, phenotype
         (1, True, "Beta cell"), (1, True, "Unresolved identity"), (1, True, "Endocrine"),
         (1, True, "Acinar cell"), (1, False, None), (1, False, None),
@@ -44,6 +49,8 @@ def toy_donor():
         (4, True, "Beta cell"), (4, True, "Delta cell"),
         (5, True, "Beta cell"), (5, True, "Beta cell"),
         (None, True, "Beta cell"),
+        (6, True, "Beta cell"), (6, True, "Acinar cell"),
+        (7, True, "Delta cell"),
     ]
     frame = pd.DataFrame([{"assigned_core_uuid": uid(o) if o else None, "qc_typing_eligible": q, "phenotype": p}
                           for o, q, p in cells], index=[f"c{i}" for i in range(len(cells))])
@@ -53,7 +60,17 @@ def toy_donor():
 def call_args(folder, out):
     return ["--inventory", str(folder / "inventory"), "--objects", str(folder / "objects"),
             "--roster", str(folder / "roster.csv"), "--rule", "qc-endocrine", "--out", str(out),
-            "--vocabulary", str(VOCABULARY)]
+            "--vocabulary", str(VOCABULARY), "--cell-outlines", str(folder / "cell_outlines")]
+
+
+def write_outlines(folder, cells, shape=None):
+    """Whole-cell outlines of the qualifying cells, as qupath/cell_outlines.py writes them (level-0 pixels)."""
+    (folder / "cell_outlines").mkdir(parents=True, exist_ok=True)
+    qualifying = cells.loc[cells.qc_typing_eligible & cells.phenotype.isin(LABELS)].index
+    shapes = [shape or shapely.box(10 * i, 0, 10 * i + 8, 8) for i in range(len(qualifying))]
+    pd.DataFrame({"cell_uuid": qualifying, "cell_wkb": shapely.to_wkb(shapes),
+                  "area_px": shapely.area(shapes)}).to_parquet(folder / "cell_outlines/ND_1.parquet")
+    (folder / "cell_outlines/cell_outlines.json").write_text("{}\n")
 
 
 def write_call(folder):
@@ -64,6 +81,7 @@ def write_call(folder):
     cells.to_parquet(folder / "inventory/ND_1.parquet")
     objects.to_parquet(folder / "objects/ND_1.parquet")
     pd.DataFrame({"donor": ["ND_1"], "object_uuid": [uid(5)]}).to_csv(folder / "roster.csv", index=False)
+    write_outlines(folder, cells)
     main(call_args(folder, folder / "object_call"))
     return folder / "object_call"
 
@@ -98,13 +116,15 @@ class CallDonorTest(unittest.TestCase):
         cells, objects = toy_donor()
         calls = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine").set_index("object_id")
         self.assertNotIn(uid(5), calls.index)
-        self.assertEqual(calls.qc_endocrine_core_cells.to_dict(), {uid(1): 1, uid(2): 2, uid(3): 0, uid(4): 2})
-        self.assertEqual(calls.core_cells_all.to_dict(), {uid(1): 6, uid(2): 2, uid(3): 1, uid(4): 2})
+        self.assertEqual(calls.qc_endocrine_core_cells.to_dict(), {uid(1): 1, uid(2): 2, uid(3): 0, uid(4): 2,
+                                                                   uid(6): 1, uid(7): 1})
+        self.assertEqual(calls.core_cells_all.to_dict(), {uid(1): 6, uid(2): 2, uid(3): 1, uid(4): 2, uid(6): 2, uid(7): 1})
         self.assertEqual(calls.core_cells_qc[uid(1)], 4)
         # A large former Cluster with one qualifying cell is a Single; immune, Unresolved,
         # generic Endocrine and QC-failed cells stay intra cells but do not count.
         self.assertEqual(calls.final_class.to_dict(), {uid(1): "EndocrineSingle", uid(2): "Islet", uid(3): None,
-                                                       uid(4): "EndocrineCluster"})
+                                                       uid(4): "EndocrineCluster", uid(6): "EndocrineCluster",
+                                                       uid(7): "EndocrineSingle"})
         self.assertEqual(calls.at[uid(3), "disposition"], NO_QC_ENDOCRINE_CELL)
         self.assertTrue(pd.isna(calls.at[uid(3), "final_name"]))
         self.assertEqual(calls.at[uid(2), "final_name"], "Islet_2")
@@ -112,7 +132,28 @@ class CallDonorTest(unittest.TestCase):
         # New names continue after the highest number in the donor, retired objects included.
         self.assertEqual(calls.at[uid(1), "final_name"], "Single_10")
         self.assertEqual(calls.at[uid(4), "final_name"], "Cluster_8")
-        self.assertEqual(calls.class_changed.to_dict(), {uid(1): True, uid(2): False, uid(3): False, uid(4): True})
+        self.assertEqual(calls.class_changed.to_dict(), {uid(1): True, uid(2): False, uid(3): False, uid(4): True,
+                                                         uid(6): False, uid(7): False})
+
+    def test_an_object_cut_by_the_acquisition_edge_keeps_its_served_class_uncounted(self):
+        cells, objects = toy_donor()
+        calls = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine").set_index("object_id")
+        edge = calls.loc[uid(6)]
+        self.assertEqual(edge.disposition, ACQUISITION_EDGE_CUT)
+        self.assertEqual((edge.final_class, edge.final_name), ("EndocrineCluster", "Cluster_5"))
+        self.assertEqual(edge.rule_class, "EndocrineSingle")
+        self.assertTrue(pd.isna(edge.counted_class))
+        self.assertEqual(edge.outline, "object")
+        self.assertEqual(calls.counted_class.dropna().to_dict(), {uid(1): "EndocrineSingle", uid(2): "Islet",
+                                                                  uid(4): "EndocrineCluster", uid(7): "EndocrineSingle"})
+
+    def test_a_counted_single_with_other_cells_takes_its_cells_outline(self):
+        cells, objects = toy_donor()
+        calls = call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine").set_index("object_id")
+        self.assertEqual(calls.outline[calls.outline.eq("single_cell")].index.tolist(), [uid(1)])
+        self.assertEqual(calls.at[uid(1), "single_cell_uuid"], "c0")
+        # A Single with one detection keeps its outline.
+        self.assertEqual((calls.at[uid(7), "outline"], calls.at[uid(7), "single_cell_uuid"]), ("object", "c16"))
 
     def test_served_rule_keeps_every_class(self):
         cells, objects = toy_donor()
@@ -138,13 +179,34 @@ class CallDonorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = write_call(Path(tmp))
             receipt = json.loads((out / "object_calls.json").read_text())
-            self.assertEqual(receipt["totals"]["final_classes"],
-                             {"Islet": 1, "EndocrineCluster": 1, "EndocrineSingle": 1, "none": 1})
-            self.assertEqual(receipt["totals"]["singles_by_type"]["Beta cell"], 1)
+            totals = receipt["totals"]
+            self.assertEqual(totals["final_classes"], {"Islet": 1, "EndocrineCluster": 2, "EndocrineSingle": 2, "none": 1})
+            self.assertEqual(totals["counted_classes"],
+                             {"Islet": 1, "EndocrineCluster": 1, "EndocrineSingle": 2, "not_counted": 2})
+            self.assertEqual(totals["rule_classes"], {"Islet": 1, "EndocrineCluster": 1, "EndocrineSingle": 3, "none": 1})
+            self.assertEqual((totals["acquisition_edge_cut"], totals["singles_given_their_cell_outline"]), (1, 1))
+            self.assertEqual(totals["acquisition_edge_cut_by_rule_class"], {"EndocrineSingle": 1})
+            self.assertEqual((totals["singles_by_type"]["Beta cell"], totals["singles_by_type"]["Delta cell"]), (1, 1))
             changes = pd.read_csv(out / "object_call_changes.csv")
-            self.assertEqual(sorted(changes.object_id), sorted([uid(1), uid(3), uid(4)]))
+            self.assertEqual(sorted(changes.object_id), sorted([uid(1), uid(3), uid(4), uid(6)]))
+            cores = pd.read_parquet(out / "single_cell_cores.parquet")
+            self.assertEqual((cores.object_id.tolist(), cores.cell_uuid.tolist()), ([uid(1)], ["c0"]))
             with self.assertRaises(SystemExit):  # the step refuses to write over an earlier call
                 main(call_args(Path(tmp), out))
+
+    def test_a_single_needs_its_cells_outline_as_one_polygon(self):
+        cells, objects = toy_donor()
+        for shape, message in [(None, "no exported outline"), (shapely.MultiPolygon([shapely.box(0, 0, 1, 1), shapely.box(3, 3, 4, 4)]), "one valid polygon")]:
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                for name in ["inventory", "objects"]:
+                    (folder / name).mkdir(parents=True)
+                cells.to_parquet(folder / "inventory/ND_1.parquet")
+                objects.to_parquet(folder / "objects/ND_1.parquet")
+                pd.DataFrame({"donor": ["ND_1"], "object_uuid": [uid(5)]}).to_csv(folder / "roster.csv", index=False)
+                write_outlines(folder, cells.drop(index="c0") if shape is None else cells, shape)
+                with self.assertRaisesRegex(ValueError, message):
+                    main(call_args(folder, folder / "object_call"))
 
 
 class GenerationReaderTest(unittest.TestCase):
@@ -186,14 +248,31 @@ class GenerationReaderTest(unittest.TestCase):
         self.assertFalse(self.calls.served())
         self.assertEqual(self.calls.no_qc_endocrine_cell("ND_1"), [uid(3)])
         self.assertEqual(self.calls.changed("ND_1"), sorted([uid(1), uid(4)]))
-        self.assertEqual(self.calls.totals(), {"all_objects": 3, "islets": 1, "clusters": 1, "singles": 1})
-        self.assertEqual(self.calls.owners(), 2)
+        self.assertEqual(self.calls.edge_cut("ND_1"), [uid(6)])
+        self.assertEqual(self.calls.reshaped("ND_1"), [uid(1)])
+        self.assertEqual(self.calls.counted("ND_1"), sorted([uid(1), uid(2), uid(4), uid(7)]))
+        # The scientific tables hold the edge-cut object with its served class; the app serves the counted ones.
+        self.assertEqual(self.calls.totals(), {"all_objects": 5, "islets": 1, "clusters": 2, "singles": 2})
+        self.assertEqual(self.calls.owners(), 3)
+        self.assertEqual(self.calls.counted_totals(), {"all_objects": 4, "islets": 1, "clusters": 1, "singles": 2})
+        self.assertEqual(self.calls.counted_owners(), 2)
         out = self.calls.apply("ND_1", self.served_table())
-        self.assertEqual(sorted(out.index), sorted([uid(1), uid(2), uid(4)]))
+        self.assertEqual(sorted(out.index), sorted([uid(1), uid(2), uid(4), uid(6), uid(7)]))
         self.assertEqual(out.new_class.to_dict(),
-                         {uid(1): "EndocrineSingle", uid(2): "Islet", uid(4): "EndocrineCluster"})
-        self.assertEqual(out.new_name.to_dict(), {uid(1): "Single_10", uid(2): "Islet_2", uid(4): "Cluster_8"})
+                         {uid(1): "EndocrineSingle", uid(2): "Islet", uid(4): "EndocrineCluster",
+                          uid(6): "EndocrineCluster", uid(7): "EndocrineSingle"})
+        self.assertEqual(out.new_name.to_dict(), {uid(1): "Single_10", uid(2): "Islet_2", uid(4): "Cluster_8",
+                                                  uid(6): "Cluster_5", uid(7): "Single_6"})
         self.assertTrue((out.dtypes == "string").all())
+
+    def test_a_reshaped_single_keeps_its_cell_and_releases_the_others(self):
+        cores = self.calls.single_cell_cores("ND_1")
+        self.assertEqual((cores.index.tolist(), cores.cell_uuid.tolist()), ([uid(1)], ["c0"]))
+        cells, _ = toy_donor()
+        assigned = cells.assigned_core_uuid
+        self.assertEqual(sorted(self.calls.released_cells("ND_1", assigned)), ["c1", "c2", "c3", "c4", "c5"])
+        with self.assertRaisesRegex(ValueError, "qualifying cell"):
+            self.calls.released_cells("ND_1", assigned.drop(index="c0"))
 
     def test_apply_refuses_a_table_that_is_not_the_served_one(self):
         table = self.served_table()
@@ -203,17 +282,17 @@ class GenerationReaderTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different objects"):
             self.calls.apply("ND_1", self.served_table().drop(index=uid(2)))
 
-    def single_tables(self, extra_endocrine=False):
-        a, b, islet = uid(11), uid(12), uid(13)
+    def single_tables(self, single=uid(1), rows=None):
+        """The counted Singles uid(1) (after its outline change) and uid(7), as the census receives them."""
+        a, b, islet = single, uid(7), uid(2)
+        rows = rows or [  # cell, object, phenotype, broad class, QC pass, inside the edge inset
+            ("x1", a, "Beta cell", "Endocrine", True, True), ("y1", b, "Delta cell", "Endocrine", True, False)]
+        held = pd.Series([r[1] for r in rows]).value_counts()
         objects = pd.DataFrame({"new_class": ["EndocrineSingle", "EndocrineSingle", "Islet"],
-                                "new_name": ["Single_1", "Single_2", "Islet_1"],
-                                "physical_core": [2, 0, 5], "reviewed_core_cells_all": [3, 1, 5]},
+                                "new_name": ["Single_10", "Single_6", "Islet_2"],
+                                "physical_core": [sum(r[5] for r in rows if r[1] == a), 0, 2],
+                                "reviewed_core_cells_all": [int(held.get(a, 0)), int(held.get(b, 0)), 2]},
                                index=pd.Index([a, b, islet], name="object_id"))
-        rows = [  # cell, object, phenotype, broad class, QC pass, inside the edge inset
-            ("x1", a, "Beta cell", "Endocrine", True, True), ("x2", a, "Acinar cell", "Exocrine", True, True),
-            ("x3", a, None, None, False, False), ("y1", b, "Delta cell", "Endocrine", True, False)]
-        if extra_endocrine:
-            rows[1] = ("x2", a, "Alpha cell", "Endocrine", True, True)
         inventory = pd.DataFrame([{"cell_uuid": c, "assigned_core_uuid": o, "phenotype": p, "public_broad_class": g,
                                    "subtype_status": "assigned" if g == "Endocrine" else pd.NA,
                                    "qc_typing_eligible": q, "edge_adjusted_physical_eligible": e,
@@ -227,7 +306,7 @@ class GenerationReaderTest(unittest.TestCase):
 
     def test_census_types_each_single_by_its_endocrine_cell(self):
         rows = self.census.classify(*self.single_tables())
-        self.assertEqual(rows.category.to_dict(), {uid(11): "singles_Beta_cell", uid(12): "singles_Delta_cell"})
+        self.assertEqual(rows.category.to_dict(), {uid(1): "singles_Beta_cell", uid(7): "singles_Delta_cell"})
         summary = self.census.summarize(rows)
         self.assertEqual(summary["single_census_schema"], "pancfloyd.single_object_membership/2")
         self.assertEqual((summary["singles_Beta_cell"], summary["singles_Delta_cell"]), (1, 1))
@@ -236,9 +315,21 @@ class GenerationReaderTest(unittest.TestCase):
         self.assertEqual((summary["singles_endocrine_cell_edge_eligible"],
                           summary["singles_endocrine_cell_edge_excluded"]), (1, 1))
 
-    def test_census_refuses_a_single_with_two_endocrine_cells(self):
+    def test_census_refuses_a_single_with_more_than_one_cell(self):
+        rows = [("x1", uid(1), "Beta cell", "Endocrine", True, True), ("x2", uid(1), "Alpha cell", "Endocrine", True, True),
+                ("y1", uid(7), "Delta cell", "Endocrine", True, False)]
+        with self.assertRaisesRegex(ValueError, "more than one cell"):
+            self.census.classify(*self.single_tables(rows=rows))
+
+    def test_census_refuses_a_single_without_its_endocrine_cell(self):
+        rows = [("x1", uid(1), "Acinar cell", "Exocrine", True, True), ("y1", uid(7), "Delta cell", "Endocrine", True, False)]
         with self.assertRaisesRegex(ValueError, "exactly one"):
-            self.census.classify(*self.single_tables(extra_endocrine=True))
+            self.census.classify(*self.single_tables(rows=rows))
+
+    def test_census_refuses_a_single_that_is_not_counted(self):
+        rows = [("x1", uid(6), "Beta cell", "Endocrine", True, True), ("y1", uid(7), "Delta cell", "Endocrine", True, False)]
+        with self.assertRaisesRegex(ValueError, "not counted"):
+            self.census.classify(*self.single_tables(single=uid(6), rows=rows))
 
 
 if __name__ == "__main__":

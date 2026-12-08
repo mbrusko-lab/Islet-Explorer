@@ -72,9 +72,21 @@ py=$V33_TYPING_PYTHON
 r=$here/recompute
 step exclusion-freeze "$py" "$r/exclusion_gate.py" --freeze
 ki67=$V33_DATA_CHECKOUT/output/v33_registered_ki67_20261203
+# The owner's rule gives a counted Single whose outline holds other cells its one qualifying cell's whole-cell
+# outline, read from the served QuPath project. The served rule keeps every outline; the step keeps its number.
+outlines=()
+if [ "$V33_OBJECT_RULE" = qc-endocrine ]; then
+  : "${V33_QUPATH:?V33_QUPATH (the QuPath launcher) is not set}"
+  step cell-outlines "$py" "$here/qupath/cell_outlines.py" --inventory "$ki67/typing/inventory" \
+    --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json"
+  outlines=(--cell-outlines "$V33_RUN/cell_outlines")
+else
+  n=$((n+1))
+fi
 step object-call "$py" "$repo/scripts/uniform/v33/endocrine_object_call.py" --inventory "$ki67/typing/inventory" \
   --objects "$ki67/deployment/scientific/objects" --roster "$V33_RUN/retired_clusters.csv" \
-  --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json" --rule "$V33_OBJECT_RULE" --out "$V33_RUN/object_call"
+  --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json" --rule "$V33_OBJECT_RULE" "${outlines[@]}" \
+  --out "$V33_RUN/object_call"
 step spatial-delta "$py" "$r/spatial_delta/build_spatial_delta.py"
 step recompute bash "$r/scripts/scientific/recompute.sh"
 step cell-profiles-baseline "$py" "$r/scripts/workbook_cell_profiles.py" baseline

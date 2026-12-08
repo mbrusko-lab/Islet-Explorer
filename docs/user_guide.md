@@ -260,9 +260,10 @@ comes from its intra cells that pass cell QC and are typed Beta, Alpha, Delta or
 CHGA+ hormone-negative (2026-12-07): one such cell makes a Single, two or more make
 an Islet when the core area is at least 962 µm² and a Cluster otherwise. A Single
 is its one cell, drawn with that cell's outline. Objects without such a cell, and
-objects cut by the acquisition edge, are kept in the source records but are not
-counted or served; the cells of edge-cut objects still count in whole-tissue
-totals. The Trajectory tab places the Islets and Clusters with at least one typed
+objects that reach the edge of the image (the object's outline comes within one
+pixel of the 5 µm inset of the image, or one of its cells crosses that inset), are
+kept in the source records but are not counted or served; the cells of edge-cut
+objects still count in whole-tissue totals. The Trajectory tab places the Islets and Clusters with at least one typed
 intra β cell on its axis.
 
 Open **View Controls** to set point coloring, donor palette, point size,

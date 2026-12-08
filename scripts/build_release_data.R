@@ -886,6 +886,7 @@ build_release <- function(options) {
       }
     }
     if (isTRUE(label_groups$reviewed_typing)) {
+      check_v33_band_geometry(geom, donor)
       reviewed_outlines[[donor]] <- reviewed_endocrine_geometry(geom, donor)
     }
   }

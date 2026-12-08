@@ -601,6 +601,20 @@ test_that("the release validator applies the endocrine object class rule", {
                        qc_endocrine_Beta_cell = c(0L, 2L, 1L), qc_endocrine_Alpha_cell = c(2L, 0L, 0L),
                        qc_endocrine_Delta_cell = 0L, `qc_endocrine_CHGAplus_hormone-negative` = 0L,
                        check.names = FALSE)
+  dir.create(file.path(root, "geometry"))
+  geometry_path <- file.path(root, "geometry", "0042.gpkg")
+  geometry <- function(owners, empty_peri = FALSE) {
+    outlines <- data.frame(
+      classification = sprintf('{"name":"%s"}', c("Islet", "Islet", "EndocrineSingle", rep("IsletExpanded", 2))),
+      object_class = ledger$object_class[c(1:3, 1:2)],
+      name = c(ledger$object_name, paste0(ledger$object_name[1:2], "_exp20um")),
+      qupath_object_id = c(ledger$object_uuid, NA, NA),
+      parent_core_uuid = c(NA, NA, NA, owners))
+    box <- function(x, r) sf::st_polygon(list(rbind(c(x - r, -r), c(x + r, -r), c(x + r, r), c(x - r, r), c(x - r, -r))))
+    shapes <- sf::st_sfc(box(0, 2), box(20, 2), box(40, 2), box(0, if (empty_peri) 2 else 4), box(20, 4))
+    sf::st_write(sf::st_sf(outlines, geometry = shapes),
+                 geometry_path, layer = "segmentation", delete_layer = TRUE, quiet = TRUE)
+  }
   # Writes the release's census, class table and uniform_release.json, and returns the manifest as read back.
   write_release <- function(ledger, census, schema = "pancfloyd.single_object_membership/2", object_call = TRUE) {
     utils::write.csv(census, census_path, row.names = FALSE)
@@ -616,7 +630,15 @@ test_that("the release validator applies the endocrine object class rule", {
     jsonlite::read_json(path, simplifyVector = TRUE)
   }
   check <- function(uniform) validator$check_release_object_classes(root, uniform, "app/shiny_app/R/object_class_rule.R")
+  geometry(c("c1", "i2"))
   expect_true(check(write_release(ledger, census)))
+  geometry(c("c1", "s3"))
+  expect_error(check(write_release(ledger, census)), "exactly one band per Islet or Cluster UUID")
+  geometry(c("c1", "c1"))
+  expect_error(check(write_release(ledger, census)), "exactly one band per Islet or Cluster UUID")
+  geometry(c("c1", "i2"), empty_peri = TRUE)
+  expect_error(check(write_release(ledger, census)), "has no positive peri area")
+  geometry(c("c1", "i2"))
   # A large object with one qualifying cell is a Single, whatever its area.
   wrong <- ledger
   wrong$qc_endocrine_core_cells[2] <- wrong$qc_endocrine_Beta_cell[2] <- 1L

@@ -105,16 +105,19 @@ def anatomy(tag):
     # On an image whose field the run corrects, the cells outside the corrected 5 µm inset lose their edge-adjusted
     # eligibilities in the inventories, memberships and figure calls (image_edges.refresh).
     corrected=tag in image_edges.corrected()
-    edited=bool(dead) or bool(reclassed) or bool(reshaped) or bool(edge) or corrected
+    ring_changed=object_calls.geometry_changed(tag)
+    edited=bool(dead) or bool(reclassed) or bool(reshaped) or bool(edge) or bool(ring_changed) or corrected
     changes=bytag(DELTA/'surviving_peri_contours.parquet',tag)
     pairs=bytag(DELTA/'membership_delta.parquet',tag)
     parents=bytag(DELTA/'cell_parent_delta.parquet',tag).set_index('cell_uuid',verify_integrity=True)
-    g=read(OLD/'geometry'/f).drop(index=retired)
+    source_geometry=read(OLD/'geometry'/f)
+    g=source_geometry.drop(index=retired)
     g=object_calls.apply(tag,g)
+    g=object_calls.apply_core_geometry(tag,g)
     # A reshaped Single's intra outline is its one qualifying cell's whole-cell outline (owner, 2026-12-07).
     cores=object_calls.single_cell_cores(tag);dx,dy=native_calibration(tag)
     assert list(cores.index)==reshaped and g.loc[reshaped,'new_class'].eq('EndocrineSingle').all()
-    former_core=g.loc[reshaped,'core_wkb'].copy()
+    former_core=source_geometry.loc[reshaped,'core_wkb'].copy()
     g.loc[reshaped,'core_wkb']=cores.core_wkb.reindex(reshaped).to_numpy()
     g.loc[reshaped,'core_area_um2']=(cores.area_px.reindex(reshaped)*dx*dy).to_numpy()
     for c in changes.itertuples():
@@ -164,7 +167,7 @@ def anatomy(tag):
     cov=read(OLD/'structure_coverage'/f)
     blocks=list(dict.fromkeys(zip(cov.region,cov.structure_mask)))
     cov=cov.loc[~cov.object_id.isin(dead)].copy()
-    old_geometry=read(OLD/'geometry'/f,['core_plus_peri_wkb'])
+    old_geometry=source_geometry[['core_plus_peri_wkb']]
     gained=[c.object_uuid for c in changes.itertuples() if pd.isna(c.previous_intra_plus_peri_sha256)]
     if edited:
         # Final names and classes; the peri rows of a lost layer go, and a gained layer gets rows to measure below.
@@ -185,8 +188,18 @@ def anatomy(tag):
     for layer in LAYERS:
         path=source_masks/(layer+'.tif')
         with LIMIT:assert sha(path)==mask_record[layer]
-        if not len(changes) and not len(reshaped):continue
+        if not len(changes) and not len(reshaped) and not len(ring_changed):continue
         with LIMIT,open_mask(path) as src:
+            for uid in set(ring_changed).intersection(g.index).difference(reshaped).difference(changes.object_uuid):
+                roi=shapely.from_wkb(g.at[uid,'core_wkb'])
+                old_roi=shapely.from_wkb(source_geometry.at[uid,'core_wkb'])
+                key=cov.object_id.eq(uid)&cov.region.eq('core')&cov.structure_mask.eq(layer)
+                assert key.sum()==1
+                np.testing.assert_allclose([old_roi.area*dx*dy,crop_area(src,old_roi)*dx*dy],
+                                           cov.loc[key,['region_area_um2','structure_area_um2']].iloc[0].values.astype(float),
+                                           rtol=1e-8,atol=2e-6)
+                raw=crop_area(src,roi)*dx*dy;area=roi.area*dx*dy
+                cov.loc[key,['region_area_um2','structure_area_um2','structure_area_pct']]=[area,raw,100*raw/area]
             for uid in reshaped:
                 # The intra rows of a reshaped Single are measured on its cell outline; the former values are checked first.
                 old_roi,roi=shapely.from_wkb(former_core[uid]),shapely.from_wkb(g.at[uid,'core_wkb'])
@@ -198,10 +211,15 @@ def anatomy(tag):
             for c in changes.itertuples():
                 core=shapely.from_wkb(g.at[c.object_uuid,'core_wkb'])
                 new=c.object_uuid in gained
+                old_core=shapely.from_wkb(source_geometry.at[c.object_uuid,'core_wkb'])
                 prior=None if new else shapely.from_wkb(old_geometry.at[c.object_uuid,'core_plus_peri_wkb'])
                 final=shapely.from_wkb(c.intra_plus_peri_wkb)
                 pitch=c.pixel_width_um*c.pixel_height_um
-                for region,old_roi,roi in [('core',core,core),('peri',None if new else prior.difference(core),shapely.from_wkb(c.peri_wkb)),('core_plus_peri',None if new else prior.union(core),final.union(core))]:
+                for region,old_roi,roi in [
+                    ('core',old_core,core),
+                    ('peri',None if new else prior.difference(old_core),shapely.from_wkb(c.peri_wkb)),
+                    ('core_plus_peri',None if new else prior,final.union(core))
+                ]:
                     key=cov.object_id.eq(c.object_uuid)&cov.region.eq(region)&cov.structure_mask.eq(layer)
                     assert key.sum()==1
                     if old_roi is not None:

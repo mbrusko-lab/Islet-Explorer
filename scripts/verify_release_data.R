@@ -51,7 +51,9 @@ check_release_object_classes <- function(data_root, uniform, rule_file) {
          call. = FALSE)
   }
   census <- utils::read.csv(census_path, check.names = FALSE, stringsAsFactors = FALSE)
-  rules$check_object_classes(rules$read_object_classes(data_root, uniform), census, uniform)
+  ledger <- rules$read_object_classes(data_root, uniform)
+  rules$check_object_classes(ledger, census, uniform)
+  rules$check_v33_published_bands(data_root, ledger, check_area = TRUE)
   invisible(TRUE)
 }
 

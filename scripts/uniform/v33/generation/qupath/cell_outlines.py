@@ -7,12 +7,14 @@ owner-working-project) without saving it: each donor's hierarchy must match its 
 read. For every donor it writes the level-0 pixel outline of each intra cell (assigned to an endocrine object) that
 passes cell QC and carries one of the four endocrine identities. With --geometry-run, also export all
 segmentations whose envelopes touch a geometry part's bounding box, regardless of type, assignment or QC.
+With --merge-screen, include each screened group's bounding box so space between merged parts is covered.
 
-  RUN/cell_outlines/<donor>.parquet   cell_uuid, cell_wkb, area_px
-  RUN/cell_outlines/cell_outlines.json  inputs, counts and output hashes
+  OUT/<donor>.parquet   cell_uuid, cell_wkb, area_px
+  OUT/cell_outlines.json  inputs, counts and output hashes
 
-Usage: cell_outlines.py --inventory DIR --vocabulary FILE [--geometry-run DIR] [--workers N]. Environment: the generation's variables
-(roots.py) and V33_QUPATH. Run with the typing Python.
+Usage: cell_outlines.py --inventory DIR --vocabulary FILE [--geometry-run DIR [--merge-screen DIR]]
+                        [--out NEW_DIR] [--workers N].
+Environment: the generation's variables (roots.py) and V33_QUPATH. Run with the typing Python.
 """
 import argparse
 import concurrent.futures
@@ -21,6 +23,7 @@ import json
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import shapely
 
@@ -53,36 +56,83 @@ def qualifying(cells, labels):
     return cells.index[cells.assigned_core_uuid.notna() & passed & cells.phenotype.isin(labels)]
 
 
-def scope(tag, run):
+def scope(tag, run, groups, screened_geometry_sha, output_dir):
     """Hash-bind the complete geometry used to select pre-QC detections by their ROI envelopes."""
     file = run / "scientific/geometry" / f"{tag}.parquet"
     receipt = run / "scientific/anatomy_receipts" / f"{tag}.json"
     checksum = digest(file)
     if checksum != json.loads(receipt.read_text())["geometry_sha256"]:
         raise ValueError(f"{tag}: outline selection geometry differs from its anatomy receipt")
+    if screened_geometry_sha is not None and checksum != screened_geometry_sha:
+        raise ValueError(f"{tag}: outline selection geometry differs from its merge screen")
     frame = pd.read_parquet(file, columns=["core_wkb"])
     if not frame.index.is_unique:
         raise ValueError(f"{tag}: repeated core UUID in outline selection geometry")
     shapes = shapely.from_wkb(frame.core_wkb.to_numpy())
-    bounds = shapely.bounds(shapely.get_parts(shapes))
     if not (shapely.is_valid(shapes).all() and (shapely.area(shapes) > 0).all()):
         raise ValueError(f"{tag}: invalid or empty core in outline selection geometry")
-    path = OUT / "lists" / f"{tag}.bounds.tsv"
+    parts = shapely.bounds(shapely.get_parts(shapes))
+    envelopes = []
+    for members in groups:
+        selected = frame.index.get_indexer(members)
+        if (selected < 0).any():
+            raise ValueError(f"{tag}: a screened merge source lacks certified geometry")
+        envelopes.append(shapely.total_bounds(shapes[selected]))
+    bounds = np.vstack([parts, envelopes]) if envelopes else parts
+    path = output_dir / "lists" / f"{tag}.bounds.tsv"
     pd.DataFrame(bounds, columns=["xmin", "ymin", "xmax", "ymax"]).to_csv(path, sep="\t", index=False)
-    return path, dict(geometry_sha256=checksum, bounds_sha256=digest(path), parts=len(bounds))
+    return path, dict(geometry_sha256=checksum, bounds_sha256=digest(path), parts=len(parts),
+                      merge_envelopes=len(envelopes))
+
+
+def merge_screen(folder, geometry_run, run, tags):
+    """Read witnessed merge groups from the same sealed geometry, class call and image edge."""
+    manifest = folder / "receipt.json"
+    checksum = digest(manifest)
+    proof = json.loads(manifest.read_text())
+    crosswalk = folder / "merge_crosswalk_preview.csv"
+    if (proof["scope"] != "review_only" or set(proof["donors"]) != set(tags)
+            or proof["object_call_sha256"] != digest(run / "object_call/object_calls.json")
+            or proof["image_edge_sha256"] != digest(run / "image_edge/verification.json")
+            or proof["outputs"][crosswalk.name] != digest(crosswalk)):
+        raise ValueError("Merge screen does not match the sealed outline selection run")
+    rows = pd.read_csv(crosswalk, dtype={"donor": str, "survivor_uuid": str, "source_uuid": str})
+    keys = ["donor", "survivor_uuid", "source_uuid"]
+    if rows[keys].isna().any().any() or rows.duplicated(["donor", "source_uuid"]).any() or not set(rows.donor) <= set(tags):
+        raise ValueError("Invalid merge screen source UUIDs")
+    donors = {}
+    for tag in tags:
+        report = proof["donors"][tag]
+        geometry = geometry_run / "scientific/geometry" / f"{tag}.parquet"
+        anatomy = geometry_run / "scientific/anatomy_receipts" / f"{tag}.json"
+        geometry_sha = digest(geometry)
+        if (geometry_sha != json.loads(anatomy.read_text())["geometry_sha256"]
+                or report["geometry_sha256"] != geometry_sha):
+            raise ValueError(f"{tag}: merge screen differs from the certified geometry")
+        groups = []
+        for owner, members in rows.loc[rows.donor.eq(tag)].groupby("survivor_uuid"):
+            ids = members.source_uuid.tolist()
+            if owner not in ids or len(ids) < 2 or not members["size"].eq(len(ids)).all():
+                raise ValueError(f"{tag}: invalid screened merge group {owner}")
+            groups.append(ids)
+        if len(groups) != report["groups"] or sum(len(ids) - 1 for ids in groups) != report["absorbed"]:
+            raise ValueError(f"{tag}: merge groups differ from the screen receipt")
+        donors[tag] = (groups, report["geometry_sha256"])
+    return donors, checksum
 
 
 def export(task):
-    tag, inventory, labels, entry, certified, geometry_run = task
+    tag, inventory, labels, entry, certified, geometry_run, groups, screened_geometry_sha, output_dir = task
     hierarchy = PROJECT / "data" / str(entry) / "data.qpdata"
     if digest(hierarchy) != certified:
         raise RuntimeError(f"{tag}: the served project's hierarchy differs from its certificate")
     cells = pd.read_parquet(inventory / f"{tag}.parquet", columns=CELL_COLUMNS)
     wanted = sorted(qualifying(cells, labels))
-    listed = OUT / "lists" / f"{tag}.tsv.gz"
+    listed = output_dir / "lists" / f"{tag}.tsv.gz"
     pd.DataFrame({"cell_uuid": wanted}).to_csv(listed, index=False, sep="\t")
-    raw = OUT / "raw" / f"{tag}.tsv.gz"
-    bounds, selection = scope(tag, geometry_run) if geometry_run else (None, None)
+    raw = output_dir / "raw" / f"{tag}.tsv.gz"
+    bounds, selection = (scope(tag, geometry_run, groups, screened_geometry_sha, output_dir)
+                         if geometry_run else (None, None))
     # Do not reuse a raw export that was written with a different spatial scope.
     raw.unlink(missing_ok=True)
     qupath("export_cell_outlines.groovy", tag, [PROJECT, tag, listed, raw, entry, bounds or "-"], raw)
@@ -99,9 +149,10 @@ def export(task):
         raise RuntimeError(f"{tag}: an exported area differs from its outline")
     out = pd.DataFrame({"cell_uuid": table.cell_uuid, "cell_wkb": shapely.to_wkb(shapes),
                         "area_px": table.area_px.astype(float)}).sort_values("cell_uuid", ignore_index=True)
-    out.to_parquet(OUT / f"{tag}.parquet", index=False, compression="zstd")
+    out.to_parquet(output_dir / f"{tag}.parquet", index=False, compression="zstd")
     return tag, dict(cells=len(out), inventory_sha256=digest(inventory / f"{tag}.parquet"), hierarchy_sha256=certified,
-                     list_sha256=digest(listed), raw_sha256=digest(raw), outlines_sha256=digest(OUT / f"{tag}.parquet"),
+                     list_sha256=digest(listed), raw_sha256=digest(raw),
+                     outlines_sha256=digest(output_dir / f"{tag}.parquet"),
                      **({} if selection is None else dict(
                          selection=selection, qualifying_intra=len(wanted),
                          not_qc_eligible=int((~cells.qc_typing_eligible.reindex(table.cell_uuid)
@@ -113,29 +164,38 @@ def main(argv=None):
     parser.add_argument("--inventory", type=Path, required=True, help="typing inventory directory, one parquet per donor")
     parser.add_argument("--vocabulary", type=Path, required=True, help="app/shiny_app/config/v33_cell_labels.json")
     parser.add_argument("--geometry-run", type=Path, help="completed generation defining the pre-QC outline scope")
+    parser.add_argument("--merge-screen", type=Path, help="certified neighbor screen of the geometry run")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--out", type=Path, default=OUT, help="new directory for the certified ROI export")
     args = parser.parse_args(argv)
-    if (OUT / "cell_outlines.json").exists():
-        parser.error(f"{OUT} already has a completed outline export")
+    out = args.out.resolve()
+    if out.exists() and any(out.iterdir()):
+        parser.error(f"{out} already contains an outline export")
     if args.geometry_run and args.geometry_run.resolve() == roots.RUN:
         parser.error("--geometry-run must be a separate, completed generation")
+    if args.merge_screen and not args.geometry_run:
+        parser.error("--merge-screen requires --geometry-run")
     labels = endocrine_labels(json.loads(args.vocabulary.read_text()))
     acquisitions = json.loads((SERVED / "inputs/native-acquisitions.json").read_text())
     certificate = {row["donor"]: row["hierarchy_sha256"] for row in json.loads((SERVED / "verified.json").read_text())["donors"]}
     tags = sorted(p.stem for p in args.inventory.glob("*.parquet"))
     if not tags or set(tags) != set(acquisitions) or set(tags) != set(certificate):
         raise ValueError("The inventory, the project and its certificate hold different donors")
+    groups, merge_screen_sha = merge_screen(args.merge_screen, args.geometry_run, roots.RUN, tags) if args.merge_screen else ({}, None)
     for folder in ("lists", "raw"):
-        (OUT / folder).mkdir(parents=True, exist_ok=True)
+        (out / folder).mkdir(parents=True, exist_ok=True)
     (roots.RUN / "qupath/logs").mkdir(parents=True, exist_ok=True)
-    tasks = [(tag, args.inventory, labels, acquisitions[tag]["entry_id"], certificate[tag], args.geometry_run) for tag in tags]
+    tasks = [(tag, args.inventory, labels, acquisitions[tag]["entry_id"], certificate[tag], args.geometry_run,
+              *groups.get(tag, ([], None)), out) for tag in tags]
     with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
         donors = dict(pool.map(export, tasks))
     receipt = dict(source_project=str(PROJECT), certificate_sha256=digest(SERVED / "verified.json"),
                    vocabulary_sha256=digest(args.vocabulary), endocrine_labels=labels,
                    cells=sum(row["cells"] for row in donors.values()), donors=donors,
                    code_sha256={name: digest(HERE / name) for name in ("cell_outlines.py", "export_cell_outlines.groovy")})
-    (OUT / "cell_outlines.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    if merge_screen_sha is not None:
+        receipt["merge_screen_sha256"] = merge_screen_sha
+    (out / "cell_outlines.json").write_text(json.dumps(receipt, indent=2) + "\n")
     print("Exported", receipt["cells"], "cell outlines from", len(donors), "donors", flush=True)
 
 

@@ -126,9 +126,23 @@ read_object_counts <- function(path, manifest) {
   d
 }
 
-load_object_counts <- function() {
-  read_object_counts(data_path("endocrine_objects_by_donor.csv"), root_identity_typing_manifest())
-}
+load_object_counts <- local({
+  checked <- NULL
+  function() {
+    path <- data_path("endocrine_objects_by_donor.csv")
+    manifest <- root_identity_typing_manifest()
+    counts <- read_object_counts(path, manifest)
+    if (uses_current_cell_vocabulary(manifest) && islet_is_production()) {
+      root <- normalizePath(dirname(path), mustWork = TRUE)
+      stamp <- list(root, manifest$object_call$sha256)
+      if (!identical(checked, stamp)) {
+        check_v33_published_bands(root, read_object_classes(root, manifest))
+        checked <<- stamp
+      }
+    }
+    counts
+  }
+})
 
 object_counts_card_ui <- function(ns) {
   div(class = "card",

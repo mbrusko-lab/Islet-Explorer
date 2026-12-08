@@ -58,7 +58,7 @@ def new_bands(objects, cores, former, updated, lost_non_single, geom, pitch, tis
     shape_list = cores.loc[owners].to_numpy()
     tree = shapely.STRtree(shape_list)
     affected = set(updated).intersection(owners) | set(extra).intersection(owners)
-    for uid in (set(updated).intersection(set(owners) | formerly_large) | lost_non_single):
+    for uid in set(updated) | lost_non_single:
         check = [former[uid], updated[uid]] if uid in updated else [former[uid]]
         for g in check:
             affected.update(owners[tree.query(g, predicate='dwithin', distance=20 / pitch)])
@@ -90,7 +90,32 @@ def current_members(donor, prior, cells, objs, geoms, geom, bands, coords, gone_
     drop |= prior.region.eq('peri') & (~prior.endocrine_object_uuid.isin(owners) | prior.endocrine_object_uuid.isin(bands) |
                                        prior.cell_uuid.isin(changed_class_cells))
     changed.update(set(prior.loc[drop, 'cell_uuid']).difference(gone_cell))
-    members = prior.loc[~drop, ['donor', 'cell_uuid', 'endocrine_object_uuid', 'region']].copy()
+    members = prior.loc[~drop].copy()
+    previous_core = prior.loc[prior.region.eq('core')].set_index('cell_uuid').endocrine_object_uuid
+    if not previous_core.index.is_unique:
+        raise ValueError(f'{donor}: a cell has multiple core memberships')
+    expected_core = current.dropna().astype('string')
+    previous_owner = previous_core.astype('string').to_dict()
+    changed_core = [cell for cell, owner in expected_core.items() if previous_owner.get(cell) != owner]
+    if len(changed_core):
+        required = {'donor', 'cell_uuid', 'endocrine_object_uuid', 'region', 'core_complete',
+                    'edge_adjusted_physical_eligible', 'edge_adjusted_nucleus_eligible'}
+        if set(prior.columns) != required:
+            raise ValueError(f'{donor}: unexpected core-membership schema for ring-fill reassociation')
+        members = members.loc[~(members.region.eq('core') & members.cell_uuid.isin(changed_core))]
+        rows = []
+        for cell in changed_core:
+            owner = current.at[cell]
+            row = {column: pd.NA for column in prior.columns}
+            row.update(donor=donor, cell_uuid=cell, endocrine_object_uuid=owner, region='core',
+                       core_complete=objs.at[owner, 'corrected_core_complete'],
+                       edge_adjusted_physical_eligible=cells.at[cell, 'edge_adjusted_physical_eligible'],
+                       edge_adjusted_nucleus_eligible=cells.at[cell, 'edge_adjusted_nucleus_eligible'])
+            rows.append(row)
+        additions = pd.DataFrame(rows, columns=prior.columns)
+        for column in prior.columns:
+            additions[column] = additions[column].astype(prior[column].dtype)
+        members = pd.concat([members, additions], ignore_index=True)
     points = shapely.points(coords.loc[ids, ['x_um', 'y_um']].to_numpy() / 0.3774)
     non_single_member = current.isin(owners).to_numpy()
     frames = [members]

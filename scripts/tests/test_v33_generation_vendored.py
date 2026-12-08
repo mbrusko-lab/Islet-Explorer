@@ -8,8 +8,9 @@ from pathlib import Path
 GENERATION = Path(__file__).resolve().parents[1] / "uniform/v33/generation"
 OWN_FILES = {"README.md", "AS_RUN.json", "roots.py", "run_generation.sh", "compare_generations.py", "object_calls.py",
              "image_edges.py",
+             "prepare_geometry_preview.sh", "review_object_neighbors.py", "preview_core_geometry.py",
              "qupath/qupath_step.py", "qupath/apply.groovy", "qupath/verify_annotations.groovy",
-             "qupath/cell_outlines.py", "qupath/export_cell_outlines.groovy",
+             "qupath/cell_outlines.py", "qupath/compare_saved_hierarchy.groovy", "qupath/export_cell_outlines.groovy",
              "pseudotime/predecessor.py", "pseudotime/run_pseudotime.sh", "pseudotime/compare_replay.py"}
 # An absolute path under a mount or home root, a home lookup, a conda install or an IPv4 address.
 MACHINE_SPECIFIC = re.compile(r"(?<![\w.])/(?:home|Users|data|mnt|media|srv|scratch|blue|orange)/|Path\.home\(\)"

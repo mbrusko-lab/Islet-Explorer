@@ -27,7 +27,12 @@ Owner rules, 2026-12-07 (see core_crosswalk.classify_object):
 --rule served keeps every served class, outline and core completeness. The generation run with it must reproduce
 the served data exactly, which shows that the generalised steps change nothing else.
 
-Writes object_calls.parquet, single_cell_cores.parquet, object_call_changes.csv and object_calls.json to --out.
+Under qc-endocrine, per-object interior rings are filled only within analysis Tissue and outside every other core
+before area classification; edge-cut scientific cores are unchanged. Whole-cell overlap reassociation follows
+PICK_SHARE and never replaces an established owner silently.
+
+Writes object_calls.parquet, single_cell_cores.parquet, core_geometry_edits.parquet, core_ring_audit.parquet,
+cell_assignment_changes.parquet, object_call_changes.csv and object_calls.json to --out.
 """
 import argparse
 import hashlib
@@ -40,6 +45,7 @@ import shapely
 import image_edge
 from core_crosswalk import (ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, PREFIX, STAINING_ARTIFACT, classify_object,
                             rename_changed)
+from object_geometry import reassociate_added_area, ring_additions_by_object
 
 SINGLE = "EndocrineSingle"
 CLASSIFIED = "classified"
@@ -47,6 +53,11 @@ CELL_COLUMNS = ["assigned_core_uuid", "qc_typing_eligible", "phenotype"]
 OBJECT_COLUMNS = ["new_class", "new_name", "core_area_um2", "corrected_core_complete", "corrected_edge_member_cell",
                   "corrected_outline_crosses_inset"]
 CORE_COLUMNS = ["object_id", "donor", "cell_uuid", "core_wkb", "area_px"]
+GEOMETRY_EDIT_COLUMNS = ["object_id", "donor", "source_core_sha256", "candidate_core_sha256", "source_core_wkb",
+                         "candidate_core_wkb", "added_wkb", "source_area_um2", "candidate_area_um2", "added_area_um2"]
+RING_AUDIT_COLUMNS = ["object_id", "donor", "part_number", "ring_number", "disposition", "hole_wkb",
+                     "filled_wkb", "protected_wkb", "hole_area_um2", "filled_area_um2", "protected_area_um2"]
+ASSIGNMENT_COLUMNS = ["donor", "cell_uuid", "previous_core_uuid", "final_core_uuid"]
 
 
 def sha256(path):
@@ -265,6 +276,8 @@ def single_cell_cores(calls, outlines):
         shapes = shapely.from_wkb(picked.cell_wkb.to_numpy())
         if not (shapely.is_valid(shapes).all() and (shapely.get_type_id(shapes) == 3).all() and (shapely.area(shapes) > 0).all()):
             raise ValueError(f"{tag}: a Single's cell outline is not one valid polygon")
+        if any(part.interiors for outline in shapes for part in shapely.get_parts(outline)):
+            raise ValueError(f"{tag}: a Single's cell outline contains an interior ring")
         frames.append(pd.DataFrame({"object_id": rows.object_id.to_numpy(), "donor": tag,
                                     "cell_uuid": rows.single_cell_uuid.astype(str).to_numpy(),
                                     "core_wkb": picked.cell_wkb.to_numpy(), "area_px": picked.area_px.to_numpy()}))
@@ -354,21 +367,27 @@ def main(argv=None):
         if not set(artifacts.donor) <= set(tags) or artifacts.object_uuid.isin(roster.object_uuid).any():
             raise ValueError("The staining-artifact list names an unknown donor or a retired object")
     frames, inputs, limits, insets = [], {}, {}, {}
+    geometry_edits, ring_audits, assignment_changes = [], [], []
     for tag in tags:
         cells = pd.read_parquet(args.inventory / f"{tag}.parquet", columns=CELL_COLUMNS)
         objects = pd.read_parquet(args.objects / f"{tag}.parquet")
         retired = roster.loc[roster.donor.eq(tag), "object_uuid"]
+        listed = artifacts.loc[artifacts.donor.eq(tag)].set_index("object_uuid")
+        if not listed.index.isin(objects.index).all() or not listed.served_name.eq(
+                objects.new_name.reindex(listed.index)).all():
+            raise ValueError(f"{tag}: a staining artifact is not the served object its list names")
         inputs[tag] = dict(inventory_sha256=sha256(args.inventory / f"{tag}.parquet"),
                            objects_sha256=sha256(args.objects / f"{tag}.parquet"))
         reaches = members = crosses = None
         if args.rule == "qc-endocrine":
             # Each object's own outline against the image edge: its served core outline before any reshaping.
-            outlines = pd.read_parquet(args.geometry / f"{tag}.parquet", columns=["core_wkb"])
-            if not set(objects.index) <= set(outlines.index):
+            geometry_path = args.geometry / f"{tag}.parquet"
+            geometry = pd.read_parquet(geometry_path, columns=["core_wkb"])
+            if not set(objects.index) <= set(geometry.index):
                 raise ValueError(f"{tag}: an object lacks its outline")
             visible, insets[tag], dx, dy = image_edge.fields(args.image_edge, tag)
             limits[tag] = image_edge.reach_limit(visible, dx, dy)
-            shapes = shapely.from_wkb(outlines.loc[objects.index, "core_wkb"].to_numpy())
+            shapes = shapely.from_wkb(geometry.loc[objects.index, "core_wkb"].to_numpy())
             reaches = pd.Series(image_edge.reaches_image_edge(shapes, limits[tag]), index=objects.index)
             shapely.prepare(insets[tag])
             crosses = pd.Series(~shapely.covers(insets[tag], shapes), index=objects.index)
@@ -379,25 +398,102 @@ def main(argv=None):
             if not cells.index.isin(crossing.index).all():
                 raise ValueError(f"{tag}: a cell lacks its image-edge test")
             crossed = set(cells.assigned_core_uuid[crossing.outside_visible_inset.reindex(cells.index).to_numpy(dtype=bool)].dropna())
-            members = pd.Series(objects.index.isin(crossed), index=objects.index)
+            source_members = pd.Series(objects.index.isin(crossed), index=objects.index)
             corrected = image_edge.correction(args.image_edge, tag) is not None
             served_member = objects.corrected_edge_member_cell.astype(bool)
             served_cross = objects.corrected_outline_crosses_inset.astype(bool)
-            if (served_member & ~members).any() or (not corrected and members.ne(served_member).any()):
+            if (served_member & ~source_members).any() or (not corrected and source_members.ne(served_member).any()):
                 raise ValueError(f"{tag}: the edge audit's member-cell flag differs from the current cell assignment")
             if (served_cross & ~crosses).any() or (not corrected and crosses.ne(served_cross).any()):
                 raise ValueError(f"{tag}: the edge audit's inset-crossing flag differs from the object outlines")
-            inputs[tag].update(geometry_sha256=sha256(args.geometry / f"{tag}.parquet"),
+
+            outline_path = args.cell_outlines / f"{tag}.parquet"
+            outline_manifest = json.loads((args.cell_outlines / "cell_outlines.json").read_text())
+            certified_outlines = outline_manifest["donors"].get(tag)
+            if (certified_outlines is None or certified_outlines.get("outlines_sha256") != sha256(outline_path)
+                    or "selection" not in certified_outlines
+                    or certified_outlines["selection"].get("geometry_sha256") != sha256(geometry_path)):
+                raise ValueError(f"{tag}: pre-QC cell outlines are not bound to the served core geometry")
+            cell_outlines = pd.read_parquet(outline_path).set_index("cell_uuid", verify_integrity=True)
+            if not cell_outlines.index.isin(cells.index).all():
+                raise ValueError(f"{tag}: pre-QC cell outlines include unknown inventory cells")
+            physical = dict(zip(geometry.index, shapely.from_wkb(geometry.core_wkb.to_numpy())))
+            original_areas = shapely.area(shapely.from_wkb(geometry.loc[objects.index, "core_wkb"].to_numpy())) * dx * dy
+            if not (abs(original_areas - objects.core_area_um2.to_numpy(dtype=float))
+                    <= 1e-10 * objects.core_area_um2.to_numpy(dtype=float)).all():
+                raise ValueError(f"{tag}: object areas differ from their served core geometries")
+            retired_ids = set(retired)
+            artifact_ids = set(listed.index)
+            edge_cut_ids = set(objects.index[reaches | source_members])
+            fillable_ids = set(objects.index) - retired_ids - artifact_ids - edge_cut_ids
+            tissue = image_edge.tissue(args.image_edge, tag)
+            all_additions, _ = ring_additions_by_object(physical, tissue)
+            additions = {uid: outline for uid, outline in all_additions.items() if uid in fillable_ids}
+            candidates = dict(physical)
+            for uid, added in additions.items():
+                candidate = physical[uid].union(added)
+                if (not candidate.is_valid or candidate.is_empty or candidate.area <= 0
+                        or not candidate.envelope.equals(physical[uid].envelope)
+                        or physical[uid].difference(candidate).area > 1e-8
+                        or candidate.difference(physical[uid]).symmetric_difference(added).area > 1e-8
+                        or image_edge.reaches_image_edge([candidate], limits[tag])[0] != reaches.at[uid]):
+                    raise ValueError(f"{tag}/{uid}: interior-ring filling changed geometry outside its holes or edge reach")
+                candidates[uid] = candidate
+                objects.at[uid, "core_area_um2"] = candidate.area * dx * dy
+                blob = candidate.wkb
+                source = physical[uid].wkb
+                geometry_edits.append(dict(
+                    object_id=uid, donor=tag, source_core_sha256=hashlib.sha256(source).hexdigest(),
+                    candidate_core_sha256=hashlib.sha256(blob).hexdigest(), source_core_wkb=source,
+                    candidate_core_wkb=blob, added_wkb=added.wkb,
+                    source_area_um2=physical[uid].area * dx * dy, candidate_area_um2=candidate.area * dx * dy,
+                    added_area_um2=added.area * dx * dy))
+            empty = shapely.GeometryCollection()
+            for uid, original in physical.items():
+                applied = additions.get(uid, empty)
+                for part_number, part in enumerate(shapely.get_parts(original)):
+                    for ring_number, ring in enumerate(part.interiors):
+                        hole = shapely.Polygon(ring)
+                        filled = hole.intersection(applied)
+                        protected = hole.difference(filled)
+                        disposition = ("acquisition_edge_preserved" if uid in edge_cut_ids else
+                                       "retired_or_staining_artifact" if uid in retired_ids | artifact_ids else
+                                       "partially_filled" if not filled.is_empty and not protected.is_empty else
+                                       "filled" if not filled.is_empty else "protected")
+                        ring_audits.append(dict(
+                            object_id=uid, donor=tag, part_number=part_number, ring_number=ring_number,
+                            disposition=disposition, hole_wkb=hole.wkb, filled_wkb=filled.wkb,
+                            protected_wkb=protected.wkb, hole_area_um2=hole.area * dx * dy,
+                            filled_area_um2=filled.area * dx * dy, protected_area_um2=protected.area * dx * dy))
+            assigned = cells.assigned_core_uuid.dropna().astype(str).to_dict()
+            cell_tree = shapely.STRtree(shapely.from_wkb(cell_outlines.cell_wkb.to_numpy()))
+            moves, conflicts = reassociate_added_area(
+                candidates, additions, cell_tree, cell_outlines.index.to_numpy(), assigned)
+            if conflicts:
+                raise ValueError(f"{tag}: ring fills have ambiguous or previously assigned cell owners: "
+                                 f"{list(conflicts.items())[:5]}")
+            if moves:
+                move_series = pd.Series(moves, dtype="string")
+                cells.loc[move_series.index, "assigned_core_uuid"] = move_series
+                assignment_changes.extend(dict(donor=tag, cell_uuid=cell, previous_core_uuid=None, final_core_uuid=uid)
+                                          for cell, uid in sorted(moves.items()))
+            final_crossed = set(cells.assigned_core_uuid[
+                crossing.outside_visible_inset.reindex(cells.index).to_numpy(dtype=bool)].dropna())
+            members = pd.Series(objects.index.isin(final_crossed), index=objects.index)
+            newly_edge_cut_fills = set(additions) & set(objects.index[reaches | members]) - edge_cut_ids
+            if newly_edge_cut_fills:
+                raise ValueError(f"{tag}: ring-fill reassociation makes a candidate core acquisition-edge cut: "
+                                 f"{sorted(newly_edge_cut_fills)[:5]}")
+            inputs[tag].update(geometry_sha256=sha256(geometry_path),
+                               cell_outlines_sha256=sha256(outline_path),
+                               cell_outline_selection=certified_outlines["selection"],
+                               tissue_sha256=sha256(args.image_edge / "qupath-layers" / f"{tag}.geojson"),
                                image_field_sha256=sha256(args.image_edge / "fields" / f"{tag}.geojson"),
                                image_field_calibration_sha256=sha256(args.image_edge / "fields" / f"{tag}.json"),
                                image_edge_cells_sha256=sha256(args.image_edge / "cells" / f"{tag}.parquet"),
                                image_field_corrected=corrected,
                                edge_member_cell_added=int((members & ~served_member).sum()),
                                outline_crosses_inset_added=int((crosses & ~served_cross).sum()))
-        listed = artifacts.loc[artifacts.donor.eq(tag)].set_index("object_uuid")
-        if not listed.index.isin(objects.index).all() or not listed.served_name.eq(
-                objects.new_name.reindex(listed.index)).all():
-            raise ValueError(f"{tag}: a staining artifact is not the served object its list names")
         frames.append(call_donor(tag, cells, objects, retired, labels, args.rule, reaches, members, crosses,
                                  artifacts=listed.index))
     calls = pd.concat(frames, ignore_index=True)
@@ -409,9 +505,26 @@ def main(argv=None):
         # exported whole-cell outline must lie inside the stored inset too.
         if not shapely.covers(insets[tag], shapely.from_wkb(rows.core_wkb.to_numpy())).all():
             raise ValueError(f"{tag}: a Single's cell outline crosses the 5 µm inset")
+    retained = set(calls.loc[calls.final_class.notna(), "object_id"])
+    geometry_edits = [row for row in geometry_edits if row["object_id"] in retained]
+    assignment_changes = [row for row in assignment_changes if row["final_core_uuid"] in retained]
     args.out.mkdir(parents=True, exist_ok=True)
+    geometry_edits = pd.DataFrame(geometry_edits, columns=GEOMETRY_EDIT_COLUMNS)
+    ring_audits = pd.DataFrame(ring_audits, columns=RING_AUDIT_COLUMNS)
+    assignment_changes = pd.DataFrame(assignment_changes, columns=ASSIGNMENT_COLUMNS)
+    ring_summary = dict(
+        rings=len(ring_audits), cores_filled=len(geometry_edits),
+        rings_with_filled_area=int(ring_audits.filled_area_um2.gt(0).sum()),
+        rings_with_protected_area=int(ring_audits.protected_area_um2.gt(0).sum()),
+        acquisition_edge_rings_preserved=int(ring_audits.disposition.eq("acquisition_edge_preserved").sum()),
+        filled_area_um2=float(ring_audits.filled_area_um2.sum()),
+        protected_area_um2=float(ring_audits.protected_area_um2.sum()),
+        reassociated_cells=len(assignment_changes))
     calls.to_parquet(args.out / "object_calls.parquet", index=False, compression="zstd")
     cores.to_parquet(args.out / "single_cell_cores.parquet", index=False, compression="zstd")
+    geometry_edits.to_parquet(args.out / "core_geometry_edits.parquet", index=False, compression="zstd")
+    ring_audits.to_parquet(args.out / "core_ring_audit.parquet", index=False, compression="zstd")
+    assignment_changes.to_parquet(args.out / "cell_assignment_changes.parquet", index=False, compression="zstd")
     changes = calls.loc[calls.class_changed | calls.disposition.ne(CLASSIFIED) | calls.outline.eq("single_cell")
                         | calls.core_complete.ne(calls.served_core_complete)
                         | calls.edge_member_cell.ne(calls.served_edge_member_cell)
@@ -424,10 +537,11 @@ def main(argv=None):
         staining_artifacts_sha256=sha256(args.staining_artifacts) if args.staining_artifacts else None,
         staining_artifacts=artifacts[["donor", "object_uuid", "served_name"]].to_dict("records"),
         cell_outlines_sha256=sha256(args.cell_outlines / "cell_outlines.json") if args.cell_outlines else None,
-        inputs=inputs, totals=summarize(calls),
+        inputs=inputs, totals=summarize(calls), core_ring_fills=ring_summary,
         by_donor={tag: summarize(group) for tag, group in calls.groupby("donor")},
         outputs={name: sha256(args.out / name)
-                 for name in ["object_calls.parquet", "single_cell_cores.parquet", "object_call_changes.csv"]})
+                 for name in ["object_calls.parquet", "single_cell_cores.parquet", "core_geometry_edits.parquet",
+                              "core_ring_audit.parquet", "cell_assignment_changes.parquet", "object_call_changes.csv"]})
     (args.out / "object_calls.json").write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n")
     print(json.dumps(receipt["totals"], indent=1))
 

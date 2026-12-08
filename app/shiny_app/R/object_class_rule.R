@@ -113,3 +113,83 @@ check_object_classes <- function(ledger, census, manifest, outlines = NULL) {
   }
   invisible(ledger)
 }
+
+check_v33_band_geometry <- function(geom, donor, ledger = NULL) {
+  fail <- function(...) stop("Endocrine bands for donor ", donor, ": ", ..., call. = FALSE)
+  fields <- c("classification", "object_class", "name", "qupath_object_id", "parent_core_uuid")
+  if (!all(fields %in% names(geom))) fail("missing outline or band UUID fields.")
+  raw <- as.character(geom$classification)
+  keys <- unique(raw[!is.na(raw) & nzchar(raw)])
+  labels <- vapply(keys, function(x) as.character(jsonlite::fromJSON(x)$name), character(1))
+  kind <- labels[match(raw, keys)]
+  band <- kind %in% "IsletExpanded"
+  parent <- as.character(geom$parent_core_uuid)
+  named_band <- endsWith(as.character(geom$name), "_exp20um")
+  if (any((!is.na(parent) & nzchar(parent) | named_band %in% TRUE) != band)) {
+    fail("an expansion is missing its classification or its owner reference.")
+  }
+  core_classes <- names(OBJECT_CLASS_PREFIX)
+  owner_classes <- setdiff(core_classes, "EndocrineSingle")
+  core <- !band & geom$object_class %in% core_classes
+  core_uuid <- as.character(geom$qupath_object_id[core])
+  owner <- core & geom$object_class %in% owner_classes
+  owner_uuid <- as.character(geom$qupath_object_id[owner])
+  band_owner <- parent[band]
+  if (anyNA(core_uuid) || any(!nzchar(core_uuid)) || anyDuplicated(core_uuid)) fail("missing or duplicate core UUID.")
+  if (anyNA(band_owner) || any(!nzchar(band_owner)) || anyDuplicated(band_owner) ||
+      !setequal(band_owner, owner_uuid)) {
+    fail("expected exactly one band per Islet or Cluster UUID and no other bands.")
+  }
+  at <- match(band_owner, owner_uuid)
+  if (anyNA(geom$object_class[band]) || anyNA(geom$name[band]) || anyNA(geom$name[owner]) ||
+      any(geom$object_class[band] != geom$object_class[owner][at]) ||
+      any(geom$name[band] != paste0(geom$name[owner][at], "_exp20um"))) {
+    fail("a band's name or class disagrees with its owner.")
+  }
+  if (inherits(geom, "sf") && length(band_owner)) {
+    shapes <- sf::st_set_crs(sf::st_geometry(geom), NA)
+    inner <- shapes[which(owner)[at]]
+    combined <- shapes[band]
+    valid <- c(sf::st_is_valid(inner), sf::st_is_valid(combined))
+    have_area <- c(as.numeric(sf::st_area(inner)), as.numeric(sf::st_area(combined)))
+    if (anyNA(valid) || !all(valid) || any(!is.finite(have_area) | have_area <= 0)) {
+      fail("a core or band is invalid or has no area.")
+    }
+    for (i in seq_along(band_owner)) {
+      outside <- sf::st_difference(inner[i], combined[i])
+      peri <- sf::st_difference(combined[i], inner[i])
+      if (sum(as.numeric(sf::st_area(outside))) > 1e-8 || sum(as.numeric(sf::st_area(peri))) <= 0) {
+        fail("band for ", band_owner[[i]], " does not contain its core or has no positive peri area.")
+      }
+    }
+  }
+  if (!is.null(ledger)) {
+    roster <- ledger[as.integer(ledger$case_id) == as.integer(donor), , drop = FALSE]
+    at <- match(core_uuid, roster$object_uuid)
+    if (!setequal(core_uuid, roster$object_uuid) || anyNA(at) || anyNA(geom$name[core]) ||
+        any(geom$object_class[core] != roster$object_class[at]) || any(geom$name[core] != roster$object_name[at])) {
+      fail("the geometry and class ledger disagree.")
+    }
+  }
+  invisible(TRUE)
+}
+
+check_v33_published_bands <- function(root, ledger, check_area = FALSE) {
+  files <- sort(list.files(file.path(root, "geometry"), pattern = "[.]gpkg$", full.names = TRUE))
+  donors <- sub("[.]gpkg$", "", basename(files))
+  case_ids <- suppressWarnings(as.integer(donors))
+  if (anyNA(case_ids) || anyDuplicated(case_ids) || !setequal(case_ids, as.integer(ledger$case_id))) {
+    stop("Published endocrine band geometry and class ledger hold different donors.", call. = FALSE)
+  }
+  query <- paste("SELECT classification, object_class, name, qupath_object_id, parent_core_uuid",
+                 "FROM segmentation")
+  for (i in seq_along(files)) {
+    outlines <- if (check_area) {
+      sf::st_read(files[[i]], layer = "segmentation", quiet = TRUE)
+    } else {
+      sf::st_read(files[[i]], query = query, quiet = TRUE)
+    }
+    check_v33_band_geometry(outlines, donors[[i]], ledger)
+  }
+  invisible(TRUE)
+}

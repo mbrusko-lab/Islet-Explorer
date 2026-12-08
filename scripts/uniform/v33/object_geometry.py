@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import shapely
 from shapely.affinity import affine_transform, scale
 from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import substring
 
 MERGE_UM = 5.0
 EXPANSION_UM = 20.0
@@ -118,6 +119,31 @@ def ring_additions(outline, allowed):
     return missing.intersection(allowed), missing.difference(allowed)
 
 
+def ring_additions_by_object(cores, tissue):
+    """Fill each object's interior rings inside Tissue, protecting every other core footprint."""
+    ids = sorted(cores)
+    if not ids:
+        return {}, {}
+    for outline in cores.values():
+        _validate_area(outline)
+    _validate_area(tissue)
+    shapes = [cores[uid] for uid in ids]
+    tree = shapely.STRtree(shapes)
+    additions, protected = {}, {}
+    for uid, outline in cores.items():
+        hull = shapely.union_all([part.convex_hull for part in shapely.get_parts(outline)])
+        neighbors = tree.query(hull, predicate="intersects")
+        others = [shapes[i] for i in neighbors if ids[i] != uid]
+        excluded_cores = shapely.union_all(others) if others else shapely.GeometryCollection()
+        allowed = tissue.difference(excluded_cores) if not excluded_cores.is_empty else tissue
+        fill, exclude = ring_additions(outline, allowed)
+        if not fill.is_empty:
+            additions[uid] = fill
+        if not exclude.is_empty:
+            protected[uid] = exclude
+    return additions, protected
+
+
 def validate_physical_bands(rows):
     """Require one nonempty peri area per physical Islet/Cluster, keyed by its actual core UUID."""
     if not rows.index.is_unique or rows.index.hasnans:
@@ -141,22 +167,25 @@ def validate_physical_bands(rows):
             raise ValueError(f"{uid}: band does not cover its core or has no positive peri area")
 
 
-def reassociate_added_area(cores, additions, cell_index, cell_ids, assigned):
-    """Reconsider whole cells touched by added core area; report conflicts without replacing their owners."""
+def reassociate_added_area(cores, additions, cell_index, cell_ids, assigned, merged_sources=None):
+    """Reconsider cells whose overlap changes after filling or combining cores; never replace an owner."""
+    merged_sources = {} if merged_sources is None else merged_sources
     ids = sorted(cores)
-    if set(additions) - set(ids):
-        raise ValueError("Added area lacks its candidate core")
+    if (set(additions) | set(merged_sources)) - set(ids):
+        raise ValueError("Changed area lacks its candidate core")
     shapes = [cores[uid] for uid in ids]
     core_index = shapely.STRtree(shapes)
     affected = set()
     for uid, added in additions.items():
         if added.is_empty:
             continue
-        if not cores[uid].covers(added):
+        if not cores[uid].covers(added) and added.difference(cores[uid]).area > 1e-8:
             raise ValueError(f"{uid}: added area lies outside its candidate core")
         for i in cell_index.query(added, predicate="intersects"):
             if added.intersection(cell_index.geometries[i]).area > 0:
                 affected.add(i)
+    for uid in merged_sources:
+        affected.update(cell_index.query(cores[uid], predicate="intersects"))
     moves, conflicts = {}, {}
     for i in sorted(affected, key=lambda i: cell_ids[i]):
         cell = cell_index.geometries[i]
@@ -174,15 +203,23 @@ def reassociate_added_area(cores, additions, cell_index, cell_ids, assigned):
         area, owner = choices[0]
         previous = assigned.get(uid)
         ties = [core for a, core in choices if math.isclose(a, area, rel_tol=1e-12)]
+
+        def gained(core):
+            return ((core in additions and additions[core].intersection(cell).area > 0)
+                    or (core in merged_sources and all(g.intersection(cell).area < fraction
+                                                       for g in merged_sources[core])))
+
+        if not any(gained(core) for core in ties):
+            continue
         if len(ties) != 1 or (previous is not None and owner != previous):
             conflicts[uid] = dict(previous=previous, candidates=choices)
-        elif previous is None and owner in additions:
+        elif previous is None:
             moves[uid] = owner
     return moves, conflicts
 
 
 def _notch_axis(pocket, mouth):
-    """Map a single straight-mouthed, nonbranching pocket to a mouth-depth coordinate system."""
+    """Trace the unbranched prefix of a straight-mouthed pocket in mouth-depth coordinates."""
     if mouth.geom_type != "LineString" or mouth.is_empty:
         return None
     (x, y), (x2, y2) = mouth.coords[0], mouth.coords[-1]
@@ -205,22 +242,26 @@ def _notch_axis(pocket, mouth):
         if not depths or depth - depths[-1] > epsilon:
             depths.append(depth)
     centers = [(span / 2, 0)]
+    branched = False
     for lo, hi in zip(depths, depths[1:]):
         level = (lo + hi) / 2
         section = local.intersection(LineString([(left - 1, level), (right + 1, level)]))
-        # A branched pocket has more than one cross section: no single two-cell depth is defined.
         if section.geom_type != "LineString" or section.length == 0:
-            return None
+            branched = True
+            break
         mid = section.interpolate(0.5, normalized=True)
         centers.append((mid.x, mid.y))
-    tip = local.intersection(LineString([(left - 1, end), (right + 1, end)]))
-    if tip.is_empty:
+    if not branched:
+        tip = local.intersection(LineString([(left - 1, end), (right + 1, end)]))
+        if tip.is_empty:
+            return None
+        centers.append((tip.centroid.x, end))
+    if len(centers) < 2:
         return None
-    centers.append((tip.centroid.x, end))
     axis = LineString(centers)
     if not local.buffer(epsilon).covers(axis):
         return None
-    return local, axis, forward, inverse
+    return local, axis, forward, inverse, branched
 
 
 def limit_invaginations(outline, cell_index, cell_ids, allowed):
@@ -246,7 +287,7 @@ def limit_invaginations(outline, cell_index, cell_ids, allowed):
             if trace is None:
                 review.append(dict(pocket=pocket, mouth=mouth, reason="ambiguous_notch"))
                 continue
-            local, axis, forward, inverse = trace
+            local, axis, forward, inverse, branched = trace
             samples = []
             for i in intersecting:
                 roi = affine_transform(cell_index.geometries[i], forward)
@@ -257,6 +298,10 @@ def limit_invaginations(outline, cell_index, cell_ids, allowed):
                 samples.append((min(distances), max(distances), cell_ids[i], len(segments)))
             samples.sort()
             measured = [(entry, exit, uid) for entry, exit, uid, _ in samples[:2]]
+            # A later split is safe only when both cell crossings ended on the unique part of the trace.
+            if branched and (len(samples) < 2 or samples[1][1] >= axis.length - 1e-8):
+                review.append(dict(pocket=pocket, mouth=mouth, cells=measured, reason="ambiguous_notch"))
+                continue
             if len(samples) < 2:
                 review.append(dict(pocket=pocket, mouth=mouth, cells=measured, reason="fewer_than_two_cells"))
                 continue
@@ -270,11 +315,15 @@ def limit_invaginations(outline, cell_index, cell_ids, allowed):
                 continue
             tail = local.intersection(box(xmin - 1, threshold, xmax + 1, ymax + 1))
             fill = affine_transform(tail, inverse).intersection(pocket).intersection(allowed)
-            pieces = [p for p in shapely.get_parts(fill) if p.geom_type == "Polygon" and p.area > 0]
+            # An inverse rotation and clip can leave a zero-width replay sliver with nonzero computed area.
+            pieces = [p for p in shapely.get_parts(fill) if p.geom_type == "Polygon" and p.area > 1e-8]
             if pieces:
                 addition = shapely.union_all(pieces)
                 changes.append(addition)
-                review.append(dict(pocket=pocket, mouth=mouth, cells=measured, addition=addition, reason="filled"))
+                cut = local.intersection(LineString([(xmin - 1, threshold), (xmax + 1, threshold)]))
+                review.append(dict(pocket=pocket, mouth=mouth, cells=measured, addition=addition, reason="filled",
+                                   depth_cut=affine_transform(cut, inverse),
+                                   measured_axis=affine_transform(substring(axis, 0, second[1]), inverse)))
             else:
                 review.append(dict(pocket=pocket, mouth=mouth, cells=measured, reason="protected_tail"))
     if not changes:

@@ -2077,8 +2077,8 @@ object_classes_help <- function() {
   if (root_has_v33_review()) return(shiny::tags$p(shiny::tags$strong("Endocrine objects."),
     " The Plot and Spatial selectors choose Islets, Clusters or both. An object's class counts its intra cells that",
     " pass cell QC and are typed Beta, Alpha, Delta or CHGA+ hormone-negative: one such cell makes a Single, two or",
-    " more an Islet (intra area at least 962 µm²) or a Cluster. Objects without such a cell and objects cut",
-    " by the acquisition edge are not counted. A Single is its one cell and has no peri region; the census counts",
+    " more an Islet (intra area at least 962 µm²) or a Cluster. Objects without such a cell and objects that",
+    " reach the edge of the image are not counted. A Single is its one cell and has no peri region; the census counts",
     " each Single once, by the type of its cell."))
   shiny::tags$p(shiny::tags$strong("Endocrine objects."),
     " The selector in the Data controls of the Plot and Spatial tabs (the two are kept in step) chooses the ",

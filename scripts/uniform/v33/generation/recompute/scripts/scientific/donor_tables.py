@@ -50,12 +50,15 @@ def launch(tag):
     # The object call removes objects without a qualifying cell and gives the others their final class and name.
     reclassed=ageom.get('class_changes',[]);dead=roster+ageom.get('unclassed',[])
     reshaped=ageom.get('singles_given_their_cell_outline',[]);edge=ageom.get('core_completeness_changes',[])
+    ring_changed=object_calls.geometry_changed(tag)
     assert edge==object_calls.edge_changed(tag)
     corrected=tag in image_edges.corrected()
-    edited=bool(dead) or bool(reclassed) or bool(reshaped) or bool(edge) or corrected
+    edited=bool(dead) or bool(reclassed) or bool(reshaped) or bool(edge) or bool(ring_changed) or corrected
     # apply() also gives every object its final completeness: the image edge decides it (owner, 2026-12-08).
     geo=read(NEW/'geometry'/f);cells=read(NEW/'inventory'/f);objects=object_calls.apply(tag,read(OLD/'objects'/f).drop(index=roster))
     assert cells.index.is_unique and geo.index.equals(objects.index)
+    if ring_changed:
+        objects.loc[ring_changed,'core_area_um2']=geo.loc[ring_changed,'core_area_um2']
     if reshaped:objects=reshape_features(tag,objects,geo,m,reshaped)
     # The run's image edge: on an image whose field it corrects, the edge flags of the objects (apply()), their
     # neighbourhoods, and the counts of the objects holding a cell that is no longer an analysis cell change.
@@ -72,8 +75,11 @@ def launch(tag):
     delta=bytag(DELTA/'membership_delta.parquet',tag)
     # Objects whose class or memberships are unchanged keep every value, except the nearest-Islet values of an
     # object whose nearest Islet is no longer an Islet.
-    same=objects.index.difference(pd.Index(sorted(set(delta.endocrine_object_uuid)|set(reclassed)|set(reshaped)|set(edge)|imaged)))
     nearest_cols=list(nearest)
+    nearest_changed=objects.index[
+        objects[nearest_cols].fillna("").astype(str).ne(pre[nearest_cols].fillna("").astype(str)).any(axis=1)]
+    same=objects.index.difference(pd.Index(sorted(set(delta.endocrine_object_uuid)|set(reclassed)|set(reshaped)
+                                                    |set(edge)|set(ring_changed)|imaged|set(nearest_changed))))
     islets_before=set(pre_all.index[pre_all.new_class.eq('Islet')]);islets_after=set(objects.index[objects.new_class.eq('Islet')])
     rest=[c for c in objects.columns if c not in nearest_cols]
     pd.testing.assert_frame_equal(objects.loc[same,rest],pre.loc[same,rest],check_dtype=False,check_exact=False,atol=1e-10,rtol=1e-12)

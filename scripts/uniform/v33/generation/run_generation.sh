@@ -100,7 +100,7 @@ outlines=()
 if [ "$V33_OBJECT_RULE" = qc-endocrine ]; then
   : "${V33_QUPATH:?V33_QUPATH (the QuPath launcher) is not set}"
   step cell-outlines "$py" "$here/qupath/cell_outlines.py" --inventory "$ki67/typing/inventory" \
-    --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json"
+    --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json" --geometry-run "$ki67/deployment"
   # Objects the owner identifies as staining artifacts have no class (owner, 2026-12-08).
   outlines=(--cell-outlines "$V33_RUN/cell_outlines" --geometry "$ki67/deployment/scientific/geometry"
     --image-edge "$V33_RUN/image_edge" --staining-artifacts "$repo/scripts/uniform/v33/staining_artifact_objects.csv")
@@ -111,6 +111,11 @@ step object-call "$py" "$repo/scripts/uniform/v33/endocrine_object_call.py" --in
   --objects "$ki67/deployment/scientific/objects" --roster "$V33_RUN/retired_clusters.csv" \
   --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json" --rule "$V33_OBJECT_RULE" "${outlines[@]}" \
   --out "$V33_RUN/object_call"
+if [ "${V33_GEOMETRY_PREVIEW_ONLY:-0}" = "1" ]; then
+  step geometry-preview bash "$here/prepare_geometry_preview.sh"
+  echo "$(date -Is) STOP after preview; no spatial recompute was run"
+  exit 0
+fi
 step spatial-delta "$py" "$r/spatial_delta/build_spatial_delta.py"
 step recompute bash "$r/scripts/scientific/recompute.sh"
 step cell-profiles-baseline "$py" "$r/scripts/workbook_cell_profiles.py" baseline

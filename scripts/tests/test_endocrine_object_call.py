@@ -11,12 +11,14 @@ an image whose channels do not hold valid data up to it to where they do (correc
 identifies as a staining artifact has no class, whatever its cells give (owner, 2026-12-08).
 """
 import importlib
+import hashlib
 import json
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from uuid import UUID
 
 import pandas as pd
@@ -32,7 +34,8 @@ from core_crosswalk import (ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, STAINING
                             rename_changed)
 from endocrine_object_call import call_donor, endocrine_labels, main  # noqa: E402
 from object_geometry import (fill_interior_rings, limit_invaginations, merged_core_groups,  # noqa: E402
-                             reassociate_added_area, screen_neighbors, validate_physical_bands)
+                             reassociate_added_area, ring_additions_by_object, screen_neighbors,
+                             validate_physical_bands)
 
 VOCABULARY = ROOT / "app/shiny_app/config/v33_cell_labels.json"
 LABELS = endocrine_labels(json.loads(VOCABULARY.read_text()))
@@ -76,6 +79,24 @@ class GeometryRules(unittest.TestCase):
         self.assertEqual(filled.difference(outline).area, 1)
         self.assertFalse(filled.intersects(shapely.Point(9, 0.5)))
 
+    def test_ring_fills_respect_tissue_and_other_core_exclusions(self):
+        host = shapely.box(0, 0, 10, 10).difference(shapely.box(2, 2, 8, 8))
+        neighbor = shapely.box(4, 4, 6, 6)
+        additions, protected = ring_additions_by_object(
+            {"host": host, "neighbor": neighbor}, shapely.box(0, 0, 10, 7))
+        self.assertAlmostEqual(additions["host"].area, 26)
+        self.assertAlmostEqual(protected["host"].area, 10)
+        self.assertEqual(additions["host"].intersection(neighbor).area, 0)
+
+    def test_ring_fill_does_not_change_image_edge_reach(self):
+        limit = shapely.box(0, 0, 10, 10)
+        shapes = [shapely.box(1, 1, 9, 9).difference(shapely.box(3, 3, 7, 7)),
+                  shapely.box(-1, 1, 9, 9).difference(shapely.box(3, 3, 7, 7))]
+        for outline in shapes:
+            filled = fill_interior_rings(outline)
+            self.assertEqual(image_edge.reaches_image_edge([outline], limit).tolist(),
+                             image_edge.reaches_image_edge([filled], limit).tolist())
+
     def test_notch_fills_only_beyond_two_pre_qc_outlines(self):
         tissue = shapely.box(-10, -10, 20, 20)
         shape = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 3, 6, 11))
@@ -87,6 +108,10 @@ class GeometryRules(unittest.TestCase):
         clipped, review = limit_invaginations(shape, detections, ["pass", "fails_qc"], protected)
         self.assertTrue(clipped.equals(shape))
         self.assertEqual(review[0]["reason"], "protected_tail")
+        nearly_tangent = protected.union(shapely.box(4, 5 - 1e-10, 6, 5))
+        clipped, review = limit_invaginations(shape, detections, ["pass", "fails_qc"], nearly_tangent)
+        self.assertTrue(clipped.equals(shape))
+        self.assertEqual(review[0]["reason"], "protected_tail")
 
     def test_notch_without_two_depth_crossings_is_not_filled(self):
         shape = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 8, 6, 11))
@@ -94,6 +119,25 @@ class GeometryRules(unittest.TestCase):
         filled, review = limit_invaginations(shape, detections, ["one"], shape.convex_hull)
         self.assertTrue(filled.equals(shape))
         self.assertFalse(review)
+
+    def test_notch_can_split_only_after_the_measured_cut(self):
+        outside = shapely.box(0, 0, 10, 12)
+        pocket = shapely.union_all([shapely.box(4, 5, 6, 12), shapely.box(3, 3, 7, 6)]).difference(
+            shapely.box(4.7, 2, 5.3, 4))
+        shape = outside.difference(pocket)
+        first = shapely.box(4.5, 9, 5.5, 10)
+        second = shapely.box(4.5, 7, 5.5, 8)
+        cells = shapely.STRtree([first, second])
+        filled, review = limit_invaginations(shape, cells, ["first", "second"], outside)
+        self.assertTrue(filled.difference(shape).equals(pocket.intersection(shapely.box(0, 0, 10, 7))))
+        self.assertEqual(review[0]["reason"], "filled")
+        self.assertTrue(review[0]["depth_cut"].equals(shapely.LineString([(4, 7), (6, 7)])))
+        self.assertTrue(review[0]["measured_axis"].boundary.intersects(second.boundary))
+
+        cells = shapely.STRtree([first, shapely.box(4.4, 4.3, 5.6, 8)])
+        unchanged, review = limit_invaginations(shape, cells, ["first", "straddles_trace_end"], outside)
+        self.assertTrue(unchanged.equals(shape))
+        self.assertEqual(review[0]["reason"], "ambiguous_notch")
 
     def test_ring_fill_reassociates_a_whole_cell_at_exactly_half(self):
         core = shapely.box(0, 0, 10, 10)
@@ -112,6 +156,27 @@ class GeometryRules(unittest.TestCase):
         self.assertFalse(moves)
         self.assertEqual(set(conflicts), {"tie", "has_owner"})
         self.assertEqual(conflicts["has_owner"]["previous"], "b")
+
+    def test_merge_reevaluates_whole_cell_overlap_even_without_adding_area(self):
+        a = shapely.box(0, 0, 6, 8)
+        b = shapely.box(8, 0, 14, 8)
+        bridging = shapely.box(4, 1, 10, 4)
+        previously_covered = shapely.box(1, 1, 4, 4)
+        cells = shapely.STRtree([bridging, previously_covered])
+        moves, conflicts = reassociate_added_area({"survivor": a.union(b)}, {}, cells,
+                                                 ["bridge", "untouched"], {},
+                                                 merged_sources={"survivor": [a, b]})
+        self.assertEqual(moves, {"bridge": "survivor"})
+        self.assertFalse(conflicts)
+
+    def test_cell_reassociation_rejects_real_outside_additions_but_not_roundoff(self):
+        outline = shapely.box(0, 0, 10, 10)
+        sliver = shapely.box(8, 3, 10 + 1e-12, 7)
+        cells = shapely.STRtree([shapely.box(9, 3, 11, 4)])
+        moves, _ = reassociate_added_area({"core": outline}, {"core": sliver}, cells, ["cell"], {})
+        self.assertEqual(moves, {"cell": "core"})
+        with self.assertRaisesRegex(ValueError, "lies outside"):
+            reassociate_added_area({"core": outline}, {"core": shapely.box(8, 3, 10.1, 7)}, cells, ["cell"], {})
 
     def test_equal_band_count_cannot_hide_a_band_on_the_wrong_class(self):
         area = shapely.box(0, 0, 2, 2).wkb
@@ -158,7 +223,7 @@ def toy_donor():
         "new_class": ["EndocrineCluster", "Islet", "EndocrineSingle", "EndocrineSingle", "EndocrineCluster",
                       "EndocrineCluster", "EndocrineSingle"],
         "new_name": ["Cluster_3", "Islet_2", "Single_9", "Single_4", "Cluster_7", "Cluster_5", "Single_6"],
-        "core_area_um2": [5000.0, 1500.0, 50.0, 300.0, 700.0, 400.0, 40.0],
+        "core_area_um2": [2500.0, 2500.0, 100.0, 216.0, 625.0, 220.5, 25.0],
         "corrected_core_complete": [True, False, True, True, True, False, True],
         "corrected_edge_member_cell": [False] * 7,
         "corrected_outline_crosses_inset": [False] * 7,
@@ -198,14 +263,21 @@ def call_args(folder, out):
             "--geometry", str(folder / "geometry"), "--image-edge", str(folder / "image-edge")]
 
 
-def write_outlines(folder, cells, shape=None):
-    """Whole-cell outlines of the qualifying cells, as qupath/cell_outlines.py writes them (level-0 pixels)."""
+def write_outlines(folder, cells, shape=None, outline_shapes=None):
+    """Whole-cell outlines of every detection in the scoped ROI export (level-0 pixels)."""
     (folder / "cell_outlines").mkdir(parents=True, exist_ok=True)
-    qualifying = cells.loc[cells.qc_typing_eligible & cells.phenotype.isin(LABELS)].index
-    shapes = [shape or shapely.box(200 + 10 * i, 200, 208 + 10 * i, 208) for i in range(len(qualifying))]
-    pd.DataFrame({"cell_uuid": qualifying, "cell_wkb": shapely.to_wkb(shapes),
-                  "area_px": shapely.area(shapes)}).to_parquet(folder / "cell_outlines/ND_1.parquet")
-    (folder / "cell_outlines/cell_outlines.json").write_text("{}\n")
+    cell_ids = cells.index
+    outline_shapes = {} if outline_shapes is None else outline_shapes
+    shapes = [outline_shapes.get(cell, shape or shapely.box(200 + 10 * i, 200, 208 + 10 * i, 208))
+              for i, cell in enumerate(cell_ids)]
+    outline_path = folder / "cell_outlines/ND_1.parquet"
+    pd.DataFrame({"cell_uuid": cell_ids, "cell_wkb": shapely.to_wkb(shapes),
+                  "area_px": shapely.area(shapes)}).to_parquet(outline_path)
+    geometry_sha = hashlib.sha256((folder / "geometry/ND_1.parquet").read_bytes()).hexdigest()
+    outline_sha = hashlib.sha256(outline_path.read_bytes()).hexdigest()
+    (folder / "cell_outlines/cell_outlines.json").write_text(json.dumps({
+        "donors": {"ND_1": {"outlines_sha256": outline_sha,
+                            "selection": {"geometry_sha256": geometry_sha}}}}) + "\n")
 
 
 def write_field(folder, inset=INSET, field=FIELD, correction=None):
@@ -220,6 +292,9 @@ def write_field(folder, inset=INSET, field=FIELD, correction=None):
     (folder / "fields/ND_1.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
         {"type": "Feature", "properties": {"name": "Visible image field"}, "geometry": mapping(field)},
         {"type": "Feature", "properties": {"name": "5 µm inset"}, "geometry": mapping(inset)}]}))
+    (folder / "qupath-layers").mkdir(parents=True, exist_ok=True)
+    (folder / "qupath-layers/ND_1.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"name": "Tissue"}, "geometry": mapping(inset)}]}))
 
 
 # A corrected toy field: the image holds valid data only above y = 595 px, so the 5 µm inset ends 10 px lower.
@@ -228,7 +303,8 @@ CUT_INSET = shapely.box(10, 10, 990, 585)
 CORRECTION = {"valid_data_box_px": [0.0, 0.0, 1000.0, 595.0], "audit_field_sha256": "0" * 64, "rule": "test"}
 
 
-def write_inputs(folder, cells=None, objects=None, outline_cells=None, shape=None, crossing=(), corrected=False):
+def write_inputs(folder, cells=None, objects=None, outline_cells=None, shape=None, crossing=(), corrected=False,
+                 geometry=None, outline_shapes=None):
     """The call step's inputs for the toy donor, uid(5) retired: cells in crossing cross the 5 µm inset; with
     corrected, the field is CUT_FIELD."""
     toy_cells, toy_objects = toy_donor()
@@ -238,7 +314,7 @@ def write_inputs(folder, cells=None, objects=None, outline_cells=None, shape=Non
         (folder / name).mkdir(parents=True)
     cells.to_parquet(folder / "inventory/ND_1.parquet")
     objects.to_parquet(folder / "objects/ND_1.parquet")
-    toy_geometry().to_parquet(folder / "geometry/ND_1.parquet")
+    (toy_geometry() if geometry is None else geometry).to_parquet(folder / "geometry/ND_1.parquet")
     if corrected:
         write_field(folder / "image-edge", CUT_INSET, CUT_FIELD, CORRECTION)
     else:
@@ -246,7 +322,7 @@ def write_inputs(folder, cells=None, objects=None, outline_cells=None, shape=Non
     pd.DataFrame({"outside_visible_inset": cells.index.isin(list(crossing))},
                  index=cells.index).to_parquet(folder / "image-edge/cells/ND_1.parquet")
     pd.DataFrame({"donor": ["ND_1"], "object_uuid": [uid(5)]}).to_csv(folder / "roster.csv", index=False)
-    write_outlines(folder, cells if outline_cells is None else outline_cells, shape)
+    write_outlines(folder, cells if outline_cells is None else outline_cells, shape, outline_shapes)
 
 
 def write_call(folder):
@@ -421,9 +497,11 @@ class CallDonorTest(unittest.TestCase):
                                                                "now_complete_by_rule_class": {"Islet": 1}})
             self.assertIn("edge of the image", receipt["edge_rule_text"])
             self.assertEqual(set(receipt["inputs"]["ND_1"]), {"inventory_sha256", "objects_sha256", "geometry_sha256",
-                                                             "image_field_sha256", "image_field_calibration_sha256",
-                                                             "image_edge_cells_sha256", "image_field_corrected",
-                                                             "edge_member_cell_added", "outline_crosses_inset_added"})
+                                                             "cell_outlines_sha256", "cell_outline_selection",
+                                                             "tissue_sha256", "image_field_sha256",
+                                                             "image_field_calibration_sha256", "image_edge_cells_sha256",
+                                                             "image_field_corrected", "edge_member_cell_added",
+                                                             "outline_crosses_inset_added"})
             self.assertEqual([receipt["inputs"]["ND_1"][k] for k in ["image_field_corrected", "edge_member_cell_added",
                                                                      "outline_crosses_inset_added"]], [False, 0, 0])
             self.assertEqual(totals["edge_flags_added"], {"edge_member_cell": 0, "outline_crosses_inset": 0})
@@ -434,6 +512,35 @@ class CallDonorTest(unittest.TestCase):
             self.assertEqual((cores.object_id.tolist(), cores.cell_uuid.tolist()), ([uid(1)], ["c0"]))
             with self.assertRaises(SystemExit):  # the step refuses to write over an earlier call
                 main(call_args(Path(tmp), out))
+
+    def test_ring_fill_precedes_area_classification_and_reassociates_unassigned_cells(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cells, objects = toy_donor()
+            geometry = toy_geometry()
+            near_cutoff = shapely.box(500, 500, 562, 562.08).difference(shapely.box(510, 510, 512, 511))
+            edge_cut = shapely.box(10.6, 600, 40, 630).difference(shapely.box(20, 610, 22, 612))
+            geometry.loc[uid(2), "core_wkb"] = near_cutoff.wkb
+            geometry.loc[uid(6), "core_wkb"] = edge_cut.wkb
+            objects.loc[uid(2), "core_area_um2"] = near_cutoff.area * PITCH**2
+            objects.loc[uid(6), "core_area_um2"] = edge_cut.area * PITCH**2
+            outline_shapes = {"c13": shapely.box(510, 510, 512, 511)}
+            write_inputs(folder, cells=cells, objects=objects, geometry=geometry, outline_shapes=outline_shapes)
+            out = folder / "object_call"
+            main(call_args(folder, out))
+
+            calls = pd.read_parquet(out / "object_calls.parquet").set_index("object_id")
+            self.assertEqual(calls.at[uid(2), "rule_class"], "Islet")
+            self.assertAlmostEqual(calls.at[uid(2), "core_area_um2"], 962.24)
+            self.assertEqual(calls.at[uid(6), "disposition"], ACQUISITION_EDGE_CUT)
+            edits = pd.read_parquet(out / "core_geometry_edits.parquet").set_index("object_id")
+            self.assertEqual(list(edits.index), [uid(2)])
+            self.assertAlmostEqual(edits.at[uid(2), "added_area_um2"], 0.5)
+            audit = pd.read_parquet(out / "core_ring_audit.parquet").set_index("object_id")
+            self.assertEqual(audit.at[uid(2), "disposition"], "filled")
+            self.assertEqual(audit.at[uid(6), "disposition"], "acquisition_edge_preserved")
+            assignments = pd.read_parquet(out / "cell_assignment_changes.parquet")
+            self.assertEqual(assignments[["cell_uuid", "final_core_uuid"]].values.tolist(), [["c13", uid(2)]])
 
     def test_a_single_needs_its_cells_outline_as_one_polygon(self):
         cells, _ = toy_donor()
@@ -598,7 +705,8 @@ class ImageEdgeTest(unittest.TestCase):
 class GenerationReaderTest(unittest.TestCase):
     """object_calls.py and the census of schema 2, as the generation steps use them under the owner's rule."""
 
-    MODULES = ("roots", "object_calls", "single_object_census")
+    MODULES = ("roots", "object_calls", "single_object_census", "cell_outlines", "qupath_step",
+               "preview_core_geometry", "image_edges")
 
     @classmethod
     def setUpClass(cls):
@@ -608,7 +716,7 @@ class GenerationReaderTest(unittest.TestCase):
         cls.saved_env = {k: os.environ.get(k) for k in ("V33_RUN", "V33_DATA_CHECKOUT", "V33_WORK_CHECKOUT")}
         os.environ.update(V33_RUN=str(run), V33_DATA_CHECKOUT=cls.tmp.name, V33_WORK_CHECKOUT=cls.tmp.name)
         cls.saved_path = list(sys.path)
-        sys.path[:0] = [str(GENERATION), str(GENERATION / "ki67_deployment")]
+        sys.path[:0] = [str(GENERATION), str(GENERATION / "ki67_deployment"), str(GENERATION / "qupath")]
         for name in cls.MODULES:
             sys.modules.pop(name, None)
         cls.calls = importlib.import_module("object_calls")
@@ -630,6 +738,41 @@ class GenerationReaderTest(unittest.TestCase):
         _, objects = toy_donor()
         return objects.drop(index=uid(5))[["new_class", "new_name"]].astype("string")
 
+    def test_preview_recounts_reassociated_cells_before_edge_filtering(self):
+        preview = importlib.import_module("preview_core_geometry")
+        cells = pd.DataFrame({"qc_typing_eligible": [True, True, False, True],
+                              "phenotype": ["Beta cell", "Alpha cell", None, "Macrophage_LGALS3+"]},
+                             index=["beta", "alpha", "fails_qc", "macrophage"])
+        assigned = {"beta": "core", "fails_qc": "core"}
+        moves = {"alpha": "core", "macrophage": "core"}
+        outside = pd.Series([False, True, False, False], index=cells.index)
+        limit = shapely.box(-10, -10, 100, 100)
+        for width, ruled in [(24, "EndocrineCluster"), (25, "Islet")]:
+            with self.subTest(width=width):
+                shapes = {"core": shapely.box(0, 0, width, 40)}
+                row, = preview.preview_calls(shapes, {"core"}, assigned, moves, cells, LABELS, outside, limit, 1, 1)
+                self.assertEqual((row["rule_class"], row["qc_endocrine_count"], row["member_count"]), (ruled, 2, 4))
+                self.assertTrue(row["member_crosses_inset"])
+                self.assertFalse(row["outline_reaches_edge"])
+
+    def test_scoped_cell_export_includes_space_between_screened_merge_sources(self):
+        exporter = importlib.import_module("cell_outlines")
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            for name in ("scientific/geometry", "scientific/anatomy_receipts", "lists"):
+                (run / name).mkdir(parents=True)
+            shapes = [shapely.box(0, 0, 2, 2), shapely.box(3, 0, 5, 2), shapely.box(12, 0, 14, 2)]
+            geometry = run / "scientific/geometry/ND_1.parquet"
+            pd.DataFrame({"core_wkb": shapely.to_wkb(shapes)}, index=["a", "b", "unmerged"]).to_parquet(geometry)
+            sha = exporter.digest(geometry)
+            (run / "scientific/anatomy_receipts/ND_1.json").write_text(json.dumps({"geometry_sha256": sha}))
+            bounds, _ = exporter.scope("ND_1", run, [["a", "b"]], sha, run)
+            boxes = shapely.box(*pd.read_csv(bounds, sep="\t").to_numpy().T)
+            self.assertTrue(shapely.union_all(boxes).covers(shapely.box(2.2, 0.5, 2.8, 1.5)))
+            self.assertFalse(shapely.union_all(boxes).intersects(shapely.Point(8, 1)))
+            with self.assertRaisesRegex(ValueError, "lacks certified geometry"):
+                exporter.scope("ND_1", run, [["a", "missing"]], sha, run)
+
     def test_apply_drops_objects_without_a_qc_endocrine_cell_and_writes_final_classes(self):
         self.assertFalse(self.calls.served())
         self.assertEqual(self.calls.unclassed("ND_1"), [uid(3)])
@@ -650,6 +793,39 @@ class GenerationReaderTest(unittest.TestCase):
         self.assertEqual(out.new_name.to_dict(), {uid(1): "Single_10", uid(2): "Islet_2", uid(4): "Cluster_8",
                                                   uid(6): "Cluster_5", uid(7): "Single_6"})
         self.assertTrue((out.dtypes == "string").all())
+
+    def test_geometry_and_assignment_deltas_are_bound_to_their_sources(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cells, objects = toy_donor()
+            geometry = toy_geometry()
+            core = shapely.box(500, 500, 562, 562.08).difference(shapely.box(510, 510, 512, 511))
+            geometry.loc[uid(2), "core_wkb"] = core.wkb
+            objects.loc[uid(2), "core_area_um2"] = core.area * PITCH**2
+            write_inputs(root, cells=cells, objects=objects, geometry=geometry,
+                         outline_shapes={"c13": shapely.box(510, 510, 512, 511)})
+            output = root / "object_call"
+            main(call_args(root, output))
+            source = geometry.copy()
+            inventory = pd.read_parquet(root / "inventory/ND_1.parquet")
+            cached = [self.calls.receipt, self.calls.calls, self.calls.core_geometry_edits,
+                      self.calls.cell_assignment_edits, self.calls._cores]
+            with patch.object(self.calls, "CALL", output):
+                for function in cached:
+                    function.cache_clear()
+                try:
+                    filled = self.calls.apply_core_geometry("ND_1", source)
+                    self.assertAlmostEqual(shapely.from_wkb(filled.at[uid(2), "core_wkb"]).area * PITCH**2,
+                                           962.24)
+                    assigned = self.calls.apply_cell_assignment_edits("ND_1", inventory)
+                    self.assertEqual(assigned.at["c13", "assigned_core_uuid"], uid(2))
+                    altered = source.copy()
+                    altered.at[uid(2), "core_wkb"] = shapely.box(1, 1, 2, 2).wkb
+                    with self.assertRaisesRegex(ValueError, "source core differs"):
+                        self.calls.apply_core_geometry("ND_1", altered)
+                finally:
+                    for function in cached:
+                        function.cache_clear()
 
     def test_completeness_follows_the_image_edge(self):
         self.assertEqual(self.calls.completeness("ND_1").to_dict(),

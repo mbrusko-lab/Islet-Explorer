@@ -65,11 +65,14 @@ def make_donor(task):
     old = read(src["geometry"])
     # The cells' edge-adjusted eligibilities under the run's image edge, in the cell table and every membership.
     spatial = image_edges.refresh(read(src["cells"], PARENT + ["x_um", "y_um", *MEMBER_STATE[1:]]), tag)
+    original_parents = spatial[PARENT].copy()
+    spatial = object_calls.apply_cell_assignment_edits(tag, spatial)
     members = image_edges.refresh(read(src["members"]), tag, "cell_uuid")
     objects_path = SCIENCE / "objects" / f"{tag}.parquet"
     # The delta keeps the baseline completeness: a membership that stays keeps its state here, and the anatomy step
     # gives every membership its object's final completeness (the image-edge rule, object_calls.completeness).
-    objects = object_calls.apply(tag, read(objects_path, ["new_name", "new_class", "corrected_core_complete"]).drop(index=retired),
+    objects = object_calls.apply(tag, read(objects_path, ["new_name", "new_class", "core_area_um2",
+                                                          "corrected_core_complete"]).drop(index=retired),
                                  completeness=False)
     no_endocrine, reclassed = object_calls.unclassed(tag), object_calls.changed(tag)
     dead = [*retired, *no_endocrine]
@@ -78,9 +81,11 @@ def make_donor(task):
     loaded = time.monotonic()
     assert old.index.is_unique and spatial.index.is_unique
     assert old.loc[retired].new_class.eq("EndocrineCluster").all()
-    geo = old.drop(index=dead).copy()
+    geo = object_calls.apply_core_geometry(tag, old.drop(index=dead).copy())
     geo["new_class"] = objects.new_class.reindex(geo.index)
     geo["new_name"] = objects.new_name.reindex(geo.index)
+    objects["core_area_um2"] = geo.core_area_um2.reindex(objects.index)
+    ring_changed = set(object_calls.geometry_changed(tag))
     all_intra = pd.Series(shapely.from_wkb(old.core_wkb.to_numpy()), index=old.index)
     # A reshaped Single's core is its one cell's whole-cell outline. The outline lies inside the former core up to
     # the native coordinate grid, except where the cell rings another detection that was the former core; there it
@@ -105,13 +110,13 @@ def make_donor(task):
             if band.intersection(removed).area > 1e-6:
                 clipped.add(uid)
     # updated holds the current core of each reclassed object: its former core, or a reshaped Single's cell outline.
-    peri, _ = new_bands(objects, intra, all_intra, {uid: intra[uid] for uid in reclassed}, set(dead) & before_owners,
+    updated = (set(reclassed) | ring_changed | set(cores.index)) & set(intra.index)
+    peri, _ = new_bands(objects, intra, all_intra, {uid: intra[uid] for uid in updated}, set(dead) & before_owners,
                         geo, cal["x_um_per_pixel"], tissue, before_owners, clipped)
     assert clipped <= set(peri)
     assert geo.core_plus_peri_wkb.notna().eq(geo.index.isin(owners)).all()
     built = time.monotonic()
 
-    original_parents = spatial[PARENT].copy()
     # Cells of a removed Islet or Cluster are released into the bands around it. Cells of a removed Single may
     # already be peri cells of a band, which current_members keeps, so they are reviewed but not released.
     detached = set(spatial.index[spatial.assigned_core_uuid.isin(set(dead) & before_owners)])
@@ -124,7 +129,8 @@ def make_donor(task):
     spatial.loc[released, "assigned_core_uuid"] = None
     detached |= set(released[from_owner])
     prior = members.loc[~(members.region.eq("core") & members.cell_uuid.isin(released))]
-    reviewed = set(reclassed) | (set(dead) - before_owners) | set(cores.index)
+    assignment_targets = set(object_calls.assignment_changes(tag).final_core_uuid.astype(str))
+    reviewed = set(reclassed) | (set(dead) - before_owners) | set(cores.index) | ring_changed | assignment_targets
     revised, _ = current_members(tag, prior, spatial, objects, intra, geo, peri, spatial[["x_um", "y_um"]],
                                  set(dead), set(), detached, reviewed)
     assert not spatial.assigned_core_uuid.isin(dead).any() and not spatial.display_parent.isin(dead).any()

@@ -20,13 +20,18 @@ Two further owner rules of 2026-12-07 separate the physical tables from the coun
   objects whose completeness changes, edge_flags_changed() those whose edge flags change.
 - A counted Single holds one cell. A Single whose outline held other cells takes the whole-cell outline of its one
   qualifying cell (single_cell_cores()); the other cells leave it (released_cells()).
+- The qc-endocrine call also binds per-object, exclusion-aware ring fills and whole-cell assignment changes.
+  apply_core_geometry() and apply_cell_assignment_edits() verify those deltas against their source WKB and inventory
+  before the spatial and geometry producers apply them.
 """
 import hashlib
 import json
+import math
 import sys
 from functools import lru_cache
 
 import pandas as pd
+import shapely
 
 import roots
 
@@ -185,6 +190,89 @@ def _cores():
     return frame
 
 
+@lru_cache(None)
+def core_geometry_edits():
+    """Hash-checked interior-ring fills keyed by donor and object UUID."""
+    path = CALL / "core_geometry_edits.parquet"
+    if sha(path) != receipt()["outputs"]["core_geometry_edits.parquet"]:
+        raise ValueError("core_geometry_edits.parquet differs from its receipt")
+    frame = pd.read_parquet(path)
+    if frame.duplicated(["donor", "object_id"]).any():
+        raise ValueError("Repeated object UUID in the core geometry edits")
+    return frame
+
+
+@lru_cache(None)
+def cell_assignment_edits():
+    """Hash-checked assignments of previously unassigned cells into newly filled core rings."""
+    path = CALL / "cell_assignment_changes.parquet"
+    if sha(path) != receipt()["outputs"]["cell_assignment_changes.parquet"]:
+        raise ValueError("cell_assignment_changes.parquet differs from its receipt")
+    frame = pd.read_parquet(path)
+    if frame.duplicated(["donor", "cell_uuid"]).any() or frame.previous_core_uuid.notna().any():
+        raise ValueError("Invalid or repeated ring-fill cell assignment")
+    if frame.final_core_uuid.isna().any():
+        raise ValueError("Invalid ring-fill cell assignment target")
+    return frame
+
+
+def geometry_changed(tag):
+    """Object UUIDs whose scientific core gained allowed interior-ring area."""
+    return sorted(core_geometry_edits().loc[lambda frame: frame.donor.eq(tag), "object_id"].astype(str))
+
+
+def assignment_changes(tag):
+    """Receipt-bound cell assignments created by interior-ring filling."""
+    return cell_assignment_edits().loc[lambda frame: frame.donor.eq(tag)].copy()
+
+
+def apply_core_geometry(tag, objects):
+    """Apply ring fills only to the exact served source geometries bound by the object-call receipt."""
+    edits = core_geometry_edits().loc[lambda frame: frame.donor.eq(tag)].set_index("object_id")
+    if not edits.index.isin(objects.index).all():
+        raise ValueError(f"{tag}: a filled core is absent from the source geometry")
+    result = objects.copy()
+    for uid, edit in edits.iterrows():
+        original = result.at[uid, "core_wkb"]
+        if hashlib.sha256(original).hexdigest() != edit.source_core_sha256:
+            raise ValueError(f"{tag}/{uid}: source core differs from the ring-fill receipt")
+        if ("core_area_um2" in result
+                and not math.isclose(float(result.at[uid, "core_area_um2"]), float(edit.source_area_um2),
+                                     rel_tol=1e-10, abs_tol=1e-8)):
+            raise ValueError(f"{tag}/{uid}: source core area differs from the ring-fill receipt")
+        candidate = edit.candidate_core_wkb
+        if hashlib.sha256(candidate).hexdigest() != edit.candidate_core_sha256:
+            raise ValueError(f"{tag}/{uid}: candidate core differs from the ring-fill receipt")
+        source_shape, candidate_shape = shapely.from_wkb(original), shapely.from_wkb(candidate)
+        addition = shapely.from_wkb(edit.added_wkb)
+        if (not candidate_shape.is_valid or candidate_shape.is_empty or candidate_shape.area <= 0
+                or source_shape.difference(candidate_shape).area > 1e-8
+                or candidate_shape.difference(source_shape).symmetric_difference(addition).area > 1e-8
+                or not math.isclose(float(edit.candidate_area_um2) - float(edit.source_area_um2),
+                                    float(edit.added_area_um2), rel_tol=1e-10, abs_tol=1e-8)):
+            raise ValueError(f"{tag}/{uid}: invalid ring-filled core geometry")
+        result.at[uid, "core_wkb"] = candidate
+        if "core_area_um2" in result:
+            result.at[uid, "core_area_um2"] = float(edit.candidate_area_um2)
+    return result
+
+
+def apply_cell_assignment_edits(tag, cells):
+    """Apply only receipt-bound assignments that were previously unassigned."""
+    edits = cell_assignment_edits().loc[lambda frame: frame.donor.eq(tag)]
+    if not edits.cell_uuid.isin(cells.index).all():
+        raise ValueError(f"{tag}: a ring-fill cell is absent from the inventory")
+    if cells.loc[edits.cell_uuid, "assigned_core_uuid"].notna().any():
+        raise ValueError(f"{tag}: a ring-fill assignment would replace an established owner")
+    if not edits.final_core_uuid.isin(calls().index[calls().donor.eq(tag)]).all():
+        raise ValueError(f"{tag}: a ring-fill assignment names an unknown object")
+    result = cells.copy()
+    assignments = edits.set_index("cell_uuid").final_core_uuid.reindex(edits.cell_uuid)
+    result.loc[edits.cell_uuid, "assigned_core_uuid"] = assignments.astype(
+        result.assigned_core_uuid.dtype).to_numpy()
+    return result
+
+
 def single_cell_cores(tag):
     """Object UUID -> (cell_uuid, core_wkb in level-0 pixels, area_px) for the donor's reshaped Singles."""
     return _cores().loc[lambda frame: frame.donor.eq(tag), ["cell_uuid", "core_wkb", "area_px"]]
@@ -206,7 +294,9 @@ def affected_donors():
     rows = calls()
     flipped = rows.final_class.notna() & (rows.core_complete.astype(bool).ne(rows.served_core_complete.astype(bool))
                                           | edge_flags(rows))
-    return sorted(set(rows.donor[rows.final_class.isna() | rows.class_changed | rows.outline.eq("single_cell") | flipped]))
+    changed = set(core_geometry_edits().donor) | set(cell_assignment_edits().donor)
+    return sorted(set(rows.donor[rows.final_class.isna() | rows.class_changed | rows.outline.eq("single_cell") | flipped])
+                  | changed)
 
 
 def apply(tag, objects, columns=("new_class", "new_name"), completeness=True):

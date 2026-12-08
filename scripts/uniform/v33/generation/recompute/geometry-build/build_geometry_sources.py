@@ -69,6 +69,7 @@ def plan(tag):
     assert previous.index.is_unique and previous.loc[deaths.index].new_class.eq("EndocrineCluster").all()
     assert previous.loc[deaths.index].new_name.tolist() == deaths.object_name.tolist()
     expected = object_calls.apply(tag, previous.drop(index=deaths.index))
+    expected = object_calls.apply_core_geometry(tag, expected)
     # A reshaped Single's intra outline is its one qualifying cell's whole-cell outline.
     cores = object_calls.single_cell_cores(tag)
     if len(cores):
@@ -106,7 +107,8 @@ def classification(cls, peri):
     return "IsletExpanded" if peri else (SINGLE if cls == SINGLE else "Islet")
 
 
-def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, cells=None, complete=None):
+def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, cells=None, complete=None,
+               core_geometry_changed=()):
     """The registered producer wrote all endocrine features first, followed by all original structure features.
 
     With copy_to, write the features of final in its order: its cores, then the peri layers of its Islets and
@@ -116,6 +118,7 @@ def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, ce
     value) gets it on its intra feature."""
     cells = cells or {}
     complete = complete or {}
+    core_geometry_changed = set(core_geometry_changed)
     with gzip.open(path, "rb") as source:
         data = source.read()
     assert data.startswith(PREFIX + FEATURE) and data.endswith(b"]}")
@@ -171,6 +174,11 @@ def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, ce
                     assert len(parts) == 2
                     contents = parts[0] + b',"geometry":' + shapely.to_geojson(shapely.from_wkb(final.at[uid, "core_wkb"])).encode() + b'}'
                     updates["assigned_instanseg_cells"] = int(cells[uid])
+                elif not peri and uid in core_geometry_changed:
+                    parts = contents.split(b',"geometry":', 1)
+                    assert len(parts) == 2
+                    contents = parts[0] + b',"geometry":' + shapely.to_geojson(
+                        shapely.from_wkb(final.at[uid, "core_wkb"])).encode() + b'}'
                 if not peri and uid in complete:
                     updates["core_complete"] = bool(complete[uid])
                 if (name, cls) != (geom.at[uid, "new_name"]+("_exp20um" if peri else ""), geom.at[uid, "new_class"]):
@@ -200,14 +208,15 @@ def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, ce
     return hashlib.sha256(tail).hexdigest(), props
 
 
-def component_counts(tag, previous, expected, dead, changes, src, dest, reshaped=()):
+def component_counts(tag, previous, expected, dead, changes, src, dest, reshaped=(), core_geometry_changed=()):
     # Peri layers lost by objects that are no longer Islets or Clusters, and gained by objects that became one.
     lost = [uid for uid in expected.index if expected.at[uid,"new_class"] == SINGLE and previous.at[uid,"new_class"] != SINGLE]
     gained = [uid for uid in changes.index if pd.isna(previous.at[uid,"core_plus_peri_wkb"])]
-    if not len(dead) and not len(changes) and not lost and not len(reshaped):
+    core_geometry_changed = set(core_geometry_changed) - set(changes.index) - set(reshaped)
+    if not len(dead) and not len(changes) and not lost and not len(reshaped) and not core_geometry_changed:
         share(src,dest)
         return []
-    native = pd.read_csv(BASE/"native-structures"/(tag+".tsv.gz"), sep="\t") if len(changes) or len(reshaped) else None
+    native = pd.read_csv(BASE/"native-structures"/(tag+".tsv.gz"), sep="\t") if len(changes) or len(reshaped) or core_geometry_changed else None
     old = pd.read_parquet(src).set_index(KEY, verify_integrity=True)
     updated = old.drop(index=dead, level="object_id").copy()
     if lost:
@@ -216,7 +225,7 @@ def component_counts(tag, previous, expected, dead, changes, src, dest, reshaped
         extra = pd.MultiIndex.from_tuples([(uid, region, code) for uid in gained for region in ["peri", "core_plus_peri"] for code in LAYERS.values()], names=KEY)
         updated = pd.concat([updated, pd.DataFrame({"component_count": -1}, index=extra).astype(updated.dtypes.to_dict())])
     patches = []
-    if len(changes) or len(reshaped):
+    if len(changes) or len(reshaped) or core_geometry_changed:
         for label, code in LAYERS.items():
             shapes = shapely.make_valid(shapely.from_wkb(native.loc[native.structure.eq(label),"wkb"].to_numpy()))
             idx = shapely.STRtree(shapes)
@@ -236,6 +245,13 @@ def component_counts(tag, previous, expected, dead, changes, src, dest, reshaped
                     patches.append(dict(object_id=uid, region=region, structure_mask=code, previous=old_count, final=new_count))
             for uid in reshaped:
                 # A reshaped Single's intra count is recounted on its cell outline; the former count is checked first.
+                k=(uid,"core",code)
+                old_count = recount(shapely.from_wkb(previous.at[uid,"core_wkb"]))
+                assert old_count == old.at[k,"component_count"], (tag,k,old_count,old.at[k,"component_count"])
+                new_count = recount(shapely.from_wkb(expected.at[uid,"core_wkb"]))
+                updated.at[k,"component_count"] = new_count
+                patches.append(dict(object_id=uid, region="core", structure_mask=code, previous=old_count, final=new_count))
+            for uid in sorted(core_geometry_changed):
                 k=(uid,"core",code)
                 old_count = recount(shapely.from_wkb(previous.at[uid,"core_wkb"]))
                 assert old_count == old.at[k,"component_count"], (tag,k,old_count,old.at[k,"component_count"])
@@ -299,6 +315,7 @@ def build(tag):
     served_dead = dead.append(edge)
     served_changes = changes.drop(index=changes.index.intersection(edge))
     reshaped = object_calls.reshaped(tag)
+    ring_changed = sorted(set(object_calls.geometry_changed(tag)).intersection(served.index))
     assert not set(reshaped) & set(edge)
     objects = pd.read_parquet(SCI/"objects"/(tag+".parquet"), columns=["reviewed_core_cells_all"]) if reshaped else None
     cells = {uid: int(objects.at[uid, "reviewed_core_cells_all"]) for uid in reshaped}
@@ -307,19 +324,22 @@ def build(tag):
     flipped = [uid for uid in object_calls.edge_changed(tag) if uid in served.index]
     complete = object_calls.completeness(tag).loc[flipped].to_dict()
     assert all(complete.values()), tag
-    rewritten = bool(len(dead)) or bool(object_calls.changed(tag)) or bool(reshaped) or bool(len(edge)) or bool(flipped)
+    rewritten = bool(len(dead)) or bool(object_calls.changed(tag)) or bool(reshaped) or bool(ring_changed) \
+        or bool(len(edge)) or bool(flipped)
     if not rewritten:
         assert changes.empty
         share(src_gson, gson)
         native_tail, properties = check_gson(gson,expected)
     else:
         temp = gson.with_suffix(".writing.gz")
-        native_tail, _ = check_gson(src_gson, previous, temp, served_dead, served_changes, served, cells, complete)
+        native_tail, _ = check_gson(src_gson, previous, temp, served_dead, served_changes, served, cells, complete,
+                                    ring_changed)
         assert temp.exists()
         check_tail, properties = check_gson(temp, served)
         assert native_tail == check_tail
         temp.replace(gson)
-    patches = component_counts(tag, previous, served, served_dead, served_changes, src_parquet, counts, reshaped)
+    patches = component_counts(tag, previous, served, served_dead, served_changes, src_parquet, counts, reshaped,
+                               ring_changed)
     count_frame = pd.read_parquet(counts)
     assert set(count_frame.object_id)==set(served.index)
     masks = check_masks(tag)

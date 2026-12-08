@@ -14,11 +14,44 @@ hand. No result is interpreted here.
 - **One-cell Singles** (paraphrased, after the owner's review in QuPath): a Cluster that becomes a Single must have
   a single-cell outline, and a Single cannot hold more than one cell.
 - **Acquisition edge.** An object cut by the acquisition edge is "a clear edge exclusion case"; asked how to treat
-  these objects, the owner chose "Exclude from all counts".
+  these objects, the owner chose "Exclude from all counts". On 2026-12-08 the owner added: "The edge rule refers to
+  the edge of the image", and, reviewing the project, that "there are still expansion objects on the edge": the
+  review project shows no 20 µm band for an object cut by the edge.
+- **Staining artifacts** (2026-12-08). "T1D_6533 Cluster_283 is one of the "halo" artifact objects that were
+  excluded before". The December 3 artifact review (`output/v33_halo_review_20261203`) excluded 33 objects at
+  confirmed halo foci and left 13 for review. Three of them had, after the focus was suppressed, no remaining hormone
+  signal or only a few pixels next to the focus: T1D_6533 Cluster_283, Aab_6549 Cluster_132 and Aab_6505 Single_380
+  (then Cluster_21). They are listed in `scripts/uniform/v33/staining_artifact_objects.csv` and have no class
+  (disposition `staining_artifact`). The other ten have distinct hormone-positive cells and keep their classes; the
+  closest of them is T1D_6550 Cluster_57, whose outline follows a CHGA halo ring around an SST-positive patch.
 - **Pseudotime.** "Drop the '1 cell' class" from the no-effect simulation's size classes (section 14 of
   `app/shiny_app/docs/trajectory.md`).
 - **Review.** The owner approves changes to endocrine objects in the QuPath project before any dev or production
   release.
+
+## Geometry decisions for the next candidate
+
+The calibrated core-to-core threshold is 5 µm, inclusive, on each image. Merge transitive groups of counted
+objects by unioning their existing footprints, keeping valid multipart outlines instead of bridging gaps.
+Keep the largest original member's UUID (UUID order breaks ties) and retain every absorbed UUID in the lineage.
+Contact elsewhere in the 20 µm expansion is for review only. Record contacts with excluded objects separately.
+Assess the expansion before subtracting neighboring Islet and Cluster cores.
+
+Do not change the existing classifier closing, opening or margin
+([classifier shaping](../scripts/uniform/islet_classifier_fit.py#L191)), Script 1 refinement
+([hole filling after filtering](../scripts/uniform/qupath/1_islet_objects.groovy#L325)), or Script 1b's whisker
+opening ([opening and fallback](../scripts/uniform/qupath/1b_islet_outlines_to_cells.groovy#L337)). Script 1b cuts
+out unpicked overlaps and adds the picked cell ROIs after opening; no later close or fill occurs there. A UUID-matched
+comparison shows that rings can already be present in reviewed cores, that some are added at native whole-cell fit,
+and that further rings enter later. Ring width alone cannot identify the step that produced a given ring.
+
+Remove demonstrated core ring artifacts, but do not add another core or an excluded Tissue/field region.
+Preserve genuine exclusions in a band. The approved notch depth is measured from the mouth inward against the
+actual cell segmentation ROIs **before QC**, not by the number of qualifying endocrine cells or their centroids.
+Keep the opening through the second distinct segmentation and fill only the deeper portion. Ambiguous or protected
+pockets require review. QuPath alone displays edge-cut cores without interior rings; measurements, original
+scientific outlines and cells still use the scientific geometry. These decisions do not revise the historical
+generation's results below.
 
 ## The rule
 
@@ -28,6 +61,7 @@ hormone-negative. The count is taken before the 5 µm edge inset, which governs 
 
 | Qualifying cells | Class |
 |---:|---|
+| any, listed as a staining artifact | none (`staining_artifact`) |
 | 0 | none (`no_qc_endocrine_cell`) |
 | 1 | EndocrineSingle |
 | 2 or more | Islet if the calibrated core area (the whole core, QC-failed cells included) is at least 962 µm², else EndocrineCluster |
@@ -47,22 +81,36 @@ core, clipped to the analysis Tissue; Singles have none. Every band within 20 µ
 status changed is rebuilt this way, including the bands of objects cut by the acquisition edge, so the scientific
 tables keep one geometry.
 
-**Objects cut by the acquisition edge.** An object whose core is incomplete in the corrected edge audit
-(`corrected_core_complete` false) and that has a qualifying cell gets the disposition `acquisition_edge_cut`. It is
-excluded from all counts and from the served app tables: census, densities, denominators, class table, graph inputs,
-outlines and per-object cell files. The audit marks a core incomplete when its outline crosses the 5 µm inset, when
-it holds a cell outside the inset, or when the classifier component it was cut from reached the acquisition edge; 87
-of the 304 objects are marked by the last criterion alone (30 end at the inset, 57 lie inside it, up to 345 µm from
-it). It is not reclassified. The scientific tables keep its December 4 class, name,
+**Objects cut by the acquisition edge.** An object is cut by the acquisition edge when the object itself reaches the
+edge of the image (`scripts/uniform/v33/image_edge.py`):
+
+- its own outline (the December 4 outline, before any Single takes its cell's outline) comes within one native pixel
+  of the 5 µm inset of the visible image field, or crosses it. An outline that ends at the inset was clipped there,
+  and the tolerance catches it; or
+- one of its cells has its cell or nucleus outline outside the inset.
+
+The visible field, the inset and the cell flags are the run's image edge (`scripts/uniform/v33/correct_image_edge.py`):
+those of the 2026-12-02 image-edge audit, except on T1D_6563. There the registered channels other than DAPI hold no
+valid data along the bottom 22.65 µm and the right 7.55 µm of the audit's field (zero-filled by the registration
+offsets, then not background-subtracted), so its field ends where they do (`image_edge_corrections.json`). That audit also marked
+a core incomplete (`corrected_core_complete` false) when the classifier component it was split from reached the
+edge, even for an object well inside the image. That criterion is not the edge rule and decides nothing here: the
+call's `core_complete` replaces `corrected_core_complete` in the objects, memberships and contour source. An object
+cut by the edge that has a qualifying cell gets the disposition `acquisition_edge_cut`. It is excluded from all counts
+and from the served app tables: census, densities, denominators, class table, graph inputs, outlines and per-object
+cell files. It is not reclassified. The scientific tables keep its December 4 class, name,
 outline, cells and peri band, and `rule_class` records the class its cells would give. Its cells are whole cells (the
 5 µm inset already removes truncated ones), so they stay in the app's tissue tables, whose whole-tissue counts are the
 registered donor denominators; the app shows them with served objects only (their served core, else the nearest
-served band, else tissue).
+served band, else tissue). A cell inside a cut Islet or Cluster has no signed distance in the app's distance tables
+(nor, inside a cut Islet, one to the Islets): its depth in an object the image does not hold whole is not measured.
+Every other cell keeps its distance to the physical objects, cut ones included.
 
 ## Where the rule is applied and checked
 
 - `scripts/uniform/v33/endocrine_object_call.py` writes the object call (`object_call/object_calls.parquet`): served,
-  rule, final and counted class, name, disposition, counts by type, the outline change of each Single.
+  rule, final and counted class, name, disposition, counts by type, the outline change of each Single, and the core
+  completeness the image edge gives (`core_complete`, beside the served `served_core_complete`).
 - The generation (`scripts/uniform/v33/generation/`, `object_calls.py`) rebuilds the peri bands, memberships,
   distances, structure coverage, geometry, app sources, workbook tables and pseudotime around every changed object,
   and checks the call at each step.
@@ -75,8 +123,10 @@ served band, else tissue).
 ## QuPath review project
 
 Counted objects show their final class and name. An object without a qualifying cell is shown in the class
-"Excluded - no QC-passing endocrine cell" and holds no cells; an object cut by the acquisition edge is shown in
-"Excluded - acquisition edge" with its name, outline, cells and band. Excluded and changed objects record their
+"Excluded - no QC-passing endocrine cell" and a staining artifact in "Excluded - staining artifact"; both hold no
+cells. An object cut by the acquisition edge is shown in "Excluded - acquisition edge" with its name, outline and
+cells, and without its band, as in the app: a cell displayed in that band takes the nearest counted band it belongs
+to, else the tissue. The scientific tables keep the band. Excluded and changed objects record their
 December 4 class and name (`served_class_20261204`, `served_name_20261204`), and every object records
 `qc_endocrine_core_cells`. A Single that took its cell's outline records `outline_cell_uuid`.
 

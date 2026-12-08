@@ -5,7 +5,7 @@ owner-working-project. This step copies that project, applies the object call to
 QuPath, checks the result against this generation's scientific tables and gives the owner the checked copy.
 
   stage      copy the served step's certified project after checking it is unchanged, add the exclusion classes to
-             its class list, and record the project the owner has open now after checking it holds no saved edits
+             its class list, and record the owner's open project after matching its hierarchy content to its certificate
   inputs     per donor: the call for every object, the cell parent changes, the cells whose edge-adjusted
              eligibilities this generation's image edge changed, the cells of the bands that are not shown (below),
              display geometry and measurements
@@ -29,7 +29,9 @@ served class and name:
   belongs to, else the tissue. The scientific tables keep the band, so the tissue around the object keeps its geometry.
 A counted Single holds one cell: one whose outline held other cells takes its cell's whole-cell outline
 (outline_cell_uuid) and the other cells move to the parents the scientific tables give them. Every object records
-qc_endocrine_core_cells.
+qc_endocrine_core_cells. When an owner hierarchy's byte hash differs from its certificate, stage accepts it only
+after a read-only comparison of object identity, hierarchy, metadata, normalized ROIs and measurements; display-only
+settings from that open project are not copied into the new stage.
 
 Environment: the generation's variables (roots.py), V33_QUPATH (the QuPath launcher) and V33_OWNER_PROJECT (the
 path the owner opens, a symbolic link to the project in use). Run with the typing Python (V33_TYPING_PYTHON).

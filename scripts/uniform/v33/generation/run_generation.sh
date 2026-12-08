@@ -48,6 +48,12 @@ if [ "$from" -eq 1 ]; then
   { echo "rule=$V33_OBJECT_RULE"; echo "revision=$(git --no-optional-locks -C "$repo" rev-parse HEAD)"
     echo "uncommitted:"; echo "$dirty"; } > "$V33_RUN/logs/code-revision.txt"
   git -C "$repo" worktree add --detach "$V33_RUN/app-source" "$app_rev"
+else
+  # A resumed run records the code revision its remaining steps run from, under the rule it started with.
+  grep -qx "rule=$V33_OBJECT_RULE" "$V33_RUN/logs/code-revision.txt" ||
+    { echo "$V33_RUN was started under another rule" >&2; exit 1; }
+  { echo "resumed at step $from on $(date -Is)"; echo "revision=$(git --no-optional-locks -C "$repo" rev-parse HEAD)"
+    echo "uncommitted:"; echo "$dirty"; } >> "$V33_RUN/logs/code-revision.txt"
 fi
 checkout "$V33_RUN/app-source" "$(git -C "$repo" rev-parse "$app_rev^{commit}")"
 logs=$V33_RUN/logs

@@ -195,7 +195,7 @@
       "as_run_sha256": "4afcafa4e2d72d06d38cef3c3b5a0cc9284154429fe9a5741ab2cf356602deaa",
       "vendored_sha256": "8794e59be2a894acbf0da115f69eff4c5eb195cff23bb5a0c494e1ee911188de",
       "root_rewrites": 2,
-      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. The seal compares the bands the served receipts list as changed with the spatial delta's changed bands, less those of objects cut by the acquisition edge."
     },
     {
       "vendored": "recompute/geometry-build/pack_donor.R",

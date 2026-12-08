@@ -138,9 +138,17 @@ def seal():
     if object_calls.served():
         assert (verify["native_masks"],verify["changed_peri_boundaries"],verify["excluded_clusters"],verify["gpkg_reused_donors"])==(100,7,12,12)
     else:
-        contours=len(pd.read_parquet(RUN/"spatial_delta/surviving_peri_contours.parquet"))
-        assert (verify["native_masks"],verify["changed_peri_boundaries"],verify["excluded_clusters"])==(100,contours,12)
-        verify.update(object_call_sha256=object_calls.receipt_sha256(),no_qc_endocrine_cell_objects=sum(len(read(COUNTS/(r["donor"]+".json"))["no_qc_endocrine_cell"]) for r in records))
+        # The spatial delta lists every Islet and Cluster whose band changed, in the scientific tables. An object cut
+        # by the acquisition edge keeps its band there (a neighbour's class change can change it) but is not served,
+        # so the served receipts list the other objects only.
+        contours=pd.read_parquet(RUN/"spatial_delta/surviving_peri_contours.parquet",columns=["donor","object_uuid"])
+        edge={uid for r in records for uid in object_calls.edge_cut(r["donor"])}
+        served_contours=set(contours.object_uuid[~contours.object_uuid.isin(edge)])
+        updated={uid for r in records for uid in read(COUNTS/(r["donor"]+".json"))["updated_peri"]}
+        assert updated==served_contours,(len(updated-served_contours),len(served_contours-updated))
+        assert (verify["native_masks"],verify["changed_peri_boundaries"],verify["excluded_clusters"])==(100,len(served_contours),12)
+        verify.update(object_call_sha256=object_calls.receipt_sha256(),no_qc_endocrine_cell_objects=sum(len(read(COUNTS/(r["donor"]+".json"))["no_qc_endocrine_cell"]) for r in records),
+                      acquisition_edge_cut_objects=len(edge),edge_cut_changed_peri_boundaries=int(contours.object_uuid.isin(edge).sum()))
     write_json(HERE/"verification.json",verify)
     tree=dict(type="tree",relative_path="geometry",sha256=hashlib.sha256("\n".join(art).encode()).hexdigest(),
             file_count=len(records),bytes=sum(p.stat().st_size for p in GP.glob("*.gpkg")),startup_verify=True,

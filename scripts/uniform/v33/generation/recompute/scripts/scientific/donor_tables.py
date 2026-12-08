@@ -73,17 +73,19 @@ def launch(tag):
     type_counts(objects,m,cells);exclude_undetermined_from_named_counts(objects,m,cells);broad_counts(objects,m,cells)
     pre_all=read(OLD/'objects'/f);pre=pre_all.loc[objects.index]
     delta=bytag(DELTA/'membership_delta.parquet',tag)
-    # Objects whose class or memberships are unchanged keep every value, except the nearest-Islet values of an
-    # object whose nearest Islet is no longer an Islet.
+    # Unchanged objects keep their non-distance features; a changed Islet outline can affect other objects' distances.
     nearest_cols=list(nearest)
     nearest_changed=objects.index[
         objects[nearest_cols].fillna("").astype(str).ne(pre[nearest_cols].fillna("").astype(str)).any(axis=1)]
     same=objects.index.difference(pd.Index(sorted(set(delta.endocrine_object_uuid)|set(reclassed)|set(reshaped)
                                                     |set(edge)|set(ring_changed)|imaged|set(nearest_changed))))
     islets_before=set(pre_all.index[pre_all.new_class.eq('Islet')]);islets_after=set(objects.index[objects.new_class.eq('Islet')])
+    retained_islets=sorted(islets_before&islets_after)
+    old_cores=read(OLD/'geometry'/f,['core_wkb']).loc[retained_islets,'core_wkb']
+    retained_islets_unchanged=old_cores.equals(geo.loc[retained_islets,'core_wkb'])
     rest=[c for c in objects.columns if c not in nearest_cols]
     pd.testing.assert_frame_equal(objects.loc[same,rest],pre.loc[same,rest],check_dtype=False,check_exact=False,atol=1e-10,rtol=1e-12)
-    if islets_after<=islets_before:
+    if retained_islets_unchanged and islets_after<=islets_before:
         lost=islets_before-islets_after
         stable=same[~(pre.loc[same,'nearest_centroid_islet_uuid'].isin(lost)|pre.loc[same,'nearest_edge_islet_uuid'].isin(lost)).to_numpy()]
         pd.testing.assert_frame_equal(objects.loc[stable,nearest_cols],pre.loc[stable,nearest_cols],check_dtype=False,check_exact=False,atol=1e-10,rtol=1e-12)
@@ -101,7 +103,9 @@ def launch(tag):
     assert sha(OLD/'signed_distances'/f)==old_sig['values_sha256'] and source_hash(dist)==old_sig['inputs']
     for col in PARENT:spatial[col]=cells[col]
     for name in ['x_um','y_um']:pd.testing.assert_series_equal(dist[name],spatial[name])
-    before=dist.signed_dist.to_numpy(copy=True);dist['assigned_core_uuid']=cells.assigned_core_uuid
+    before=dist.signed_dist.to_numpy(copy=True)
+    stable_islet_sign=dist.assigned_core_uuid.isin(islets_before).eq(cells.assigned_core_uuid.isin(islets_after))
+    dist['assigned_core_uuid']=cells.assigned_core_uuid
     count_changed=0
     if edited:
         pts=shapely.points(dist[['x_um','y_um']].to_numpy()/.3774)
@@ -109,7 +113,8 @@ def launch(tag):
             prim=uniform_signed_distance(geo,pts,dist.assigned_core_uuid,classes)
             alt=calculate(pts,geo.loc[geo.new_class.isin(classes)],dist.assigned_core_uuid)
             np.testing.assert_allclose(prim,alt,rtol=0,atol=1e-7)
-            if name=='signed_dist_islet' and islets_before==islets_after:np.testing.assert_allclose(dist[name],prim,rtol=0,atol=1e-7)
+            if name=='signed_dist_islet' and retained_islets_unchanged and islets_before==islets_after:
+                np.testing.assert_allclose(dist.loc[stable_islet_sign,name],prim[stable_islet_sign.to_numpy()],rtol=0,atol=1e-7)
             dist[name]=prim;spatial[name]=prim
         count_changed=int((np.abs(before-dist.signed_dist)>1e-7).sum())
     else:

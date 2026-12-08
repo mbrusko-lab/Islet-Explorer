@@ -34,27 +34,34 @@ def verify_assays():
     v.update(anatomy_manifest_sha256=sha(TYP/'anatomy/manifest.json'),typing_ready_sha256=sha(TYP/'READY.json'),source_measurement_verification_sha256=sha(OLD/'measurements/verification.json'),evidence='All donor and cell IDs and physical, nuclear and Ki67 gates are exact across the object-only change. Reopened the original three assay tables and the display assays and scales by SHA-256 for every donor.')
     writej(dest/'verification.json',v)
     print('MEASUREMENTS',len(rows),flush=True)
+def active_lineage(lin, byid, calls, excluded):
+    merges=calls.loc[calls.disposition.eq(object_calls.MERGED),'merged_into_uuid']
+    lin=lin.copy()
+    absorbed=lin.object_id.isin(merges.index)
+    assert set(lin.loc[absorbed,'object_id'])==set(merges.index)
+    lin.loc[absorbed,'object_id']=lin.loc[absorbed,'object_id'].map(merges).to_numpy()
+    keep=~lin.object_id.isin(excluded)
+    assert keep[absorbed].all()
+    lin=lin.loc[keep].copy()
+    assert set(lin.object_id)==set(byid.index)
+    for col in ['new_name','new_class']:
+        stale=lin[col].ne(lin.object_id.map(byid[col]))
+        assert lin.loc[stale & ~absorbed.loc[lin.index],'object_id'].isin(calls.index[calls.class_changed]).all()
+        lin.loc[stale,col]=lin.loc[stale,'object_id'].map(byid[col]).to_numpy()
+    for col in ['image','new_name','new_class']:assert lin[col].eq(lin.object_id.map(byid[col])).all()
+    return lin.drop_duplicates() if len(merges) else lin
 def combine():
     tags=sorted(TBASE['donors'])
     rows=[jd(NEW/'receipts'/(tag+'.json')) for tag in tags]
     assert all(row['source_ready_sha256']==sha(TYP/'READY.json') for row in rows)
     obs=pd.concat([read(NEW/'objects'/(tag+'.parquet')).reset_index() for tag in tags],ignore_index=True)
-    no_endocrine=[uid for tag in tags for uid in object_calls.unclassed(tag)]
-    assert obs.object_id.is_unique and not obs.object_id.isin(ROSTER.object_uuid).any() and not obs.object_id.isin(no_endocrine).any()
+    excluded=set(ROSTER.object_uuid)|{uid for tag in tags for uid in object_calls.unclassed(tag)}
+    assert obs.object_id.is_unique and not obs.object_id.isin(excluded).any()
     save(obs,NEW/'features/core_peri_by_object.parquet',False)
     cov=pd.concat([read(NEW/'structure_coverage'/(tag+'.parquet')) for tag in tags],ignore_index=True)
     assert set(cov.object_id)==set(obs.object_id) and not cov.duplicated(['image','object_id','region','structure_mask']).any()
     save(cov,NEW/'features/structure_coverage.parquet',False)
-    lin=read(OLD/'lineage/active_source_to_object.parquet')
-    lin=lin.loc[~lin.object_id.isin(ROSTER.object_uuid)&~lin.object_id.isin(no_endocrine)]
-    assert set(lin.object_id)==set(obs.object_id)
-    byid=obs.set_index('object_id')
-    # Final names and classes from the object call.
-    for col in ['new_name','new_class']:
-        stale=lin[col].ne(lin.object_id.map(byid[col]))
-        assert lin.loc[stale,'object_id'].isin(object_calls.calls().index[object_calls.calls().class_changed]).all()
-        lin.loc[stale,col]=lin.loc[stale,'object_id'].map(byid[col]).to_numpy()
-    for col in ['image','new_name','new_class']:assert lin[col].eq(lin.object_id.map(byid[col])).all()
+    lin=active_lineage(read(OLD/'lineage/active_source_to_object.parquet'),obs.set_index('object_id'),object_calls.calls(),excluded)
     save(lin,NEW/'lineage/active_source_to_object.parquet',False)
     counts=pd.DataFrame([{k:v for k,v in r.items() if k not in ['files_sha256','retired','unclassed','class_changes','singles_given_their_cell_outline','acquisition_edge_cut','core_completeness_changes','image_edge']} for r in rows])
     counts['repaired_single']=counts.donor.map({tag:jd(OLD/'receipts'/(tag+'.json'))['repaired_single'] for tag in tags})

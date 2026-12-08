@@ -9,7 +9,7 @@ def corrected_neighbourhoods(tag,objects,geo,skip):
     """On an image whose field the run corrects, measure again the 20, 100 and 250 µm neighbourhoods of every object
     that reaches the removed margin of the field, by apply_edges.py's method on its served outline (image_edge.py
     neighbourhoods). An object whose neighbourhood lies within the corrected field keeps its values; the audit's field
-    must reproduce its stored completeness. skip: objects measured on another outline (reshaped Singles)."""
+    must reproduce its stored completeness. skip: objects measured on another outline."""
     audit,_,dx,dy=image_edge.fields(roots.EDGE_AUDIT,tag);field,_,_,_=image_edges.fields(tag)
     ids=objects.index.difference(pd.Index(skip));g=shapely.from_wkb(geo.loc[ids,'core_wkb'].to_numpy())
     before=image_edge.neighbourhoods(g,audit,dx,dy);after=image_edge.neighbourhoods(g,field,dx,dy);changed=set()
@@ -21,6 +21,13 @@ def corrected_neighbourhoods(tag,objects,geo,skip):
         for name,values in [('requested_area',w1),('observed_area',o1)]:objects.loc[ids[hit],f'neighborhood_{name}_{radius}_um2']=values[hit]
         objects.loc[ids[hit],f'neighborhood_complete_{radius}']=c1[hit];changed|=set(ids[hit])
     return objects,sorted(changed)
+def edited_neighbourhoods(tag,objects,geo,ids):
+    field,_,dx,dy=image_edges.fields(tag)
+    shapes=shapely.from_wkb(geo.loc[ids,'core_wkb'].to_numpy())
+    for radius,(wanted,observed,complete) in image_edge.neighbourhoods(shapes,field,dx,dy).items():
+        objects.loc[ids,f'neighborhood_requested_area_{radius}_um2']=wanted
+        objects.loc[ids,f'neighborhood_observed_area_{radius}_um2']=observed
+        objects.loc[ids,f'neighborhood_complete_{radius}']=complete
 def reshape_features(tag,objects,geo,members,reshaped):
     """Measure a reshaped Single on its cell outline, as instanseg_restored/build_scientific_tables.add_features measures
     a new core: area, the edge flags of its cell and its outline against the 5 µm inset, and the 20, 100 and 250 µm
@@ -59,12 +66,14 @@ def launch(tag):
     assert cells.index.is_unique and geo.index.equals(objects.index)
     if ring_changed:
         objects.loc[ring_changed,'core_area_um2']=geo.loc[ring_changed,'core_area_um2']
+    contour_edits=sorted(set(ring_changed)-set(reshaped))
+    if contour_edits:edited_neighbourhoods(tag,objects,geo,contour_edits)
     if reshaped:objects=reshape_features(tag,objects,geo,m,reshaped)
     # The run's image edge: on an image whose field it corrects, the edge flags of the objects (apply()), their
     # neighbourhoods, and the counts of the objects holding a cell that is no longer an analysis cell change.
     hoods,fell=[],pd.Index([])
     if corrected:
-        objects,hoods=corrected_neighbourhoods(tag,objects,geo,reshaped)
+        objects,hoods=corrected_neighbourhoods(tag,objects,geo,reshaped+contour_edits)
         fell=image_edges.newly_ineligible(read(OLD/'inventory'/f,list(image_edges.FLAGS)),cells[list(image_edges.FLAGS)])
     touched={region:sorted(set(m.loc[m.region.eq(region)&m.cell_uuid.isin(fell),'endocrine_object_uuid'])) for region in ['core','peri']}
     imaged=set(object_calls.edge_flags_changed(tag))|set(hoods)|set(touched['core'])|set(touched['peri'])

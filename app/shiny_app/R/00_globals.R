@@ -2075,9 +2075,11 @@ object_class_selector <- function(input_id) {
 object_classes_help <- function() {
   if (!is_uniform_root()) return(NULL)
   if (root_has_v33_review()) return(shiny::tags$p(shiny::tags$strong("Endocrine objects."),
-    " The Plot and Spatial selectors choose Islets, Clusters or both. The object census counts each retained Single once.",
-    " Each Single has measured intra contents and no peri region. The census shows the identity when exactly one",
-    " intra cell is physically eligible, with separate counts for zero or multiple eligible cells."))
+    " The Plot and Spatial selectors choose Islets, Clusters or both. An object's class counts its intra cells that",
+    " pass cell QC and are typed Beta, Alpha, Delta or CHGA+ hormone-negative: one such cell makes a Single, two or",
+    " more an Islet (intra area at least 962 µm²) or a Cluster. Objects without such a cell and objects cut",
+    " by the acquisition edge are not counted. A Single is its one cell and has no peri region; the census counts",
+    " each Single once, by the type of its cell."))
   shiny::tags$p(shiny::tags$strong("Endocrine objects."),
     " The selector in the Data controls of the Plot and Spatial tabs (the two are kept in step) chooses the ",
     "classes analyzed. In the v33 cohort, Islets have a reviewed intra area of at least 962 µm². ",

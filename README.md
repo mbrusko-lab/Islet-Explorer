@@ -94,7 +94,7 @@ and direct-lookup drill-down files in file formats suited to their access patter
 
 - **4 reviewer-facing tabs**: Plot, Trajectory, Viewer, and Spatial
 - **Single-cell drill-down**: Click any islet to view segmentation boundaries and cell composition
-- **Trajectory**: the registered ND-referenced, donor-balanced pseudotime of the 2,039 objects with a typed intra β cell, with a PAGA/ForceAtlas2 display of its two half-scores; nothing is fitted in the app
+- **Trajectory**: the registered ND-referenced, donor-balanced pseudotime of the 1,897 objects with a typed intra β cell (object classes from QC-passing endocrine cells, 2026-12-07), with a PAGA/ForceAtlas2 display of its two half-scores; nothing is fitted in the app
 - **Spatial neighborhood analysis**: Immune infiltration, enrichment z-scores, distance metrics
 - **Leiden clustering**: 4 resolution levels with UMAP visualization
 - **Configurable palettes**: Bright (default), Paul Tol, Okabe-Ito, Diverging — synced across all tabs

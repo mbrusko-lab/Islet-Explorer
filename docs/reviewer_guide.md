@@ -81,11 +81,13 @@ ordering; chronology is unknown.
 
 | Part of the line | v33 development data |
 |---|---:|
-| eligible objects | 4,635 |
-| on the axis (at least one typed intra β cell) | 2,039 |
+| eligible objects | 3,850 |
+| on the axis (at least one typed intra β cell) | 1,897 |
 | donors, each 1/20 of the axis | 20 |
 
-The other 2,596 eligible objects have no typed intra β cell and no pseudotime.
+The other 1,953 eligible objects have no typed intra β cell and no pseudotime. Eligible objects are
+Islets and Clusters, whose classes count only intra cells that pass cell QC and are typed Beta,
+Alpha, Delta or CHGA⁺ hormone-negative (2026-12-07).
 
 **Scatter.** Each point is one object. Its horizontal position is its pseudotime, or its score
 when "Pseudotime scale" is set to "Score". Its vertical position is the measure chosen under

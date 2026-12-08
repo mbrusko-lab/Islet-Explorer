@@ -255,8 +255,15 @@ all objects are retained unless an explicit filter excludes them.
 **Cell Populations** offers proportions, counts and area-based densities.
 **Microenvironment** offers structural area proportions. Islets and Clusters are
 analysis objects; Singles are counted in **Endocrine Objects Per Donor** and drawn
-on the segmentation map, but do not enter islet-level analyses. Trajectory instead
-uses all endocrine objects with at least ten core cells.
+on the segmentation map, but do not enter islet-level analyses. An object's class
+comes from its intra cells that pass cell QC and are typed Beta, Alpha, Delta or
+CHGA+ hormone-negative (2026-12-07): one such cell makes a Single, two or more make
+an Islet when the core area is at least 962 µm² and a Cluster otherwise. A Single
+is its one cell, drawn with that cell's outline. Objects without such a cell, and
+objects cut by the acquisition edge, are kept in the source records but are not
+counted or served; the cells of edge-cut objects still count in whole-tissue
+totals. The Trajectory tab places the Islets and Clusters with at least one typed
+intra β cell on its axis.
 
 Open **View Controls** to set point coloring, donor palette, point size,
 transparency, axis ranges and plot-specific summaries. Each plot card has its own
@@ -308,9 +315,10 @@ The word *density* is reused in several places with different denominators. Each
 ## Trajectory Tab
 
 The Trajectory tab shows one registered pseudotime, the ND-referenced balanced score
-(method `nd_reference_balanced_percentile`, 2026-12-04). It orders the 2,039 islets and
-clusters with at least one typed intra β cell, from 20 donors (ND 1,167, Aab+ 775 and
-T1D 97 objects). The other 2,596 of the 4,635 composition objects have no value. The app
+(method `nd_reference_balanced_percentile`, 2026-12-04; refitted on 2026-12-07 after object
+classes were assigned from QC-passing endocrine cells). It orders the 1,897 islets and
+clusters with at least one typed intra β cell, from 20 donors (ND 1,086, Aab+ 730 and
+T1D 81 objects). The other 1,953 of the 3,850 composition objects have no value. The app
 reads the registered values and layout from the release (`workbook_object_scores.csv`,
 `workbook_ready.json`); it fits nothing and has no root object.
 

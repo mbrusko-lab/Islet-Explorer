@@ -36,9 +36,35 @@ from endocrine_object_call import call_donor, endocrine_labels, main  # noqa: E4
 from object_geometry import (fill_interior_rings, limit_invaginations, merged_core_groups,  # noqa: E402
                              reassociate_added_area, ring_additions_by_object, screen_neighbors,
                              validate_physical_bands)
+from reviewed_geometry import reconcile_membership  # noqa: E402
 
 VOCABULARY = ROOT / "app/shiny_app/config/v33_cell_labels.json"
 LABELS = endocrine_labels(json.loads(VOCABULARY.read_text()))
+
+
+class ReviewedMembership(unittest.TestCase):
+    def test_merge_transfers_members_but_does_not_restore_released_single_cells(self):
+        parents = pd.Series(["survivor", "absorbed", None, None, "outside"],
+                            index=["one", "two", "release", "gain", "outside"])
+        final = parents.replace({"absorbed": "survivor"})
+        final.at["gain"] = "survivor"
+        native = parents.copy()
+        native.at["release"] = "absorbed"
+        cells = pd.DataFrame({
+            "assigned_core_uuid": native,
+            "qc_typing_eligible": [True, True, False, True, True],
+            "phenotype": ["Beta cell", "Alpha cell", "Unknown", "Acinar", "Beta cell"],
+        })
+        calls = pd.DataFrame({"member_count": [3], "qc_endocrine_count": [2],
+                              "proposed_area_um2": [100], "rule_class": ["EndocrineCluster"]},
+                             index=["survivor"])
+        assigned, edits = reconcile_membership(
+            "ND_1", cells, calls, {"absorbed": "survivor"}, parents, final, LABELS)
+        pd.testing.assert_series_equal(assigned, final, check_names=False)
+        self.assertEqual(set(edits.cell_uuid), {"two", "release", "gain"})
+        cells.at["gain", "assigned_core_uuid"] = "outside"
+        with self.assertRaisesRegex(ValueError, "unrelated core"):
+            reconcile_membership("ND_1", cells, calls, {"absorbed": "survivor"}, parents, final, LABELS)
 
 
 class GeometryRules(unittest.TestCase):

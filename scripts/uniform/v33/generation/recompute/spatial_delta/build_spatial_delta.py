@@ -119,7 +119,10 @@ def make_donor(task):
 
     # Cells of a removed Islet or Cluster are released into the bands around it. Cells of a removed Single may
     # already be peri cells of a band, which current_members keeps, so they are reviewed but not released.
+    edits = object_calls.assignment_changes(tag)
+    review_releases = set(edits.loc[edits.final_core_uuid.isna(), "cell_uuid"])
     detached = set(spatial.index[spatial.assigned_core_uuid.isin(set(dead) & before_owners)])
+    detached |= {cell for cell in review_releases if original_parents.at[cell, "assigned_core_uuid"] in before_owners}
     spatial.loc[spatial.assigned_core_uuid.isin(dead), "assigned_core_uuid"] = None
     # The cells a reshaped Single no longer holds leave its core and are released into the bands they lie in.
     # A cell of a former Islet or Cluster lay in no band and is released; a cell of a former Single may already be a
@@ -128,8 +131,8 @@ def make_donor(task):
     from_owner = original_parents.loc[released, "assigned_core_uuid"].isin(before_owners).to_numpy()
     spatial.loc[released, "assigned_core_uuid"] = None
     detached |= set(released[from_owner])
-    prior = members.loc[~(members.region.eq("core") & members.cell_uuid.isin(released))]
-    assignment_targets = set(object_calls.assignment_changes(tag).final_core_uuid.astype(str))
+    prior = members.loc[~(members.region.eq("core") & members.cell_uuid.isin(set(released) | review_releases))]
+    assignment_targets = set(edits.final_core_uuid.dropna().astype(str))
     reviewed = set(reclassed) | (set(dead) - before_owners) | set(cores.index) | ring_changed | assignment_targets
     revised, _ = current_members(tag, prior, spatial, objects, intra, geo, peri, spatial[["x_um", "y_um"]],
                                  set(dead), set(), detached, reviewed)
@@ -151,10 +154,11 @@ def make_donor(task):
     add = after_index.loc[after_index.index.difference(before_index.index)].reset_index().assign(action="add")
     # A membership is removed only with its object, with a rebuilt or removed band, or when its cell's core became
     # an Islet or Cluster (a cell in such a core is no other object's peri cell).
-    promoted = set(spatial.index[spatial.assigned_core_uuid.isin(set(reclassed) & owners)])
+    promoted = set(spatial.index[spatial.assigned_core_uuid.isin((set(reclassed) | assignment_targets) & owners)])
     removable = drop.endocrine_object_uuid.isin(dead) | drop.region.eq("peri") & (
         drop.endocrine_object_uuid.isin(set(peri)) | ~drop.endocrine_object_uuid.isin(owners) | drop.cell_uuid.isin(promoted))
     removable |= drop.region.eq("core") & drop.cell_uuid.isin(released) & drop.endocrine_object_uuid.isin(cores.index)
+    removable |= drop.region.eq("core") & drop.cell_uuid.isin(edits.cell_uuid)
     assert removable.all(), drop.loc[~removable].head()
     if object_calls.served():
         assert drop.endocrine_object_uuid.isin(retired).all()

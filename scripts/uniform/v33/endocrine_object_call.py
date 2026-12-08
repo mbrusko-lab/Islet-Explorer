@@ -43,9 +43,10 @@ import pandas as pd
 import shapely
 
 import image_edge
-from core_crosswalk import (ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, PREFIX, STAINING_ARTIFACT, classify_object,
+from core_crosswalk import (ACQUISITION_EDGE_CUT, MERGED, NO_QC_ENDOCRINE_CELL, PREFIX, STAINING_ARTIFACT, classify_object,
                             rename_changed)
 from object_geometry import reassociate_added_area, ring_additions_by_object
+from reviewed_geometry import ReviewedGeometry, reconcile_membership
 
 SINGLE = "EndocrineSingle"
 CLASSIFIED = "classified"
@@ -73,7 +74,8 @@ def endocrine_labels(vocabulary):
     return labels
 
 
-def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members=None, crosses=None, artifacts=()):
+def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members=None, crosses=None, artifacts=(),
+               absorbed=None):
     """Return one row per retained object of a donor with its counts, class, disposition, outline and core completeness.
 
     reaches: for the qc-endocrine rule, whether each object's own outline reaches the image edge
@@ -90,6 +92,11 @@ def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members
         raise ValueError(f"{tag}: retired objects missing from the baseline: {sorted(unknown)}")
     kept = objects.loc[~objects.index.isin(retired)]
     artifacts = set(artifacts)
+    absorbed = absorbed or {}
+    if absorbed and (rule != "qc-endocrine" or set(absorbed) & set(absorbed.values())
+                     or set([*absorbed, *absorbed.values()]) - set(kept.index)
+                     or set([*absorbed, *absorbed.values()]) & artifacts):
+        raise ValueError(f"{tag}: invalid absorbed object lineage")
     if artifacts and rule != "qc-endocrine":
         raise ValueError(f"{tag}: only the qc-endocrine rule takes staining artifacts")
     if artifacts - set(kept.index):
@@ -157,6 +164,9 @@ def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members
     disposition[rows.rule_class.isna()] = NO_QC_ENDOCRINE_CELL
     # A staining artifact has no class, whatever its cells or the image edge give.
     disposition[rows.index.isin(artifacts)] = STAINING_ARTIFACT
+    if absorbed:
+        rows["merged_into_uuid"] = pd.Series(absorbed, dtype="string").reindex(rows.index)
+        disposition[rows.index.isin(absorbed)] = MERGED
     rows["disposition"] = pd.array(disposition, dtype="string")
     # The class in the scientific tables: the rule's class, except that an object cut by the acquisition edge keeps its
     # served class; an object without a qualifying cell, or a staining artifact, has none.
@@ -227,11 +237,14 @@ def check_calls(rows, labels, rule):
     disposition = rows.disposition.astype(object)
     edge = disposition.eq(ACQUISITION_EDGE_CUT)
     artifact = disposition.eq(STAINING_ARTIFACT)
+    merged = disposition.eq(MERGED)
     if rule == "served" and artifact.any():
         raise ValueError("The served rule marked a staining artifact")
     if rows.final_class[artifact].notna().any():
         raise ValueError("A staining artifact has a class")
-    ruled = ~edge & ~artifact
+    if rows.core_cells_all[merged].ne(0).any() or rows.final_class[merged].notna().any():
+        raise ValueError("An absorbed object still has a class or cells")
+    ruled = ~edge & ~artifact & ~merged
     if not (rows.final_class[ruled].fillna("") == rows.rule_class[ruled].fillna("")).all():
         raise ValueError("A final class differs from the rule's class outside the acquisition edge")
     if not (rows.final_class[edge].eq(rows.served_class[edge]).all() and rows.final_name[edge].eq(rows.served_name[edge]).all()):
@@ -241,8 +254,8 @@ def check_calls(rows, labels, rule):
         raise ValueError("A final name does not match its class")
     if named.final_name.duplicated().any():
         raise ValueError("Duplicate final name")
-    if (disposition.isin([NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT]).ne(rows.final_class.isna()).any()
-            or disposition.eq(NO_QC_ENDOCRINE_CELL).ne(rows.rule_class.isna() & ~artifact).any()):
+    if (disposition.isin([NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT, MERGED]).ne(rows.final_class.isna()).any()
+            or disposition.eq(NO_QC_ENDOCRINE_CELL).ne(rows.rule_class.isna() & ~artifact & ~merged).any()):
         raise ValueError("An object without a final class lacks its disposition")
     if (rule == "served" and edge.any()
             or rule == "qc-endocrine" and edge.ne(rows.rule_class.notna() & rows.edge_cut & ~artifact).any()):
@@ -339,6 +352,8 @@ def main(argv=None):
                         "and .geojson, cells/<donor>.parquet); required by the qc-endocrine rule")
     parser.add_argument("--staining-artifacts", type=Path, help="staining_artifact_objects.csv (donor, object_uuid, "
                         "served_name, basis): objects the owner identifies as staining artifacts; qc-endocrine rule only")
+    parser.add_argument("--reviewed-geometry", type=Path)
+    parser.add_argument("--reviewed-geometry-sha256")
     parser.add_argument("--rule", choices=["qc-endocrine", "served"], required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
@@ -348,6 +363,9 @@ def main(argv=None):
         parser.error("the qc-endocrine rule needs --cell-outlines, --geometry and --image-edge")
     if args.staining_artifacts and args.rule != "qc-endocrine":
         parser.error("--staining-artifacts applies to the qc-endocrine rule only")
+    if bool(args.reviewed_geometry) != bool(args.reviewed_geometry_sha256) or (
+            args.reviewed_geometry and args.rule != "qc-endocrine"):
+        parser.error("reviewed geometry requires both its folder and receipt SHA-256 under qc-endocrine")
     labels = endocrine_labels(json.loads(args.vocabulary.read_text()))
     roster = pd.read_csv(args.roster, dtype=str)
     if roster.duplicated(["donor", "object_uuid"]).any():
@@ -357,6 +375,8 @@ def main(argv=None):
         raise ValueError("Inventory and object donors differ")
     if not set(roster.donor) <= set(tags):
         raise ValueError("Roster names an unknown donor")
+    reviewed = (ReviewedGeometry(args.reviewed_geometry, args.reviewed_geometry_sha256, tags,
+                                 args.image_edge / "verification.json") if args.reviewed_geometry else None)
     artifacts = pd.DataFrame(columns=["donor", "object_uuid", "served_name", "basis"])
     if args.staining_artifacts:
         artifacts = pd.read_csv(args.staining_artifacts, dtype=str, keep_default_na=False)
@@ -379,6 +399,7 @@ def main(argv=None):
         inputs[tag] = dict(inventory_sha256=sha256(args.inventory / f"{tag}.parquet"),
                            objects_sha256=sha256(args.objects / f"{tag}.parquet"))
         reaches = members = crosses = None
+        absorbed = {}
         if args.rule == "qc-endocrine":
             # Each object's own outline against the image edge: its served core outline before any reshaping.
             geometry_path = args.geometry / f"{tag}.parquet"
@@ -427,12 +448,31 @@ def main(argv=None):
             edge_cut_ids = set(objects.index[reaches | source_members])
             fillable_ids = set(objects.index) - retired_ids - artifact_ids - edge_cut_ids
             tissue = image_edge.tissue(args.image_edge, tag)
-            all_additions, _ = ring_additions_by_object(physical, tissue)
-            additions = {uid: outline for uid, outline in all_additions.items() if uid in fillable_ids}
             candidates = dict(physical)
+            if reviewed:
+                preview, projected, absorbed, parents, destinations = reviewed.donor(tag)
+                if not (set(projected.index) | set(absorbed)) <= fillable_ids:
+                    raise ValueError(f"{tag}: a reviewed edit touches a retired, artifact or edge-cut object")
+                cells["assigned_core_uuid"], delta = reconcile_membership(
+                    tag, cells, projected, absorbed, parents, destinations, labels)
+                assignment_changes.extend(delta.to_dict("records"))
+                additions = {}
+                for uid, row in preview.loc[projected.index].iterrows():
+                    candidate = shapely.from_wkb(row.core_wkb)
+                    if (not candidate.is_valid or candidate.geom_type not in {"Polygon", "MultiPolygon"}
+                            or candidate.is_empty or not shapely.covers(insets[tag], candidate)
+                            or image_edge.reaches_image_edge([candidate], limits[tag])[0]
+                            or abs(candidate.area * dx * dy - row.area_um2) > 1e-8
+                            or abs(row.area_um2 - projected.at[uid, "proposed_area_um2"]) > 1e-8):
+                        raise ValueError(f"{tag}/{uid}: invalid reviewed core geometry")
+                    candidates[uid] = candidate
+                    additions[uid] = candidate.difference(physical[uid])
+            else:
+                all_additions, _ = ring_additions_by_object(physical, tissue)
+                additions = {uid: outline for uid, outline in all_additions.items() if uid in fillable_ids}
             for uid, added in additions.items():
-                candidate = physical[uid].union(added)
-                if (not candidate.is_valid or candidate.is_empty or candidate.area <= 0
+                candidate = candidates[uid] if reviewed else physical[uid].union(added)
+                if not reviewed and (not candidate.is_valid or candidate.is_empty or candidate.area <= 0
                         or not candidate.envelope.equals(physical[uid].envelope)
                         or physical[uid].difference(candidate).area > 1e-8
                         or candidate.difference(physical[uid]).symmetric_difference(added).area > 1e-8
@@ -465,18 +505,19 @@ def main(argv=None):
                             disposition=disposition, hole_wkb=hole.wkb, filled_wkb=filled.wkb,
                             protected_wkb=protected.wkb, hole_area_um2=hole.area * dx * dy,
                             filled_area_um2=filled.area * dx * dy, protected_area_um2=protected.area * dx * dy))
-            assigned = cells.assigned_core_uuid.dropna().astype(str).to_dict()
-            cell_tree = shapely.STRtree(shapely.from_wkb(cell_outlines.cell_wkb.to_numpy()))
-            moves, conflicts = reassociate_added_area(
-                candidates, additions, cell_tree, cell_outlines.index.to_numpy(), assigned)
-            if conflicts:
-                raise ValueError(f"{tag}: ring fills have ambiguous or previously assigned cell owners: "
-                                 f"{list(conflicts.items())[:5]}")
-            if moves:
-                move_series = pd.Series(moves, dtype="string")
-                cells.loc[move_series.index, "assigned_core_uuid"] = move_series
-                assignment_changes.extend(dict(donor=tag, cell_uuid=cell, previous_core_uuid=None, final_core_uuid=uid)
-                                          for cell, uid in sorted(moves.items()))
+            if not reviewed:
+                assigned = cells.assigned_core_uuid.dropna().astype(str).to_dict()
+                cell_tree = shapely.STRtree(shapely.from_wkb(cell_outlines.cell_wkb.to_numpy()))
+                moves, conflicts = reassociate_added_area(
+                    candidates, additions, cell_tree, cell_outlines.index.to_numpy(), assigned)
+                if conflicts:
+                    raise ValueError(f"{tag}: ring fills have ambiguous or previously assigned cell owners: "
+                                     f"{list(conflicts.items())[:5]}")
+                if moves:
+                    move_series = pd.Series(moves, dtype="string")
+                    cells.loc[move_series.index, "assigned_core_uuid"] = move_series
+                    assignment_changes.extend(dict(donor=tag, cell_uuid=cell, previous_core_uuid=None, final_core_uuid=uid)
+                                              for cell, uid in sorted(moves.items()))
             final_crossed = set(cells.assigned_core_uuid[
                 crossing.outside_visible_inset.reindex(cells.index).to_numpy(dtype=bool)].dropna())
             members = pd.Series(objects.index.isin(final_crossed), index=objects.index)
@@ -495,7 +536,7 @@ def main(argv=None):
                                edge_member_cell_added=int((members & ~served_member).sum()),
                                outline_crosses_inset_added=int((crosses & ~served_cross).sum()))
         frames.append(call_donor(tag, cells, objects, retired, labels, args.rule, reaches, members, crosses,
-                                 artifacts=listed.index))
+                                 artifacts=listed.index, absorbed=absorbed))
     calls = pd.concat(frames, ignore_index=True)
     if calls.object_id.duplicated().any():
         raise ValueError("Object UUID repeated across donors")
@@ -507,7 +548,8 @@ def main(argv=None):
             raise ValueError(f"{tag}: a Single's cell outline crosses the 5 µm inset")
     retained = set(calls.loc[calls.final_class.notna(), "object_id"])
     geometry_edits = [row for row in geometry_edits if row["object_id"] in retained]
-    assignment_changes = [row for row in assignment_changes if row["final_core_uuid"] in retained]
+    assignment_changes = [row for row in assignment_changes if row["final_core_uuid"] in retained
+                          or (reviewed and pd.isna(row["final_core_uuid"]))]
     args.out.mkdir(parents=True, exist_ok=True)
     geometry_edits = pd.DataFrame(geometry_edits, columns=GEOMETRY_EDIT_COLUMNS)
     ring_audits = pd.DataFrame(ring_audits, columns=RING_AUDIT_COLUMNS)
@@ -537,6 +579,7 @@ def main(argv=None):
         staining_artifacts_sha256=sha256(args.staining_artifacts) if args.staining_artifacts else None,
         staining_artifacts=artifacts[["donor", "object_uuid", "served_name"]].to_dict("records"),
         cell_outlines_sha256=sha256(args.cell_outlines / "cell_outlines.json") if args.cell_outlines else None,
+        **({"reviewed_geometry_sha256": reviewed.sha256} if reviewed else {}),
         inputs=inputs, totals=summarize(calls), core_ring_fills=ring_summary,
         by_donor={tag: summarize(group) for tag, group in calls.groupby("donor")},
         outputs={name: sha256(args.out / name)

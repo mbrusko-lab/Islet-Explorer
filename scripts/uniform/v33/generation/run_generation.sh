@@ -33,6 +33,7 @@ checkout "$V33_DATA_CHECKOUT/tmp/pubapp-endocrine-core-eligibility" 5d4a7f6992cf
 
 # The code revision of this run. The owner's rule runs from committed code only (plan decision 7).
 code_paths=("$here" "$repo/scripts/uniform/v33/endocrine_object_call.py" "$repo/scripts/uniform/v33/core_crosswalk.py"
+  "$repo/scripts/uniform/v33/reviewed_geometry.py"
   "$repo/scripts/uniform/v33/object_geometry.py"
   "$repo/scripts/uniform/v33/image_edge.py" "$repo/scripts/uniform/v33/correct_image_edge.py"
   "$repo/scripts/uniform/v33/image_edge_corrections.json" "$repo/scripts/uniform/v33/measure_valid_data.py"
@@ -107,9 +108,13 @@ if [ "$V33_OBJECT_RULE" = qc-endocrine ]; then
 else
   n=$((n+1))
 fi
+reviewed=()
+if [[ -n "${V33_REVIEWED_GEOMETRY:-}" || -n "${V33_REVIEWED_GEOMETRY_SHA256:-}" ]]; then
+  reviewed=(--reviewed-geometry "${V33_REVIEWED_GEOMETRY:?}" --reviewed-geometry-sha256 "${V33_REVIEWED_GEOMETRY_SHA256:?}")
+fi
 step object-call "$py" "$repo/scripts/uniform/v33/endocrine_object_call.py" --inventory "$ki67/typing/inventory" \
   --objects "$ki67/deployment/scientific/objects" --roster "$V33_RUN/retired_clusters.csv" \
-  --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json" --rule "$V33_OBJECT_RULE" "${outlines[@]}" \
+  --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json" --rule "$V33_OBJECT_RULE" "${outlines[@]}" "${reviewed[@]}" \
   --out "$V33_RUN/object_call"
 if [ "${V33_GEOMETRY_PREVIEW_ONLY:-0}" = "1" ]; then
   step geometry-preview bash "$here/prepare_geometry_preview.sh"

@@ -38,6 +38,7 @@ import roots
 
 sys.path.insert(0, str(roots.CODE.parent))
 from object_geometry import validate_physical_bands  # noqa: E402
+from core_crosswalk import MERGED  # noqa: E402
 
 CALL = roots.RUN / "object_call"
 SINGLE = "EndocrineSingle"
@@ -47,7 +48,7 @@ EDGE_CUT = "acquisition_edge_cut"
 NO_QC_ENDOCRINE_CELL = "no_qc_endocrine_cell"
 STAINING_ARTIFACT = "staining_artifact"
 # The dispositions of the objects without a class (unclassed()).
-UNCLASSED = (NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT)
+UNCLASSED = (NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT, MERGED)
 
 
 def sha(path):
@@ -126,6 +127,14 @@ def calls():
         raise ValueError("The counted classes disagree with the dispositions")
     if frame.final_class.isna().ne(frame.disposition.isin(UNCLASSED)).any():
         raise ValueError("An object without a class lacks its disposition, or one with a class has it")
+    merged = frame.disposition.eq(MERGED)
+    if merged.any():
+        target = frame.loc[merged, "merged_into_uuid"]
+        if (not receipt().get("reviewed_geometry_sha256") or not target.isin(frame.index).all()
+                or frame.counted_class.reindex(target).isna().any()
+                or not frame.donor.reindex(target).reset_index(drop=True).eq(
+                    frame.loc[merged, "donor"].reset_index(drop=True)).all()):
+            raise ValueError("An absorbed object does not name a reviewed, counted survivor in its donor")
     if served() and frame.disposition.eq(STAINING_ARTIFACT).any():
         raise ValueError("The served rule marked a staining artifact")
     complete = frame.core_complete.astype(bool)
@@ -243,10 +252,11 @@ def cell_assignment_edits():
     if sha(path) != receipt()["outputs"]["cell_assignment_changes.parquet"]:
         raise ValueError("cell_assignment_changes.parquet differs from its receipt")
     frame = pd.read_parquet(path)
-    if frame.duplicated(["donor", "cell_uuid"]).any() or frame.previous_core_uuid.notna().any():
-        raise ValueError("Invalid or repeated ring-fill cell assignment")
-    if frame.final_core_uuid.isna().any():
-        raise ValueError("Invalid ring-fill cell assignment target")
+    if frame.duplicated(["donor", "cell_uuid"]).any():
+        raise ValueError("Repeated cell assignment edit")
+    if not receipt().get("reviewed_geometry_sha256") and (
+            frame.previous_core_uuid.notna().any() or frame.final_core_uuid.isna().any()):
+        raise ValueError("Ring-only cell assignments cannot replace or clear an existing owner")
     return frame
 
 
@@ -261,7 +271,7 @@ def assignment_changes(tag):
 
 
 def apply_core_geometry(tag, objects):
-    """Apply ring fills only to the exact served source geometries bound by the object-call receipt."""
+    """Apply receipt-bound core edits only to their exact native source geometries."""
     edits = core_geometry_edits().loc[lambda frame: frame.donor.eq(tag)].set_index("object_id")
     if not edits.index.isin(objects.index).all():
         raise ValueError(f"{tag}: a filled core is absent from the source geometry")
@@ -280,11 +290,13 @@ def apply_core_geometry(tag, objects):
         source_shape, candidate_shape = shapely.from_wkb(original), shapely.from_wkb(candidate)
         addition = shapely.from_wkb(edit.added_wkb)
         if (not candidate_shape.is_valid or candidate_shape.is_empty or candidate_shape.area <= 0
-                or source_shape.difference(candidate_shape).area > 1e-8
-                or candidate_shape.difference(source_shape).symmetric_difference(addition).area > 1e-8
-                or not math.isclose(float(edit.candidate_area_um2) - float(edit.source_area_um2),
-                                    float(edit.added_area_um2), rel_tol=1e-10, abs_tol=1e-8)):
-            raise ValueError(f"{tag}/{uid}: invalid ring-filled core geometry")
+                or candidate_shape.difference(source_shape).symmetric_difference(addition).area > 1e-8):
+            raise ValueError(f"{tag}/{uid}: invalid edited core geometry")
+        if not receipt().get("reviewed_geometry_sha256") and (
+                source_shape.difference(candidate_shape).area > 1e-8 or not math.isclose(
+                    float(edit.candidate_area_um2) - float(edit.source_area_um2),
+                    float(edit.added_area_um2), rel_tol=1e-10, abs_tol=1e-8)):
+            raise ValueError(f"{tag}/{uid}: a ring-only core edit removed native geometry")
         result.at[uid, "core_wkb"] = candidate
         if "core_area_um2" in result:
             result.at[uid, "core_area_um2"] = float(edit.candidate_area_um2)
@@ -292,14 +304,17 @@ def apply_core_geometry(tag, objects):
 
 
 def apply_cell_assignment_edits(tag, cells):
-    """Apply only receipt-bound assignments that were previously unassigned."""
+    """Apply receipt-bound assignments only against their recorded native owner."""
     edits = cell_assignment_edits().loc[lambda frame: frame.donor.eq(tag)]
     if not edits.cell_uuid.isin(cells.index).all():
         raise ValueError(f"{tag}: a ring-fill cell is absent from the inventory")
-    if cells.loc[edits.cell_uuid, "assigned_core_uuid"].notna().any():
-        raise ValueError(f"{tag}: a ring-fill assignment would replace an established owner")
-    if not edits.final_core_uuid.isin(calls().index[calls().donor.eq(tag)]).all():
-        raise ValueError(f"{tag}: a ring-fill assignment names an unknown object")
+    observed = cells.loc[edits.cell_uuid, "assigned_core_uuid"].astype("string").fillna("")
+    expected = edits.previous_core_uuid.astype("string").fillna("")
+    if not observed.reset_index(drop=True).eq(expected.reset_index(drop=True)).all():
+        raise ValueError(f"{tag}: an assignment edit does not match the recorded native owner")
+    donor_rows = donor(tag)
+    if not edits.final_core_uuid.dropna().isin(donor_rows.index[donor_rows.final_class.notna()]).all():
+        raise ValueError(f"{tag}: an assignment edit names an unknown or removed object")
     result = cells.copy()
     assignments = edits.set_index("cell_uuid").final_core_uuid.reindex(edits.cell_uuid)
     result.loc[edits.cell_uuid, "assigned_core_uuid"] = assignments.astype(

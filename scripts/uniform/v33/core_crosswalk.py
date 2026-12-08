@@ -21,6 +21,7 @@ ACQUISITION_EDGE_CUT = "acquisition_edge_cut"
 # An object the owner identifies as a staining artifact (staining_artifact_objects.csv) has no class, whatever its
 # cells give (owner, 2026-12-08).
 STAINING_ARTIFACT = "staining_artifact"
+MERGED = "merged_into_core"
 
 
 def classify_object(core_area_um2, qc_endocrine_core_cells):

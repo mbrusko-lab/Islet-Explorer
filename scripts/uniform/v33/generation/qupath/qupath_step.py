@@ -6,7 +6,8 @@ QuPath, checks the result against this generation's scientific tables and gives 
 
   stage      copy the served step's certified project after checking it is unchanged, add the two exclusion classes
              to its class list, and record the project the owner has open now after checking it holds no saved edits
-  inputs     per donor: the call for every object, the cell parent changes, display geometry and measurements
+  inputs     per donor: the call for every object, the cell parent changes, the cells whose edge-adjusted
+             eligibilities this generation's image edge changed, display geometry and measurements
   apply      edit each hierarchy, reopen it to check the call, shapes, measurements and distances, reopen it
              again to list its cells and objects and sample the image, and compare every annotation with the copy
   certify    check the reopened hierarchies against the scientific tables, the object call and the images
@@ -231,18 +232,30 @@ def _inputs(tag):
     moved = before.index[(before[PARENT_FIELDS] != after[PARENT_FIELDS]).any(axis=1)]
     parents = pd.concat([before.loc[moved].add_prefix("previous_"), after.loc[moved].add_prefix("final_")], axis=1)
     parents = parents.rename_axis("cell_uuid").reset_index()
+    # The project holds the served cells' edge-adjusted eligibilities as cell metadata ('True' or 'False'). Where this
+    # generation's image edge changed them (generation/image_edges.py: T1D_6563, whose channels hold valid data only
+    # inside the audit's field), the apply step writes this generation's.
+    flags = ["edge_adjusted_physical_eligible", "edge_adjusted_nucleus_eligible"]
+    was, now = pd.read_parquet(before_file, columns=flags), pd.read_parquet(after_file, columns=flags)
+    assert was.index.equals(before.index) and now.index.equals(after.index), tag
+    assert all(str(t) == "bool" for t in [*was.dtypes, *now.dtypes]), tag
+    flipped = was.index[(was != now).any(axis=1)]
+    edge_flags = pd.concat([was.loc[flipped].astype(str).set_axis(["previous_physical", "previous_nucleus"], axis=1),
+                            now.loc[flipped].astype(str).set_axis(["final_physical", "final_nucleus"], axis=1)], axis=1)
+    edge_flags = edge_flags.rename_axis("cell_uuid").reset_index()
     stage_record = load(STEP / "stage.json")
     rel = str(hierarchy(SOURCE, tag).relative_to(SOURCE))
     feature_file, precision_file = features.DEST / (tag + ".tsv.gz"), precision.OUT / (tag + ".tsv.gz")
     write(STEP / "inputs" / (tag + ".json"), dict(
         donor=tag, rule=object_calls.rule(), objects=objects, parents=parents.to_dict("records"),
+        edge_flags=edge_flags.to_dict("records"),
         features=str(feature_file), precision=str(precision_file),
         feature_script=str(HERE / "check_native_object_features.groovy"), display_script=str(HERE / "native_display_precision.groovy"),
         source_hierarchy_sha256=stage_record["files"][rel]["sha256"], scientific_geometry_sha256=digest(NEW / "geometry" / (tag + ".parquet")),
         scientific_receipt_sha256=digest(receipt_path), feature_sha256=digest(feature_file), precision_sha256=digest(precision_file),
         object_call_sha256=object_calls.receipt_sha256(), features_summary=summary,
         precision_summary=dict(regions=proof["regions"], differences=proof["differences"])))
-    print("INPUT", tag, len(objects), "objects", len(parents), "cell parents", flush=True)
+    print("INPUT", tag, len(objects), "objects", len(parents), "cell parents", len(edge_flags), "cell edge flags", flush=True)
     return tag
 
 
@@ -388,6 +401,7 @@ def _certify(tag):
         assert listed.cells.eq(0).all() and listed.qc_endocrine_core_cells.eq("0").all(), tag
     assert applied["excluded_classes"] == {k: v[0] for k, v in EXCLUDED.items()}, tag
     assert applied["acquisition_edge_cut"] == len(edge) and applied["single_cell_outlines"] == len(reshaped), tag
+    assert applied["edge_flags"] == measures["edge_flags"] == len(config["edge_flags"]), tag
     roster = pd.read_csv(RUN / "retired_clusters.csv")
     unserved = set(roster.loc[roster.donor.eq(tag), "object_uuid"]) | set(kept.index)
     assert unserved.isdisjoint(current.index) and unserved.isdisjoint(expected.assigned_core_uuid.dropna()), tag
@@ -411,6 +425,7 @@ def _certify(tag):
                 no_qc_endocrine_cell=len(kept), peri=sample["peri"], annotations=sample["annotations"],
                 bands_added=applied["bands_added"], bands_removed=applied["bands_removed"], bands_reshaped=parity["bands_reshaped"],
                 class_changes=applied["class_changes"], updated_cell_parents=len(config["parents"]),
+                updated_cell_edge_flags=len(config["edge_flags"]),
                 source_sha256=config["source_hierarchy_sha256"], hierarchy_sha256=checksum,
                 geometry_sha256=config["scientific_geometry_sha256"], typing_sha256=digest(inventory_file), source_ome_sha256=acq["sha256"],
                 native_pixel_sample_sha256=sample["registered_sample_sha256"])
@@ -422,7 +437,7 @@ def certify():
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         rows = list(pool.map(_certify, tags))
     keys = ["cells", "objects", "no_qc_endocrine_cell", "acquisition_edge_cut", "single_cell_outlines", "peri", "annotations",
-            "bands_added", "bands_removed", "class_changes", "updated_cell_parents"]
+            "bands_added", "bands_removed", "class_changes", "updated_cell_parents", "updated_cell_edge_flags"]
     totals = {k: sum(r[k] for r in rows) for k in keys}
     final, shown = object_calls.totals(), object_calls.counted_totals()
     calls = object_calls.calls()

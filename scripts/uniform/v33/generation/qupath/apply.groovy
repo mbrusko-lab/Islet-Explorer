@@ -4,6 +4,7 @@
 //   - gives each served object its final class and name, and removes the measurements of the class it left;
 //   - adds the 20 um band of an object that becomes an Islet or Cluster and removes the band of one that does not;
 //   - moves cells to the parents the scientific tables give them;
+//   - writes this generation's edge-adjusted eligibilities (cell metadata) on the cells whose image edge changed them;
 //   - shows an object that is not counted with a class that says why, and records object_disposition and its served
 //     class and name in its metadata. An object without a QC-passing endocrine intra cell ('Excluded - no
 //     QC-passing endocrine cell') keeps its name, outline and UUID, holds no cells, has no band and loses its served
@@ -111,6 +112,12 @@ if(!verify){
         if(!target.is(old))target.addChildObject(c)
         ['islet_name':r.final_display_name,'cell_region':r.final_display_region].each{k,v->if(v)c.metadata.put(k,v);else c.metadata.remove(k)}
     }
+    // 2b. Cells whose edge-adjusted eligibilities this generation's image edge changed hold this generation's.
+    cfg.edge_flags.each{r->
+        def c=byCell[r.cell_uuid]
+        assert c && c.metadata['edge_adjusted_physical_eligible']==r.previous_physical && c.metadata['edge_adjusted_nucleus_eligible']==r.previous_nucleus:[tag,r.cell_uuid,'edge flags before']
+        c.metadata.put('edge_adjusted_physical_eligible',r.final_physical);c.metadata.put('edge_adjusted_nucleus_eligible',r.final_nucleus)
+    }
     // 3. Final classes and names. An object that is not counted shows its exclusion class and keeps its name.
     objects.each{r->
         def o=cores[r.object_uuid], ml=o.measurementList
@@ -169,6 +176,11 @@ objects.each{r->
     def expected=callMetadata(r)
     written.each{k->assert o.metadata[k]==expected[k]:[tag,o.name,k,o.metadata[k],expected[k]]}
 }
+// The cells whose edge-adjusted eligibilities changed hold this generation's (certify compares every cell's).
+cfg.edge_flags.each{r->
+    def c=byCell[r.cell_uuid]
+    assert c && c.metadata['edge_adjusted_physical_eligible']==r.final_physical && c.metadata['edge_adjusted_nucleus_eligible']==r.final_nucleus:[tag,r.cell_uuid,'edge flags']
+}
 // Signed distances of every cell to the served objects of each endocrine class and to the bands.
 def distances=[:]
 for(String type in types+[bandClass]){
@@ -199,6 +211,6 @@ def receipt=[donor:tag,phase:phase,cells:cells.size(),annotations:anns.size(),cl
              excluded_classes:excluded,single_cell_outlines:objects.count{it.outline_cell_uuid},
              bands_added:objects.count(newBand),bands_removed:objects.count(lostBand),
              class_changes:objects.count{!gone(it) && it.final_class!=it.served_class},no_qc_endocrine_cell:objects.count(gone),
-             changed_parents:verify?null:cfg.parents.size(),shapes:shapes,features:checked,distances:distances]
+             changed_parents:verify?null:cfg.parents.size(),edge_flags:cfg.edge_flags.size(),shapes:shapes,features:checked,distances:distances]
 def f=new File(dest,'receipts/'+tag+'.'+phase+'.json');def tmp=new File(f.toString()+'.partial');tmp.text=json.toJson(receipt);assert tmp.renameTo(f)
 image.server.close();System.exit(0)

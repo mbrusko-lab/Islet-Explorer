@@ -314,7 +314,8 @@
       "as_run_path": "output/v33_recompute_20261204/scripts/scientific/workbook_readback.py",
       "as_run_sha256": "297cf96a5c59f9fe41d363a540d577724b603c87e8b0f72fb8a68518a818b2e0",
       "vendored_sha256": "2119f3ae908aaad4d449f25b59962d48343845df7c8b6777731b951edaed6fb3",
-      "root_rewrites": 4
+      "root_rewrites": 4,
+      "changed": "Reads the object call (object_calls.py). Under the QC-endocrine rule the CHGA+ endpoint leaves out objects cut by the acquisition edge, which keep their cells in the scientific tables uncounted, and the read-back checks that their cores are incomplete and that every counted object's core is complete. Under the served rule no object is edge-cut and it reproduces the as-run outputs."
     },
     {
       "vendored": "recompute/scripts/verify_source_and_workbook.py",
@@ -340,7 +341,7 @@
       "as_run_sha256": "bdd0bec38bb0accf07c5d8c0425b634f0a7dffcc6dedbe46ed814d5fa1364cf4",
       "vendored_sha256": "9bebfcab28cd28ded662c5b06bf0fba4af80e7d79f380225b3242098d59ccf4d",
       "root_rewrites": 1,
-      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Generalised for the object call (object_calls.py). Under the served object rule it reproduces the as-run outputs; under the QC-endocrine rule it applies the call's removals, classes, names and peri-layer changes. Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. Its independent recount of the four endocrine types per donor leaves out objects cut by the acquisition edge, which keep their cells in the scientific tables uncounted."
     },
     {
       "vendored": "recompute/scripts/workbook_leiden_sensitivity.py",

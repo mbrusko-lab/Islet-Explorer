@@ -11,6 +11,7 @@ import h5py
 from scipy.stats import t,rankdata,ttest_ind,false_discovery_control
 from sklearn.metrics.cluster import contingency_matrix
 import roots;ROOT=roots.RUN;SCI=ROOT/'scientific';ANA=ROOT/'analysis';APP=ROOT/'analysis-source'
+import object_calls
 DEP=roots.KI67/'deployment'
 E=['Alpha cell','Beta cell','Delta cell','CHGA+ hormone-negative']
 G=['ND','Aab+','T1D']
@@ -51,7 +52,13 @@ def donor(tag):
     close(rows[['frac_alpha','frac_beta','frac_delta','frac_chga']],four.loc[ids].div(selected.four,axis=0))
     z=counts.loc[ids].copy();z['cluster']=rows.leiden_cluster
     cluster=z.groupby('cluster').sum();cluster['n_objects']=rows.leiden_cluster.value_counts();cluster['case_id']=caseid(tag)
-    c=four.sum();endpoints=[{'endpoint':'chga_hormone_negative','numerator':int(c.iloc[-1]),'denominator':int(c.sum())},{'endpoint':'unclassified','numerator':int(d.phenotype.eq('Panel undetected').sum()),'denominator':len(d)}]
+    # The CHGA+ endpoint counts served objects. An object cut by the acquisition edge keeps its cells in the scientific
+    # tables uncounted (owner, 2026-12-07); under the owner's rule its core is incomplete, and no counted object's is.
+    edge=obj.index.intersection(object_calls.edge_cut(tag))
+    if not object_calls.served():
+        counted=obj.index.difference(edge).difference(object_calls.no_qc_endocrine_cell(tag))
+        assert not obj.loc[edge,'corrected_core_complete'].any() and obj.loc[counted,'corrected_core_complete'].all(),tag
+    c=four.drop(index=edge).sum();endpoints=[{'endpoint':'chga_hormone_negative','numerator':int(c.iloc[-1]),'denominator':int(c.sum())},{'endpoint':'unclassified','numerator':int(d.phenotype.eq('Panel undetected').sum()),'denominator':len(d)}]
     for e in endpoints:e.update(case_id=caseid(tag),donor_status=status(tag),percent=100*e['numerator']/e['denominator'])
     # Reconstruct calls from source REDSEA compartments and section thresholds, independently of the workbook's positive gates.
     profile=wb('marker_profiles');markers=sorted(set(profile.marker)-{'Ki67'});assert len(markers)==30

@@ -65,10 +65,11 @@ def run():
     save(donor,'workbook_donor_scores');model,model_info=model_rows(donor);save(model,'workbook_model');save(model_info,'model_donor_covariate_completeness')
     bins=np.linspace(0.,1.,21);objd=fit.reset_index()[['case_id','donor_status','pseudotime_raw']].copy();objd['bin']=pd.cut(objd.pseudotime_raw,bins,labels=False,include_lowest=True);hist=objd.groupby(['case_id','bin'],observed=True).size().reindex(pd.MultiIndex.from_product([donor.case_id,range(20)],names=['case_id','bin']),fill_value=0).rename('n').reset_index();hist['score_from']=bins[hist.bin];hist['score_to']=bins[hist.bin+1];save(hist,'donor_score_histogram')
     core=counts.copy();core['case_id']=objects.case_id.to_numpy();core['donor_status']=objects.donor_status.to_numpy();by=core.groupby(['case_id','donor_status'])[list(ENDO)].sum();chga=by.reset_index()[['case_id','donor_status']].copy();chga['endpoint']='chga_hormone_negative';chga['numerator']=by[ENDO[-1]].to_numpy();chga['denominator']=by.sum(axis=1).to_numpy();chga['percent']=100*chga.numerator/chga.denominator
-    # Recover the four endocrine donor counts independently from physical single-cell UUID memberships.
+    # Recover the four endocrine donor counts independently from physical single-cell UUID memberships, of the served
+    # objects: an object cut by the acquisition edge keeps its cells in the scientific tables uncounted.
     per_case=[]
     for f in sorted((ROOT/'scientific/drilldown').glob('*.parquet')):
-        d=pd.read_parquet(f,columns=['object_id','cell_uuid','region','object_class','edge_adjusted_physical_eligible','phenotype']);intra=d.loc[d.region.isin(['core','intra']) & d.edge_adjusted_physical_eligible & d.object_class.isin(['Islet','EndocrineCluster']) & d.phenotype.isin(ENDO)]
+        d=pd.read_parquet(f,columns=['object_id','cell_uuid','region','object_class','edge_adjusted_physical_eligible','phenotype']);intra=d.loc[d.region.isin(['core','intra']) & d.edge_adjusted_physical_eligible & d.object_class.isin(['Islet','EndocrineCluster']) & d.phenotype.isin(ENDO) & ~d.object_id.isin(object_calls.edge_cut(f.stem))]
         assert not intra.cell_uuid.duplicated().any();vec=intra.phenotype.value_counts().reindex(ENDO,fill_value=0);cid=int(f.stem.split('_')[1]);assert np.array_equal(vec,by.loc[cid].iloc[0]);per_case.append(cid)
     assert len(per_case)==20
     endpoint=pd.concat([pd.read_csv(OUT/'cell-profile-current/unclassified_by_donor.csv'),chga],ignore_index=True);assert len(endpoint)==40;save(endpoint,'workbook_endpoints');save(contrasts(endpoint),'workbook_contrasts');save(pd.concat([contrasts(endpoint[endpoint.case_id!=cid],cid) for cid in donor.case_id]),'endpoint_contrasts_donor_omissions')

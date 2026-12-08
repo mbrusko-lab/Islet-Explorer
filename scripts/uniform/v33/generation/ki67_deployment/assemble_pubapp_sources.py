@@ -108,10 +108,17 @@ def donor_source(tag,science,stage,shards,labels,freqs,donors):
     sv=pd.read_parquet(science/'spatial_cells'/file)
     sv=sv.loc[inv.edge_adjusted_physical_eligible].copy()
     memb=pd.read_parquet(science/'memberships'/file)
-    shown=sv.iloc[:0][SHOWN].rename_axis('cell_uuid')
+    shown=sv.iloc[:0][SHOWN].rename_axis('cell_uuid');unmeasured={'signed_dist':0,'signed_dist_islet':0}
     if len(edge_cut):
+        # A cell inside an Islet or Cluster cut by the image edge lies at a depth in an object the image does not hold
+        # whole: its signed distance to the boundary of the Islets and Clusters (and, inside an Islet, of the Islets) is
+        # not measured. The cut objects stay physical geometry for every other cell's distance, as in the scientific
+        # tables. A Single is no boundary of either distance.
+        assert physical.loc[edge_cut,'new_class'].astype(str).tolist()==object_calls.donor(tag).loc[edge_cut,'final_class'].astype(str).tolist()
+        for column,inside in zip(['signed_dist','signed_dist_islet'],object_calls.unmeasured_depths(tag,sv.assigned_core_uuid)):
+            sv.loc[inside,column]=np.nan;unmeasured[column]=int(inside.sum())
         sv,shown=reparent_edge_zone(sv,memb,physical,objects,geom,edge_cut)
-    edge_zone=dict(cells_shown_without_the_edge_cut_objects=len(shown),
+    edge_zone=dict(cells_shown_without_the_edge_cut_objects=len(shown),cells_inside_an_edge_cut_object_without_a_signed_distance=unmeasured,
                    by_display_region={k:int(v) for k,v in shown.display_region.value_counts().sort_index().items()})
     for src,key in CONTEXT.items():
         center=src.replace('_coverage_if_centered','_centroid')

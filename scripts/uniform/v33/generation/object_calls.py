@@ -113,6 +113,17 @@ def edge_cut(tag):
     return sorted(rows.index[rows.disposition.eq(EDGE_CUT)])
 
 
+def unmeasured_depths(tag, intra_parent):
+    """Which cells' signed distances the app does not serve: a cell inside an Islet or Cluster cut by the image edge
+    has no distance to the boundary of the Islets and Clusters, and one inside a cut Islet none to the Islets. Its
+    depth in an object the image does not hold whole is not measured. intra_parent: each cell's intra object UUID (or
+    missing). Returns two boolean arrays, for signed_dist and signed_dist_islet."""
+    rows = donor(tag)
+    cut = rows.loc[edge_cut(tag), "final_class"]
+    return (intra_parent.isin(cut.index[cut.ne(SINGLE)]).to_numpy(dtype=bool),
+            intra_parent.isin(cut.index[cut.eq("Islet")]).to_numpy(dtype=bool))
+
+
 def completeness(tag):
     """Final core completeness of the donor's objects with a class, by UUID: False for an object cut by the image edge."""
     rows = donor(tag)

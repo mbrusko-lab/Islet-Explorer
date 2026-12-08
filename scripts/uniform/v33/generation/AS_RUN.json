@@ -56,7 +56,7 @@
       "as_run_sha256": "f80f879a8e8088aa722851785268e483ef3e6a091764ec3ac5ec5f200359f32d",
       "vendored_sha256": "f80f879a8e8088aa722851785268e483ef3e6a091764ec3ac5ec5f200359f32d",
       "root_rewrites": 0,
-      "changed": "Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. A cell inside an Islet or Cluster cut by the image edge has no served signed distance (nor, inside a cut Islet, one to the Islets): its depth in an object the image does not hold whole is not measured."
     },
     {
       "vendored": "ki67_deployment/build_geometry_sources.py",
@@ -163,7 +163,7 @@
       "as_run_sha256": "ef7fe50f846f499fcf9b5b71f879e35ea0bf37ab61517c86793fcb966e1560eb",
       "vendored_sha256": "ef7fe50f846f499fcf9b5b71f879e35ea0bf37ab61517c86793fcb966e1560eb",
       "root_rewrites": 0,
-      "changed": "Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it."
+      "changed": "Owner rules of 2026-12-07 after the QuPath review: an object cut by the acquisition edge keeps its served class, outline, cells and band in the scientific tables but is not counted or served; a counted Single whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. The served signed distances are checked: none for a cell inside a cut Islet or Cluster, the scientific value for every other cell."
     },
     {
       "vendored": "marker_refit/check_native_channel_planes.py",

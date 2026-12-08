@@ -539,6 +539,12 @@ class GenerationReaderTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "served corrected_outline_crosses_inset"):
             self.calls.apply("ND_1", table)
 
+    def test_a_cell_inside_an_edge_cut_islet_or_cluster_has_no_served_depth(self):
+        # uid(6), a Cluster, is cut by the image edge: its cells have no distance to the Islets and Clusters.
+        parents = pd.Series([uid(6), uid(2), None, uid(7)], index=["a", "b", "c", "d"])
+        large, islet = self.calls.unmeasured_depths("ND_1", parents)
+        self.assertEqual((large.tolist(), islet.tolist()), ([True, False, False, False], [False] * 4))
+
     def test_a_reshaped_single_keeps_its_cell_and_releases_the_others(self):
         cores = self.calls.single_cell_cores("ND_1")
         self.assertEqual((cores.index.tolist(), cores.cell_uuid.tolist()), ([uid(1)], ["c0"]))

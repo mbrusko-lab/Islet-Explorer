@@ -72,6 +72,17 @@ def donor(tag):
     assert not tissue.display_name.isin(edge_names).any() and not tissue.display_parent.isin(edge_cut).any() and not tissue.assigned_core_uuid.isin(edge_cut).any()
     for name,axis in [('X_centroid','x_um'),('Y_centroid','y_um')]:
         np.testing.assert_allclose(tissue[name],spatial.loc[tissue.index,axis],atol=1e-6,rtol=0)
+    # The served signed distances: none for a cell inside an Islet or Cluster cut by the image edge (and none to the
+    # Islets for a cell inside a cut Islet); every other cell has its scientific distance.
+    dist=pd.read_parquet(SUMMARY/'distance'/file).set_index('cell_uuid')
+    assert dist.index.is_unique and set(dist.index)==set(listed.index)
+    cut=obj.loc[edge_cut,'new_class'];unmeasured={}
+    for column,classes in [('signed_dist',cut.index[cut.ne('EndocrineSingle')]),('signed_dist_islet',cut.index[cut.eq('Islet')])]:
+        inside=physical.loc[dist.index,'assigned_core_uuid'].isin(classes).to_numpy()
+        got=dist[column].to_numpy(dtype=float);want=spatial.loc[dist.index,column].to_numpy(dtype=float)
+        assert np.isnan(got[inside]).all() and np.isfinite(want).all(),(tag,column)
+        np.testing.assert_allclose(got[~inside],want[~inside],rtol=0,atol=1e-7)
+        unmeasured[column]=int(inside.sum())
     expected_keys={str(case)+'_'+name:uid for uid,name in active.new_name.items()}
     cell_paths={p.stem:p for p in (STAGE/'cells').glob(str(case)+'_*.csv')}
     graph_paths={p.stem:p for p in (SUMMARY/'trajectory_cells').glob(str(case)+'_*.csv')}
@@ -134,6 +145,7 @@ def donor(tag):
         h.file.close()
     return {'donor':tag,'source_cells':len(tissue),'objects':len(active),'complete_core_peri_records':len(f),'parent_fields':PARENTS,
             'acquisition_edge_cut':len(edge_cut),'cells_shown_without_the_edge_cut_objects':len(zone),
+            'cells_inside_an_edge_cut_object_without_a_signed_distance':unmeasured,
             'cell_csv_sha256':{k:filehash(v) for k,v in cell_paths.items()}}
 
 def main():

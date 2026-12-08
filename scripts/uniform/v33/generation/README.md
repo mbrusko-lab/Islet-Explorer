@@ -124,7 +124,9 @@ that reads them takes the run's (`image_edges.refresh`): the spatial delta (cell
 that reached past the new analysis Tissue, rebuilt within it), the anatomy step (inventories, memberships, figure
 calls), the donor tables (spatial cells, object edge flags, the 20, 100 and 250 µm neighbourhoods of objects reaching
 the removed margin, measured again by the audit's method), the final checks, the label census (which accepts exactly
-the changes the registered record makes), the workbook cell profiles and the app frequencies.
+the changes the registered record makes), the workbook cell profiles and the app frequencies. In the app's distance
+tables, a cell inside an Islet or Cluster cut by the image edge has no signed distance (and a cell inside a cut Islet
+none to the Islets): its depth in an object the image does not hold whole is not measured.
 
 ## Balanced pseudotime
 

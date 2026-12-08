@@ -5,21 +5,35 @@
 // ring fills of edge-cut objects. Derived from the served generation's
 // verify_annotation_parents.groovy.
 import java.awt.image.BufferedImage
+import java.util.zip.GZIPInputStream
 import org.locationtech.jts.algorithm.distance.DiscreteHausdorffDistance
+import org.locationtech.jts.io.WKBReader
 import org.locationtech.jts.operation.union.UnaryUnionOp
 import qupath.lib.projects.ProjectIO
 import qupath.lib.io.GsonTools
+import qupath.lib.roi.GeometryTools
 def (sourcePath,stagePath,tag,out)=args
 def json=GsonTools.getInstance(true), root=new File(out)
 def read={folder->ProjectIO.loadProject(new File(folder,'project.qpproj'),BufferedImage).imageList.find{it.imageName==tag}.readHierarchy()}
 def old=read(sourcePath), fresh=read(stagePath)
 def cfg=json.fromJson(new File(root,'inputs/'+tag+'.json').text,Map)
 def label={it?.pathClass?.toString()?:''}
-String NONE='no_qc_endocrine_cell', ARTIFACT='staining_artifact', EDGE='acquisition_edge_cut', bandClass='Core and 20 um peri region'
-def excluded=[(NONE):'Excluded - no QC-passing endocrine cell',(ARTIFACT):'Excluded - staining artifact',(EDGE):'Excluded - acquisition edge']
+String NONE='no_qc_endocrine_cell', ARTIFACT='staining_artifact', MERGED='merged_into_core', EDGE='acquisition_edge_cut', bandClass='Core and 20 um peri region'
+def excluded=[(NONE):'Excluded - no QC-passing endocrine cell',(ARTIFACT):'Excluded - staining artifact',
+              (MERGED):'Excluded - merged into another core',(EDGE):'Excluded - acquisition edge']
 def banded=['Islet','EndocrineCluster']
 def calls=cfg.objects.collectEntries{[(it.object_uuid):it]}
-def gone={it.disposition in [NONE,ARTIFACT]}
+def gone={it.disposition in [NONE,ARTIFACT,MERGED]}
+def edited=[:], reader=new WKBReader(GeometryTools.getDefaultFactory())
+new GZIPInputStream(new FileInputStream(cfg.precision)).withReader('UTF-8'){r->
+    assert r.readLine()=='object_id\tregion\tsource_wkb_hex\tdisplay_wkb_hex'
+    String line
+    while((line=r.readLine())!=null){
+        def values=line.split('\t',-1)
+        if(values[1]=='intra' && calls[values[0]]?.core_geometry_edited)
+            edited[values[0]]=reader.read(WKBReader.hexToBytes(values[3]))
+    }
+}
 def finalClass={r->r.disposition in excluded.keySet()?excluded[r.disposition]:r.final_class}
 def finalName={r->gone(r)?r.served_name:r.final_name}
 // Counted Islets and Clusters keep a band; an object cut by the acquisition edge shows none (owner, 2026-12-08).
@@ -52,7 +66,12 @@ source.each{o->
             def shells=UnaryUnionOp.union(parts.collect{it.factory.createPolygon(it.exteriorRing)})
             assert after.valid && shells.equalsTopo(after):[tag,id,'edge display differs from original shells']
             if(parts.any{it.numInteriorRing>0})edgeFills++
+        }else if(r.core_geometry_edited){
+            def g=n.ROI.geometry
+            assert edited[id] && g.valid && g.equalsTopo(edited[id]):[tag,id,'edited core differs from certified display geometry']
         }else assert o.ROI.geometry.equalsTopo(n.ROI.geometry):[tag,id,'object outline changed']
+        if(r.disposition==MERGED)
+            assert r.merged_into_uuid && n.metadata['merged_into_uuid']==r.merged_into_uuid && staged.containsKey(r.merged_into_uuid):[tag,id,'merge lineage']
         if(label(n)!=label(o))reclassed++
         if(n.name!=o.name)renamed++
     }else if(label(o)==bandClass){

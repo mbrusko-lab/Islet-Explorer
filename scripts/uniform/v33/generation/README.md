@@ -51,6 +51,7 @@ The run also imports modules of this repository, unchanged, from three checkouts
 | `V33_OBJECT_RULE` | `served` or `qc-endocrine`: the rule of the object call (below). |
 | `V33_GEOMETRY_PREVIEW_ONLY` | Optional. `1` stops after object call and preview, before spatial recompute. |
 | `V33_GEOMETRY_SOURCE` | Required for geometry preview. Sealed generation supplying the source geometry. |
+| `V33_REVIEWED_GEOMETRY`, `V33_REVIEWED_GEOMETRY_SHA256` | Optional paired inputs: the reviewed geometry folder and exact receipt hash. `qc-endocrine` verifies and applies those core deltas and their native parent changes before classifying. |
 
 `run_generation.sh [first-step]` runs the December 4 steps in their order, with the image edge and the object call
 after the exclusion freeze. It writes one log per step to
@@ -67,7 +68,9 @@ With `V33_GEOMETRY_PREVIEW_ONLY=1`, the driver stops after the object call, then
 `prepare_geometry_preview.sh` writes a review-only neighbor screen, expanded pre-QC cell-outline export and geometry
 proposal into new folders in `V33_RUN`. It reads the sealed K geometry (or `V33_GEOMETRY_SOURCE`) and the current
 run's calls/edge; it does not change scientific tables. The proposal must be reconciled and integrated through the
-producers before spatial recompute.
+producers before spatial recompute. A run with `V33_REVIEWED_GEOMETRY` recounts the reviewed survivors from native
+cell labels and records each absorbed object and its survivor separately from other exclusions. The review receipt
+does not authorize publishing.
 
 **Run on the CPU only.** harmonypy 0.2.0 moves the protein Harmony fit to CUDA whenever torch sees a GPU. The GPU
 result differs from the CPU result, by up to 5.1 in `X_protein_pca`, which changes the protein UMAP and Leiden. The

@@ -24,7 +24,7 @@ def types=['Islet','EndocrineCluster','EndocrineSingle']
 // served class (metadata) and cells, and shows its outer outline without rings or a band; one without a class (no QC-passing endocrine intra
 // cell, or a staining artifact) holds nothing.
 String EDGE_CLASS='Excluded - acquisition edge'
-def UNCLASSED=['Excluded - no QC-passing endocrine cell','Excluded - staining artifact']
+def UNCLASSED=['Excluded - no QC-passing endocrine cell','Excluded - staining artifact','Excluded - merged into another core']
 def physical={o->def l=label(o);l in types?l:(l==EDGE_CLASS?o.metadata['served_class_20261204']:null)}
 def ann=h.annotationObjects, cores=ann.findAll{physical(it)!=null}, bands=ann.findAll{label(it)=='Core and 20 um peri region'}
 def kept=ann.findAll{label(it) in UNCLASSED}

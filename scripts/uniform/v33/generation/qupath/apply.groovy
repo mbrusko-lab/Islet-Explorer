@@ -44,12 +44,13 @@ assert tag==cfg.donor && pc.hasPixelSizeMicrons() && phase in ['apply','native-m
 boolean verify=phase!='apply'
 double sx=pc.pixelWidthMicrons, sy=pc.pixelHeightMicrons
 String unit=pc.pixelWidthUnit
-final String NONE='no_qc_endocrine_cell', ARTIFACT='staining_artifact', EDGE='acquisition_edge_cut', bandClass='Core and 20 um peri region'
+final String NONE='no_qc_endocrine_cell', ARTIFACT='staining_artifact', MERGED='merged_into_core', EDGE='acquisition_edge_cut', bandClass='Core and 20 um peri region'
 // An object that is not counted shows a class that says why (grey: no qualifying cell; olive: staining artifact;
 // lavender: acquisition edge).
-def excluded=[(NONE):'Excluded - no QC-passing endocrine cell',(ARTIFACT):'Excluded - staining artifact',(EDGE):'Excluded - acquisition edge']
+def excluded=[(NONE):'Excluded - no QC-passing endocrine cell',(ARTIFACT):'Excluded - staining artifact',
+              (MERGED):'Excluded - merged into another core',(EDGE):'Excluded - acquisition edge']
 def excludedClass=[(NONE):PathClass.fromString(excluded[NONE],-8355712),(ARTIFACT):PathClass.fromString(excluded[ARTIFACT],-8355840),
-                   (EDGE):PathClass.fromString(excluded[EDGE],-4161281)]
+                   (MERGED):PathClass.fromString(excluded[MERGED],-10066330),(EDGE):PathClass.fromString(excluded[EDGE],-4161281)]
 def types=['Islet','EndocrineCluster','EndocrineSingle'], banded=['Islet','EndocrineCluster']
 def kind=['Islet':'Islet','EndocrineCluster':'Cluster','EndocrineSingle':'Single']
 def label={it?.pathClass?.toString()?:''}
@@ -63,7 +64,7 @@ def tissue=ann.findAll{label(it)=='Tissue'}
 assert tissue.size()==1 && cells.size()==byCell.size() && bandOf.size()==ann.count{label(it)==bandClass}
 def objects=cfg.objects, callOf=objects.collectEntries{[(it.object_uuid):it]}
 assert objects*.object_uuid.toSet()==cores.keySet():[tag,'the call and the hierarchy name different objects']
-def gone={it.disposition in [NONE,ARTIFACT]}
+def gone={it.disposition in [NONE,ARTIFACT,MERGED]}
 def edge={it.disposition==EDGE}
 def counted={!gone(it) && !edge(it)}
 def finalBanded={counted(it) && it.final_class in banded}
@@ -79,6 +80,7 @@ def callMetadata={r->
     if(!counted(r) || r.final_class!=r.served_class){m.served_class_20261204=r.served_class;m.served_name_20261204=r.served_name}
     if(!counted(r))m.object_disposition=r.disposition
     if(r.outline_cell_uuid)m.outline_cell_uuid=r.outline_cell_uuid
+    if(r.merged_into_uuid)m.merged_into_uuid=r.merged_into_uuid
     m
 }
 def display=[:]
@@ -163,7 +165,7 @@ def coresNow=anns.findAll(isObject).collectEntries{[(it.ID.toString()):it]}
 def bandsNow=anns.findAll{label(it)==bandClass}.collectEntries{[(it.metadata['parent_core_uuid']):it]}
 assert coresNow.keySet()==objects*.object_uuid.toSet() && bandsNow.size()==anns.count{label(it)==bandClass}
 assert bandsNow.keySet()==objects.findAll(finalBanded)*.object_uuid.toSet()
-def written=['qc_endocrine_core_cells','served_class_20261204','served_name_20261204','object_disposition','outline_cell_uuid']
+def written=['qc_endocrine_core_cells','served_class_20261204','served_name_20261204','object_disposition','outline_cell_uuid','merged_into_uuid']
 objects.each{r->
     def o=coresNow[r.object_uuid], names=o.measurementList.getNames(), held=o.childObjects.findAll{it.isCell()}
     if(gone(r)){

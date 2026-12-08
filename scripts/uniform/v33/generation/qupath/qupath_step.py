@@ -67,12 +67,14 @@ NEW = RUN / "scientific"
 TYPING = RUN / "typing"
 NONE = "no_qc_endocrine_cell"
 ARTIFACT = "staining_artifact"
+MERGED = "merged_into_core"
 EDGE = "acquisition_edge_cut"
 # The dispositions of objects without a class: they hold no cells and leave the scientific tables.
-GONE = (NONE, ARTIFACT)
+GONE = (NONE, ARTIFACT, MERGED)
 # The classes that objects which are not counted show, and their colours (grey, olive and lavender), as the scripts set
 # them.
 EXCLUDED = {NONE: ("Excluded - no QC-passing endocrine cell", -8355712), ARTIFACT: ("Excluded - staining artifact", -8355840),
+            MERGED: ("Excluded - merged into another core", -10066330),
             EDGE: ("Excluded - acquisition edge", -4161281)}
 BANDED = ("Islet", "EndocrineCluster")
 # Micrometres per level-0 pixel, as the app's cell coordinates use it (assemble_pubapp_sources.reparent_edge_zone).
@@ -311,6 +313,7 @@ def _inputs(tag):
     summary = features.build(tag)
     calls = object_calls.calls()
     calls = calls.loc[calls.donor.eq(tag)].sort_index()
+    geometry_changed = set(object_calls.geometry_changed(tag))
     objects = []
     for uid, r in calls.iterrows():
         gone, edge = r.disposition in GONE, r.disposition == EDGE
@@ -325,6 +328,8 @@ def _inputs(tag):
             object_uuid=uid, served_class=r.served_class, served_name=r.served_name,
             final_class=None if gone else r.final_class, final_name=None if gone else r.final_name,
             disposition=r.disposition, qc_endocrine_core_cells=int(r.qc_endocrine_core_cells),
+            core_geometry_edited=uid in geometry_changed,
+            merged_into_uuid=str(r.merged_into_uuid) if r.disposition == MERGED else None,
             outline_cell_uuid=str(r.single_cell_uuid) if reshaped else None,
             band_uuid=str(uuid.uuid5(BAND_NAMESPACE, uid)) if banded and r.served_class not in BANDED else None))
     # Cells move from where the served cell table, which the owner's project was certified with, puts them to where
@@ -563,6 +568,7 @@ def _certify(tag):
                 counted_classes=counted_classes, acquisition_edge_cut=len(edge), single_cell_outlines=len(reshaped),
                 edge_display_fills=applied["edge_display_fills"],
                 no_qc_endocrine_cell=int(kept.disposition.eq(NONE).sum()), staining_artifact=int(kept.disposition.eq(ARTIFACT).sum()),
+                merged_into_core=int(kept.disposition.eq(MERGED).sum()),
                 peri=sample["peri"], annotations=sample["annotations"], edge_bands_removed=applied["edge_bands_removed"],
                 edge_band_cells=len(band),
                 bands_added=applied["bands_added"], bands_removed=applied["bands_removed"], bands_reshaped=parity["bands_reshaped"],
@@ -578,7 +584,7 @@ def certify():
     tags = sorted(acquisitions())
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         rows = list(pool.map(_certify, tags))
-    keys = ["cells", "objects", "no_qc_endocrine_cell", "staining_artifact", "acquisition_edge_cut", "single_cell_outlines",
+    keys = ["cells", "objects", "no_qc_endocrine_cell", "staining_artifact", "merged_into_core", "acquisition_edge_cut", "single_cell_outlines",
             "peri", "annotations", "bands_added", "bands_removed", "edge_bands_removed", "edge_band_cells", "edge_display_fills", "class_changes",
             "updated_cell_parents", "updated_cell_edge_flags"]
     totals = {k: sum(r[k] for r in rows) for k in keys}
@@ -588,6 +594,7 @@ def certify():
     assert totals["objects"] == final["islets"] + final["clusters"] + final["singles"] and totals["peri"] == object_calls.counted_owners()
     assert totals["no_qc_endocrine_cell"] == int(calls.disposition.eq(NONE).sum())
     assert totals["staining_artifact"] == int(calls.disposition.eq(ARTIFACT).sum())
+    assert totals["merged_into_core"] == int(calls.disposition.eq(MERGED).sum())
     assert totals["edge_bands_removed"] == int((calls.disposition.eq(EDGE) & calls.final_class.isin(BANDED)).sum())
     assert totals["acquisition_edge_cut"] == int(calls.disposition.eq(EDGE).sum())
     assert totals["single_cell_outlines"] == int(calls.outline.eq("single_cell").sum())

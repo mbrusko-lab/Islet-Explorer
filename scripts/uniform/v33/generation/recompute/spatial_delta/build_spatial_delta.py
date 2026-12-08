@@ -261,11 +261,13 @@ def main():
     with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
         results = list(pool.map(make_donor, tasks))
     boundaries = pd.DataFrame([r for geom, *_ in results for r in geom]).sort_values(["donor", "object_uuid"])
-    differences = pd.concat([r[1] for r in results]).sort_values(["donor","endocrine_object_uuid","action","cell_uuid"])
+    delta_key = ["donor", "endocrine_object_uuid", "cell_uuid", "source_region_key"]
+    differences = pd.concat([r[1] for r in results]).sort_values(delta_key)
     parents = pd.concat([r[2] for r in results]).sort_values(["donor","cell_uuid"])
     assert (len(boundaries)==7 or not object_calls.served()) and boundaries.object_uuid.is_unique
     assert not parents.duplicated(["donor","cell_uuid"]).any()
-    assert not differences.duplicated(["donor","endocrine_object_uuid","cell_uuid"]).any()
+    duplicate = differences.duplicated(delta_key, keep=False)
+    assert not duplicate.any(), differences.loc[duplicate, [*delta_key, "action"]].head()
     written = time.monotonic()
     with tempfile.TemporaryDirectory(dir=HERE, prefix=".build-") as stage:
         temp = Path(stage)

@@ -2,7 +2,9 @@
 # Owner rule, 2026-12-07 (the same before and after cell QC): an endocrine object's class counts only its intra whole
 # cells that pass cell QC and are Beta, Alpha, Delta or CHGA+ hormone-negative, counted before the 5 µm edge inset.
 # No such cell: no class, and the object is not served. One: Single. Two or more: Islet at a calibrated core area of
-# at least 962 µm² (the whole core, QC-failed cells included), otherwise Cluster. The generation applies it in
+# at least 962 µm² (the whole core, QC-failed cells included), otherwise Cluster. A Single holds one cell: a Single
+# whose outline held other cells takes its one qualifying cell's whole-cell outline, and the other cells leave it. An
+# object cut by the acquisition edge is excluded from all counts and not served. The generation applies the rule in
 # scripts/uniform/v33/core_crosswalk.py (classify_object). A release carries one row per served object in
 # endocrine_object_classes.csv; the release builder (scripts/build_release_data.R) and the app loader
 # (object_counts.R) check every row, and the census, against the rule.
@@ -20,7 +22,7 @@ OBJECT_CLASS_TYPE_COLUMNS <- c("Beta cell" = "qc_endocrine_Beta_cell", "Alpha ce
 OBJECT_CLASS_CENSUS_COLUMNS <- c("Beta cell" = "singles_Beta_cell", "Alpha cell" = "singles_Alpha_cell",
                                  "Delta cell" = "singles_Delta_cell",
                                  "CHGA+ hormone-negative" = "singles_CHGAplus_hormone-negative")
-OBJECT_CLASS_FIELDS <- c("case_id", "object_uuid", "object_name", "object_class", "core_area_um2",
+OBJECT_CLASS_FIELDS <- c("case_id", "object_uuid", "object_name", "object_class", "core_area_um2", "intra_cells",
                          "qc_endocrine_core_cells", unname(OBJECT_CLASS_TYPE_COLUMNS))
 
 #' The class the rule gives an object: NA (no class), "EndocrineSingle", "EndocrineCluster" or "Islet".
@@ -57,7 +59,7 @@ check_object_classes <- function(ledger, census, manifest, outlines = NULL) {
   fail <- function(...) stop("Endocrine object classes: ", ..., call. = FALSE)
   if (!all(OBJECT_CLASS_FIELDS %in% names(ledger))) fail("the class table lacks ", paste(
     setdiff(OBJECT_CLASS_FIELDS, names(ledger)), collapse = ", "))
-  counts <- ledger[c("qc_endocrine_core_cells", unname(OBJECT_CLASS_TYPE_COLUMNS))]
+  counts <- ledger[c("intra_cells", "qc_endocrine_core_cells", unname(OBJECT_CLASS_TYPE_COLUMNS))]
   if (nrow(ledger) == 0 || anyNA(ledger[OBJECT_CLASS_FIELDS]) || anyDuplicated(ledger$object_uuid) ||
       !all(vapply(counts, function(x) is.numeric(x) && all(x >= 0 & x == floor(x)), logical(1)))) {
     fail("the class table is empty, incomplete or repeats an object.")
@@ -65,10 +67,13 @@ check_object_classes <- function(ledger, census, manifest, outlines = NULL) {
   if (any(rowSums(ledger[unname(OBJECT_CLASS_TYPE_COLUMNS)]) != ledger$qc_endocrine_core_cells)) {
     fail("per-type counts do not add up to the qualifying count.")
   }
+  if (any(ledger$intra_cells < ledger$qc_endocrine_core_cells)) fail("an object holds fewer cells than qualify.")
   expected <- object_class_rule(as.numeric(ledger$qc_endocrine_core_cells), as.numeric(ledger$core_area_um2))
   if (anyNA(expected)) fail(sum(is.na(expected)), " served objects have no qualifying endocrine cell.")
   wrong <- expected != ledger$object_class
   if (any(wrong)) fail(sum(wrong), " objects disagree with the class rule, e.g. ", ledger$object_uuid[which(wrong)[1]])
+  crowded <- ledger$object_class == "EndocrineSingle" & ledger$intra_cells != 1
+  if (any(crowded)) fail(sum(crowded), " Singles hold more than one cell, e.g. ", ledger$object_uuid[which(crowded)[1]])
   prefix <- sub("_[0-9]+$", "", ledger$object_name)
   if (any(prefix != OBJECT_CLASS_PREFIX[ledger$object_class]) || anyDuplicated(paste(ledger$case_id, ledger$object_name))) {
     fail("an object name does not match its class or repeats within a donor.")

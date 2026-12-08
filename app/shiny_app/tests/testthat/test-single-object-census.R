@@ -3,13 +3,14 @@ source(.find_source("R/object_class_rule.R"))
 source(.find_source("R/object_counts.R"))
 
 # A two-donor v33 release under the owner's object class rule (2026-12-07): one row per served object with its
-# QC-passing endocrine intra cells by type, and the census of schema 2.
+# intra cells, its QC-passing endocrine intra cells by type, and the census of schema 2. A Single holds one cell.
 .v33_ledger <- function() {
   rows <- data.frame(case_id = c(1L, 1L, 1L, 1L, 2L),
                      object_uuid = sprintf("00000000-0000-0000-0000-%012d", 1:5),
                      object_name = c("Islet_1", "Cluster_2", "Single_3", "Single_4", "Single_1"),
                      object_class = c("Islet", "EndocrineCluster", "EndocrineSingle", "EndocrineSingle", "EndocrineSingle"),
-                     core_area_um2 = c(1500, 961.5, 40, 2000, 30), stringsAsFactors = FALSE)
+                     core_area_um2 = c(1500, 961.5, 40, 2000, 30), intra_cells = c(6L, 3L, 1L, 1L, 1L),
+                     stringsAsFactors = FALSE)
   types <- rbind(c(3, 1, 0, 0), c(0, 2, 0, 0), c(1, 0, 0, 0), c(0, 0, 1, 0), c(0, 0, 0, 1))
   for (i in seq_along(OBJECT_CLASS_TYPE_COLUMNS)) rows[[OBJECT_CLASS_TYPE_COLUMNS[[i]]]] <- as.integer(types[, i])
   rows$qc_endocrine_core_cells <- as.integer(rowSums(types))
@@ -67,6 +68,12 @@ test_that("the v33 census refuses objects that break the class rule or the censu
   ledger <- .v33_ledger()
   ledger[3, c("qc_endocrine_core_cells", "qc_endocrine_Beta_cell")] <- 0L  # no qualifying cell: not served
   expect_error(read(release(ledger = ledger)), "no qualifying endocrine cell")
+  ledger <- .v33_ledger()
+  ledger$intra_cells[4] <- 7L  # a Single's outline holding other cells
+  expect_error(read(release(ledger = ledger)), "Singles hold more than one cell")
+  ledger <- .v33_ledger()
+  ledger$intra_cells[1] <- 3L  # fewer cells than its four qualifying cells
+  expect_error(read(release(ledger = ledger)), "fewer cells than qualify")
   census <- .v33_census()
   census[1, c("singles_Beta_cell", "singles_Delta_cell")] <- c(2L, 0L)
   expect_error(read(release(census = census)), "Beta cell Singles")

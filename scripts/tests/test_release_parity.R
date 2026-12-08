@@ -520,7 +520,8 @@ test_that("reviewed publication preserves every outline across different cell co
   ledger <- data.frame(case_id = 42L, object_uuid = c("c1", "i2", "c3", "s4"),
                        object_name = c("Cluster_1", "Islet_2", "Cluster_3", "Single_4"),
                        object_class = c("EndocrineCluster", "Islet", "EndocrineCluster", "EndocrineSingle"),
-                       core_area_um2 = c(500, 1000, 300, 50), qc_endocrine_core_cells = c(2L, 2L, 3L, 1L),
+                       core_area_um2 = c(500, 1000, 300, 50), intra_cells = c(2L, 3L, 3L, 1L),
+                       qc_endocrine_core_cells = c(2L, 2L, 3L, 1L),
                        qc_endocrine_Beta_cell = c(0L, 2L, 0L, 1L), qc_endocrine_Alpha_cell = c(2L, 0L, 0L, 0L),
                        qc_endocrine_Delta_cell = c(0L, 0L, 3L, 0L), `qc_endocrine_CHGAplus_hormone-negative` = 0L,
                        check.names = FALSE)
@@ -596,7 +597,7 @@ test_that("the release validator applies the endocrine object class rule", {
   ledger <- data.frame(case_id = 42L, object_uuid = c("c1", "i2", "s3"),
                        object_name = c("Cluster_1", "Islet_2", "Single_3"),
                        object_class = c("EndocrineCluster", "Islet", "EndocrineSingle"),
-                       core_area_um2 = c(500, 1000, 50), qc_endocrine_core_cells = c(2L, 2L, 1L),
+                       core_area_um2 = c(500, 1000, 50), intra_cells = c(4L, 2L, 1L), qc_endocrine_core_cells = c(2L, 2L, 1L),
                        qc_endocrine_Beta_cell = c(0L, 2L, 1L), qc_endocrine_Alpha_cell = c(2L, 0L, 0L),
                        qc_endocrine_Delta_cell = 0L, `qc_endocrine_CHGAplus_hormone-negative` = 0L,
                        check.names = FALSE)
@@ -624,6 +625,10 @@ test_that("the release validator applies the endocrine object class rule", {
   wrong <- ledger
   wrong$qc_endocrine_core_cells[1] <- wrong$qc_endocrine_Alpha_cell[1] <- 0L
   expect_error(check(write_release(wrong, census)), "no qualifying endocrine cell")
+  # A Single holds one cell (owner, 2026-12-07).
+  wrong <- ledger
+  wrong$intra_cells[3] <- 7L
+  expect_error(check(write_release(wrong, census)), "Singles hold more than one cell")
   wrong <- census
   wrong$clusters <- 2L
   expect_error(check(write_release(ledger, wrong)), "census of clusters disagrees")

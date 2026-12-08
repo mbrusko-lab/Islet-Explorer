@@ -12,8 +12,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, os.environ.get("PHENOCYCLER_ROOT",
-                str(Path(__file__).resolve().parents[2] / "external" / "Phenocycler_Analysis")))
+if os.environ.get("PHENOCYCLER_ROOT"):
+    sys.path.insert(0, os.environ["PHENOCYCLER_ROOT"])
 
 import phenocycler  # noqa: E402,F401  BEFORE numpy
 import pandas as pd  # noqa: E402

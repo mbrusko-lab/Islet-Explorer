@@ -216,7 +216,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     traj_load_attempted <- reactiveVal(FALSE)
     # The fixed cohort includes eligible objects from both physical classes.
     applied_cell_range <- function() c(TRAJ_MIN_CELLS, Inf)
-    cohort_label <- function() sprintf("objects with %d or more total core cells", TRAJ_MIN_CELLS)
+    cohort_label <- function() "eligible Islets and Clusters"
 
     # ---------- Lazy H5AD loader ----------
     observe({
@@ -715,8 +715,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
         title = paste("Source:", basename(src)),
-        sprintf("Endocrine objects: %s total | %s fitted (%d or more total core cells, any class)%s%s",
-          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","), TRAJ_MIN_CELLS,
+        sprintf("Endocrine objects: %s total | %s fitted (eligible core and peri-islet band)%s%s",
+          format(nrow(tr$obs), big.mark = ","), format(nfit, big.mark = ","),
           if (nfeat > 0) sprintf(" | %d composition inputs", nfeat) else "",
           if (nwithout > 0) sprintf(" | %s with no cell of an input class, not fitted",
                                     format(nwithout, big.mark = ",")) else "")

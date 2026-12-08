@@ -50,7 +50,6 @@ A separate review register records candidate assistant references and AI-feature
 | [.github/workflows/pubapps-release.yml](../.github/workflows/pubapps-release.yml) | Builds and scans the immutable OCI image, exports it, and retains evidence; does not deploy the VM. |
 | [.github/workflows/shiny-app-ci.yml](../.github/workflows/shiny-app-ci.yml) | Source parsing, R tests/lint, Python analysis, browser SAST, and deployment contract CI. |
 | [.gitignore](../.gitignore) | Excludes bulk data, local settings, environments, caches, and staging from Git; explicitly includes selected provenance/metadata files. |
-| [.gitmodules](../.gitmodules) | Defines the separately versioned Phenocycler_Analysis submodule and its upstream URL/branch. |
 | [CLAUDE.md](../CLAUDE.md) | Broad project development instructions, scientific invariants, history, and links; contains assistant-specific framing. |
 | [Islet-Explorer.code-workspace](../Islet-Explorer.code-workspace) | VS Code workspace configuration. |
 | [LICENSE](../LICENSE) | Software license; does not authorize redistribution of research data. |
@@ -293,7 +292,6 @@ A separate review register records candidate assistant references and AI-feature
 | [data/donor_metadata.csv](../data/donor_metadata.csv) | Curated donor clinical/demographic metadata consumed by the application and release builder; Git-tracked exception to bulk-data ignores. |
 | [data/phenotype_gates_per_image.csv](../data/phenotype_gates_per_image.csv) | Per-image marker gate values used in scientific preparation/provenance. |
 | [data/phenotype_gates_provenance.csv](../data/phenotype_gates_provenance.csv) | Provenance for the per-image marker gates. |
-| [external/Phenocycler_Analysis](../external/Phenocycler_Analysis) | Git submodule reference to an upstream research pipeline; source tree is separately versioned and not part of the Shiny image. |
 | [islet_analysis/CLAUDE.md](../islet_analysis/CLAUDE.md) | Islet aggregation/research pipeline notes; the only top-level Git-tracked entry within that otherwise ignored analysis directory. |
 | [notebooks/rebuild_trajectory.ipynb](../notebooks/rebuild_trajectory.ipynb) | Scientific trajectory rebuild/validation notebook; historical counts must be interpreted in context. |
 | [notebooks/scvi_qc_validation.ipynb](../notebooks/scvi_qc_validation.ipynb) | Single-cell latent-space and donor/cell-type QC notebook. |
@@ -337,7 +335,6 @@ A separate review register records candidate assistant references and AI-feature
 | `single_cell_analysis/` H5AD/TSV | Upstream single-cell data/model inputs and products; not runtime training on PubApps. |
 | Executed notebooks and generated figures | Research execution records/outputs, distinct from versioned notebook source. |
 | `scripts/Python/`, `scripts/R_files/`, `scripts/Shell_scripts/` | Ignored organizational copies and legacy experiments. Several have stale paths or mutable deployment behavior; individually review before reuse. |
-| `external/Phenocycler_Analysis/phenocycler/` | Upstream reusable research package: ingestion, correction, lineage, validation, figures, parallelism, and configuration. |
 | External `notebooks/`, `scripts/groovy/`, `scripts/slurm/`, `scripts/R/`, `tests/` | Upstream research entrypoints, QuPath jobs, scheduled processing, diagnostics, and tests. Not Shiny production services. |
 | Nested `external/RESTORE/` | Removed 2026-10-15: deinitialized and excluded from recursive updates (`submodule.external/RESTORE.update none`). Nothing in this repository used it; the empty gitlink directory remains only because the pinned `8db37af` upstream still declares it. See [archive/README.md](../archive/README.md). |
 | `tmp/ufrc-release-20260908/artifacts/` | Multiple retained candidates, including rejected/historical data and the assembled selected release; identify by manifest, not directory size. |

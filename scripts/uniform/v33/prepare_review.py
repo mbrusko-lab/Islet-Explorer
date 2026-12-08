@@ -126,6 +126,7 @@ def setup():
         "sensitivity.py",
         "pdpn_extension.py",
         "local_pdpn.py",
+        "vascular_review.py",
         "structure_edges.py",
         "vessel_tracks.py",
         "pdpn_extension.json",

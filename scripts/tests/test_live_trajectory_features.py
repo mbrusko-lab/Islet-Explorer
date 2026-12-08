@@ -209,7 +209,7 @@ class LiveTrajectoryFeatures(unittest.TestCase):
             self.assertEqual((results[0][2] != results[1][2]).nnz, 0)
             np.testing.assert_array_equal(results[0][0]["pseudotime"], results[1][0]["pseudotime"])
 
-    def test_objects_without_an_input_class_get_no_pseudotime(self):
+    def test_empty_endocrine_cores_do_not_enter_the_graph(self):
         frame = feature_table(COMPONENT_LABELS)
         names, _ = trajectory.phenotype_inputs(frame)
         sources = [c for c in trajectory.composition_features(frame.columns)]
@@ -221,7 +221,7 @@ class LiveTrajectoryFeatures(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             result, ctx = fit(frame, directory, "features")
         self.assertNotIn("error", result)
-        self.assertEqual(result["n_without_inputs"], 2)
+        self.assertEqual(result["n_without_inputs"], 0)  # Both were ineligible before graph input selection.
         self.assertEqual(len(result["islet_id"]), len(frame) - 2)
         self.assertFalse({"1_Islet_4", "1_Islet_9"} & set(result["islet_id"]))
         self.assertTrue(np.isfinite(result["pseudotime"]).all())

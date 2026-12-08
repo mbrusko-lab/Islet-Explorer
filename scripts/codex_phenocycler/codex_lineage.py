@@ -128,7 +128,7 @@ DEFERRED_EXTRACTION_MARKERS = tuple(RESTORE_EXCLUDED_MARKERS)
 # change, so the CODEX contract is unaffected.
 # 55b904d -> 58d3738 (2026-07-23): commits the v7 divisor-gated call (was the uncommitted working-tree
 # change the METHOD_VERSION tripwire caught below); no floor/pair/divisor/clip/marker change.
-# 58d3738 -> 8db37af (2026-07-24): upstream is now VENDORED as a submodule (external/Phenocycler_Analysis)
+# 58d3738 -> 8db37af (2026-07-24): upstream is now consumed as a pinned pip install (requirements-phenocycler.txt)
 # instead of a working-tree checkout, so this SHA pin is authoritative rather than advisory. v7 -> v8:
 # audited ADDITIVE / contract-safe -- adds phenocycler/reference_selection.py (the Gate-2 reference>=target
 # frequency rule + ACCEPTED_REFERENCE_OVERRIDES) and a frozen ACCEPTED_PAIRS tuple with import-time

@@ -1,8 +1,7 @@
 """Contract tests for geometry QC (redsea_cells.geometry_qc) -- added with the 2026-11-06 ruling.
 
-Owner rulings under test: a nucleus raster equal to its cell raster is no distinct nucleus -- excluded like a
-missing nucleus and out of the spillover map (`nucleus_fills_cell`, SPILLOVER_KEEPS_DEGENERATE_NUCLEUS=False);
-the 20 um^2 floor excludes from analysis but never from the spillover map; every computed flag must reach
+Owner rulings under test: a nucleus raster equal to its cell raster is no distinct nucleus -- excluded from typing and out of the spillover map (`nucleus_fills_cell`, SPILLOVER_KEEPS_DEGENERATE_NUCLEUS=False);
+the 10 um^2 floor excludes from analysis but never from the spillover map; every computed flag must reach
 qc_flags and the per-image summary, and every flag is classified excluding (QC_EXCLUDES) or measured
 (QC_MEASURED), so no geometry-QC class can pass invisibly again.
 """
@@ -57,18 +56,29 @@ def test_nucleus_fills_cell_excluded_with_flag():
 
 
 def test_area_floor_excludes_analysis_only():
-    frame, _ = run_qc([{'oid': 'small', 'area': 15.0, 'size_px': px(15), 'nuc_px': px(8)}] + normals())
+    frame, _ = run_qc([{'oid': 'small', 'area': 9.0, 'size_px': px(9), 'nuc_px': px(4)}] + normals())
     row = frame.loc['small']
     assert not row.qc_analysis_eligible
     assert row.qc_reasons == 'cell_area_below_min'
     assert row.qc_spillover_context_eligible              # an ordinary-nucleus small cell stays in the map
 
 
-def test_missing_nucleus_unchanged():
+def test_missing_nucleus_permits_typing_only():
     frame, _ = run_qc([{'oid': 'nonuc', 'has_nucleus': False, 'nuc_px': 0.0}] + normals())
     row = frame.loc['nonuc']
-    assert not row.qc_analysis_eligible and not row.qc_spillover_context_eligible
-    assert row.qc_reasons == 'missing_nucleus_geometry'
+    assert row.qc_analysis_eligible and row.qc_typing_eligible and row.qc_spillover_context_eligible
+    assert not row.qc_nucleus_eligible and not row.qc_estimation_eligible
+    assert row.qc_reasons == '' and row.qc_flags == 'missing_nucleus_geometry'
+
+
+@pytest.mark.parametrize('area,eligible', [(9.999, False), (10.0, True), (10.001, True)])
+@pytest.mark.parametrize('has_nucleus', [False, True])
+def test_floor_and_endpoint_masks(area, eligible, has_nucleus):
+    frame, _ = run_qc([{'oid': 'boundary', 'area': area, 'has_nucleus': has_nucleus,
+                        'nuc_px': 20 if has_nucleus else 0}] + normals())
+    row = frame.loc['boundary']
+    assert row.qc_typing_eligible == eligible
+    assert row.qc_nucleus_eligible == (eligible and has_nucleus)
 
 
 def test_ordinary_cell_passes():
@@ -97,7 +107,7 @@ def test_every_flag_reaches_qc_flags_and_summary():
         {'oid': 'f_missing_nucleus_geometry', 'has_nucleus': False, 'nuc_px': 0.0},
         {'oid': 'f_invalid_centroid', 'x': float('nan')},
         {'oid': 'f_invalid_cell_area', 'area': float('nan'), 'size_px': 350.0, 'nuc_px': 140.0},
-        {'oid': 'f_cell_area_below_min', 'area': 10.0, 'size_px': px(10)},
+        {'oid': 'f_cell_area_below_min', 'area': 9.0, 'size_px': px(9)},
         {'oid': 'f_cell_area_above_max', 'area': 500.0, 'size_px': px(500)},
         {'oid': 'f_invalid_solidity', 'solidity': 1.5},
         {'oid': 'f_low_solidity', 'solidity': 0.5},
@@ -130,7 +140,7 @@ def test_qc_excludes_and_measured_classify_every_flag():
 def test_spillover_constant_both_ways(keep, monkeypatch):
     monkeypatch.setattr(RS, 'SPILLOVER_KEEPS_DEGENERATE_NUCLEUS', keep)
     frame, _ = run_qc([{'oid': 'deg', 'area': 30.0, 'size_px': px(30), 'nuc_px': px(30)},
-                       {'oid': 'small', 'area': 15.0, 'size_px': px(15), 'nuc_px': px(8)}] + normals())
+                       {'oid': 'small', 'area': 9.0, 'size_px': px(9), 'nuc_px': px(4)}] + normals())
     assert not frame.loc['deg'].qc_analysis_eligible                 # excluded from analysis either way
     assert frame.loc['deg'].qc_spillover_context_eligible == keep    # map membership follows the constant
     assert frame.loc['small'].qc_spillover_context_eligible          # the floor never gates the map
@@ -157,7 +167,7 @@ def test_acceptance_qc_census_assertions(tmp_path):
     import json
     import acceptance_checks as AC
     frame, summary = run_qc([{'oid': 'deg', 'area': 30.0, 'size_px': px(30), 'nuc_px': px(30)},
-                             {'oid': 'small', 'area': 15.0, 'size_px': px(15), 'nuc_px': px(8)},
+                             {'oid': 'small', 'area': 9.0, 'size_px': px(9), 'nuc_px': px(4)},
                              {'oid': 'nonuc', 'has_nucleus': False, 'nuc_px': 0.0}] + normals())
     dest = tmp_path / 'typing' / 'redsea'
     dest.mkdir(parents=True)
@@ -192,7 +202,7 @@ def test_acceptance_qc_census_assertions(tmp_path):
 
 def test_summary_counts_match_frame():
     frame, summary = run_qc([{'oid': 'deg', 'area': 30.0, 'size_px': px(30), 'nuc_px': px(30)},
-                             {'oid': 'small', 'area': 15.0, 'size_px': px(15), 'nuc_px': px(8)},
+                             {'oid': 'small', 'area': 9.0, 'size_px': px(9), 'nuc_px': px(4)},
                              {'oid': 'nonuc', 'has_nucleus': False, 'nuc_px': 0.0}] + normals())
     assert summary['n'] == len(frame)
     assert summary['analysis_eligible'] == int(frame.qc_analysis_eligible.sum())

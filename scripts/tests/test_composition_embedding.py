@@ -40,12 +40,21 @@ def test_shares_are_of_core_endocrine_cells():
     assert (shares[1:, ENDOCRINE.index('Endocrine')] == 0).all()
 
 
-def test_fit_covers_only_ten_cell_objects_and_keeps_the_protein_record():
+def test_fit_includes_minimal_paired_objects_and_keeps_the_protein_record():
     a = source()
+    a.obsm['phenotype_counts'][1,:] = 0
+    a.obsm['phenotype_counts'][1,0] = 1
+    a.obs.iloc[1, a.obs.columns.get_loc('total_cells_core')] = 1
+    a.obs['total_cells_peri'] = 1
+    a.obs.iloc[2, a.obs.columns.get_loc('total_cells_peri')] = 0
+    a.obs['core_complete'] = True
+    a.obs.iloc[3, a.obs.columns.get_loc('core_complete')] = False
     before = a.copy()
     result, report = fit_composition_embedding(a, stability=False)
     shares = endocrine_shares(a)
-    fit = (a.obs.total_cells_core.to_numpy() >= 10) & np.isfinite(shares).all(axis=1)
+    fit = (a.obs.total_cells_core.to_numpy() >= 1) & np.isfinite(shares).all(axis=1)
+    fit &= a.obs.total_cells_peri.gt(0).to_numpy() & a.obs.core_complete.to_numpy()
+    assert fit[1] and not fit[2] and not fit[3]
     assert report['objects'] == fit.sum() and report['objects_left_out'] == (~fit).sum()
     assert np.isfinite(result.obsm['X_umap'][fit]).all() and np.isnan(result.obsm['X_umap'][~fit]).all()
     np.testing.assert_array_equal(result.obs.leiden_umap_1.to_numpy(), result.obsm['X_umap'][:, 0])
@@ -57,7 +66,7 @@ def test_fit_covers_only_ten_cell_objects_and_keeps_the_protein_record():
     assert 'role' in result.uns['protein_embedding'] and 'role' not in a.uns['protein_embedding']
     np.testing.assert_array_equal(a.obsm['X_umap'], before.obsm['X_umap'])
     method = result.uns['composition_embedding']
-    assert method['donor_correction'] == 'none' and method['min_core_cells'] == 10
+    assert method['donor_correction'] == 'none' and method['min_core_cells'] == 1
     assert list(method['excluded_constant_features']) == ['Endocrine']
     again, _ = fit_composition_embedding(a, stability=False)
     np.testing.assert_array_equal(result.obsm['X_umap'], again.obsm['X_umap'])
@@ -65,7 +74,7 @@ def test_fit_covers_only_ten_cell_objects_and_keeps_the_protein_record():
 
 def test_too_few_objects_is_an_error():
     a = source()
-    a.obs['total_cells_core'] = 5.0
+    a.obs['total_cells_core'] = 0.0
     with pytest.raises(ValueError):
         fit_composition_embedding(a, stability=False)
 

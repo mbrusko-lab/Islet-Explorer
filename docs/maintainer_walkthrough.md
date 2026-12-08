@@ -60,7 +60,7 @@ Islet-Explorer/
 ├── single_cell_analysis/             upstream single-cell research
 ├── islet_analysis/                   upstream aggregation/trajectory research
 ├── notebooks/                        scientific validation notebooks
-├── external/Phenocycler_Analysis/     separately versioned upstream pipeline
+├── requirements-phenocycler.txt      pip pin of the upstream phenocycler package
 ├── archive/                          superseded code and historical notes
 ├── literature/                       local references
 ├── .github/workflows/                source and image CI

@@ -157,11 +157,10 @@ regenerate the app data (ALPHA_STRUCT re-sweep), retire the rules-CSV UI, add th
 
 ## 2026-07-24 — Phase 0 done + level-2 spec received (READ FIRST)
 
-**Phase 0 (submodule + v8) — DONE, verified.** Upstream is now a git submodule at
-`external/Phenocycler_Analysis` pinned at `8db37af` (METHOD **v8**); all 6 consumers resolve it
-(`PHENOCYCLER_ROOT` override → else the submodule); pins bumped + audited (v7→v8 is additive /
+**Phase 0 (submodule + v8) — DONE, verified.** Upstream is now a pip-installed package pinned at `8db37af` (METHOD **v8**, `requirements-phenocycler.txt`; the submodule was removed 2026-12-08); all 6 consumers resolve it
+(`PHENOCYCLER_ROOT` override → else the installed package); pins bumped + audited (v7→v8 is additive /
 contract-safe — see the Pin note near the bottom). Verified: 18 tests pass, `codex_floors.py --check`
-green, `--smoke 6516 6534` load-gate passes against `external/`. Staged but NOT committed
+green, `--smoke 6516 6534` load-gate passes against the pinned package. Staged but NOT committed
 (`.gitmodules` + the gitlink); source edits unstaged. **v8 adds `phenocycler/reference_selection.py`**
 (Gate-2 `reference≥target frequency` rule + `ACCEPTED_REFERENCE_OVERRIDES` + a frozen `ACCEPTED_PAIRS`),
 which is the machinery the level-2 sub-typing consumes.
@@ -277,10 +276,9 @@ CODEX Islet-Explorer replaces its scimap rules-gating phenotyping with the
 `smith6jt-cop/Phenocycler_Analysis` method (REDSEA → RESTORE → ordered-residual lineage).
 Labels **overwrite** the existing 21. The public PubApps launch is **gated** on it landing.
 
-Upstream is now **VENDORED as a git submodule** at repo-root `external/Phenocycler_Analysis`
-(remote `github.com/smith6jt-cop/Phenocycler_Analysis`, branch
-**`redsea-restore-curated-5compartment`**, pinned at **`8db37af`** = METHOD v8). All 6 consumers
-resolve it via `PHENOCYCLER_ROOT` env override → else the submodule; set `PHENOCYCLER_ROOT` to a
+Upstream is installed with `pip install -r requirements-phenocycler.txt` (full-SHA pin of `github.com/smith6jt-cop/Phenocycler_Analysis`,
+branch **`redsea-restore-curated-5compartment`**, **`8db37af`** = METHOD v8; the former repo-root `external/` submodule was removed 2026-12-08).
+All 6 consumers resolve it via `PHENOCYCLER_ROOT` env override → else the installed package; set `PHENOCYCLER_ROOT` to a
 working-tree checkout only for upstream development. `main` is behind and lacks the CD20 work — do
 not switch the submodule off this branch.
 

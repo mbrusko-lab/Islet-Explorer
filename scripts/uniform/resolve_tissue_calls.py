@@ -10,6 +10,7 @@ import review_project as review
 from recluster_residuals import HORMONES, STRUCTURES, constraints
 
 UNDETECTED = "Panel undetected"
+UNRESOLVED = review.CT.UNRESOLVED_IDENTITY
 CONFLICT = "Conflicting markers - excluded"
 REASON = "conflicting_markers"
 # These are the approved v25 named types. Tissue is solely an anatomical starting class.
@@ -32,7 +33,7 @@ TYPES = {
         for s, (name, _, m) in STRUCTURES.items()
     },
 }
-TERMINAL = set(TYPES) | {"Excluded", UNDETECTED}
+TERMINAL = set(TYPES) | {"Excluded", UNDETECTED, UNRESOLVED}
 STATUSES = {
     "",
     "endocrine_marker_only",
@@ -56,7 +57,7 @@ def resolve(panel, registry):
             for m in markers
         }
     )
-    destination = pd.Series("Excluded", index=panel.index)
+    destination = pd.Series(UNRESOLVED, index=panel.index)
     rule = pd.Series("no_supported_specific_lineage", index=panel.index)
     named_by = pd.Series("", index=panel.index)
 
@@ -79,7 +80,7 @@ def resolve(panel, registry):
         & ~no_signal
         & ~pos.loc[:, registry.loc[markers].role.eq("defining")].any(axis=1)
     )
-    set_call(shared, "Excluded", "shared_marker_only")
+    set_call(shared, UNRESOLVED, "shared_marker_only")
     set_call(as_stroma, "Stromal", "structure_marker_only")
     outside = panel.status.eq("endocrine_marker_only")
     rule.loc[outside] = "endocrine_signal_outside_object"
@@ -337,7 +338,7 @@ def build(prior, typing, baseline, audit, dest, source_tables=None):
         )
     displays = [review.display(k) for k in TYPES] + [
         UNDETECTED,
-        CONFLICT,
+        UNRESOLVED,
         *review.EXCLUDED.values(),
         "Excluded - cell QC",
     ]

@@ -192,6 +192,15 @@ barlow_nd_reference_root <- function(dm, eigenvalues, back, sub) {
 }
 
 #' Refit the destiny fallback for the selected range and cache the object-level DPT.
+barlow_region_eligible <- function(d) {
+  keep <- rep(TRUE, nrow(d))
+  for (field in intersect(c("n_endocrine_core", "total_cells_peri"), names(d))) {
+    keep <- keep & is.finite(d[[field]]) & d[[field]] > 0
+  }
+  if ("core_complete" %in% names(d)) keep <- keep & (d$core_complete %in% TRUE)
+  keep
+}
+
 compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA, object_classes = NULL) {
   mc <- suppressWarnings(as.numeric(min_cells))
   if (!is.finite(mc) || mc < 1) mc <- 1
@@ -201,7 +210,7 @@ compute_barlow_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
 
   d <- barlow_features()
   if (is.null(d) || !nrow(d)) return(NULL)
-  keep <- d$total_cells_core >= mc
+  keep <- barlow_region_eligible(d) & d$total_cells_core >= mc
   if (is.finite(xc)) keep <- keep & d$total_cells_core <= xc
   if (!is.null(object_classes) && "object_class" %in% names(d)) {
     keep <- keep & d$object_class %in% object_classes
@@ -364,7 +373,7 @@ traj_ratio_zero_fraction <- function(type, region = "both", min_cells = TRAJ_MIN
   if (is.null(v)) return(NA_real_)
   d <- barlow_features()
   n <- suppressWarnings(as.numeric(d$total_cells_core))
-  keep <- n >= max(1, min_cells)
+  keep <- barlow_region_eligible(d) & n >= max(1, min_cells)
   if (is.finite(max_cells)) keep <- keep & n <= max_cells
   x <- v$value[keep]
   if (!length(x)) return(NA_real_)

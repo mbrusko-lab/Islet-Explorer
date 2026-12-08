@@ -26,7 +26,7 @@ no QC class.
 Called from R via reticulate (app/shiny_app/R/paga_layout.R). Kept as a real
 module rather than inline R strings so it can be run and tested standalone:
 
-    python app/shiny_app/python/paga_pseudotime.py --min-cells 4
+    python app/shiny_app/python/paga_pseudotime.py --min-cells 1
 """
 
 import os
@@ -40,7 +40,7 @@ N_NEIGHBORS = 15
 METRIC = "cosine"
 LEIDEN_RESOLUTION = 1.0
 N_DIFFMAP_COMPS = 10
-DEFAULT_MIN_CORE_CELLS = 4
+DEFAULT_MIN_CORE_CELLS = 1
 
 # ---------------------------------------------------------------------------
 # Graph inputs: the current typing format (owner, 2026-11-18)
@@ -248,6 +248,11 @@ def _context(min_cells, max_cells, object_classes=None):
     b = _FEATURES
     n = b["total_cells_core"]
     sel = n >= mc
+    for field in ("n_endocrine_core", "total_cells_peri"):
+        if field in b:
+            sel &= pd.to_numeric(b[field], errors="coerce").gt(0)
+    if "core_complete" in b:
+        sel &= b["core_complete"].eq(True)
     if xc is not None:
         sel &= n <= xc
     if classes is not None and "object_class" in b.columns:

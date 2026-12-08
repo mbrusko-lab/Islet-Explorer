@@ -14,9 +14,13 @@ inventory="$ki67/typing/inventory"
 outlines="$V33_RUN/cell-outlines-merge-scope"
 
 for path in "$V33_RUN/object_call/object_calls.json" "$V33_RUN/image_edge/verification.json" \
-            "$geometry_source/scientific/anatomy_receipts" "$inventory"; do
+            "$geometry_source/scientific/geometry" "$inventory"; do
   [[ -e "$path" ]] || { echo "Missing geometry-preview input: $path" >&2; exit 1; }
 done
+if [[ ! -d "$geometry_source/scientific/anatomy_receipts" && ! -d "$geometry_source/scientific/receipts" ]]; then
+  echo "Missing geometry-preview receipts under $geometry_source/scientific (expected anatomy_receipts/ or receipts/)" >&2
+  exit 1
+fi
 for path in "$V33_RUN/geometry-screen" "$outlines" "$V33_RUN/geometry-proposal"; do
   [[ ! -e "$path" ]] || { echo "Refusing to overwrite geometry-preview output: $path" >&2; exit 1; }
 done

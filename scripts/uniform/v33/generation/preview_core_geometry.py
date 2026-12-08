@@ -176,7 +176,10 @@ def donor_preview(tag, outline_dir, receipt, out, source_run, hold_notches=False
         if gain.area > 0:
             added[uid] = gain
     obj = source_run / "typing/inventory" / f"{tag}.parquet"
-    anatomy = source_anatomy
+    anatomy_path = source_run / "scientific/anatomy_receipts" / f"{tag}.json"
+    anatomy = json.loads(anatomy_path.read_text())
+    if anatomy.get("donor") != tag or not anatomy.get("inventory_sha256"):
+        raise ValueError(f"{tag}: invalid sealed anatomy receipt {anatomy_path}")
     if object_calls.sha(obj) != anatomy["inventory_sha256"]:
         raise ValueError(f"{tag}: the preview inventory differs from the sealed anatomy receipt")
     inventory = pd.read_parquet(obj, columns=["assigned_core_uuid", "qc_typing_eligible", "phenotype"])

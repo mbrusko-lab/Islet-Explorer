@@ -69,20 +69,23 @@ def combine():
     active=obs.new_class.ne('EndocrineSingle');expect=expected_cohort()
     cohort={'islets':int(obs.new_class.eq('Islet').sum()),'clusters':int(obs.new_class.eq('EndocrineCluster').sum()),'singles':int((~active).sum()),'cell_outlines':int(counts.cells.sum()),'all_objects':len(obs),'islets_and_clusters':int(active.sum()),'eligible_intra_memberships_islets_clusters':int(obs.loc[active,'physical_core'].sum()),'eligible_peri_memberships_islets_clusters':int(obs.loc[active,'physical_peri'].sum()),'all_memberships_including_singles':int(counts.memberships.sum())}
     assert cohort==expect
-    # The exclusions change only object and peri memberships. Recalculate the measured intra endpoint
-    # independently, carrying forward the native source interpretation of each still-active UUID.
+    # Carry forward the native source interpretation and update measurements from the final intra membership.
     report_path=DEP/'analysis-source/macrophage_intra_reportability.csv'
     report=pd.read_csv(report_path).set_index('object_uuid',verify_integrity=True).loc[obs.object_id].copy()
     denom=obs.physical_core.to_numpy();mac=(obs['core_count__Macrophage_LGALS3+']+obs['core_count__Macrophage_LGALS3-']).to_numpy()
     val=np.divide(mac,denom,out=np.full(len(denom),np.nan),where=denom>0)
     # A reshaped Single holds one endocrine cell: its counts are measured again, and a review of its former outline's
-    # macrophage fraction no longer applies, so it is a standard measured endpoint. Every other object keeps its values.
+    # macrophage fraction no longer applies, so it is a standard measured endpoint.
     reshaped=obs.object_id.isin(object_calls.calls().index[object_calls.calls().outline.eq('single_cell')]).to_numpy()
     # An object holding an intra cell outside the corrected inset of an image whose field the run corrects is cut by
     # the image edge and not served; its counts are measured again.
     recounted=obs.object_id.isin([u for r in rows for u in r.get('image_edge',{}).get('objects_with_newly_ineligible_intra_cells',[])]).to_numpy()
     assert obs.object_id[recounted].isin([u for t in tags for u in object_calls.edge_cut(t)]).all()
-    keep=~reshaped&~recounted
+    member_delta=DELTA/'membership_delta.parquet'
+    assert sha(member_delta)==jd(DELTA/'verification.json')['outputs'][member_delta.name]['sha256']
+    membership=read(member_delta,['endocrine_object_uuid','source_region_key','edge_adjusted_physical_eligible'])
+    changed_intra=membership.source_region_key.eq('core')&membership.edge_adjusted_physical_eligible
+    keep=~reshaped&~recounted&~obs.object_id.isin(membership.loc[changed_intra,'endocrine_object_uuid']).to_numpy()
     np.testing.assert_array_equal(denom[keep],report.qc_eligible_intra_cells.to_numpy()[keep]);np.testing.assert_array_equal(mac[keep],report.qc_measured_intra_macrophages.to_numpy()[keep])
     np.testing.assert_allclose(val[keep],report.qc_measured_intra_macrophage_ratio.to_numpy()[keep],equal_nan=True)
     if reshaped.any():

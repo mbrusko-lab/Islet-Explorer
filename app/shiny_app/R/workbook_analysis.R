@@ -452,7 +452,7 @@ workbook_view_ui <- function(id, section) {
       ),
       shiny::div(style = paste("display:grid; gap:12px 20px;",
         "grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));"),
-        panel("unclassified", "Unclassified", "Percent of all physically eligible tissue cells in each donor. Includes panel-undetected and unresolved cells and cells assigned only to the Endocrine or Immune lineage."),
+        panel("unclassified", "Unclassified", "Percent of all physically eligible tissue cells in each donor. Includes panel-undetected and unresolved cells and cells assigned only to the Endocrine, Immune or Vascular lineage (subtype undetermined)."),
         panel("chga_hormone_negative", "CHGA⁺ hormone-negative",
           "Percent of typed intra endocrine cells (α, β, δ and CHGA⁺ hormone-negative) in each donor’s islets and clusters.")
       )

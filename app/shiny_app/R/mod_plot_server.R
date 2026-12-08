@@ -896,7 +896,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     output$composition_include_ui <- renderUI({
       region <- input$composition_region %||% "core"
       markers <- macrophage_markers()
-      choices <- isolate(composition_include_choices())
+      choices <- donor_composition_region_choices(region, isolate(composition_include_choices()))
       selected <- if (identical(isolate(include_region()), region))
         remap_macrophage_selection(isolate(input$composition_include), choices)
       else donor_composition_default_include(region, choices)
@@ -947,7 +947,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           "cells: the donor's cells of the phenotype, pooled over its selected objects; total_cells: all its cells there",
           "proportion = 100 * cells / total_cells; proportion_selected = 100 * cells / shown_cells (the plotted percentage)",
           "shown_cells sums the included phenotypes per donor. Only included categories are exported.",
-          "total_cells includes all eligible cells in the region. Original proportions may sum to less than 100%."))
+          "total_cells includes all eligible cells in the region except peri endocrine cells. Original proportions may sum to less than 100%.",
+          "peri_endocrine_cells: the donor's endocrine cells in the peri region, a measure of proximity to other endocrine objects, not a cell type; left out of cells and total_cells (owner, 2026-12-08)"))
       }
     )
 

@@ -785,7 +785,10 @@ unclassified_collapse <- function(labels) {
                "panel undetected", "panel undected", "other supported lineage", "missing cell identity",
                "multiple eligible intra cells", "no eligible intra cells", "endocrine", "immune",
                "endocrine, subtype undetermined", "endocrine subtype undetermined",
-               "immune, subtype undetermined", "immune subtype undetermined"))
+               "immune, subtype undetermined", "immune subtype undetermined",
+               # No Vascular class (owner, 2026-12-08): the label holds the vascular-lineage cells whose subtype
+               # is undetermined, the same fallback as Endocrine and Immune, so they count as unclassified.
+               "vascular", "vascular, subtype undetermined", "vascular subtype undetermined"))
   labels[labels %in% source[hidden]] <- "Unclassified"
   labels
 }

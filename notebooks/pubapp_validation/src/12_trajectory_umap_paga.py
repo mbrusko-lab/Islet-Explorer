@@ -114,7 +114,7 @@ stab = pd.read_csv(DATA / 'workbook_leiden_stability.csv')
 sel = stab.loc[stab.selected.astype(str).str.lower().eq('true'), 'resolution'].unique()
 check('leiden', 'exactly one selected resolution, = ready.selected_resolution', sel.tolist(),
       len(sel) == 1 and float(sel[0]) == float(ready['selected_resolution']))
-fig, axes = plt.subplots(1, 3, figsize=(17, 4.2))
+fig, axes = plt.subplots(1, 2, figsize=(14, 4.2))
 for k, (res, g) in enumerate(stab.groupby('resolution')):
     for j, (pert, gg) in enumerate(g.groupby('perturbation')):
         axes[0].scatter(np.full(len(gg), k) + (j - 1) * .15, gg.ari, s=10, label=pert if k == 0 else None,
@@ -123,17 +123,22 @@ axes[0].set(xticks=range(stab.resolution.nunique()), xticklabels=sorted(stab.res
             ylabel='ARI vs reference', title='Leiden stability record'); axes[0].legend(fontsize=7)
 tab = obj_all.groupby(['leiden_cluster', 'donor_status']).size().unstack(fill_value=0).reindex(columns=STATUSES)
 tab = tab.loc[sorted(tab.index, key=int)]
-bottom = np.zeros(len(tab))
-for s in STATUSES:
-    axes[1].bar(range(len(tab)), tab[s] / tab.sum(1), bottom=bottom, color=STATUS_COLOR[s], label=s); bottom += tab[s] / tab.sum(1)
-axes[1].set(xticks=range(len(tab)), xticklabels=tab.index, xlabel='Leiden cluster', ylabel='share of objects',
-            title='state mix per cluster (all composition objects)'); axes[1].legend(fontsize=7)
 nd = obj_all.groupby('leiden_cluster').case_id.nunique().loc[tab.index]
 top = obj_all.groupby('leiden_cluster').case_id.agg(lambda s: s.value_counts(normalize=True).iloc[0]).loc[tab.index]
-axes[2].bar(range(len(tab)), tab.sum(1), color=INK)
+axes[1].bar(range(len(tab)), tab.sum(1), color=INK)
 for i, (n_, t_) in enumerate(zip(nd, top)):
-    axes[2].text(i, tab.sum(1).iloc[i], f'{n_}d\n{t_:.0%}', ha='center', va='bottom', fontsize=6)
-axes[2].set(xticks=range(len(tab)), xticklabels=tab.index, ylabel='objects', title='objects per cluster (donors; top-donor share)')
+    axes[1].text(i, tab.sum(1).iloc[i], f'{n_}d\n{t_:.0%}', ha='center', va='bottom', fontsize=6)
+axes[1].set(xticks=range(len(tab)), xticklabels=tab.index, ylabel='objects', title='objects per cluster (donors; top-donor share)')
+plt.tight_layout(); plt.show()
+# State mix per cluster, one panel per status (own scale), instead of stacked shares. Dashed line: the
+# status's share of all composition objects.
+fig, axes = panel_grid(len(STATUSES), ncols=3, w=5.6, h=3.4)
+overall = tab.sum() / tab.values.sum()
+for ax, st in zip(axes, STATUSES):
+    ax.bar(range(len(tab)), 100 * tab[st] / tab.sum(1), color=STATUS_COLOR[st], width=.8)
+    ax.axhline(100 * overall[st], color=INK, ls='--', lw=.8)
+    ax.set(xticks=range(len(tab)), xticklabels=tab.index, xlabel='Leiden cluster', ylabel='% of the cluster\'s objects',
+           title=f'{st} share per cluster (all composition objects)')
 plt.tight_layout(); plt.show()
 stab.groupby(['resolution', 'perturbation']).ari.describe()
 

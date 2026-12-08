@@ -94,7 +94,7 @@ note('membership', 'cluster sizes', sizes.tolist())
 #
 # Mean intra proportion of each checked phenotype over the cluster's objects (default filter: every listed
 # phenotype, see notebook 30). The intra proportions count unclassified cells in their denominator, so the
-# stacked means of a cluster do not reach 1; the remainder is shown separately below.
+# means of a cluster do not sum to 1; the remainder is shown in its own panel below.
 
 # %%
 labs = filt.phenotype[filt.default_checked].tolist()
@@ -148,29 +148,53 @@ for ax, f, lab in zip(axes[4:], ('frac_alpha', 'frac_beta', 'frac_delta', 'frac_
 for ax in axes: ax.set_xticks([]); ax.set_yticks([]); ax.set(xlabel='UMAP 1', ylabel='UMAP 2')
 plt.tight_layout(); plt.show()
 
+# %% [markdown]
+# ### Cluster composition and membership, one panel per category
+#
+# The app stacks these shares. Here each phenotype, status and donor has its own panel and its own y-scale,
+# so small shares stay readable. Composition: mean intra proportion of the phenotype over the cluster's
+# objects, plus the remainder the app does not draw (unclassified and other labels). Membership: the share
+# of each cluster's objects from that status or donor; the dashed line is that status's or donor's share of
+# all clustered objects.
+
 # %%
-fig, axes = plt.subplots(3, 1, figsize=(15, 14))
-ax = axes[0]; bottom = np.zeros(len(mean))
-pc = dict(zip(mean.columns, plt.cm.tab20(np.linspace(0, 1, len(mean.columns)))))
-for p in mean.columns:
-    ax.bar(mean.index.astype(str), mean[p], bottom=bottom, color=pc[p], label=p); bottom += mean[p].values
-ax.bar(mean.index.astype(str), rest, bottom=bottom, color='white', edgecolor='#999', hatch='//', label='not drawn (unclassified etc.)')
-ax.set(ylabel='mean intra proportion', title=f'mean phenotype composition by cluster ({leiden_col})', ylim=(0, 1))
-ax.legend(ncol=6, fontsize=8, loc='upper center', bbox_to_anchor=(.5, -.08))
-ax = axes[1]; bottom = np.zeros(len(share))
-for s in STATUSES:
-    ax.bar(share.index.astype(str), share[s], bottom=bottom, color=STATUS_COLOR[s], label=s); bottom += share[s].values
-for i, c in enumerate(share.index): ax.text(i, 1.01, f'{nd[c]} d\nn={sizes[c]}', ha='center', fontsize=7)
-ax.set(ylabel='share of the cluster\'s objects', ylim=(0, 1.12), title='membership by donor status'); ax.legend(loc='upper left', bbox_to_anchor=(1.0, 1.0))
-ax = axes[2]
+xs = mean.index.astype(str)
+fig, axes = panel_grid(len(mean.columns) + 1, ncols=5, w=4.2, h=2.8)
+for ax, p in zip(axes, list(mean.columns) + ['not drawn (unclassified etc.)']):
+    v = rest if p.startswith('not drawn') else mean[p]
+    ax.bar(xs, 100 * v.values, color=MUTED if p.startswith('not drawn') else INK, width=.8)
+    ax.set_title(p, fontsize=10); ax.tick_params(axis='x', labelsize=8)
+for ax in axes[::5]: ax.set_ylabel('mean intra %')
+for ax in axes[-5:]: ax.set_xlabel('cluster')
+fig.suptitle(f'mean phenotype composition by cluster ({leiden_col}) — each panel on its own scale', x=.01, ha='left', fontsize=11)
+plt.tight_layout(rect=(0, 0, 1, .96)); plt.show()
+
+fig, axes = panel_grid(4, ncols=4, w=4.6, h=3.2)
+overall = by.sum() / by.values.sum()
+for ax, st in zip(axes, STATUSES):
+    ax.bar(xs, 100 * share[st].values, color=STATUS_COLOR[st], width=.8)
+    ax.axhline(100 * overall[st], color=INK, ls='--', lw=.8)
+    ax.set(title=f'{st}: share of the cluster\'s objects', xlabel='cluster', ylabel='%')
+ax = axes[3]; ax.bar(xs, sizes.values, color=INK, width=.8)
+for i, c in enumerate(sizes.index): ax.text(i, sizes[c], f'{nd[c]}d', ha='center', va='bottom', fontsize=7)
+ax.set(title='objects per cluster (label: donors)', xlabel='cluster', ylabel='objects')
+fig.suptitle('membership by donor status (dashed: the status\'s share of all clustered objects)', x=.01, ha='left', fontsize=11)
+plt.tight_layout(rect=(0, 0, 1, .93)); plt.show()
+
 pv = L.assign(cl=L[leiden_col].astype(int)).groupby(['cl', 'Case ID']).size().unstack(fill_value=0)
+overall_d = pv.sum() / pv.values.sum()
 pv = pv.div(pv.sum(axis=1), axis=0)[donors]
-bottom = np.zeros(len(pv))
-for c in donors:
-    ax.bar(pv.index.astype(str), pv[c], bottom=bottom, color=dc[c], label=c, edgecolor='w', lw=.3); bottom += pv[c].values
-ax.set(ylabel='share of the cluster\'s objects', xlabel='cluster', title='membership by donor', ylim=(0, 1))
-ax.legend(ncol=10, fontsize=7, loc='upper center', bbox_to_anchor=(.5, -.12))
-plt.tight_layout(); plt.show()
+status_of_donor = L.groupby('Case ID')['Donor Status'].first()
+fig, axes = panel_grid(len(donors), ncols=5, w=4.2, h=2.6)
+for ax, c in zip(axes, donors):
+    ax.bar(pv.index.astype(str), 100 * pv[c].values, color=STATUS_COLOR[status_of_donor[c]], width=.8)
+    ax.axhline(100 * overall_d[c], color=INK, ls='--', lw=.8)
+    ax.set_title(f'{c} ({status_of_donor[c]})', fontsize=10); ax.tick_params(axis='x', labelsize=7)
+for ax in axes[::5]: ax.set_ylabel('% of cluster')
+for ax in axes[-5:]: ax.set_xlabel('cluster')
+status_legend(fig)
+fig.suptitle('membership by donor (dashed: the donor\'s share of all clustered objects) — each panel on its own scale', x=.01, ha='left', fontsize=11)
+plt.tight_layout(rect=(0, 0, 1, .95)); plt.show()
 
 # %%
 summarize_checks('31 · Spatial UMAPs and clusters')

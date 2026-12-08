@@ -196,32 +196,52 @@ note('composition', 'share of each bin\'s cells that are hidden labels (Panel un
      [round(float(un.min()), 3), round(float(un.median()), 3), round(float(un.max()), 3)])
 
 # %% [markdown]
-# ### Composition bars, per status
+# ### Composition by distance, one panel per phenotype or marker
 #
-# Stacked shares of each 5 µm bin's cells. The part of each bar above the coloured stack is cells of phenotypes
-# not shown: the four endocrine classes and the hidden labels. Dotted line: the 20 µm band edge.
+# The app stacks each 5 µm bin's shares; here every phenotype (or marker) has its own panel and its own
+# y-scale, with one step line per donor status, so small shares stay readable. Bins where a status has
+# no cell of the item are drawn at 0. Denominator: all cells in the bin, as in the app. For the phenotype
+# setting, two more panels show what the app does not draw: endocrine cells (any endocrine label; outside the
+# border, at positive distances, they measure proximity to other endocrine objects and are not a cell type)
+# and unclassified cells (the hidden labels plus the 82 Vascular cells: there is no Vascular class, so the
+# app's Vascular item is moved here). Solid line: the Islet border; dotted line: the 20 µm band edge.
 
 # %%
 for sid in ('comp_pheno_prop', 'comp_marker_prop'):
     lo, mine, base = COMP[sid]; its = S.loc[sid, 'item'].split('|')
-    col = dict(zip(its, plt.cm.tab20(np.linspace(0, 1, max(len(its), 2)))))
-    fig, axes = plt.subplots(1, 3, figsize=(18, 4.6), sharey=True)
-    for ax, st in zip(axes, STATUSES):
-        g = mine[mine.donor_status == st]
-        if S.loc[sid, 'mode'] == 'marker':
-            for it in its:
-                e = g[g.item == it].sort_values('x'); ax.plot(e.x, e.val, color=col[it], lw=1.8, label=it)
-        else:
-            P = g.pivot_table(index='x', columns='item', values='val', fill_value=0)[[i for i in its if i in g.item.unique()]]
-            bottom = np.zeros(len(P))
-            for it in P.columns:
-                ax.bar(P.index, P[it], bottom=bottom, width=5, color=col[it], label=text.get(it, it), edgecolor='none'); bottom += P[it].values
+    is_pheno = S.loc[sid, 'mode'] != 'marker'
+    bins = base.groupby('donor_status').binx.unique()
+    if is_pheno:
+        its = [i for i in its if i not in NOT_A_CLASS]
+    panels = its + (['endocrine cells', 'unclassified (incl. Vascular)'] if is_pheno else [])
+    fig, axes = panel_grid(len(panels), ncols=5, w=4.2, h=2.9)
+    for ax, it in zip(axes, panels):
+        for st in STATUSES:
+            if st not in bins.index: continue
+            g = mine[mine.donor_status == st]
+            idx = np.sort(bins[st])
+            bs = base[base.donor_status == st]
+            if it == 'endocrine cells':
+                v = bs.phenotype.isin(ENDOCRINE_LABELS).groupby(bs.binx).mean().reindex(idx)
+            elif it.startswith('unclassified'):
+                v = bs.phenotype.isin(HIDDEN - {'Endocrine'} | set(NOT_A_CLASS)).groupby(bs.binx).mean().reindex(idx)
+            else:
+                v = g[g.item == it].set_index('binx').val.reindex(idx, fill_value=0)
+            ax.step((idx + .5) * 5, 100 * v.to_numpy(), where='mid', color=STATUS_COLOR[st], lw=1.4)
         ax.axvline(0, color=INK, lw=.8); ax.axvline(20, color=INK, ls=':', lw=.8)
-        ax.set(title=f'{st}', xlabel='distance to nearest Islet border (µm)', xlim=(lo, HI))
-    axes[0].set_ylabel('share of the bin\'s cells' if S.loc[sid, 'mode'] != 'marker' else 'share of the bin\'s cells marker-positive')
-    axes[-1].legend(fontsize=7, loc='upper left', bbox_to_anchor=(1, 1))
-    fig.suptitle(f'{sid}: {"phenotype composition" if S.loc[sid, "mode"] == "phenotype" else "marker-positive shares (a cell can be positive for several)"}', fontsize=11)
-    plt.tight_layout(); plt.show()
+        ax.set_xlim(lo, HI); ax.set_ylim(bottom=0)
+        ax.set_title(text.get(it, it) if is_pheno else it, fontsize=10)
+        if it == 'endocrine cells':
+            ax.set_xlim(0, HI); ax.relim(); ax.autoscale_view(scaley=True)
+            out = 100 * base[(base.binx >= 0)].phenotype.isin(ENDOCRINE_LABELS).groupby([base.donor_status, base.binx]).mean()
+            ax.set_ylim(0, 1.1 * out.max())
+            ax.set_title('endocrine cells outside the border (0–200 µm):\nproximity to other endocrine objects, not a cell type', fontsize=8.5)
+    for ax in axes[::5]: ax.set_ylabel('% of the bin\'s cells' if is_pheno else '% of the bin\'s cells positive')
+    for ax in axes[-5:]: ax.set_xlabel('distance to nearest Islet border (µm)')
+    status_legend(fig)
+    fig.suptitle(f'{sid}: ' + ('phenotype composition by 5 µm bin' if is_pheno else 'marker-positive shares by 5 µm bin (a cell can be positive for several)')
+                 + ' — each panel on its own scale', x=.01, ha='left', fontsize=11)
+    plt.tight_layout(rect=(0, 0, 1, .96)); plt.show()
 
 # %% [markdown]
 # ## 5. Distance choice: nearest Islet vs nearest Islet or Cluster

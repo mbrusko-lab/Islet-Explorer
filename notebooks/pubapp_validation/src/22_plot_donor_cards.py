@@ -76,35 +76,78 @@ for region in ['core', 'peri', 'both']:
 # by status, then Beta-cell proportion (high to low), as the card's default order.
 
 # %%
-ENDO = ['Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative']
+ENDO = list(ENDOCRINE_TYPES)
 omit = {'core': ENDO, 'peri': ['Exocrine'], 'both': ENDO + ['Exocrine']}
+# Owner rules (pubapp_common.py): peri endocrine cells are a proximity measure, not a cell type; the
+# Vascular label (82 subtype-undetermined cells) is unclassified.
+check('composition', 'the card\'s default peri Include set leaves out peri endocrine cells (not a cell type)',
+      f'peri leaves out {omit["peri"]}', set(ENDO) <= set(omit['peri']))
 note('composition', 'Exocrine present among the leaves', 'Exocrine' in set(leaves.label))
-labs = sorted(leaves.label); cmap = plt.get_cmap('tab20')
-colors = {l: cmap(i % 20) for i, l in enumerate(labs)}
-fig, axes = plt.subplots(3, 2, figsize=(20, 15))
-for row, region in enumerate(['core', 'peri', 'both']):
+# The card stacks these shares; here each phenotype has its own panel and its own y-scale, so small
+# shares stay readable. Two views per region: (a) what the card shows with its default Include set
+# (% of the donor's cells of the included phenotypes), and (b) the notebooks' view under the owner's
+# rules: % of the donor's cells in the region, unclassified included, with the 82 Vascular cells counted
+# as unclassified and peri endocrine cells (any endocrine label in the peri band) left out of numerator and
+# denominator. Peri endocrine cells are drawn separately afterwards as a proximity measure.
+# Phenotypes with 0 cells in every donor are listed instead of drawn.
+def composition_panels(P, title, status_of):
+    empty = [c for c in P.columns if (P[c] == 0).all()]
+    head = [c for c in ENDO if c in P and c not in empty]
+    tail = [c for c in ['unclassified'] if c in P and c not in empty]
+    mid = P.drop(columns=head + tail + empty).mean().sort_values(ascending=False).index.tolist()
+    panels = head + mid + tail
+    fig, axes = panel_grid(len(panels), ncols=4, w=5.2, h=2.9)
+    for ax, ph in zip(axes, panels):
+        donor_bars(ax, P[ph], status_of); ax.set_title(ph, fontsize=10)
+    for ax in axes[::4]: ax.set_ylabel('% of cells')
+    status_legend(fig)
+    fig.suptitle(title + ' — each panel on its own scale' + (f'; no cells in any donor: {", ".join(empty)}' if empty else ''),
+                 x=.01, ha='left', fontsize=11)
+    plt.tight_layout(rect=(0, 0, 1, .95)); plt.show()
+
+# peri endocrine cells per donor, every endocrine label (the four types and 'Endocrine', subtype undetermined)
+pe = comp.assign(n=comp.peri_prop_All_endocrine_cells.fillna(0) * comp.total_cells_peri.fillna(0),
+                 t=comp.total_cells_peri.fillna(0)).groupby('case_id')[['n', 't']].sum()
+five = sum(comp[f'peri_prop_{c}'].fillna(0) for c in ['Beta_cell', 'Alpha_cell', 'Delta_cell', 'CHGAplus_hormone-negative', 'Endocrine'])
+check('composition', 'peri_prop_All_endocrine_cells = Beta + Alpha + Delta + CHGA+ + Endocrine (per object)',
+      f'max |Δ| {np.abs(five - comp.peri_prop_All_endocrine_cells.fillna(0)).max():.1e}', np.allclose(five, comp.peri_prop_All_endocrine_cells.fillna(0)))
+check('composition', 'peri cells per donor = the card\'s peri denominator', '',
+      np.allclose(pe.t, COMP['peri'].groupby('case_id').total_cells.first().reindex(pe.index)))
+
+for region in ['core', 'peri', 'both']:
     b = COMP[region]
     beta = b[b.phenotype == 'Beta cell'].set_index('case_id').proportion
     order = (b[['case_id', 'donor_status']].drop_duplicates()
              .assign(s=lambda d: d.donor_status.map({s: i for i, s in enumerate(STATUSES)}), beta=lambda d: -beta.reindex(d.case_id).fillna(1).values)
              .sort_values(['s', 'beta']).case_id.tolist())
-    for col, shown in enumerate([False, True]):
-        ax = axes[row, col]; t = b.copy()
-        if shown:
-            t = t[~t.phenotype.isin(omit[region])]
-            t['proportion'] = 100 * t.cells / t.groupby('case_id').cells.transform('sum')
-        piv = t.pivot(index='case_id', columns='phenotype', values='proportion').reindex(order).fillna(0)
-        bottom = np.zeros(len(piv))
-        for l in piv.columns:
-            ax.bar(range(len(piv)), piv[l], bottom=bottom, color=colors[l], label=l, width=.85); bottom += piv[l].to_numpy()
-        if not shown:
-            ax.bar(range(len(piv)), 100 - bottom, bottom=bottom, color='#dddddd', label='unclassified', width=.85)
-        st = b.drop_duplicates('case_id').set_index('case_id').donor_status.reindex(order)
-        ax.set_xticks(range(len(piv)), [f'{c}\n{s}' for c, s in zip(order, st)], fontsize=7)
-        for t_, s in zip(ax.get_xticklabels(), st): t_.set_color(STATUS_COLOR[s])
-        ax.set(ylabel='%', ylim=(0, 100), title=f'{region}: ' + ('default Include set (as the card shows it)' if shown else 'all cells (grey: unclassified)'))
-h, l = axes[0, 0].get_legend_handles_labels()
-plt.tight_layout(rect=(0, 0, .88, 1)); fig.legend(h, l, loc='upper right', fontsize=9); plt.show()
+    status_of = b.drop_duplicates('case_id').set_index('case_id').donor_status
+    t = b[~b.phenotype.isin(omit[region])].copy()
+    t['proportion'] = 100 * t.cells / t.groupby('case_id').cells.transform('sum')
+    shown = t.pivot(index='case_id', columns='phenotype', values='proportion').reindex(order).fillna(0)
+    left_out = sorted(set(b.phenotype) & set(omit[region]))
+    composition_panels(shown, f'{region}: (a) as the card shows it, default Include set'
+                       + (f' (left out: {", ".join(left_out)})' if left_out else ' (no phenotype left out; unclassified cells excluded)'), status_of)
+    # (b) owner's rules
+    cells_ = b.pivot(index='case_id', columns='phenotype', values='cells').reindex(order).fillna(0)
+    total = b.groupby('case_id').total_cells.first().reindex(order)
+    if region in ('peri', 'both'):
+        peri_endo = COMP['peri'][COMP['peri'].phenotype.isin(ENDO)].pivot(index='case_id', columns='phenotype', values='cells').reindex(order).fillna(0)
+        cells_[ENDO] = cells_[ENDO] - peri_endo[ENDO]
+        total = total - pe.n.reindex(order)
+    cells_ = cells_.drop(columns=[c for c in NOT_A_CLASS if c in cells_])
+    if region == 'peri':
+        cells_ = cells_.drop(columns=ENDO)
+    P = cells_.div(total, axis=0) * 100
+    P['unclassified'] = 100 - P.sum(axis=1)
+    composition_panels(P, f'{region}: (b) % of the donor\'s {region} cells, unclassified included (Vascular counted as unclassified'
+                       + ('; peri endocrine cells left out' if region != 'core' else '') + ')', status_of)
+    if region == 'peri':
+        fig, ax = plt.subplots(figsize=(8, 3.2))
+        donor_bars(ax, (100 * pe.n / pe.t).reindex(order), status_of)
+        ax.set(ylabel='% of peri cells', title=PERI_ENDOCRINE_TITLE); ax.title.set_fontsize(10)
+        status_legend(fig); plt.tight_layout(rect=(0, 0, 1, .9)); plt.show()
+        note('composition', 'peri endocrine cells, % of peri cells per donor (min / median / max)',
+             [round(float(x), 2) for x in (100 * pe.n / pe.t).describe()[['min', '50%', 'max']]])
 
 # %% [markdown]
 # ## 2. Endocrine objects per donor
@@ -152,20 +195,18 @@ ids = {'Σ census categories = singles': (j[V33].sum(1) == j.singles),
        'with eligible cells = with nuclei + without nuclei': (j.singles_with_eligible_cells == j.singles_with_eligible_nuclei + j.singles_with_eligible_cells_without_eligible_nuclei)}
 for k, v in ids.items(): check('object counts', k, int((~v).sum()), v.all())
 note('object counts', 'Singles with a named endocrine type / all Singles', f'{int(j[V33[:4]].sum().sum())} / {int(j.singles.sum())}')
-fig, axes = plt.subplots(1, 3, figsize=(19, 5))
 order = j.assign(s=j.donor_status.map({s: i for i, s in enumerate(STATUSES)})).sort_values(['s', 'islets_per_mm2']).index
+cats = [c for c in V33 if j[c].sum() > 0]
+fig, axes = panel_grid(2 + len(cats), ncols=4, w=5.2, h=2.9)
 for ax, k in zip(axes[:2], ['islets_per_mm2', 'clusters_per_mm2']):
-    ax.bar(range(len(order)), j.loc[order, k], color=[STATUS_COLOR[s] for s in j.loc[order, 'donor_status']])
-    ax.set_xticks(range(len(order)), order, rotation=90, fontsize=8); ax.set(title=k.replace('_', ' '), ylabel='per mm² of tissue')
-cats = V33
-bottom = np.zeros(len(order))
-for i, c in enumerate(cats):
-    v = j.loc[order, c].to_numpy()
-    if v.sum() == 0: continue
-    axes[2].bar(range(len(order)), v, bottom=bottom, label=c.replace('singles_', ''), color=plt.get_cmap('tab20')(i)); bottom += v
-axes[2].set_xticks(range(len(order)), order, rotation=90, fontsize=8)
-axes[2].set(title='Singles by census category (the card shows the first four)', ylabel='Singles'); axes[2].legend(fontsize=7)
-plt.tight_layout(); plt.show()
+    donor_bars(ax, j.loc[order, k], j.donor_status); ax.set(title=k.replace('_', ' '), ylabel='per mm² of tissue')
+for ax, c in zip(axes[2:], cats):
+    donor_bars(ax, j.loc[order, c], j.donor_status); ax.set_title(f'Singles: {c.replace("singles_", "")}', fontsize=10)
+    ax.set_ylabel('Singles')
+status_legend(fig)
+fig.suptitle('Islets and Clusters per mm², and Singles by census category (the card shows the first four; '
+             f'{len(V33) - len(cats)} empty categor{"y" if len(V33) - len(cats) == 1 else "ies"} omitted) — each panel on its own scale', x=.01, ha='left', fontsize=11)
+plt.tight_layout(rect=(0, 0, 1, .95)); plt.show()
 display(j[['donor_status', 'tissue_area_mm2', 'tissue_parts', 'islets', 'clusters', 'singles', 'islets_per_mm2', 'clusters_per_mm2', 'singles_per_mm2']].round(3))
 
 # %% [markdown]
@@ -195,6 +236,9 @@ check('endpoints', 'other endpoints served as registered', '', np.allclose(c_reg
 check('endpoints', 'registered percent = numerator / denominator', '', np.allclose(reg.percent, 100 * reg.numerator / reg.denominator, equal_nan=True))
 note('endpoints', 'served − registered unclassified % (pp), min–max',
      f'{(mine - u.percent).min():.2f}–{(mine - u.percent).max():.2f}')
+vasc = q[q.phenotype.isin(NOT_A_CLASS)].groupby('case_id').n.sum().reindex(cen.index, fill_value=0)
+note('endpoints', f'unclassified % with the {", ".join(NOT_A_CLASS)} cells added (owner rule): + pp per donor, max; cells added in total',
+     f'{(100 * vasc / cen.cells).max():.4f} pp; {int(vasc.sum())} cells')
 byl = q[q.phenotype.isin(UNCLASSIFIED)].pivot_table(index='case_id', columns='phenotype', values='n', fill_value=0)
 byl = byl.div(cen.cells, axis=0) * 100
 fig, axes = plt.subplots(1, 3, figsize=(19, 5))

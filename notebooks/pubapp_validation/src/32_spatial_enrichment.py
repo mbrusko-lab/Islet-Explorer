@@ -214,9 +214,13 @@ for st in SETTINGS:
 # %% [markdown]
 # ## 5. The card's plots, redrawn
 #
-# Bar = median of donor means; whisker = IQR; points = donors. One panel per setting.
+# Bar = median of donor means; whisker = IQR; points = donors. One panel per setting. Owner rule: there is no
+# Vascular class (its 82 cells are unclassified), so the app's Vascular entry is checked above but not drawn or
+# tested below.
 
 # %%
+note('owner rule', 'card entries not drawn or tested (not a cell class)', [l for l in labs if l in NOT_A_CLASS])
+labs = [l for l in labs if l not in NOT_A_CLASS]
 fig, axes = plt.subplots(4, 1, figsize=(16, 17))
 ylab = {'peri_cohort': 'band enrichment z (cohort)', 'peri_own': 'band enrichment z (own tissue)',
         'core_cohort': 'intra proportion', 'peri_prop_cohort': 'band (0–20 µm) proportion'}

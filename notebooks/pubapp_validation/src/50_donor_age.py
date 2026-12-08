@@ -207,6 +207,21 @@ ax.legend(); plt.tight_layout(); plt.show()
 #
 # Each panel: donors coloured by status; the title gives Spearman ρ and p over all donors.
 # The table after the figure gives the same and the within-status ρ (n = 6–7 donors per status).
+#
+# **Statistical approach.** The donor-age analysis is exploratory: no approved hypothesis plan names age as an
+# endpoint. Each quantity is its own endpoint, tested on its own and reported with its exact p value and an effect
+# size (Spearman ρ; for groups, the median difference and rank-biserial r). **p values are not adjusted across
+# quantities.** Several quantities are not independent: the four intra endocrine shares share a denominator,
+# Islet and Cluster densities move together, and the two CHGA+ hormone-negative measures overlap. Multiplicity
+# is handled within an endpoint only: after a Kruskal–Wallis test across the three statuses, Dunn's pairwise
+# tests are adjusted for their three comparisons (section 10). This follows the donor-level histology analyses in the
+# reference papers (e.g. Richardson 2023, Campbell-Thompson 2021).
+#
+# *Sensitivity column.* `p_BH` gives the Benjamini–Hochberg adjustment over 12 distinct quantities
+# (`BH_FAMILY`): tissue area; Islets, Clusters and Singles per mm²; intra Beta, Alpha, Delta and CHGA+
+# hormone-negative %; CHGA+ hormone-negative %; retained share; median object diameter; median intra cells per
+# object. It is shown for reference only (Melton 2025 reports both uncorrected and FDR marks) and is blank for
+# the other quantities.
 
 # %%
 oc = pd.read_csv(DATA / 'endocrine_objects_by_donor.csv', dtype={'case_id': str}).set_index('case_id')
@@ -224,12 +239,28 @@ cp = pd.read_csv(REF / 'donor_composition_peri.csv', dtype={'case_id': str})
 for lab in ('Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative'):
     X[f'intra {lab} (%)'] = cc[cc.phenotype == lab].set_index('case_id').proportion
 macro = [p for p in cc.phenotype.unique() if p.startswith('Macrophage')]
+# Owner rule (pubapp_common.py): peri endocrine cells are a proximity measure, not a cell type. Peri
+# percentages here are of the peri cells that are not endocrine (any endocrine label), and the peri
+# endocrine share is its own quantity. The app's peri proportions keep endocrine cells in the denominator.
+obj = comp[comp.object_class.isin(['Islet', 'EndocrineCluster'])]
+peri_endo = (obj.peri_prop_All_endocrine_cells.fillna(0) * obj.total_cells_peri.fillna(0)).groupby(obj['Case ID'].astype(str)).sum()
+peri_tot = cp.groupby('case_id').total_cells.first()
+check('per-donor table', 'peri cells per donor (objects) = the app\'s peri denominator', '',
+      np.allclose(obj.total_cells_peri.fillna(0).groupby(obj['Case ID'].astype(str)).sum().reindex(peri_tot.index), peri_tot))
+peri_non_endo = peri_tot - peri_endo.reindex(peri_tot.index)
 for lab, sel in (('CD8a Tcell', ['CD8a Tcell']), ('CD4 Tcell', ['CD4 Tcell']), ('macrophages', macro)):
     X[f'intra {lab} (%)'] = cc[cc.phenotype.isin(sel)].groupby('case_id').proportion.sum()
-    X[f'peri {lab} (%)'] = cp[cp.phenotype.isin(sel)].groupby('case_id').proportion.sum()
+    X[f'peri {lab} (% of non-endocrine peri cells)'] = 100 * cp[cp.phenotype.isin(sel)].groupby('case_id').cells.sum() / peri_non_endo
+X['peri endocrine cells (% of peri cells; proximity)'] = 100 * peri_endo.reindex(peri_tot.index) / peri_tot
 ep = pd.read_csv(TYP / 'types_workbook_endpoints.csv', dtype={'case_id': str})
 for e, lab in (('unclassified', 'unclassified cells (%)'), ('chga_hormone_negative', 'CHGA+ hormone-negative (%)')):
     X[lab] = ep[ep.endpoint == e].set_index('case_id').percent
+# Owner rule: the 82 Vascular cells (no Vascular class exists) are unclassified; the served endpoint leaves them out.
+vasc = duckdb.sql(f"""select case_id, count(*) n from '{DATA}/spatial/cell_distance.parquet'
+                     where edge_adjusted_physical_eligible and phenotype in {tuple(NOT_A_CLASS) + ('',)} group by case_id""").df()
+vasc = vasc.assign(case_id=vasc.case_id.astype(str)).set_index('case_id').n.reindex(X.index, fill_value=0)
+X['unclassified cells (%)'] = X['unclassified cells (%)'] + 100 * vasc / cells.reindex(X.index)
+note('per-donor table', 'Vascular cells added to unclassified (total; largest change in pp)', f'{int(vasc.sum())}; {(100 * vasc / cells.reindex(X.index)).max():.4f}')
 w = wb.set_index('case_id')
 X['median composition score'] = w.median_score
 X['median pseudotime'] = w.median_pseudotime
@@ -240,6 +271,19 @@ X['objects (workbook)'] = w.n_objects
 X['median object diameter (µm)'] = kept.groupby('case_id').islet_diam_um.median()
 X['median intra cells per object'] = comp[comp.object_class.isin(['Islet', 'EndocrineCluster'])].groupby('case_id').total_cells_core.median()
 X = X.astype(float)
+BH_FAMILY = ['tissue area (mm²)', 'Islets per mm²', 'Clusters per mm²', 'Singles per mm²',
+             'intra Beta cell (%)', 'intra Alpha cell (%)', 'intra Delta cell (%)',
+             'intra CHGA+ hormone-negative (%)', 'CHGA+ hormone-negative (%)', 'retained share',
+             'median object diameter (µm)', 'median intra cells per object']
+from statsmodels.stats.multitest import multipletests
+def bh(p):
+    """BH-adjusted p over the BH_FAMILY entries of p (indexed by quantity); NaN outside the family."""
+    out = pd.Series(np.nan, index=p.index)
+    fam = [q for q in BH_FAMILY if q in p.index and pd.notna(p[q])]
+    out[fam] = multipletests(p[fam].values, method='fdr_bh')[1]
+    return out
+check('BH family', 'every BH_FAMILY quantity is a column of the per-donor table', len(BH_FAMILY),
+      all(q in X.columns for q in BH_FAMILY))
 check('per-donor table', 'every quantity is defined for all 20 donors', int(X.notna().all().sum()), X.notna().all().all())
 X.insert(0, 'donor_status', dm.donor_status); X.insert(1, 'age', dm.age_years_npod)
 show = X.loc[status_order(X.reset_index(), 'donor_status', 'case_id')]
@@ -256,9 +300,14 @@ for q in Q:
         row[f'rho {s}'], row[f'p {s}'] = rs[0], rs[1]
     rows.append(row)
 S = pd.DataFrame(rows).set_index('quantity')
+S.insert(2, 'p_BH', bh(S.p))
+for st in STATUSES: S.insert(S.columns.get_loc(f'p {st}') + 1, f'p_BH {st}', bh(S[f'p {st}']))
+S.insert(0, 'BH sensitivity set', S.index.isin(BH_FAMILY))
 display(S.round(4))
 note('per-donor table', 'quantities with all-donor Spearman p < 0.05 (unadjusted, of %d)' % len(S),
      S.index[S.p < 0.05].tolist())
+for col in ['p_BH'] + [f'p_BH {st}' for st in STATUSES]:
+    note('per-donor table', f'sensitivity only: Spearman {col} < 0.05 (BH over {len(BH_FAMILY)})', S.index[S[col] < 0.05].tolist())
 
 ncol = 5; nrow = int(np.ceil(len(Q) / ncol))
 fig, axes = plt.subplots(nrow, ncol, figsize=(4 * ncol, 3.3 * nrow)); axes = axes.ravel()
@@ -358,8 +407,8 @@ check('objects', 'fitted workbook objects per donor = workbook n_objects', '',
 # Tests: Mann–Whitney (Wilcoxon rank-sum, two-sided; exact when there are no ties, otherwise the normal
 # approximation) for young vs older; Kruskal–Wallis for the three statuses. Effect size for young vs older:
 # the difference of group medians (older − young) and the rank-biserial correlation
-# r = 2U / (n_older · n_young) − 1 (+1: every older donor above every young donor). BH adjustment is across the
-# quantities of one comparison. Within one status the groups are 2 vs 4–5 donors, so the smallest attainable
+# r = 2U / (n_older · n_young) − 1 (+1: every older donor above every young donor). p values are not adjusted across
+# quantities (section 5); `p_BH` is the 12-quantity sensitivity column. Within one status the groups are 2 vs 4–5 donors, so the smallest attainable
 # two-sided exact p is 2 / C(n, 2) (0.095 for 2 vs 5, 0.133 for 2 vs 4); those p values are shown with it.
 
 # %%
@@ -434,19 +483,18 @@ def compare(mask):
                         diff_older_minus_young=a.median() - b.median(), rank_biserial=rb, U=U, p=p, method=meth,
                         min_attainable_p=2 / comb(n1 + n2, n2) if n1 and n2 else np.nan))
     o = pd.DataFrame(out).set_index('quantity')
-    ok = o.p.notna()
-    o['p_BH'] = np.nan
-    o.loc[ok, 'p_BH'] = multipletests(o.loc[ok, 'p'], method='fdr_bh')[1]
+    o['p_BH'] = bh(o.p)
+    o.insert(0, 'BH sensitivity set', o.index.isin(BH_FAMILY))
     return o
 
 YO = {'all donors': compare(pd.Series(True, index=X2.index))}
 for s in STATUSES: YO[s] = compare(X2.donor_status == s)
 print('young vs older, all donors (6 vs 14)'); display(YO['all donors'].round(4))
-note('young vs older', 'all donors: quantities with p < 0.05 (unadjusted) / p_BH < 0.05',
+note('young vs older', 'all donors: quantities with p < 0.05 / (sensitivity only) p_BH < 0.05',
      f"{YO['all donors'].index[YO['all donors'].p < .05].tolist()} / {YO['all donors'].index[YO['all donors'].p_BH < .05].tolist()}")
 for s in STATUSES:
     print(f'young vs older within {s} ({int(YO[s].n_young.max())} vs {int(YO[s].n_older.max())})')
-    display(YO[s][['n_young', 'n_older', 'median_young', 'median_older', 'diff_older_minus_young', 'rank_biserial', 'p', 'min_attainable_p']].round(4))
+    display(YO[s][['BH sensitivity set', 'n_young', 'n_older', 'median_young', 'median_older', 'diff_older_minus_young', 'rank_biserial', 'p', 'p_BH', 'min_attainable_p']].round(4))
     note('young vs older', f'{s}: smallest attainable exact p', f"{YO[s].min_attainable_p.min():.3f}")
 
 # %% [markdown]
@@ -499,7 +547,8 @@ axes[0].legend(fontsize=7, loc='best'); plt.tight_layout(); plt.show()
 # ## 10. Statuses within each age group
 #
 # Kruskal–Wallis across ND / Aab+ / T1D on the donor values, separately in the older group (5 / 5 / 4) and,
-# for reference, the young group (2 / 2 / 2), and over all donors.
+# for reference, the young group (2 / 2 / 2), and over all donors. p values are unadjusted across quantities;
+# `p_BH` columns are the 12-quantity sensitivity check. Section 10b follows each test with Dunn's pairwise tests.
 
 # %%
 def kw(mask):
@@ -511,8 +560,64 @@ def kw(mask):
 KW = pd.DataFrame({'all donors (7/7/6)': kw(pd.Series(True, index=X2.index)),
                    'older ≥14 y (5/5/4)': kw(X2.age_band == BANDS[1]),
                    'young ≤4.22 y (2/2/2)': kw(X2.age_band == BANDS[0])})
+for c in list(KW.columns): KW[c + ' p_BH'] = bh(KW[c])
+KW.insert(0, 'BH sensitivity set', KW.index.isin(BH_FAMILY))
 display(KW.round(4))
-for c in KW: note('statuses', f'KW p < 0.05 (unadjusted), {c}', KW.index[KW[c] < .05].tolist())
+for c in [c for c in KW.columns if c != 'BH sensitivity set' and not c.endswith('p_BH')]:
+    note('statuses', f'KW p < 0.05, {c}', KW.index[KW[c] < .05].tolist())
+    note('statuses', f'sensitivity only: KW p_BH < 0.05 (BH over {len(BH_FAMILY)}), {c}', KW.index[KW[c + ' p_BH'] < .05].tolist())
+
+# %% [markdown]
+# ### 10b. Dunn's pairwise tests after Kruskal–Wallis
+#
+# For each quantity, Dunn's test compares ND vs Aab+, ND vs T1D and Aab+ vs T1D. It uses the ranks of all
+# donors in the comparison and a tie-corrected variance. Its p values are adjusted for the three pairwise
+# comparisons of that quantity: Dunn's correction, p × 3 capped at 1, as GraphPad Prism's "Dunn's multiple
+# comparisons test" does. Shown for all donors (7/7/6) and the older group (5/5/4). The young group (2/2/2) is
+# too small for a pairwise rank test. Each row also gives the Kruskal–Wallis p.
+# Check: with only two groups, Dunn's z² equals the tie-corrected Kruskal–Wallis H.
+
+# %%
+PAIRS = [('ND', 'Aab+'), ('ND', 'T1D'), ('Aab+', 'T1D')]
+def dunn(values, groups):
+    """Dunn's z and two-sided p for each pair in PAIRS (pooled ranks, tie-corrected variance)."""
+    v = pd.Series(values, dtype=float); g = pd.Series(groups)
+    ok = v.notna().values; v, g = v[ok].reset_index(drop=True), g[ok].reset_index(drop=True)
+    r = pd.Series(stats.rankdata(v.values), index=v.index); N = len(v)
+    t = np.unique(v.values, return_counts=True)[1]
+    var = N * (N + 1) / 12 - (t ** 3 - t).sum() / (12 * (N - 1))
+    out = {}
+    for a, b in PAIRS:
+        ra, rb_ = r[g == a], r[g == b]
+        if len(ra) == 0 or len(rb_) == 0: continue
+        z = (ra.mean() - rb_.mean()) / np.sqrt(var * (1 / len(ra) + 1 / len(rb_)))
+        out[(a, b)] = (z, 2 * stats.norm.sf(abs(z)))
+    return out
+
+# Identity check on every quantity: two groups only (ND vs T1D, all donors).
+dev = []
+for q in Q2:
+    m = X2.donor_status.isin(['ND', 'T1D'])
+    z, _ = dunn(X2.loc[m, q].values, X2.loc[m, 'donor_status'].values)[('ND', 'T1D')]
+    H = stats.kruskal(*[X2.loc[X2.donor_status == s, q].dropna() for s in ('ND', 'T1D')]).statistic
+    dev.append(abs(z ** 2 - H))
+check('Dunn', "two-group Dunn z² = tie-corrected Kruskal–Wallis H (all quantities)", f'max |Δ| {max(dev):.1e}', max(dev) < 1e-9)
+
+rows = []
+for label, mask in (('all donors (7/7/6)', pd.Series(True, index=X2.index)), ('older ≥14 y (5/5/4)', X2.age_band == BANDS[1])):
+    for q in Q2:
+        d = X2[mask]
+        res = dunn(d[q].values, d.donor_status.values)
+        for (a, b), (z, p) in res.items():
+            rows.append(dict(group=label, quantity=q, comparison=f'{a} vs {b}', z=z, p=p, p_dunn=min(1.0, 3 * p),
+                             KW_p=KW.loc[q, label]))
+DUNN = pd.DataFrame(rows)
+DW = DUNN.pivot_table(index=['group', 'quantity'], columns='comparison', values='p_dunn', sort=False)[[f'{a} vs {b}' for a, b in PAIRS]]
+DW.insert(0, 'KW p', DUNN.groupby(['group', 'quantity'], sort=False).KW_p.first())
+print("Dunn's adjusted p (× 3) per pair, with the Kruskal–Wallis p"); display(DW.round(4))
+for label in DUNN.group.unique():
+    h = DUNN[(DUNN.group == label) & (DUNN.p_dunn < .05)]
+    note('Dunn', f"{label}: pairs with Dunn-adjusted p < 0.05", [f'{r.quantity}: {r.comparison} ({r.p_dunn:.3g})' for r in h.itertuples()])
 
 # %% [markdown]
 # ## 11. Objects pooled by age group and status
@@ -542,31 +647,79 @@ plt.tight_layout(); plt.show()
 # %% [markdown]
 # ## 12. Pooled composition and Leiden membership by age group
 #
-# (a) Intra and peri composition of each status × age group: the cells of each phenotype in the group's
-# donors' objects / all their cells in that region (the app's *Composition by donor* counts, pooled).
+# (a) Intra and peri composition of each status × age group, one panel per phenotype on its own y-scale, so
+# rare phenotypes are as readable as the major ones. Bar = pooled share: the group's cells of that phenotype /
+# all the group's cells in the region (the app's *Composition by donor* counts, pooled). Points = each donor's
+# own share. Open bars and open points = young (≤ 4.22 y); filled = older (≥ 14 y). The last panel is the cells
+# outside every listed phenotype (unclassified or without a subtype).
 # (b) Each Leiden cluster's share of objects from young donors, against the young donors' share of all
 # clustered objects (dashed line), per status.
 
 # %%
-fig, axes = plt.subplots(1, 2, figsize=(17, 6))
-for ax, (region, f) in zip(axes, (('intra', 'donor_composition_core.csv'), ('peri (0–20 µm)', 'donor_composition_peri.csv'))):
+TEXT = dict(pd.read_csv(app_reference('spatial') / 'sp_phenotype_text.csv').values)
+text_of = lambda p: TEXT.get(p, p)
+ENDO_FIRST = ['Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative']
+for region, f in (('intra', 'donor_composition_core.csv'), ('peri (0–20 µm)', 'donor_composition_peri.csv')):
     t = pd.read_csv(REF / f, dtype={'case_id': str})
     t['age_band'] = t.case_id.map(dm.age_band)
-    tot = t.drop_duplicates('case_id').groupby(['donor_status', 'age_band']).total_cells.sum()
-    cells = t.groupby(['donor_status', 'age_band', 'phenotype']).cells.sum()
-    P = (cells / tot.reindex(cells.index.droplevel(2)).values).unstack(fill_value=0) * 100
-    P = P.reindex([(s, b) for s in STATUSES for b in BANDS])
-    rest = 100 - P.sum(axis=1)
-    pcol = dict(zip(P.columns, plt.cm.tab20(np.linspace(0, 1, len(P.columns)))))
-    bottom = np.zeros(len(P))
-    for p in P.columns:
-        ax.bar(range(len(P)), P[p], bottom=bottom, color=pcol[p], label=p); bottom += P[p].values
-    ax.bar(range(len(P)), rest, bottom=bottom, color='w', edgecolor='#999', hatch='//', label='unclassified / not paired')
-    ax.set_xticks(range(len(P)), [f'{s}\n{b.split()[0]}\n{int(dm[(dm.donor_status == s) & (dm.age_band == b)].shape[0])} d'
-                                  for s, b in P.index], fontsize=8)
-    ax.set(ylabel=f'% of {region} cells', title=f'{region} composition, pooled by status × age group', ylim=(0, 100))
-axes[1].legend(ncol=1, fontsize=7, loc='upper left', bbox_to_anchor=(1, 1))
-plt.tight_layout(); plt.show()
+    donors = t.drop_duplicates('case_id').set_index('case_id')[['donor_status', 'age_band', 'total_cells']]
+    D = t.pivot_table(index='case_id', columns='phenotype', values='cells', aggfunc='sum', fill_value=0)
+    Da = D.div(donors.total_cells, axis=0) * 100
+    check('composition panels', f'{region}: app per-donor proportions recomputed from cells', '',
+          np.allclose(Da.stack().reindex(pd.MultiIndex.from_frame(t[['case_id', 'phenotype']])).values, t.proportion.values))
+    # owner rules: Vascular counted as unclassified; peri endocrine cells left out of the peri composition
+    D = D.drop(columns=[c for c in NOT_A_CLASS if c in D])
+    denom = donors.total_cells.copy()
+    if region.startswith('peri'):
+        D = D.drop(columns=[c for c in ENDOCRINE_TYPES if c in D])
+        denom = denom - peri_endo.reindex(denom.index)
+    D['unclassified / no subtype'] = denom - D.sum(axis=1)
+    Dp = D.div(denom, axis=0) * 100                                     # each donor's share (%)
+    G = D.groupby([donors.donor_status, donors.age_band]).sum()
+    Pp = G.div(denom.groupby([donors.donor_status, donors.age_band]).sum(), axis=0) * 100   # pooled share (%)
+    others = [c for c in Pp.mean().sort_values(ascending=False).index if c not in ENDO_FIRST and c != 'unclassified / no subtype']
+    order = [c for c in ENDO_FIRST if c in Pp] + others + ['unclassified / no subtype']
+    nc = 5; nr = int(np.ceil(len(order) / nc))
+    fig, axes = plt.subplots(nr, nc, figsize=(3.7 * nc, 2.9 * nr)); axes = axes.ravel()
+    for ax, ph in zip(axes, order):
+        for k, st in enumerate(STATUSES):
+            for b, off in ((BANDS[0], -.19), (BANDS[1], .19)):
+                young = b == BANDS[0]
+                v = Pp[ph].get((st, b), np.nan)
+                ax.bar(k + off, v, width=.36, color='w' if young else STATUS_COLOR[st], edgecolor=STATUS_COLOR[st], lw=1.4,
+                       alpha=1 if young else .55)
+                dv = Dp.loc[donors[(donors.donor_status == st) & (donors.age_band == b)].index, ph]
+                ax.scatter(np.full(len(dv), k + off), dv, s=14, zorder=3, marker=STATUS_MARKER[st], lw=.8,
+                           facecolor='w' if young else STATUS_COLOR[st], edgecolor=INK if not young else STATUS_COLOR[st])
+        ax.set_xticks(range(3), STATUSES, fontsize=8)
+        ax.set_title(text_of(ph), fontsize=9); ax.set_ylim(bottom=0)
+        ax.tick_params(axis='y', labelsize=7)
+    for ax in axes[len(order):]: ax.axis('off')
+    for i in range(0, len(axes), nc): axes[i].set_ylabel(f'% of {region.split()[0]} cells' + (' (non-endocrine)' if region.startswith('peri') else ''), fontsize=8)
+    from matplotlib.patches import Patch
+    fig.legend(handles=[Patch(facecolor='w', edgecolor=INK, label='young ≤4.22 y (2 donors per status)'),
+                        Patch(facecolor=MUTED, edgecolor=INK, label='older ≥14 y (5 / 5 / 4 donors)')],
+               loc='upper right', ncol=2, fontsize=8, frameon=False)
+    fig.suptitle(f'{region} composition by status × age group (bar: pooled share; points: donors; each panel on its own scale; '
+                 'Vascular counted as unclassified' + ('; peri endocrine cells left out, shown below' if region.startswith('peri') else '') + ')',
+                 fontsize=11, x=.02, ha='left')
+    plt.tight_layout(rect=(0, 0, 1, .97)); plt.show()
+
+# peri endocrine cells: proximity to other endocrine objects (not a cell type), by status × age group
+pe_d = 100 * peri_endo.reindex(peri_tot.index) / peri_tot
+fig, ax = plt.subplots(figsize=(6.5, 3.4))
+for k, st in enumerate(STATUSES):
+    for b, off in ((BANDS[0], -.19), (BANDS[1], .19)):
+        young = b == BANDS[0]; ids = dm.index[(dm.donor_status == st) & (dm.age_band == b)]
+        pooled = 100 * peri_endo.reindex(ids).sum() / peri_tot.reindex(ids).sum()
+        ax.bar(k + off, pooled, width=.36, color='w' if young else STATUS_COLOR[st], edgecolor=STATUS_COLOR[st], lw=1.4, alpha=1 if young else .55)
+        ax.scatter(np.full(len(ids), k + off), pe_d.reindex(ids), s=16, zorder=3, marker=STATUS_MARKER[st],
+                   facecolor='w' if young else STATUS_COLOR[st], edgecolor=INK if not young else STATUS_COLOR[st])
+ax.set_xticks(range(3), STATUSES); ax.set_ylabel('% of peri cells'); ax.set_ylim(bottom=0)
+ax.set_title(PERI_ENDOCRINE_TITLE, fontsize=9)
+fig.legend(handles=[Patch(facecolor='w', edgecolor=INK, label='young ≤4.22 y'), Patch(facecolor=MUTED, edgecolor=INK, label='older ≥14 y')],
+           loc='upper right', ncol=2, fontsize=8, frameon=False)
+plt.tight_layout(rect=(0, 0, 1, .9)); plt.show()
 
 U = pd.read_csv(app_reference('spatial') / 'sp_umap_rows.csv', dtype={'Case ID': str, 'workbook_leiden': str})
 U['age_band'] = U['Case ID'].map(dm.age_band)

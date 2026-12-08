@@ -204,8 +204,13 @@ axes[1].set(ylabel='% of the donor\'s cells', title='cells the loader drops (unc
 plt.tight_layout(); plt.show()
 
 # %%
+# Owner rule: the 82 Vascular cells are unclassified (no Vascular class); they are drawn in the unclassified
+# colour here, although the app's scatter keeps them as a label.
+shown = shown.assign(label=shown.label.where(~shown.label.isin(NOT_A_CLASS), 'unclassified (Vascular fallback)'))
 labels = sorted(shown.label.unique())
 cmap = dict(zip(labels, plt.cm.tab20(np.linspace(0, 1, len(labels)))))
+cmap['unclassified (Vascular fallback)'] = MUTED
+note('scatter', 'Vascular cells drawn as unclassified', int((shown.label == 'unclassified (Vascular fallback)').sum()))
 fig, axes = plt.subplots(4, 5, figsize=(22, 18)); axes = axes.ravel()
 for ax, c in zip(axes, order):
     g = shown[shown.case_id == c]

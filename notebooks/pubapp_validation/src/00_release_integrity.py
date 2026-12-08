@@ -292,6 +292,19 @@ ax.set_xticklabels(DONOR_ORDER, rotation=90); plt.show()
 labels = con.execute(f"select phenotype, count(*) n from read_parquet('{DATA}/spatial/cell_distance.parquet') group by 1 order by 2 desc").df()
 check('cells', 'every served phenotype label is in uniform_release labels', sorted(set(labels.phenotype) - set(uni['labels'])),
       set(labels.phenotype) <= set(uni['labels']))
+# Labels that are not cell classes (see NOT_A_CLASS in pubapp_common.py): every cell carrying one must be
+# a subtype-undetermined fallback, and the app must count the label as unclassified.
+nc = con.execute(f"""select phenotype, subtype_status, count(*) n from read_parquet('{DATA}/spatial/cell_distance.parquet')
+                     where phenotype in {tuple(NOT_A_CLASS) + ('',)} group by 1, 2""").df()
+display(nc)
+check('labels', f'cells labelled {", ".join(NOT_A_CLASS)} are all subtype-undetermined fallbacks (no such class is assigned)',
+      nc.groupby('subtype_status').n.sum().to_dict(), (nc.subtype_status == 'undetermined').all())
+for tab, f in (('plot_types', 'types_label_rules.csv'), ('spatial', 'sp_label_rules.csv')):
+    r = pd.read_csv(app_reference(tab) / f)
+    r = r.set_index('phenotype')
+    flag = r.unclassified if 'unclassified' in r else (r.collapsed == 'Unclassified')
+    flag = flag.reindex(list(NOT_A_CLASS))
+    check('labels', f'app counts {", ".join(NOT_A_CLASS)} as unclassified ({f})', flag.to_dict(), bool(flag.fillna(False).all()))
 fig, ax = plt.subplots(figsize=(10, 4.5))
 ax.barh(labels.phenotype, labels.n, color=INK); ax.set(xscale='log', xlabel='cells (log)', title='cells per served phenotype label')
 ax.invert_yaxis(); plt.show()

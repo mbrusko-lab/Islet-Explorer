@@ -46,6 +46,21 @@ STATUS_MARKER = {'ND': 'o', 'Aab+': 's', 'T1D': '^'}
 INK, MUTED, REF_COLOR = '#222222', '#9a9a9a', '#7B3294'
 PIXEL_SIZE_UM = 0.3774
 
+# ---- owner rules for labels (2026-12-08) ----------------------------------------------------
+# "THERE IS NO VASCULAR CLASS" / "THE 82 VASCULAR CELLS CAN BE ADDED TO UNCLASSIFIED". In this release the
+# label 'Vascular' holds only 82 cells whose broad lineage is vascular and whose subtype is undetermined,
+# the same fallback as 'Endocrine' and 'Immune'. The dev app (a3c48fe) lists it as a phenotype; notebook 00
+# records that as a failed check. Checks still compare the app's served values; the notebooks' figures
+# and summaries count these cells as unclassified.
+NOT_A_CLASS = ('Vascular',)
+# "ENDOCRINE IN PERI IS NOT A CELL TYPE, IT IS A SEPARATE MEASURE OF PROXIMITY TO OTHER ENDOCRINE OBJECTS".
+# Endocrine cells in an object's peri band (0-20 um) belong to neighbouring endocrine objects. Peri
+# cell-type compositions here leave them out of numerator and denominator, and show their share of the
+# peri cells separately as a proximity measure.
+ENDOCRINE_TYPES = ('Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative')
+ENDOCRINE_LABELS = ENDOCRINE_TYPES + ('Endocrine',)   # 'Endocrine': endocrine cells of undetermined subtype
+PERI_ENDOCRINE_TITLE = 'peri endocrine cells (% of peri cells): proximity to other endocrine objects, not a cell type'
+
 # ---- checks -------------------------------------------------------------------------------
 CHECKS: list[dict] = []
 
@@ -177,3 +192,37 @@ def app_reference(tab: str, rerun: bool = False) -> Path:
 def show_table(df: pd.DataFrame, n: int = 20):
     with pd.option_context('display.max_columns', 60, 'display.width', 200):
         return df.head(n)
+
+
+# ---- composition figures: one panel per category -------------------------------------------
+def panel_grid(n: int, ncols: int = 5, w: float = 4.0, h: float = 3.0):
+    """A grid of n panels, each with its own y-scale; unused cells are hidden.
+
+    Compositions are drawn one category per panel rather than stacked, so categories that
+    hold a small share stay readable on their own axis.
+    """
+    ncols = max(1, min(ncols, n))
+    nrows = int(np.ceil(n / ncols))
+    fig, axes = plt.subplots(nrows, ncols, figsize=(w * ncols, h * nrows), squeeze=False)
+    axes = axes.ravel()
+    for ax in axes[n:]:
+        ax.set_visible(False)
+    return fig, axes[:n]
+
+
+def donor_bars(ax, values: pd.Series, status_of: pd.Series, labels: bool = True):
+    """Bars of one quantity per donor, coloured by donor status, in the order of `values`."""
+    st = status_of.reindex(values.index)
+    ax.bar(range(len(values)), values.to_numpy(), color=[STATUS_COLOR.get(s, MUTED) for s in st], width=.8)
+    ax.set_xticks(range(len(values)), values.index if labels else [''] * len(values), rotation=90, fontsize=6)
+    if labels:
+        for t, s in zip(ax.get_xticklabels(), st):
+            t.set_color(STATUS_COLOR.get(s, INK))
+    ax.set_xlim(-.6, len(values) - .4)
+
+
+def status_legend(fig, extra=(), **kw):
+    """One figure-level legend with the three status colours (plus any extra handles)."""
+    from matplotlib.patches import Patch
+    h = [Patch(color=STATUS_COLOR[s], label=s) for s in STATUSES] + list(extra)
+    fig.legend(handles=h, loc=kw.pop('loc', 'upper right'), ncol=kw.pop('ncol', len(h)), fontsize=kw.pop('fontsize', 9), **kw)

@@ -144,6 +144,9 @@ class CallDonorTest(unittest.TestCase):
         self.assertEqual(edge.rule_class, "EndocrineSingle")
         self.assertTrue(pd.isna(edge.counted_class))
         self.assertEqual(edge.outline, "object")
+        # It is not a Single, so it names no single cell, although its cells would give one.
+        self.assertTrue(pd.isna(edge.single_cell_uuid))
+        self.assertEqual(sorted(calls.single_cell_uuid.dropna().index), sorted([uid(1), uid(7)]))
         self.assertEqual(calls.counted_class.dropna().to_dict(), {uid(1): "EndocrineSingle", uid(2): "Islet",
                                                                   uid(4): "EndocrineCluster", uid(7): "EndocrineSingle"})
 

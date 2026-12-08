@@ -120,8 +120,10 @@ def call_donor(tag, cells, objects, retired, labels, rule):
     rows.loc[rows.final_class.isna(), "final_name"] = pd.NA
     rows["renamed"] = rows.final_name.notna() & rows.final_name.ne(rows.served_name)
     rows["renamed"] = rows.renamed.fillna(False).astype(bool)
-    # The one qualifying cell of each object the rule makes a Single, and the counted Singles whose outline holds
-    # other cells. The served rule keeps every served outline, and its Singles may hold no qualifying cell or two.
+    # The one qualifying cell of each counted Single, and the counted Singles whose outline holds other cells. An
+    # object cut by the acquisition edge keeps its served class and outline, so it names no single cell even when its
+    # cells would give a Single. The served rule keeps every served outline, and its Singles may hold no qualifying
+    # cell or two.
     rows["single_cell_uuid"] = pd.array([pd.NA] * len(rows), dtype="string")
     reshape = pd.Series(False, index=rows.index)
     if rule == "qc-endocrine":
@@ -129,8 +131,10 @@ def call_donor(tag, cells, objects, retired, labels, rule):
         one = qualifying.loc[qualifying.assigned_core_uuid.isin(rows.index[singles])]
         if one.assigned_core_uuid.duplicated().any() or len(one) != int(singles.sum()):
             raise ValueError(f"{tag}: a Single does not hold exactly one qualifying cell")
-        rows["single_cell_uuid"] = pd.array(pd.Series(one.index, index=one.assigned_core_uuid).reindex(rows.index), dtype="string")
-        reshape = rows.counted_class.eq(SINGLE).fillna(False) & rows.core_cells_all.gt(1)
+        counted = rows.counted_class.eq(SINGLE).fillna(False)
+        cell = pd.Series(one.index, index=one.assigned_core_uuid).reindex(rows.index).where(counted)
+        rows["single_cell_uuid"] = pd.array(cell, dtype="string")
+        reshape = counted & rows.core_cells_all.gt(1)
     rows["outline"] = pd.array(["single_cell" if r else "object" for r in reshape], dtype="string")
     check_calls(rows, labels, rule)
     return rows.reset_index()
@@ -171,8 +175,8 @@ def check_calls(rows, labels, rule):
             raise ValueError("The served rule changed an outline")
         return
     singles = rows.counted_class.eq(SINGLE).fillna(False)
-    if rows.single_cell_uuid[singles].isna().any() or rows.single_cell_uuid.notna().ne(rows.rule_class.eq(SINGLE).fillna(False)).any():
-        raise ValueError("A Single lacks its qualifying cell")
+    if rows.single_cell_uuid.notna().ne(singles).any():
+        raise ValueError("The single-cell field is not set on exactly the counted Singles")
     if (rows.outline.eq("single_cell") & ~singles).any() or (singles & rows.core_cells_all.gt(1) & rows.outline.ne("single_cell")).any():
         raise ValueError("A counted Single holds more than one cell")
 

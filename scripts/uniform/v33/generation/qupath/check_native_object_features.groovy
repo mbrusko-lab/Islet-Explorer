@@ -8,8 +8,12 @@ import org.locationtech.jts.operation.overlayng.OverlayNGRobust
 // Return the same routine for in-memory application and independent checks on a freshly opened project.
 return {image,hierarchy,features,tag,boolean verify->
     def listed=hierarchy.annotationObjects
-    // An object without a QC-passing endocrine intra cell keeps its class and outline but is not served (object call).
-    def endocrine=listed.findAll{it.pathClass?.toString() in ['Islet','EndocrineCluster','EndocrineSingle'] && it.metadata['object_disposition']!='no_qc_endocrine_cell'}.collectEntries{[(it.ID.toString()):it]}
+    // The objects of the scientific tables, by the class they have there: the endocrine classes, and objects cut by the
+    // acquisition edge with their served class (metadata). Objects without a QC-passing endocrine intra cell are not
+    // in them (object call).
+    def types=['Islet','EndocrineCluster','EndocrineSingle']
+    def physical={o->def l=o.pathClass?.toString();l in types?l:(l=='Excluded - acquisition edge'?o.metadata['served_class_20261204']:null)}
+    def endocrine=listed.findAll{physical(it)!=null}.collectEntries{[(it.ID.toString()):it]}
     def bands=listed.findAll{it.pathClass?.toString()=='Core and 20 um peri region'}.collectEntries{[(it.name):it]}
     assert endocrine.keySet()==features.keySet()
     int nBands=0,nIslets=0
@@ -23,10 +27,10 @@ return {image,hierarchy,features,tag,boolean verify->
     def eq={double a,double b->(Double.isNaN(a)&&Double.isNaN(b)) || Math.abs(a-b)<=Math.max(0.0001d,Math.abs(b)*0.000003d)}
     def property={ob,String key,String val->if(verify){assert (ob.metadata[key]?:'')==val}else if(val)ob.metadata.put(key,val);else ob.metadata.remove(key)}
     def measure={ob,String key,double value->def ml=ob.measurementList;if(verify){assert ml.containsKey(key)&&eq(ml.get(key),value):[tag,ob.name,key,ml.get(key),value]}else ml.put(key,value)}
-    def islets=endocrine.values().findAll{it.pathClass.toString()=='Islet'}
+    def islets=endocrine.values().findAll{physical(it)=='Islet'}
     endocrine.each{id,ob->
         def row=features[id],roi=ob.ROI,g=roi.geometry,kind=ob.name.split('_')[0]
-        assert ob.name==row.name && ob.pathClass.toString()==row.object_class
+        assert ob.name==row.name && physical(ob)==row.object_class:[tag,ob.name,physical(ob),row.object_class]
         double expectedArea=row.core_area_um2.toDouble()
         assert Math.abs(g.area*areaScale-expectedArea)<=Math.max(0.03d,(0.014*g.length+0.1)*areaScale)
         def coreKids=ob.childObjects.findAll{it.isCell()}

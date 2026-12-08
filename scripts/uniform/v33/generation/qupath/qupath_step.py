@@ -4,18 +4,26 @@ The served generation's QuPath step (output/v33_recompute_20261204/qupath) gave 
 owner-working-project. This step copies that project, applies the object call to each donor's hierarchy in
 QuPath, checks the result against this generation's scientific tables and gives the owner the checked copy.
 
-  stage      copy the project, after checking it is the one the served step certified and the owner has open
+  stage      copy the served step's certified project after checking it is unchanged, add the two exclusion classes
+             to its class list, and record the project the owner has open now after checking it holds no saved edits
   inputs     per donor: the call for every object, the cell parent changes, display geometry and measurements
   apply      edit each hierarchy, reopen it to check the call, shapes, measurements and distances, reopen it
              again to list its cells and objects and sample the image, and compare every annotation with the copy
   certify    check the reopened hierarchies against the scientific tables, the object call and the images
   working    copy the certified project for the owner; the certified copy stays as it is
-  promote    check | exchange | rollback: point the owner's project path at that copy, or back
+  promote    check | exchange | rollback: point the owner's project path at that copy, or back; the project the
+             owner had open must be unchanged since it was recorded
   readback   reopen the project through the owner's path and compare it with the certified copy
 
-An object without a QC-passing endocrine intra cell keeps its class, name, outline and UUID. Its metadata records
-object_disposition = no_qc_endocrine_cell; it has no band and holds no cells, and the cells' distances to the
-endocrine object classes leave it out, as the served tables do. Every object records qc_endocrine_core_cells.
+An object that is not counted shows a class that says why, and its metadata records object_disposition and its
+served class and name:
+- 'Excluded - no QC-passing endocrine cell' (no_qc_endocrine_cell): the object keeps its name, outline and UUID, has
+  no band, holds no cells and is not in the scientific tables; the cells' distances leave it out.
+- 'Excluded - acquisition edge' (acquisition_edge_cut): the object keeps its served class, name, outline, cells, band
+  and measurements, as in the scientific tables, but is not counted.
+A counted Single holds one cell: one whose outline held other cells takes its cell's whole-cell outline
+(outline_cell_uuid) and the other cells move to the parents the scientific tables give them. Every object records
+qc_endocrine_core_cells.
 
 Environment: the generation's variables (roots.py), V33_QUPATH (the QuPath launcher) and V33_OWNER_PROJECT (the
 path the owner opens, a symbolic link to the project in use). Run with the typing Python (V33_TYPING_PYTHON).
@@ -50,6 +58,9 @@ IMAGES = roots.KI67 / "deployment/data-v33-ki67-384d2c5553bc/images"
 NEW = RUN / "scientific"
 TYPING = RUN / "typing"
 NONE = "no_qc_endocrine_cell"
+EDGE = "acquisition_edge_cut"
+# The classes that objects which are not counted show, and their colours (grey and lavender), as the scripts set them.
+EXCLUDED = {NONE: ("Excluded - no QC-passing endocrine cell", -8355712), EDGE: ("Excluded - acquisition edge", -4161281)}
 BANDED = ("Islet", "EndocrineCluster")
 # What a cell's place in the project shows: its parent, and the object and region it is displayed with.
 PARENT_FIELDS = ["native_parent_kind", "display_parent", "display_name", "display_region"]
@@ -106,10 +117,17 @@ def hierarchy(root, tag):
     return Path(root) / "data" / str(acquisitions()[tag]["entry_id"]) / "data.qpdata"
 
 
-def stage():
-    """Copy the owner's project after checking it is the served step's certified project, unchanged."""
+def in_use():
+    """The project the owner's path names now, and the certificate of the step that gave it to the owner."""
     owner = owner_path()
-    assert owner.is_symlink() and owner.resolve() == SOURCE.resolve(), "The owner's project is not the served project"
+    assert owner.is_symlink(), owner
+    target = owner.resolve()
+    return owner, target, target.parent / "verified.json"
+
+
+def stage():
+    """Copy the served step's certified project after checking it is unchanged, and record the owner's open project."""
+    owner, open_project, certificate = in_use()
     assert not STAGE.exists(), STAGE
     proof = load(SERVED / "verified.json")
     (STEP / "inputs").mkdir(parents=True, exist_ok=True)
@@ -137,10 +155,28 @@ def stage():
         return copy.stat().st_nlink == 1 and not os.path.samefile(copy, SOURCE / rel) and digest(copy) == sums[rel]
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
         assert all(pool.map(same, files))
+    # The two exclusion classes join the project's class list, so the owner can show or hide them.
+    class_list = STAGE / "classifiers/classes.json"
+    classes = load(class_list)
+    assert not {name for name, _ in EXCLUDED.values()} & {c["name"] for c in classes["pathClasses"]}
+    classes["pathClasses"] += [dict(name=name, color=color) for name, color in EXCLUDED.values()]
+    write(class_list, classes)
+    # The project the owner has open now: its hierarchies must be the ones its step certified (no saved edits), and
+    # promote checks that nothing in it changed before the owner's path moves to the new copy.
+    open_files = project_files(open_project)
+    open_stat = {rel: stat(open_project / rel) for rel in open_files}
+    certified = {row["donor"]: row["hierarchy_sha256"] for row in load(certificate)["donors"]}
+    assert sorted(certified) == sorted(acquisitions()), certificate
+    edited = sorted(tag for tag, sha in certified.items() if digest(hierarchy(open_project, tag)) != sha)
+    assert not edited, "The owner's open project has saved edits in " + ", ".join(edited)
+    assert open_stat == {rel: stat(open_project / rel) for rel in open_files}, "The owner's open project changed while read"
     write(STEP / "stage.json", dict(
         code_revision=code_revision(), generation_code_revision=(RUN / "logs/code-revision.txt").read_text(), source=str(SOURCE), owner=str(owner), owner_target=os.readlink(owner), served_certificate_sha256=digest(SERVED / "verified.json"),
-        staged=str(STAGE), files={rel: dict(sha256=sums[rel], stat=before[rel]) for rel in files}))
-    print("Staged", len(files), "files from", SOURCE, flush=True)
+        staged=str(STAGE), files={rel: dict(sha256=sums[rel], stat=before[rel]) for rel in files},
+        class_list_sha256=digest(class_list), added_classes=[name for name, _ in EXCLUDED.values()],
+        open_project=str(open_project), open_project_certificate=str(certificate), open_project_certificate_sha256=digest(certificate),
+        open_project_files=open_stat))
+    print("Staged", len(files), "files from", SOURCE, "; the owner has", open_project, "open", flush=True)
 
 
 def _setup():
@@ -168,13 +204,18 @@ def _inputs(tag):
     calls = calls.loc[calls.donor.eq(tag)].sort_index()
     objects = []
     for uid, r in calls.iterrows():
-        gone = r.disposition == NONE
-        assert gone == pd.isna(r.final_class), uid
+        gone, edge = r.disposition == NONE, r.disposition == EDGE
+        assert gone == pd.isna(r.final_class) and (gone or edge) == pd.isna(r.counted_class), uid
+        assert not edge or (r.final_class == r.served_class and r.final_name == r.served_name and r.outline == "object"), uid
         banded = not gone and r.final_class in BANDED
+        reshaped = r.outline == "single_cell"
+        single = not pd.isna(r.counted_class) and r.counted_class == "EndocrineSingle"
+        assert reshaped == (single and not pd.isna(r.single_cell_uuid) and r.core_cells_all > 1), uid
         objects.append(dict(
             object_uuid=uid, served_class=r.served_class, served_name=r.served_name,
             final_class=None if gone else r.final_class, final_name=None if gone else r.final_name,
             disposition=r.disposition, qc_endocrine_core_cells=int(r.qc_endocrine_core_cells),
+            outline_cell_uuid=str(r.single_cell_uuid) if reshaped else None,
             band_uuid=str(uuid.uuid5(BAND_NAMESPACE, uid)) if banded and r.served_class not in BANDED else None))
     # Cells move from where the served cell table, which the owner's project was certified with, puts them to where
     # this generation's puts them. (The spatial delta also lists the moves of the 12 retirements, which the project
@@ -314,22 +355,39 @@ def _certify(tag):
             want, cells[name] = want.str.lower(), cells[name].str.lower()
         mismatch = cells[name] != want
         assert not mismatch.any(), (tag, name, int(mismatch.sum()), cells[name][mismatch].head(5).to_dict(), want[mismatch].head(5).to_dict())
-    # Served objects: the scientific geometry's names and final classes; the rest keep theirs and are not served.
+    # The objects of the scientific tables, by their names and classes there. Counted objects show their class; an
+    # object cut by the acquisition edge shows its exclusion class and keeps its served class and name; an object
+    # without a qualifying cell shows the other exclusion class, holds nothing and is not in the scientific tables.
     geometry = pd.read_parquet(NEW / "geometry" / (tag + ".parquet"), columns=["new_name", "new_class"])
     current = pd.DataFrame(sample["cores"]).set_index("uuid").sort_index()
     assert current.index.is_unique and geometry.index.is_unique and current.index.equals(geometry.sort_index().index), tag
     assert (current.name == geometry.loc[current.index, "new_name"]).all() and (current.type == geometry.loc[current.index, "new_class"]).all(), tag
     calls = object_calls.calls()
     calls = calls.loc[calls.donor.eq(tag)]
-    served = calls.loc[calls.disposition.ne(NONE)]
-    assert set(served.index) == set(current.index) and (served.final_class.loc[current.index] == current.type).all(), tag
+    counted = calls.loc[calls.counted_class.notna()]
+    edge = calls.loc[calls.disposition.eq(EDGE)]
+    assert set(counted.index) | set(edge.index) == set(current.index), tag
+    assert (current.shown.loc[counted.index] == counted.counted_class).all() and current.disposition.loc[counted.index].eq("").all(), tag
+    assert current.shown.loc[edge.index].eq(EXCLUDED[EDGE][0]).all() and current.disposition.loc[edge.index].eq(EDGE).all(), tag
+    assert (current.type.loc[edge.index] == edge.served_class).all() and (current.name.loc[edge.index] == edge.served_name).all(), tag
+    # A counted Single holds one cell, and one that took its cell's outline holds that cell.
+    singles = counted.index[counted.counted_class.eq("EndocrineSingle")]
+    assert current.cells.loc[singles].eq(1).all(), (tag, int(current.cells.loc[singles].ne(1).sum()))
+    reshaped = calls.loc[calls.outline.eq("single_cell")]
+    took = current.loc[current.outline_cell_uuid.ne("")]
+    assert set(took.index) == set(reshaped.index) and (took.outline_cell_uuid == reshaped.single_cell_uuid.loc[took.index]).all(), tag
+    assert parity["outlines_from_cells"] == len(reshaped), tag
     kept = calls.loc[calls.disposition.eq(NONE)]
-    listed = pd.DataFrame(sample["no_qc_endocrine_cell"], columns=["uuid", "name", "type", "cells", "qc_endocrine_core_cells"]).set_index("uuid")
+    listed = pd.DataFrame(sample["no_qc_endocrine_cell"], columns=["uuid", "name", "type", "served_class", "disposition", "cells",
+                                                                   "qc_endocrine_core_cells"]).set_index("uuid")
     assert set(listed.index) == set(kept.index), tag
     if len(kept):
         listed = listed.loc[kept.index]
-        assert (listed.name == kept.served_name).all() and (listed.type == kept.served_class).all(), tag
+        assert (listed.name == kept.served_name).all() and listed.type.eq(EXCLUDED[NONE][0]).all(), tag
+        assert (listed.served_class == kept.served_class).all() and listed.disposition.eq(NONE).all(), tag
         assert listed.cells.eq(0).all() and listed.qc_endocrine_core_cells.eq("0").all(), tag
+    assert applied["excluded_classes"] == {k: v[0] for k, v in EXCLUDED.items()}, tag
+    assert applied["acquisition_edge_cut"] == len(edge) and applied["single_cell_outlines"] == len(reshaped), tag
     roster = pd.read_csv(RUN / "retired_clusters.csv")
     unserved = set(roster.loc[roster.donor.eq(tag), "object_uuid"]) | set(kept.index)
     assert unserved.isdisjoint(current.index) and unserved.isdisjoint(expected.assigned_core_uuid.dropna()), tag
@@ -346,7 +404,10 @@ def _certify(tag):
     assert len(current) == measures["features"]["cores"] == proof["objects"], tag
     classes = dict(Counter(current.type))
     assert {k: v for k, v in measures["classes"].items() if k != NONE} == classes, tag
+    counted_classes = dict(Counter(counted.counted_class))
+    assert measures["counted_classes"] == counted_classes, tag
     return dict(donor=tag, entry_id=acq["entry_id"], cells=len(cells), objects=len(current), classes=classes,
+                counted_classes=counted_classes, acquisition_edge_cut=len(edge), single_cell_outlines=len(reshaped),
                 no_qc_endocrine_cell=len(kept), peri=sample["peri"], annotations=sample["annotations"],
                 bands_added=applied["bands_added"], bands_removed=applied["bands_removed"], bands_reshaped=parity["bands_reshaped"],
                 class_changes=applied["class_changes"], updated_cell_parents=len(config["parents"]),
@@ -360,17 +421,22 @@ def certify():
     tags = sorted(acquisitions())
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         rows = list(pool.map(_certify, tags))
-    keys = ["cells", "objects", "no_qc_endocrine_cell", "peri", "annotations", "bands_added", "bands_removed",
-            "class_changes", "updated_cell_parents"]
+    keys = ["cells", "objects", "no_qc_endocrine_cell", "acquisition_edge_cut", "single_cell_outlines", "peri", "annotations",
+            "bands_added", "bands_removed", "class_changes", "updated_cell_parents"]
     totals = {k: sum(r[k] for r in rows) for k in keys}
-    final = object_calls.totals()
+    final, shown = object_calls.totals(), object_calls.counted_totals()
     calls = object_calls.calls()
     assert len(rows) == 20 and totals["cells"] == science["cells"] and totals["objects"] == science["objects"]
     assert totals["objects"] == final["islets"] + final["clusters"] + final["singles"] and totals["peri"] == object_calls.owners()
     assert totals["no_qc_endocrine_cell"] == int(calls.disposition.eq(NONE).sum())
+    assert totals["acquisition_edge_cut"] == int(calls.disposition.eq(EDGE).sum())
+    assert totals["single_cell_outlines"] == int(calls.outline.eq("single_cell").sum())
+    counted_classes = dict(sum((Counter(r["counted_classes"]) for r in rows), Counter()))
+    assert counted_classes == {"Islet": shown["islets"], "EndocrineCluster": shown["clusters"], "EndocrineSingle": shown["singles"]}
     result = dict(scope="QuPath review project with this generation's object call, before it is given to the owner",
                   rule=object_calls.rule(), code_revision=code_revision(), donors=rows, totals=totals,
-                  classes=dict(sum((Counter(r["classes"]) for r in rows), Counter())),
+                  classes=dict(sum((Counter(r["classes"]) for r in rows), Counter())), counted_classes=counted_classes,
+                  excluded_classes={k: v[0] for k, v in EXCLUDED.items()},
                   object_call_sha256=object_calls.receipt_sha256(), scientific_ready_sha256=digest(NEW / "READY.json"),
                   typing_ready_sha256=digest(TYPING / "READY.json"), stage_sha256=digest(STEP / "stage.json"),
                   served_certificate_sha256=digest(SERVED / "verified.json"), project_descriptor_sha256=digest(STAGE / "project.qpproj"))
@@ -444,11 +510,12 @@ def promote(mode):
         return
     note, staged = load(STEP / "working-copy.json"), load(STEP / "stage.json")
     assert note["verified_sha256"] == digest(STEP / "verified.json") and note["project_descriptor_sha256"] == digest(WORK / "project.qpproj")
-    assert owner.is_symlink() and owner.resolve() == SOURCE.resolve() and os.readlink(owner) == staged["owner_target"]
-    # Nothing in the project the owner has open changed since it was copied.
-    assert project_files(SOURCE) == sorted(staged["files"]), "Files were added to or removed from the owner's project"
-    changed = [rel for rel, row in staged["files"].items() if stat(SOURCE / rel) != row["stat"]]
-    assert not changed, "The owner's project changed since it was copied: " + ", ".join(changed)
+    open_project = Path(staged["open_project"])
+    assert owner.is_symlink() and owner.resolve() == open_project and os.readlink(owner) == staged["owner_target"]
+    # Nothing in the project the owner has open changed since it was recorded: no edits are left behind.
+    assert project_files(open_project) == sorted(staged["open_project_files"]), "Files were added to or removed from the owner's project"
+    changed = [rel for rel, row in staged["open_project_files"].items() if stat(open_project / rel) != row]
+    assert not changed, "The owner's project changed since it was recorded: " + ", ".join(changed)
     if mode == "check":
         print("The certified copy is ready and the owner's project is unchanged since it was copied.", flush=True)
         return

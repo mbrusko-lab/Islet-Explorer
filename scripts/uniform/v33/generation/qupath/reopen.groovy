@@ -20,10 +20,12 @@ def pixels=server.readRegion(RegionRequest.createInstance(server.path,1d,(int)(s
 assert pixels.numBands==channels.size()
 def label={it?.pathClass?.toString()?:''}
 def types=['Islet','EndocrineCluster','EndocrineSingle']
-// An object without a QC-passing endocrine intra cell keeps its class and outline but is not served (object call).
-def unserved={it.metadata['object_disposition']=='no_qc_endocrine_cell'}
-def ann=h.annotationObjects, cores=ann.findAll{label(it) in types && !unserved(it)}, bands=ann.findAll{label(it)=='Core and 20 um peri region'}
-def kept=ann.findAll{label(it) in types && unserved(it)}
+// Objects that are not counted show a class that says why (object call). One cut by the acquisition edge keeps its
+// served class (metadata), outline, cells and band; one without a QC-passing endocrine intra cell holds nothing.
+String NONE_CLASS='Excluded - no QC-passing endocrine cell', EDGE_CLASS='Excluded - acquisition edge'
+def physical={o->def l=label(o);l in types?l:(l==EDGE_CLASS?o.metadata['served_class_20261204']:null)}
+def ann=h.annotationObjects, cores=ann.findAll{physical(it)!=null}, bands=ann.findAll{label(it)=='Core and 20 um peri region'}
+def kept=ann.findAll{label(it)==NONE_CLASS}
 def coreByName=cores.collectEntries{[(it.name):it]}
 def bandParents=bands.collectEntries{[(it.ID):it.metadata['parent_core_uuid']]}
 assert bandParents.size()==bands.size() && cores.size()==coreByName.size()
@@ -35,16 +37,19 @@ new GZIPOutputStream(new BufferedOutputStream(new FileOutputStream(writing))).wi
     out.write('cell_uuid\tnative_class\tparent_kind\tparent_uuid\tassigned_name\tregion\tphysical\tnuclear\n')
     h.cellObjects.each{c->
         def p=c.parent, id=p?.ID?.toString()?:'', kind=label(p)
-        if(kind in types){kind=unserved(p)?'no_qc_endocrine_cell':'core'} else if(bandParents.containsKey(p?.ID)){kind='peri';id=bandParents[p.ID]}else if(p==tissue.first()){kind='tissue';id=''}
+        if(kind in types || kind==EDGE_CLASS){kind='core'} else if(kind==NONE_CLASS){kind='no_qc_endocrine_cell'} else if(bandParents.containsKey(p?.ID)){kind='peri';id=bandParents[p.ID]}else if(p==tissue.first()){kind='tissue';id=''}
         def row=[c.ID,label(c),kind,id,c.metadata['islet_name'],c.metadata['cell_region'],c.metadata['edge_adjusted_physical_eligible'],c.metadata['edge_adjusted_nucleus_eligible']]
         out.write(row.collect{it==null?'':it.toString()}.join('\t')+'\n');cells++
     }
 }
 assert writing.renameTo(result)
-def objects=cores.collect{[uuid:it.ID.toString(),name:it.name,type:label(it)]}
+def objects=cores.collect{[uuid:it.ID.toString(),name:it.name,type:physical(it),shown:label(it),cells:it.childObjects.count{c->c.isCell()},
+                           outline_cell_uuid:it.metadata['outline_cell_uuid']?:'',disposition:it.metadata['object_disposition']?:'']}
 def pixelDig=MessageDigest.getInstance('SHA-256')
 for(int b=0;b<pixels.numBands;b++)for(int y=0;y<32;y++)for(int x=0;x<32;x++){int v=pixels.getSample(x,y,b);pixelDig.update((byte)(v>>8));pixelDig.update((byte)v)}
-def notServed=kept.collect{[uuid:it.ID.toString(),name:it.name,type:label(it),cells:it.childObjects.count{c->c.isCell()},qc_endocrine_core_cells:it.metadata['qc_endocrine_core_cells']]}
+def notServed=kept.collect{[uuid:it.ID.toString(),name:it.name,type:label(it),served_class:it.metadata['served_class_20261204'],
+                            disposition:it.metadata['object_disposition'],cells:it.childObjects.count{c->c.isCell()},
+                            qc_endocrine_core_cells:it.metadata['qc_endocrine_core_cells']]}
 def rec=[donor:tag,cells:cells,annotations:ann.size(),cores:objects,no_qc_endocrine_cell:notServed,peri:bands.size(),uri:server.URIs.first().toString(),channels:channels,pixel_width_um:pc.pixelWidthMicrons,pixel_height_um:pc.pixelHeightMicrons,registered_sample_sha256:pixelDig.digest().encodeHex().toString()]
 if(phase=='owner'){
     String donor=e.getMetadataValue('Donor');assert donor==tag:[tag,donor]

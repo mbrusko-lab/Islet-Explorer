@@ -6,8 +6,9 @@ import qupath.lib.roi.GeometryTools
 // Retain the original WKB and require the reopened editable ROI to equal the valid, cell-preserving grid representation.
 return {hierarchy,file,boolean verify->
     def annotations=hierarchy.annotationObjects
-    // An object without a QC-passing endocrine intra cell keeps its class and outline but is not served (object call).
-    def intra=annotations.findAll{it.pathClass?.toString() in ['Islet','EndocrineCluster','EndocrineSingle'] && it.metadata['object_disposition']!='no_qc_endocrine_cell'}.collectEntries{[(it.ID.toString()):it]}
+    // The objects of the scientific tables: the endocrine classes, and objects cut by the acquisition edge, which keep
+    // their outlines and bands. Objects without a QC-passing endocrine intra cell are not in them (object call).
+    def intra=annotations.findAll{it.pathClass?.toString() in ['Islet','EndocrineCluster','EndocrineSingle','Excluded - acquisition edge']}.collectEntries{[(it.ID.toString()):it]}
     def levels=annotations.findAll{it.pathClass?.toString()=='Core and 20 um peri region'}.collectEntries{[(it.name):it]}
     def reader=new WKBReader(GeometryTools.getDefaultFactory())
     // The public geometryToROI helper may simplify a single polygon to a float-backed PolygonROI.

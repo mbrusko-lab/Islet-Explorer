@@ -23,11 +23,15 @@ Two further owner rules of 2026-12-07 separate the physical tables from the coun
 """
 import hashlib
 import json
+import sys
 from functools import lru_cache
 
 import pandas as pd
 
 import roots
+
+sys.path.insert(0, str(roots.CODE.parent))
+from object_geometry import validate_physical_bands  # noqa: E402
 
 CALL = roots.RUN / "object_call"
 SINGLE = "EndocrineSingle"

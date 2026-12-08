@@ -6,7 +6,7 @@ import org.locationtech.jts.operation.distance.IndexedFacetDistance
 import org.locationtech.jts.operation.overlayng.OverlayNG
 import org.locationtech.jts.operation.overlayng.OverlayNGRobust
 // Return the same routine for in-memory application and independent checks on a freshly opened project.
-return {image,hierarchy,features,tag,boolean verify->
+return {image,hierarchy,features,tag,boolean verify,measurementCores->
     def listed=hierarchy.annotationObjects
     // The objects of the scientific tables, by the class they have there: the endocrine classes, and objects cut by the
     // acquisition edge with their served class (metadata). Objects without a QC-passing endocrine intra cell are not
@@ -28,8 +28,11 @@ return {image,hierarchy,features,tag,boolean verify->
     def property={ob,String key,String val->if(verify){assert (ob.metadata[key]?:'')==val}else if(val)ob.metadata.put(key,val);else ob.metadata.remove(key)}
     def measure={ob,String key,double value->def ml=ob.measurementList;if(verify){assert ml.containsKey(key)&&eq(ml.get(key),value):[tag,ob.name,key,ml.get(key),value]}else ml.put(key,value)}
     def islets=endocrine.values().findAll{physical(it)=='Islet'}
+    def geometry={ob->measurementCores[ob.ID.toString()]?:ob.ROI.geometry}
+    def centroid={ob->measurementCores[ob.ID.toString()]?.centroid?.coordinate ?:
+        new org.locationtech.jts.geom.Coordinate(ob.ROI.centroidX,ob.ROI.centroidY)}
     endocrine.each{id,ob->
-        def row=features[id],roi=ob.ROI,g=roi.geometry,kind=ob.name.split('_')[0]
+        def row=features[id],roi=ob.ROI,g=geometry(ob),kind=ob.name.split('_')[0]
         assert ob.name==row.name && physical(ob)==row.object_class:[tag,ob.name,physical(ob),row.object_class]
         double expectedArea=row.core_area_um2.toDouble()
         assert Math.abs(g.area*areaScale-expectedArea)<=Math.max(0.03d,(0.014*g.length+0.1)*areaScale)
@@ -46,11 +49,13 @@ return {image,hierarchy,features,tag,boolean verify->
         if(kind=='Islet'){
             nIslets++;double bestC=Double.NaN,bestE=Double.NaN,window=3000d/um;def boundary=new IndexedFacetDistance(g)
             def bounds=new Envelope(g.envelopeInternal);bounds.expandBy(window)
+            def center=centroid(ob)
             islets.each{other->
                 if(other.is(ob)||roi.imagePlane!=other.ROI.imagePlane)return
-                double dx=other.ROI.centroidX-roi.centroidX,dy=other.ROI.centroidY-roi.centroidY
+                def at=centroid(other),otherGeometry=geometry(other)
+                double dx=at.x-center.x,dy=at.y-center.y
                 if(Math.abs(dx)<=window && Math.abs(dy)<=window){double d=Math.hypot(dx,dy)*um;if(Double.isNaN(bestC)||d<bestC)bestC=d}
-                if(bounds.intersects(other.ROI.geometry.envelopeInternal)){double d=boundary.distance(other.ROI.geometry)*um;if(d<=3000 && (Double.isNaN(bestE)||d<bestE))bestE=d}
+                if(bounds.intersects(otherGeometry.envelopeInternal)){double d=boundary.distance(otherGeometry)*um;if(d<=3000 && (Double.isNaN(bestE)||d<bestE))bestE=d}
             }
             ['centroid':bestC,'edge':bestE].each{k,val->
                 String source=row['nearest_islet_'+k+'_um'];double reference=source?source.toDouble():Double.NaN

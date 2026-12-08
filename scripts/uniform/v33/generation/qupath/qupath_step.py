@@ -23,9 +23,9 @@ served class and name:
   (staining_artifact: an object the owner identifies as a halo staining artifact, staining_artifact_objects.csv): the
   object keeps its name, outline and UUID, has no band, holds no cells and is not in the scientific tables; the cells'
   distances leave it out.
-- 'Excluded - acquisition edge' (acquisition_edge_cut): the object keeps its served class, name, outline, cells and
-  measurements, as in the scientific tables, but is not counted. Its 20 um band is not shown (owner, 2026-12-08), as in
-  the app: a cell displayed in it takes the display the app gives it (edge_band_view), the nearest counted band it
+- 'Excluded - acquisition edge' (acquisition_edge_cut): the object keeps its served class, name, scientific outline,
+  cells and measurements, but is not counted. QuPath fills the core's rings for display only and omits its band,
+  as the app does: a cell displayed in the band takes the display the app gives it (edge_band_view), the nearest counted band it
   belongs to, else the tissue. The scientific tables keep the band, so the tissue around the object keeps its geometry.
 A counted Single holds one cell: one whose outline held other cells takes its cell's whole-cell outline
 (outline_cell_uuid) and the other cells move to the parents the scientific tables give them. Every object records
@@ -138,6 +138,62 @@ def in_use():
     return owner, target, target.parent / "verified.json"
 
 
+def project_bindings(project):
+    """Compare image entries without QuPath's randomized names or saved channel display colors."""
+    entries = load(project / "project.qpproj")["images"]
+    bindings = {}
+    for entry in entries:
+        key = entry["imageName"]
+        if key in bindings:
+            raise ValueError(f"{project}: repeated acquisition {key}")
+        entry.pop("randomizedName", None)
+        for channel in entry["serverBuilder"]["metadata"]["channels"]:
+            channel.pop("color", None)
+        bindings[key] = entry
+    return bindings
+
+
+def compare_owner_project(open_project, certificate):
+    """Verify owner saves without editing either project; timestamps alone cannot identify scientific edits."""
+    snapshot = {rel: stat(open_project / rel) for rel in project_files(open_project)}
+    before = digest(certificate)
+    binding = load(certificate)
+    certified = {row["donor"]: row for row in binding["donors"]}
+    expected = acquisitions()
+    if (len(certified) != len(binding["donors"]) or set(certified) != set(expected)
+            or any(row["entry_id"] != expected[tag]["entry_id"] for tag, row in certified.items())):
+        raise ValueError(f"{certificate}: owner certificate does not cover the expected acquisitions")
+    reference = certificate.parent / "staged-project"
+    descriptor = reference / "project.qpproj"
+    if (digest(descriptor) != binding["project_descriptor_sha256"]
+            or project_bindings(open_project) != project_bindings(reference)):
+        raise ValueError(f"{open_project}: image entries differ from the certified project")
+    comparisons = {}
+    for tag, row in sorted(certified.items()):
+        wanted = row["hierarchy_sha256"]
+        saved = digest(hierarchy(open_project, tag))
+        proof = dict(certified_file_sha256=wanted, owner_file_sha256=saved, method="sha256")
+        if saved != wanted:
+            baseline = hierarchy(reference, tag)
+            if digest(baseline) != wanted:
+                raise ValueError(f"{tag}: certified comparison hierarchy differs from its certificate")
+            receipt = RECEIPTS / f"{tag}.owner-content-{uuid.uuid4().hex}.json"
+            qupath("compare_saved_hierarchy.groovy", tag, [reference, open_project, tag,
+                                                          expected[tag]["entry_id"], receipt], receipt)
+            comparison = load(receipt)
+            if (comparison.get("schema") != "v33.qupath-hierarchy-content/1" or comparison.get("donor") != tag
+                    or comparison.get("equal") is not True or comparison["saved"] != comparison["certified"]):
+                raise ValueError(f"{tag}: the owner's saved hierarchy has content changes; both copies were preserved")
+            if digest(baseline) != wanted or digest(hierarchy(open_project, tag)) != saved:
+                raise ValueError(f"{tag}: a comparison hierarchy changed while it was read")
+            proof.update(method="hierarchy_content", comparison=comparison, comparison_sha256=digest(receipt))
+        comparisons[tag] = proof
+    if (snapshot != {rel: stat(open_project / rel) for rel in project_files(open_project)}
+            or digest(certificate) != before or digest(descriptor) != binding["project_descriptor_sha256"]):
+        raise ValueError("The owner's project or its certificate changed while being checked")
+    return dict(files=snapshot, certificate_sha256=before, donors=comparisons)
+
+
 def stage():
     """Copy the served step's certified project after checking it is unchanged, and record the owner's open project."""
     owner, open_project, certificate = in_use()
@@ -147,6 +203,7 @@ def stage():
     RECEIPTS.mkdir(exist_ok=True)
     (STEP / "logs").mkdir(exist_ok=True)
     write(STEP / "inputs/native-acquisitions.json", load(SERVED / "inputs/native-acquisitions.json"))
+    owner_check = compare_owner_project(open_project, certificate)
     files = project_files(SOURCE)
     before = {rel: stat(SOURCE / rel) for rel in files}
     with concurrent.futures.ThreadPoolExecutor(6) as pool:
@@ -174,21 +231,16 @@ def stage():
     assert not {name for name, _ in EXCLUDED.values()} & {c["name"] for c in classes["pathClasses"]}
     classes["pathClasses"] += [dict(name=name, color=color) for name, color in EXCLUDED.values()]
     write(class_list, classes)
-    # The project the owner has open now: its hierarchies must be the ones its step certified (no saved edits), and
-    # promote checks that nothing in it changed before the owner's path moves to the new copy.
-    open_files = project_files(open_project)
-    open_stat = {rel: stat(open_project / rel) for rel in open_files}
-    certified = {row["donor"]: row["hierarchy_sha256"] for row in load(certificate)["donors"]}
-    assert sorted(certified) == sorted(acquisitions()), certificate
-    edited = sorted(tag for tag, sha in certified.items() if digest(hierarchy(open_project, tag)) != sha)
-    assert not edited, "The owner's open project has saved edits in " + ", ".join(edited)
-    assert open_stat == {rel: stat(open_project / rel) for rel in open_files}, "The owner's open project changed while read"
+    if (owner.resolve() != open_project or owner_check["certificate_sha256"] != digest(certificate)
+            or owner_check["files"] != {rel: stat(open_project / rel) for rel in project_files(open_project)}):
+        raise ValueError("The owner's project changed during staging")
     write(STEP / "stage.json", dict(
         code_revision=code_revision(), generation_code_revision=(RUN / "logs/code-revision.txt").read_text(), source=str(SOURCE), owner=str(owner), owner_target=os.readlink(owner), served_certificate_sha256=digest(SERVED / "verified.json"),
         staged=str(STAGE), files={rel: dict(sha256=sums[rel], stat=before[rel]) for rel in files},
         class_list_sha256=digest(class_list), added_classes=[name for name, _ in EXCLUDED.values()],
-        open_project=str(open_project), open_project_certificate=str(certificate), open_project_certificate_sha256=digest(certificate),
-        open_project_files=open_stat))
+        open_project=str(open_project), open_project_certificate=str(certificate),
+        open_project_certificate_sha256=owner_check["certificate_sha256"],
+        open_project_files=owner_check["files"], open_project_hierarchy_comparison=owner_check["donors"]))
     print("Staged", len(files), "files from", SOURCE, "; the owner has", open_project, "open", flush=True)
 
 
@@ -412,6 +464,7 @@ def _certify(tag):
     proof = load(NEW / "receipts" / (tag + ".json"))
     assert digest(NEW / "receipts" / (tag + ".json")) == config["scientific_receipt_sha256"], tag
     assert sample["cells"] == proof["cells"] == measures["cells"] == applied["cells"] == parity["cells"], tag
+    assert applied["edge_display_fills"] == measures["edge_display_fills"] == parity["edge_display_fills"], tag
     # Every cell's class, parent, displayed object and region, and edge flags, against the typing inventory.
     cells = pd.read_csv(RECEIPTS / (tag + ".final.cells.tsv.gz"), sep="\t", keep_default_na=False, dtype="str").set_index("cell_uuid")
     fields = ["native_class", "native_parent_kind", "display_parent", "display_name", "display_region",
@@ -494,7 +547,9 @@ def _certify(tag):
     assert len(parity["removed"]) == applied["bands_removed"] and len(parity["added"]) == applied["bands_added"], tag
     assert all(row["changed"] == 0 for row in measures["distances"].values()), tag
     # Bands: the counted Islets and Clusters; those of edge-cut objects are not shown.
-    islets_clusters = int((geometry.new_class.isin(BANDED) & ~geometry.index.isin(edge.index)).sum())
+    owners = sorted(counted.index[counted.counted_class.isin(BANDED)].astype(str))
+    assert sample["band_owners"] == owners, tag
+    islets_clusters = len(owners)
     assert applied["edge_bands_removed"] == int(edge.final_class.isin(BANDED).sum()), tag
     assert sample["peri"] == measures["features"]["bands"] == measures["bands"] == islets_clusters, tag
     assert len(current) == measures["features"]["cores"] == proof["objects"], tag
@@ -504,6 +559,7 @@ def _certify(tag):
     assert measures["counted_classes"] == counted_classes, tag
     return dict(donor=tag, entry_id=acq["entry_id"], cells=len(cells), objects=len(current), classes=classes,
                 counted_classes=counted_classes, acquisition_edge_cut=len(edge), single_cell_outlines=len(reshaped),
+                edge_display_fills=applied["edge_display_fills"],
                 no_qc_endocrine_cell=int(kept.disposition.eq(NONE).sum()), staining_artifact=int(kept.disposition.eq(ARTIFACT).sum()),
                 peri=sample["peri"], annotations=sample["annotations"], edge_bands_removed=applied["edge_bands_removed"],
                 edge_band_cells=len(band),
@@ -521,7 +577,7 @@ def certify():
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         rows = list(pool.map(_certify, tags))
     keys = ["cells", "objects", "no_qc_endocrine_cell", "staining_artifact", "acquisition_edge_cut", "single_cell_outlines",
-            "peri", "annotations", "bands_added", "bands_removed", "edge_bands_removed", "edge_band_cells", "class_changes",
+            "peri", "annotations", "bands_added", "bands_removed", "edge_bands_removed", "edge_band_cells", "edge_display_fills", "class_changes",
             "updated_cell_parents", "updated_cell_edge_flags"]
     totals = {k: sum(r[k] for r in rows) for k in keys}
     final, shown = object_calls.totals(), object_calls.counted_totals()
@@ -600,27 +656,68 @@ def repoint(link, target):
     os.replace(tmp, link)
 
 
+def require_qupath_closed():
+    processes = subprocess.run(["ps", "-u", str(os.getuid()), "-o", "pid=,comm=,args="],
+                               check=True, capture_output=True, text=True)
+    active = []
+    for row in processes.stdout.splitlines():
+        pid, command, *args = row.split(maxsplit=2)
+        if (command.casefold().startswith("qupath")
+                or (command in {"java", "javaw"} and args and "qupath.QuPath" in args[0].split())):
+            active.append(pid)
+    if active:
+        raise RuntimeError(f"Close QuPath before changing the owner project path (processes: {', '.join(active)})")
+
+
 def promote(mode):
     owner = owner_path()
     record = STEP / "owner-exchange.json"
+    certificate_path = STEP / "verified.json"
+    staged = load(STEP / "stage.json")
     if mode == "rollback":
         exchange = load(record)
+        assert exchange["verified_sha256"] == digest(certificate_path), "Candidate certificate changed after exchange"
+        require_qupath_closed()
         assert owner.is_symlink() and owner.resolve() == WORK.resolve()
+        previous = (owner.parent / exchange["previous_target"]).resolve()
+        assert previous == Path(staged["open_project"]) and previous.is_dir(), previous
+        current = compare_owner_project(WORK, certificate_path)
+        prior = compare_owner_project(previous, Path(staged["open_project_certificate"]))
+        assert prior["certificate_sha256"] == staged["open_project_certificate_sha256"]
+        require_qupath_closed()
+        assert owner.is_symlink() and owner.resolve() == WORK.resolve()
+        for path, state in [(WORK, current), (previous, prior)]:
+            assert state["files"] == {rel: stat(path / rel) for rel in project_files(path)}, path
         repoint(owner, exchange["previous_target"])
-        assert owner.resolve() == Path(exchange["previous_target"]).resolve()
+        assert owner.resolve() == previous
         print("The owner's project path names", exchange["previous_target"], "again; the new copy is kept.", flush=True)
         return
-    note, staged = load(STEP / "working-copy.json"), load(STEP / "stage.json")
-    assert note["verified_sha256"] == digest(STEP / "verified.json") and note["project_descriptor_sha256"] == digest(WORK / "project.qpproj")
+    note = load(STEP / "working-copy.json")
+    assert note["verified_sha256"] == digest(certificate_path) and note["project_descriptor_sha256"] == digest(WORK / "project.qpproj")
     open_project = Path(staged["open_project"])
+    certificate = Path(staged["open_project_certificate"])
     assert owner.is_symlink() and owner.resolve() == open_project and os.readlink(owner) == staged["owner_target"]
-    # Nothing in the project the owner has open changed since it was recorded: no edits are left behind.
-    assert project_files(open_project) == sorted(staged["open_project_files"]), "Files were added to or removed from the owner's project"
-    changed = [rel for rel, row in staged["open_project_files"].items() if stat(open_project / rel) != row]
-    assert not changed, "The owner's project changed since it was recorded: " + ", ".join(changed)
+    assert digest(certificate) == staged["open_project_certificate_sha256"], "The owner certificate changed after staging"
+    if mode == "exchange":
+        require_qupath_closed()
+    files = {rel: stat(open_project / rel) for rel in project_files(open_project)}
+    if files != staged["open_project_files"]:
+        # QuPath can save on close. Recheck the new state against the same certificate rather than dropping the guard.
+        check = compare_owner_project(open_project, certificate)
+        assert check["certificate_sha256"] == staged["open_project_certificate_sha256"]
+        write(STEP / "owner-final-check.json", dict(stage_sha256=digest(STEP / "stage.json"), **check))
+        files = check["files"]
+    assert files == {rel: stat(open_project / rel) for rel in project_files(open_project)}, "The owner's project changed while checked"
     if mode == "check":
-        print("The certified copy is ready and the owner's project is unchanged since it was copied.", flush=True)
+        print("The certified copy is ready; the current owner hierarchy matches its certificate.", flush=True)
         return
+    candidate = compare_owner_project(WORK, certificate_path)
+    assert candidate["certificate_sha256"] == note["verified_sha256"]
+    assert all(proof["method"] == "sha256" for proof in candidate["donors"].values()), "Working copy was saved before exchange"
+    require_qupath_closed()
+    assert owner.is_symlink() and owner.resolve() == open_project and os.readlink(owner) == staged["owner_target"]
+    assert files == {rel: stat(open_project / rel) for rel in project_files(open_project)}
+    assert candidate["files"] == {rel: stat(WORK / rel) for rel in project_files(WORK)}
     previous = os.readlink(owner)
     repoint(owner, WORK)
     assert owner.resolve() == WORK.resolve() and digest(owner / "project.qpproj") == note["project_descriptor_sha256"]

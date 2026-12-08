@@ -33,6 +33,7 @@ checkout "$V33_DATA_CHECKOUT/tmp/pubapp-endocrine-core-eligibility" 5d4a7f6992cf
 
 # The code revision of this run. The owner's rule runs from committed code only (plan decision 7).
 code_paths=("$here" "$repo/scripts/uniform/v33/endocrine_object_call.py" "$repo/scripts/uniform/v33/core_crosswalk.py"
+  "$repo/scripts/uniform/v33/object_geometry.py"
   "$repo/scripts/uniform/v33/image_edge.py" "$repo/scripts/uniform/v33/correct_image_edge.py"
   "$repo/scripts/uniform/v33/image_edge_corrections.json" "$repo/scripts/uniform/v33/measure_valid_data.py"
   "$repo/scripts/uniform/v33/staining_artifact_objects.csv"

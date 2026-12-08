@@ -59,11 +59,7 @@ def write_json(path, data):
 
 
 def share(path, dest):
-    dest.parent.mkdir(exist_ok=True, parents=True)
-    if dest.exists():
-        assert path.samefile(dest)
-    else:
-        os.link(path, dest)
+    roots.stage_immutable_file(path, dest)
 
 
 def plan(tag):
@@ -89,6 +85,8 @@ def plan(tag):
         expected.at[uid,"core_plus_peri_wkb"] = row.intra_plus_peri_wkb
     # An object that is no longer an Islet or Cluster loses its peri layer.
     expected.loc[expected.new_class.eq(SINGLE), "core_plus_peri_wkb"] = None
+    if not object_calls.served():
+        object_calls.validate_physical_bands(expected)
     dead = pd.Index([*deaths.index, *object_calls.unclassed(tag)], name="object_uuid")
     return previous, expected, dead, changes
 

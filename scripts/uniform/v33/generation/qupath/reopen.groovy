@@ -21,7 +21,7 @@ assert pixels.numBands==channels.size()
 def label={it?.pathClass?.toString()?:''}
 def types=['Islet','EndocrineCluster','EndocrineSingle']
 // Objects that are not counted show a class that says why (object call). One cut by the acquisition edge keeps its
-// served class (metadata), outline and cells, and has no band; one without a class (no QC-passing endocrine intra
+// served class (metadata) and cells, and shows its outer outline without rings or a band; one without a class (no QC-passing endocrine intra
 // cell, or a staining artifact) holds nothing.
 String EDGE_CLASS='Excluded - acquisition edge'
 def UNCLASSED=['Excluded - no QC-passing endocrine cell','Excluded - staining artifact']
@@ -32,6 +32,13 @@ def coreByName=cores.collectEntries{[(it.name):it]}
 def bandParents=bands.collectEntries{[(it.ID):it.metadata['parent_core_uuid']]}
 assert bandParents.size()==bands.size() && cores.size()==coreByName.size()
 bands.each{o->def parent=coreByName[o.metadata['parent_core_name']];assert parent && o.name==parent.name+'_exp20um' && o.metadata['parent_core_uuid']==parent.ID.toString()}
+def expectedOwners=cores.findAll{label(it) in ['Islet','EndocrineCluster']}*.ID*.toString().sort()
+def bandOwners=bandParents.values().toList().sort()
+assert bandOwners==expectedOwners:[tag,'band owner UUIDs do not match counted Islets and Clusters']
+cores.findAll{label(it)==EDGE_CLASS}.each{o->
+    def g=o.ROI.geometry
+    assert g.valid && (0..<g.numGeometries).every{g.getGeometryN(it).numInteriorRing==0}:[tag,o.name,'edge display has rings']
+}
 def tissue=ann.findAll{label(it)=='Tissue'};assert tissue.size()==1
 int cells=0
 def writing=new File(dest,'receipts/'+tag+'.'+phase+'.cells.tsv.gz.partial'), result=new File(dest,'receipts/'+tag+'.'+phase+'.cells.tsv.gz')
@@ -52,7 +59,7 @@ for(int b=0;b<pixels.numBands;b++)for(int y=0;y<32;y++)for(int x=0;x<32;x++){int
 def notServed=kept.collect{[uuid:it.ID.toString(),name:it.name,type:label(it),served_class:it.metadata['served_class_20261204'],
                             disposition:it.metadata['object_disposition'],cells:it.childObjects.count{c->c.isCell()},
                             qc_endocrine_core_cells:it.metadata['qc_endocrine_core_cells']]}
-def rec=[donor:tag,cells:cells,annotations:ann.size(),cores:objects,unclassed:notServed,peri:bands.size(),uri:server.URIs.first().toString(),channels:channels,pixel_width_um:pc.pixelWidthMicrons,pixel_height_um:pc.pixelHeightMicrons,registered_sample_sha256:pixelDig.digest().encodeHex().toString()]
+def rec=[donor:tag,cells:cells,annotations:ann.size(),cores:objects,unclassed:notServed,peri:bands.size(),band_owners:bandOwners,uri:server.URIs.first().toString(),channels:channels,pixel_width_um:pc.pixelWidthMicrons,pixel_height_um:pc.pixelHeightMicrons,registered_sample_sha256:pixelDig.digest().encodeHex().toString()]
 if(phase=='owner'){
     String donor=e.getMetadataValue('Donor');assert donor==tag:[tag,donor]
     def fields=new File(base,'review/fields.tsv').readLines('UTF-8').drop(1).collect{it.split('\t',-1)}.findAll{it[0]==donor}

@@ -11,8 +11,8 @@
 //     class and name in its metadata. An object without a QC-passing endocrine intra cell ('Excluded - no
 //     QC-passing endocrine cell') or that the owner identifies as a staining artifact ('Excluded - staining artifact')
 //     keeps its name, outline and UUID, holds no cells, has no band and loses its served measurements. An object cut by
-//     the acquisition edge ('Excluded - acquisition edge') keeps its served class (in metadata), name, outline, cells
-//     and measurements, and has no band;
+//     the acquisition edge ('Excluded - acquisition edge') keeps its served class (in metadata), name, scientific
+//     outline, cells and measurements; its presentation has no rings or band;
 //   - gives a counted Single whose outline held other cells the whole-cell outline of its one qualifying cell (the
 //     display geometry step replaces the outline; outline_cell_uuid names the cell) and moves the other cells out;
 //   - records each object's count of QC-passing endocrine intra cells;
@@ -155,7 +155,8 @@ new GZIPInputStream(new FileInputStream(cfg.features)).withReader('UTF-8'){r->
     def f=r.readLine().split('\t',-1);String l
     while((l=r.readLine())!=null){def v=l.split('\t',-1);assert v.size()==f.size();def row=(0..<f.size()).collectEntries{[(f[it]):v[it]]};assert !features.containsKey(row.object_id);features[row.object_id]=row}
 }
-def shapes=checkDisplay(h,new File(cfg.precision),verify), checked=checkFeatures(image,h,features,tag,verify)
+def displayProof=checkDisplay(h,new File(cfg.precision),verify)
+def checked=checkFeatures(image,h,features,tag,verify,displayProof.measurementCores)
 // The call as it now stands in the hierarchy, in both phases.
 def anns=h.annotationObjects
 def coresNow=anns.findAll(isObject).collectEntries{[(it.ID.toString()):it]}
@@ -192,7 +193,9 @@ for(String type in types+[bandClass]){
     String key='Signed distance to annotation with '+type+' '+unit
     def measured=cells.findAll{it.measurementList.containsKey(key)}
     def xf=AffineTransformation.scaleInstance(sx,sy)
-    def parts=anns.findAll{type==bandClass?label(it)==bandClass:physical(it)==type}.collect{xf.transform(it.ROI.geometry)}
+    def parts=anns.findAll{type==bandClass?label(it)==bandClass:physical(it)==type}.collect{
+        xf.transform(displayProof.measurementCores[it.ID.toString()]?:it.ROI.geometry)
+    }
     def combined=parts.empty?null:GeometryCombiner.combine(parts)
     def facets=combined?new IndexedFacetDistance(combined):null, locator=combined?new IndexedPointInAreaLocator(combined):null
     if(locator)locator.locate(new Coordinate(0,0))
@@ -218,6 +221,7 @@ def receipt=[donor:tag,phase:phase,cells:cells.size(),annotations:anns.size(),cl
              edge_bands_removed:objects.count{edge(it) && it.served_class in banded},
              class_changes:objects.count{!gone(it) && it.final_class!=it.served_class},
              no_qc_endocrine_cell:objects.count{it.disposition==NONE},staining_artifact:objects.count{it.disposition==ARTIFACT},
-             changed_parents:verify?null:cfg.parents.size(),edge_flags:cfg.edge_flags.size(),shapes:shapes,features:checked,distances:distances]
+             changed_parents:verify?null:cfg.parents.size(),edge_flags:cfg.edge_flags.size(),shapes:displayProof.shapes,
+             edge_display_fills:displayProof.edgeDisplayFills,features:checked,distances:distances]
 def f=new File(dest,'receipts/'+tag+'.'+phase+'.json');def tmp=new File(f.toString()+'.partial');tmp.text=json.toJson(receipt);assert tmp.renameTo(f)
 image.server.close();System.exit(0)

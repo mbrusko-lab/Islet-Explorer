@@ -12,8 +12,12 @@ V33_WORK_CHECKOUT  the checkout whose output/full_dataset_v33_consolidation_2026
                    and the frozen v29 bands.
 """
 import importlib.util
+import errno
+import hashlib
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parent
@@ -36,6 +40,34 @@ KI67 = OUTPUT / "v33_registered_ki67_20261203"
 # fields, cell flags and QuPath layers, with the edge of a corrected image where its data is valid (image_edges.py).
 EDGE_AUDIT = WORK_CHECKOUT / "output/full_dataset_v33_consolidation_20261202/image-edge"
 IMAGE_EDGE = RUN / "image_edge"
+
+
+def stage_immutable_file(source, destination):
+    """Share a sealed input by hard link or, on a separate filesystem, by a verified copy."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    def fingerprint(path):
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").digest()
+
+    if destination.exists():
+        if destination.samefile(source):
+            return
+        if (destination.stat().st_dev != source.stat().st_dev and not destination.is_symlink()
+                and fingerprint(destination) == fingerprint(source)):
+            return
+        raise FileExistsError(destination)
+    try:
+        os.link(source, destination)
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+        with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".copy-") as stage:
+            copy = Path(stage) / destination.name
+            shutil.copyfile(source, copy)
+            if fingerprint(copy) != fingerprint(source):
+                raise ValueError(f"{source}: sealed source changed during copy")
+            os.link(copy, destination)
 
 
 def checkout_module(name):

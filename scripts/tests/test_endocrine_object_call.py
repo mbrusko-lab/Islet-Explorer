@@ -31,9 +31,108 @@ import image_edge  # noqa: E402
 from core_crosswalk import (ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT, classify_object,  # noqa: E402
                             rename_changed)
 from endocrine_object_call import call_donor, endocrine_labels, main  # noqa: E402
+from object_geometry import (fill_interior_rings, limit_invaginations, merged_core_groups,  # noqa: E402
+                             reassociate_added_area, screen_neighbors, validate_physical_bands)
 
 VOCABULARY = ROOT / "app/shiny_app/config/v33_cell_labels.json"
 LABELS = endocrine_labels(json.loads(VOCABULARY.read_text()))
+
+
+class GeometryRules(unittest.TestCase):
+    def test_merge_boundary_and_transitive_links_in_physical_units(self):
+        cores = {
+            "a": shapely.box(0, 0, 4, 4),
+            "b": shapely.box(14, 0, 18, 4),
+            "c": shapely.box(27.98, 0, 33, 4),
+            "d": shapely.box(43.02, 0, 47, 4),
+        }
+        tissue = shapely.box(-100, -100, 100, 100)
+        pairs = screen_neighbors(cores, {"c"}, tissue, 0.5, 1)
+        distances = {(p.first, p.second): p.distance_um for p in pairs}
+        self.assertEqual(distances["a", "b"], 5)
+        self.assertAlmostEqual(distances["b", "c"], 4.99)
+        self.assertAlmostEqual(distances["c", "d"], 5.01)
+        groups = merged_core_groups(cores, pairs)
+        self.assertEqual(list(groups), ["c"])
+        self.assertEqual(groups["c"][0], ("a", "b", "c"))
+        self.assertEqual(len(shapely.get_parts(groups["c"][1])), 3)
+
+    def test_expansion_detects_a_core_before_peri_subtraction(self):
+        owner = shapely.box(0, 0, 10, 10)
+        cores = {"a": owner, "b": shapely.box(25, 2, 27, 4), "c": shapely.box(10, 4, 12, 6)}
+        tissue = shapely.box(-100, -100, 100, 100)
+        pairs = {(p.first, p.second): p for p in screen_neighbors(cores, {"a"}, tissue, 1, 1)}
+        self.assertEqual(pairs["a", "b"].first_expansion, "within")
+        self.assertEqual(pairs["a", "c"].core_contact, "touching")
+        self.assertEqual(merged_core_groups(cores, pairs.values())["a"][0], ("a", "c"))
+        clipped = screen_neighbors(cores, {"a"}, shapely.box(-100, -100, 20, 100), 1, 1)
+        self.assertNotIn(("a", "b"), {(p.first, p.second) for p in clipped})
+
+    def test_ring_fill_leaves_gaps_between_parts(self):
+        first = shapely.box(0, 0, 8, 8).difference(shapely.box(2, 2, 3, 3))
+        second = shapely.box(10, 0, 11, 1)
+        outline = first.union(second)
+        filled = fill_interior_rings(outline)
+        self.assertEqual(filled.difference(outline).area, 1)
+        self.assertFalse(filled.intersects(shapely.Point(9, 0.5)))
+
+    def test_notch_fills_only_beyond_two_pre_qc_outlines(self):
+        tissue = shapely.box(-10, -10, 20, 20)
+        shape = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 3, 6, 11))
+        detections = shapely.STRtree([shapely.box(4.5, 8, 5.5, 9.5), shapely.box(4.5, 5, 5.5, 7)])
+        filled, review = limit_invaginations(shape, detections, ["pass", "fails_qc"], tissue)
+        self.assertTrue(filled.difference(shape).equals(shapely.box(4, 3, 6, 5)))
+        self.assertEqual([uid for _, _, uid in review[0]["cells"]], ["pass", "fails_qc"])
+        protected = tissue.difference(shapely.box(4, 3, 6, 5))
+        clipped, review = limit_invaginations(shape, detections, ["pass", "fails_qc"], protected)
+        self.assertTrue(clipped.equals(shape))
+        self.assertEqual(review[0]["reason"], "protected_tail")
+
+    def test_notch_without_two_depth_crossings_is_not_filled(self):
+        shape = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 8, 6, 11))
+        detections = shapely.STRtree([shapely.box(4.5, 8, 5.5, 9.5)])
+        filled, review = limit_invaginations(shape, detections, ["one"], shape.convex_hull)
+        self.assertTrue(filled.equals(shape))
+        self.assertFalse(review)
+
+    def test_ring_fill_reassociates_a_whole_cell_at_exactly_half(self):
+        core = shapely.box(0, 0, 10, 10)
+        addition = shapely.box(8, 3, 10, 7)
+        cells = shapely.STRtree([shapely.box(9, 3, 11, 4), shapely.box(9.01, 5, 11, 6)])
+        moves, conflicts = reassociate_added_area({"core": core}, {"core": addition}, cells, ["half", "less"], {})
+        self.assertEqual(moves, {"half": "core"})
+        self.assertFalse(conflicts)
+
+    def test_cell_reassociation_does_not_override_an_existing_owner_or_break_ties(self):
+        a = shapely.box(0, 0, 10, 10)
+        b = shapely.box(10, 0, 20, 10)
+        cells = shapely.STRtree([shapely.box(9, 1, 11, 2), shapely.box(9, 3, 10.1, 4)])
+        moves, conflicts = reassociate_added_area({"a": a, "b": b}, {"a": a}, cells, ["tie", "has_owner"],
+                                                   {"has_owner": "b"})
+        self.assertFalse(moves)
+        self.assertEqual(set(conflicts), {"tie", "has_owner"})
+        self.assertEqual(conflicts["has_owner"]["previous"], "b")
+
+    def test_equal_band_count_cannot_hide_a_band_on_the_wrong_class(self):
+        area = shapely.box(0, 0, 2, 2).wkb
+        rows = pd.DataFrame({"new_class": ["Islet", "EndocrineSingle"],
+                             "core_wkb": [area, area],
+                             "core_plus_peri_wkb": [None, shapely.box(-1, -1, 3, 3).wkb]},
+                            index=["islet", "single"])
+        with self.assertRaisesRegex(ValueError, "band roster"):
+            validate_physical_bands(rows)
+
+    def test_band_needs_positive_area_and_its_own_core(self):
+        area = shapely.box(0, 0, 2, 2).wkb
+        rows = pd.DataFrame({"new_class": ["EndocrineCluster"], "core_wkb": [area],
+                             "core_plus_peri_wkb": [area]}, index=["owner"])
+        with self.assertRaisesRegex(ValueError, "no positive peri area"):
+            validate_physical_bands(rows)
+        rows.loc["owner", "core_plus_peri_wkb"] = shapely.box(1, 0, 3, 2).wkb
+        with self.assertRaisesRegex(ValueError, "does not cover its core"):
+            validate_physical_bands(rows)
+        rows.loc["owner", "core_plus_peri_wkb"] = shapely.box(0, 0, 3, 2).wkb
+        validate_physical_bands(rows)
 
 
 def uid(number):

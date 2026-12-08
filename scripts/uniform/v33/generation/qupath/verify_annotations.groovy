@@ -1,11 +1,12 @@
 // Compare one donor's edited hierarchy with the hierarchy it was copied from, independently of the edit script.
 // Every annotation must remain at its parent with its expected class and name; outside the endocrine objects and
 // their bands its shape must be unchanged; only the bands the object call names may be removed or added; the
-// cells must all remain. An endocrine object keeps its outline, except a counted Single that takes the whole-cell
-// outline of its one cell, which it must then hold. Derived from the served generation's
+// cells must all remain. An endocrine object keeps its outline, except a reshaped Single and display-only
+// ring fills of edge-cut objects. Derived from the served generation's
 // verify_annotation_parents.groovy.
 import java.awt.image.BufferedImage
 import org.locationtech.jts.algorithm.distance.DiscreteHausdorffDistance
+import org.locationtech.jts.operation.union.UnaryUnionOp
 import qupath.lib.projects.ProjectIO
 import qupath.lib.io.GsonTools
 def (sourcePath,stagePath,tag,out)=args
@@ -29,7 +30,7 @@ def removed=source.findAll{label(it)==bandClass && !keepsBand(calls[it.metadata[
 def added=cfg.objects.findAll{keepsBand(it) && !(it.served_class in banded)}.collect{it.band_uuid} as Set
 def sourceIds=source.collect{it.ID.toString()} as Set
 def freshCells=fresh.cellObjects.collectEntries{[(it.ID.toString()):it]}
-int checked=0, reshaped=0, renamed=0, reclassed=0, outlines=0
+int checked=0, reshaped=0, renamed=0, reclassed=0, outlines=0, edgeFills=0
 source.each{o->
     String id=o.ID.toString()
     if(removed.contains(id)){assert !staged.containsKey(id):[tag,id];return}
@@ -45,6 +46,12 @@ source.each{o->
             assert cell && cell.parent?.ID==n.ID && n.childObjects.findAll{it.isCell()}.size()==1:[tag,id,'outline cell']
             assert g.valid && DiscreteHausdorffDistance.distance(g,cell.ROI.geometry)<=0.06:[tag,id,'outline differs from its cell']
             outlines++
+        }else if(r.disposition==EDGE){
+            def before=o.ROI.geometry, after=n.ROI.geometry
+            def parts=(0..<before.numGeometries).collect{before.getGeometryN(it)}
+            def shells=UnaryUnionOp.union(parts.collect{it.factory.createPolygon(it.exteriorRing)})
+            assert after.valid && shells.equalsTopo(after):[tag,id,'edge display differs from original shells']
+            if(parts.any{it.numInteriorRing>0})edgeFills++
         }else assert o.ROI.geometry.equalsTopo(n.ROI.geometry):[tag,id,'object outline changed']
         if(label(n)!=label(o))reclassed++
         if(n.name!=o.name)renamed++
@@ -67,6 +74,7 @@ assert checked+appeared.size()==staged.size() && source.size()-removed.size()==c
 def f=new File(root,'receipts/'+tag+'.annotations.json'), tmp=new File(f.toString()+'.partial')
 tmp.text=json.toJson([donor:tag,annotations:staged.size(),checked:checked,removed:removed.sort(),added:appeared.sort(),
                       bands_reshaped:reshaped,objects_renamed:renamed,objects_reclassed:reclassed,outlines_from_cells:outlines,
+                      edge_display_fills:edgeFills,
                       cells:fresh.cellObjects.size()])
 assert tmp.renameTo(f)
 System.exit(0)

@@ -51,10 +51,7 @@ def save(df,p,index=True):
     p.parent.mkdir(parents=True,exist_ok=True);s=p.with_suffix('.new.parquet')
     df.to_parquet(s,compression='zstd',index=index);s.replace(p)
 def link(src,p):
-    p.parent.mkdir(parents=True,exist_ok=True)
-    if p.exists():
-        if not p.samefile(src):raise FileExistsError(p)
-    else:os.link(src,p)
+    roots.stage_immutable_file(src,p)
 def share_dir(src,p):
     p.parent.mkdir(parents=True,exist_ok=True)
     if not p.exists():p.symlink_to(src.resolve(),target_is_directory=True)
@@ -129,6 +126,8 @@ def anatomy(tag):
     assert set(lost)<=set(reclassed)
     g.loc[lost,'core_plus_peri_wkb']=None
     assert g.core_plus_peri_wkb.notna().eq(g.new_class.ne('EndocrineSingle')).all()
+    if not object_calls.served():
+        object_calls.validate_physical_bands(g)
     maybe_save(g,NEW/'geometry'/f,OLD/'geometry'/f,edited)
     m=image_edges.refresh(read(OLD/'memberships'/f),tag,'cell_uuid')
     if edited:

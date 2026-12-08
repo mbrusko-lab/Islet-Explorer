@@ -117,7 +117,48 @@ def registered_halo_review(ready):
     return removed, updated, previous
 
 
-def check_registered_halo_donor(ready, review, donor, frame):
+EDGE_FIELDS = ["edge_adjusted_physical_eligible", "edge_adjusted_nucleus_eligible"]
+
+
+def registered_image_edge(ready):
+    """Donor -> whether each cell lies outside the corrected 5 µm inset, for the images whose visible field a registered
+    image-edge correction cuts to where the image holds valid data (scripts/uniform/v33/correct_image_edge.py). Such a
+    cell loses both edge-adjusted eligibilities; nothing else changes."""
+    record = ready.get("image_edge")
+    if not record:
+        return {}
+    path = Path(record["verification_path"])
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != record["verification_sha256"]:
+        raise ValueError("The image-edge record differs from its recorded checksum")
+    value = json.loads(raw)
+    if sorted(value["corrected"]) != sorted(record["corrected"]):
+        raise ValueError("The typing manifest and the image-edge record name different corrected images")
+    outside = {}
+    for donor in record["corrected"]:
+        name = f"cells/{donor}.parquet"
+        with (path.parent / name).open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != value["files"][name]["sha256"]:
+                raise ValueError(f"{name} differs from the image-edge record")
+        outside[donor] = pd.read_parquet(path.parent / name, columns=["outside_visible_inset"]).outside_visible_inset.astype(bool)
+    return outside
+
+
+def apply_image_edge(frame, outside):
+    """The cell-indexed frame with both edge-adjusted eligibilities cleared for the cells outside the corrected inset."""
+    if outside is None:
+        return frame
+    out = outside.reindex(frame.index)
+    if out.isna().any():
+        raise ValueError("A cell lacks its image-edge test")
+    frame = frame.copy()
+    for field in EDGE_FIELDS:
+        if field in frame.columns:
+            frame[field] = frame[field] & ~out.to_numpy(dtype=bool)
+    return frame
+
+
+def check_registered_halo_donor(ready, review, donor, frame, outside=None):
     removed, updated, previous = review
     old = Path(ready["registered_halo_previous_typing_path"]).parent / "inventory" / (donor + ".parquet")
     with old.open("rb") as stream:
@@ -135,10 +176,11 @@ def check_registered_halo_donor(ready, review, donor, frame):
     for col in fields:
         if not prior.loc[chosen.index,col].astype("string").equals(chosen["previous_" + col].astype("string")):
             raise ValueError(f"{donor} incorrect previous {col} in registered review")
-        if not frame.loc[chosen.index,col].astype("string").equals(chosen[col].astype("string")):
+        current = apply_image_edge(chosen[[col]], outside)[col] if col in EDGE_FIELDS else chosen[col]
+        if not frame.loc[chosen.index,col].astype("string").equals(current.astype("string")):
             raise ValueError(f"{donor} incorrect current {col} in registered review")
     unchanged = frame.index[~frame.index.isin(chosen.index)]
-    if not frame.loc[unchanged,fields].equals(prior.loc[unchanged,fields]):
+    if not frame.loc[unchanged,fields].equals(apply_image_edge(prior.loc[unchanged,fields], outside)):
         raise ValueError(f"{donor} contains an unregistered identity or eligibility change")
     # Historical memberships are rechecked against the full current, independently signed anatomy.
     anatomy = Path(ready["anatomy_manifest_path"])
@@ -163,6 +205,7 @@ def census(inventory, manifest):
     decision_sets = [d for d in [reviewed_epi, amendments] if d is not None]
     combined = pd.concat(decision_sets, verify_integrity=True).sort_index() if decision_sets else None
     halo = registered_halo_review(ready)
+    image_edge = registered_image_edge(ready)
     reports = []
     for donor, expected in sorted(ready["inventory_sha256"].items()):
         path = inventory / (donor + ".parquet")
@@ -176,7 +219,8 @@ def census(inventory, manifest):
             fields.extend(["evidence_ref", "qc_nucleus_eligible", "edge_adjusted_nucleus_eligible", "assigned_core_uuid"])
         frame = pd.read_parquet(path, columns=fields)
         check_inventory(frame, donor, allowed)
-        superseding = check_registered_halo_donor(ready, halo, donor, frame) if halo else pd.Index([])
+        outside = image_edge.get(donor)
+        superseding = check_registered_halo_donor(ready, halo, donor, frame, outside) if halo else pd.Index([])
         if combined is not None and donor in combined.index.get_level_values("donor"):
             reviewed = combined.loc[donor].drop(index=superseding, errors="ignore")
             for field in ["phenotype", "public_broad_class", "subtype_status"]:
@@ -187,7 +231,8 @@ def census(inventory, manifest):
                 cases = reviewed.loc[reviewed["cell_uuid"].notna()]
                 if not cases.empty:
                     for field in ["qc_typing_eligible", "qc_nucleus_eligible", "edge_adjusted_physical_eligible", "edge_adjusted_nucleus_eligible"]:
-                        if not frame.loc[cases.index,field].eq(cases[field]).all():
+                        expected = apply_image_edge(cases[[field]], outside)[field] if field in EDGE_FIELDS else cases[field]
+                        if not frame.loc[cases.index,field].eq(expected).all():
                             raise ValueError(f"{donor}.{field} differs from the signed case review")
                     if not halo and not frame.loc[cases.index,"assigned_core_uuid"].astype("string").equals(cases.current_scientific_core_uuid.astype("string")):
                         raise ValueError(f"{donor} has a stale current parent in the case review")

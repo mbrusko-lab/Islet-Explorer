@@ -50,8 +50,8 @@ The run also imports modules of this repository, unchanged, from three checkouts
 | `V33_APP_SOURCE_REV` | Optional. The revision of the run's `app-source`; default `2708fe8`. |
 | `V33_OBJECT_RULE` | `served` or `qc-endocrine`: the rule of the object call (below). |
 
-`run_generation.sh [first-step]` runs 19 steps: the December 4 order, with the object call after the exclusion
-freeze. It writes one log per step to
+`run_generation.sh [first-step]` runs the December 4 steps in their order, with the image edge and the object call
+after the exclusion freeze. It writes one log per step to
 `V33_RUN/logs`. The run takes about 35 minutes on the workstation. Two features of that order matter:
 
 - The donor app producer runs concurrently with the geometry steps, because it polls for the component counts
@@ -87,9 +87,9 @@ the later steps read it.
   the former core, the new outline surrounds the former core instead of lying inside it.
 - **An object cut by the acquisition edge** (disposition `acquisition_edge_cut`) is excluded from all counts and is
   not served. The edge is the edge of the image (owner, 2026-12-08; `scripts/uniform/v33/image_edge.py`): an object
-  is cut when its own served outline comes within one native pixel of the 5 µm inset of the visible image field,
-  or crosses it, or when one of its cells crosses the inset. The field, inset and cell flags are the 2026-12-02 edge
-  audit's (`--geometry`, `--image-edge`). The classifier component an object was split from does not matter: the
+  is cut when its own served outline (`--geometry`) comes within one native pixel of the 5 µm inset of the visible
+  image field, or crosses it, or when one of its cells crosses the inset. The field, inset and cell flags are the
+  run's image edge (below, `--image-edge`). The classifier component an object was split from does not matter: the
   call's `core_complete` replaces the served `corrected_core_complete`, which the component also decided, in the
   objects, memberships and contour source (`object_calls.apply`, `completeness`, `edge_changed`). The spatial delta
   keeps the served value, and the anatomy step gives every membership its object's final value. An edge-cut object
@@ -106,6 +106,25 @@ sources around every object that gains or loses Islet or Cluster status or takes
 census uses schema 2: the Singles by the type of their one endocrine cell, and whether that cell passes the edge
 inset. The release's class table (`endocrine_object_classes.csv`) lists each served object with its intra cells and
 qualifying cells; the release builder, validator and app loader refuse a Single with more than one cell.
+
+## Image edge
+
+`scripts/uniform/v33/correct_image_edge.py` writes `V33_RUN/image_edge/`: the fields, cell flags and QuPath layers of
+the 2026-12-02 edge audit (`output/full_dataset_v33_consolidation_20261202/image-edge`), checked by recomputing the
+audit's flags from its own field. On an image whose channels do not hold valid data up to the audit's field edge,
+the field is cut to where they do (`image_edge_corrections.json`, measured by `measure_valid_data.py`): T1D_6563,
+whose registered channels are zero-filled or not background-subtracted along its bottom 22.65 µm and right 7.55 µm
+(DAPI is valid throughout). There, the 5 µm inset and the analysis Tissue (the reviewed Tissue within the inset) are
+recomputed, a cell outside the new inset loses both edge-adjusted eligibilities, and an object whose outline or cells
+reach the new edge is cut by it. The other 19 images keep the audit's files, byte for byte; the served rule keeps them
+on every image. Tissue areas (the density denominators) stay the reviewed Tissue.
+
+`generation/image_edges.py` is how the steps read it. The sealed tables carry the audit's eligibilities, so every step
+that reads them takes the run's (`image_edges.refresh`): the spatial delta (cells, memberships, and every peri band
+that reached past the new analysis Tissue, rebuilt within it), the anatomy step (inventories, memberships, figure
+calls), the donor tables (spatial cells, object edge flags, the 20, 100 and 250 µm neighbourhoods of objects reaching
+the removed margin, measured again by the audit's method), the final checks, the label census (which accepts exactly
+the changes the registered record makes), the workbook cell profiles and the app frequencies.
 
 ## Balanced pseudotime
 

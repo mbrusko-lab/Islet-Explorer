@@ -1,0 +1,12 @@
+{
+  "description": "Images whose edge lies inside the visible field of the 2026-12-02 edge audit: the box (level-0 pixels, x0 y0 x1 y1) inside which every channel holds valid, background-subtracted data. The visible field is the audit's cut to the box; the 5 um inset and the object and cell rules then apply as on every image (image_edge.py). Measured with measure_valid_data.py on the native OME-TIFF.",
+  "donors": {
+    "T1D_6563": {
+      "valid_data_box_px": [0, 0, 12647, 9432],
+      "audit_field_edge_px": {"right": 12667, "bottom": 9492},
+      "valid_data_depth_px": {"right": 20, "bottom": 60},
+      "valid_data_depth_um": {"right": 7.55, "bottom": 22.65},
+      "evidence": "Per 256-pixel block along each side, the first line from the audit's field edge at which fewer than half of the 34 non-DAPI channels are without data or without background zeros: bottom 56 to 60 px (deepest 60 px, 22.65 um), right 17 to 20 px (deepest 20 px, 7.55 um). Channel data begins up to 45 px (17.0 um) above the bottom edge (epCAM, KRT8_18) and up to 19 px (7.2 um) inside the right edge, and is not background-subtracted from there to 56-58 px (bottom); DAPI holds valid data throughout. The box takes the deepest block on each side. The top and left edges and the other 19 images have no such margin: each channel's data begins within 1.5 um of the audit's field edge, inside the 5 um inset."
+    }
+  }
+}

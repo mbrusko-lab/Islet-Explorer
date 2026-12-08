@@ -31,6 +31,7 @@ from native_object_features import nearest_islets,native_calibration
 from verify_final_distances import calculate,source_hash
 sys.path.insert(0,str(roots.CODE/'halo_review'))
 from publish_halo_views import uniform_signed_distance
+import image_edges
 import object_calls
 PARENT=['assigned_core_uuid','native_parent_kind','display_parent','display_name','display_region']
 ID=['donor','endocrine_object_uuid','cell_uuid','region']
@@ -104,7 +105,10 @@ def anatomy(tag):
     # The object call removes the objects it leaves without a class, and gives every other object its final class and name.
     no_endocrine=object_calls.no_qc_endocrine_cell(tag);dead=retired+no_endocrine;reclassed=object_calls.changed(tag)
     reshaped=object_calls.reshaped(tag);edge=object_calls.edge_changed(tag)
-    edited=bool(dead) or bool(reclassed) or bool(reshaped) or bool(edge)
+    # On an image whose field the run corrects, the cells outside the corrected 5 µm inset lose their edge-adjusted
+    # eligibilities in the inventories, memberships and figure calls (image_edges.refresh).
+    corrected=tag in image_edges.corrected()
+    edited=bool(dead) or bool(reclassed) or bool(reshaped) or bool(edge) or corrected
     changes=bytag(DELTA/'surviving_peri_contours.parquet',tag)
     pairs=bytag(DELTA/'membership_delta.parquet',tag)
     parents=bytag(DELTA/'cell_parent_delta.parquet',tag).set_index('cell_uuid',verify_integrity=True)
@@ -126,7 +130,7 @@ def anatomy(tag):
     g.loc[lost,'core_plus_peri_wkb']=None
     assert g.core_plus_peri_wkb.notna().eq(g.new_class.ne('EndocrineSingle')).all()
     maybe_save(g,NEW/'geometry'/f,OLD/'geometry'/f,edited)
-    m=read(OLD/'memberships'/f)
+    m=image_edges.refresh(read(OLD/'memberships'/f),tag,'cell_uuid')
     if edited:
         m=apply_members(m,pairs)
         # Every membership takes its object's final completeness: the image edge decides it, not the classifier
@@ -141,7 +145,10 @@ def anatomy(tag):
     with LIMIT:
         for src,dest in [(BASE/'typing/inventory',TYP/'inventory'),(OLD/'inventory',NEW/'inventory')]:
             if src==BASE/'typing/inventory':assert sha(src/f)==TBASE['inventory_sha256'][tag]
-            if len(parents):save(update_parent(read(src/f),parents),dest/f)
+            if len(parents) or corrected:
+                table=read(src/f)
+                if len(parents):table=update_parent(table,parents)
+                save(image_edges.refresh(table,tag),dest/f)
             else:link(src/f,dest/f)
     active=read(NEW/'inventory'/f,['assigned_core_uuid'])
     observed=m.loc[m.region.eq('core')].set_index('cell_uuid',verify_integrity=True).endocrine_object_uuid.sort_index()
@@ -149,7 +156,8 @@ def anatomy(tag):
     for folder,ext in [('figure_calls','.parquet'),('native_updates','.tsv.gz')]:
         source=BASE/'typing'/folder/(tag+ext)
         assert sha(source)==TBASE['donors'][tag][folder+'_sha256']
-        link(source,TYP/folder/source.name)
+        if folder=='figure_calls' and corrected:save(image_edges.refresh(read(source),tag),TYP/folder/source.name)
+        else:link(source,TYP/folder/source.name)
     # The final context is a cell-keyed physical inventory, independent of the typed assay columns.
     ctx=read(NEW/'inventory'/f,PARENT);save(ctx,TYP/'cell_context'/f)
     structure=STRUCT[tag]
@@ -210,6 +218,11 @@ def anatomy(tag):
     link(OLD/'structure_context'/f,NEW/'structure_context'/f)
     row=dict(donor=tag,retired=retired,cells=len(active),objects=len(g),memberships=len(m),reconstructed_peri=len(changes),structure_masks_sha256=mask_record,coverage_sha256=sha(NEW/'structure_coverage'/f),geometry_sha256=sha(NEW/'geometry'/f),inventory_sha256=sha(TYP/'inventory'/f),final_context_sha256=sha(TYP/'cell_context'/f))
     if not object_calls.served():row.update(no_qc_endocrine_cell=no_endocrine,class_changes=reclassed,singles_given_their_cell_outline=reshaped,core_completeness_changes=edge)
+    if corrected:
+        before=read(BASE/'typing/inventory'/f,list(image_edges.FLAGS))
+        row.update(figure_calls_sha256=sha(TYP/'figure_calls'/f),image_edge=dict(record_sha256=image_edges.record_sha256(),
+                   cells_newly_ineligible=len(image_edges.newly_ineligible(before,read(TYP/'inventory'/f,list(image_edges.FLAGS)))),
+                   bands_rebuilt=sorted(set(changes.object_uuid)&set(jd(DELTA/'verification.json')['image_edge']['bands_rebuilt_within_the_corrected_tissue'].get(tag,[])))))
     writej(NEW/'anatomy_receipts'/(tag+'.json'),row);print('ANATOMY',tag,len(g),flush=True)
     return row
 

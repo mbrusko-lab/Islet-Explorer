@@ -28,7 +28,7 @@ import roots
 HERE = roots.RUN / "preflight"
 DEPLOYMENT = roots.KI67 / "deployment"
 SCIENCE = DEPLOYMENT / "scientific"
-EDGE = (roots.WORK_CHECKOUT / "output/full_dataset_v33_consolidation_20261202/image-edge")
+EDGE = roots.EDGE_AUDIT  # the benchmark measured the audit's fields; the spatial delta reads the run's (image_edges)
 ROSTER = DEPLOYMENT / "analysis-source/macrophage_intra_reportability.csv"
 REFERENCE_PITCH = 0.3774  # The producers store centroids as pixel coordinates multiplied by this factor.
 

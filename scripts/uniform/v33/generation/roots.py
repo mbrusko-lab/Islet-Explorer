@@ -30,3 +30,7 @@ DATA_CHECKOUT = _root("V33_DATA_CHECKOUT")
 WORK_CHECKOUT = _root("V33_WORK_CHECKOUT")
 OUTPUT = DATA_CHECKOUT / "output"
 KI67 = OUTPUT / "v33_registered_ki67_20261203"
+# The 2026-12-02 image-edge audit, and this run's image edge (scripts/uniform/v33/correct_image_edge.py): the audit's
+# fields, cell flags and QuPath layers, with the edge of a corrected image where its data is valid (image_edges.py).
+EDGE_AUDIT = WORK_CHECKOUT / "output/full_dataset_v33_consolidation_20261202/image-edge"
+IMAGE_EDGE = RUN / "image_edge"

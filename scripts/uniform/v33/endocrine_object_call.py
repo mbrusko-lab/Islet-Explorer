@@ -10,7 +10,8 @@ Owner rules, 2026-12-07 (see core_crosswalk.classify_object):
 - Acquisition edge (owner, 2026-12-08: the edge rule refers to the edge of the image). An object is cut by the
   acquisition edge when it reaches the edge of the image itself: its own outline comes within one native pixel of
   the 5 µm inset of the visible field, or one of its cells crosses the inset (image_edge.py). The classifier
-  component it was split from does not matter. Such an object is excluded from all counts: disposition
+  component it was split from does not matter. The field is the run's image edge (correct_image_edge.py): the
+  2026-12-02 audit's, cut on an image whose channels do not hold valid data up to it to where they do. Such an object is excluded from all counts: disposition
   acquisition_edge_cut and no counted class. Its visible cells cannot give its class, so it is not reclassified: it
   keeps its served class, name, outline, cells and band in the scientific tables, and the tissue around it keeps its
   geometry (the bands of the objects near it, the cells' distances to islets). It is left out of every count, object
@@ -38,7 +39,8 @@ from core_crosswalk import ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, PREFIX, c
 SINGLE = "EndocrineSingle"
 CLASSIFIED = "classified"
 CELL_COLUMNS = ["assigned_core_uuid", "qc_typing_eligible", "phenotype"]
-OBJECT_COLUMNS = ["new_class", "new_name", "core_area_um2", "corrected_core_complete", "corrected_edge_member_cell"]
+OBJECT_COLUMNS = ["new_class", "new_name", "core_area_um2", "corrected_core_complete", "corrected_edge_member_cell",
+                  "corrected_outline_crosses_inset"]
 CORE_COLUMNS = ["object_id", "donor", "cell_uuid", "core_wkb", "area_px"]
 
 
@@ -55,11 +57,12 @@ def endocrine_labels(vocabulary):
     return labels
 
 
-def call_donor(tag, cells, objects, retired, labels, rule, reaches=None):
+def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members=None, crosses=None):
     """Return one row per retained object of a donor with its counts, class, disposition, outline and core completeness.
 
     reaches: for the qc-endocrine rule, whether each object's own outline reaches the image edge
-    (image_edge.reaches_image_edge), indexed by object UUID."""
+    (image_edge.reaches_image_edge), indexed by object UUID. members and crosses: whether a cell of each object
+    crosses the 5 µm inset of the field, and whether its outline does; by default the served (audit) flags."""
     if not cells.index.is_unique or not objects.index.is_unique:
         raise ValueError(f"{tag}: duplicate cell or object key")
     if not set(OBJECT_COLUMNS) <= set(objects.columns) or not set(CELL_COLUMNS) <= set(cells.columns):
@@ -96,18 +99,26 @@ def call_donor(tag, cells, objects, retired, labels, rule, reaches=None):
     rows["qc_endocrine_core_cells"] = per_object(qualifying)
     for label in labels:
         rows["qc_endocrine__" + label] = per_object(qualifying.loc[qualifying.phenotype.eq(label)])
-    served_complete, member = kept.corrected_core_complete, kept.corrected_edge_member_cell
-    if served_complete.isna().any() or member.isna().any():
+    served = kept[["corrected_core_complete", "corrected_edge_member_cell", "corrected_outline_crosses_inset"]]
+    if served.isna().any().any():
         raise ValueError(f"{tag}: an object lacks its edge audit")
-    rows["served_core_complete"] = served_complete.astype(bool)
-    rows["edge_member_cell"] = member.astype(bool)
+    rows["served_core_complete"] = served.corrected_core_complete.astype(bool)
+    rows["served_edge_member_cell"] = served.corrected_edge_member_cell.astype(bool)
+    rows["served_outline_crosses_inset"] = served.corrected_outline_crosses_inset.astype(bool)
     if rule == "served":
         rows["outline_reaches_image_edge"] = pd.array([pd.NA] * len(rows), dtype="boolean")
+        rows["edge_member_cell"] = rows.served_edge_member_cell
+        rows["outline_crosses_inset"] = rows.served_outline_crosses_inset
         rows["core_complete"] = rows.served_core_complete
     else:
-        if reaches is None or not set(rows.index) <= set(reaches.index) or reaches.reindex(rows.index).isna().any():
-            raise ValueError(f"{tag}: an object lacks its image-edge test")
+        members = rows.served_edge_member_cell if members is None else members
+        crosses = rows.served_outline_crosses_inset if crosses is None else crosses
+        for test in [reaches, members, crosses]:
+            if test is None or not set(rows.index) <= set(test.index) or test.reindex(rows.index).isna().any():
+                raise ValueError(f"{tag}: an object lacks its image-edge test")
         rows["outline_reaches_image_edge"] = pd.array(reaches.reindex(rows.index).astype(bool), dtype="boolean")
+        rows["edge_member_cell"] = members.reindex(rows.index).astype(bool)
+        rows["outline_crosses_inset"] = crosses.reindex(rows.index).astype(bool)
         rows["core_complete"] = ~(rows.outline_reaches_image_edge.astype(bool) | rows.edge_member_cell)
     rows["edge_cut"] = ~rows.core_complete
     if rule == "served":
@@ -168,12 +179,22 @@ def check_calls(rows, labels, rule):
         raise ValueError("Qualifying cells exceed QC-passing or assigned cells")
     if rows.core_complete.isna().any() or rows.core_complete.astype(bool).eq(rows.edge_cut.astype(bool)).any():
         raise ValueError("An object lacks its core completeness")
-    if rule == "served" and rows.core_complete.ne(rows.served_core_complete).any():
-        raise ValueError("The served rule changed a core completeness")
+    if rule == "served" and (rows.core_complete.ne(rows.served_core_complete).any()
+                             or rows.edge_member_cell.ne(rows.served_edge_member_cell).any()
+                             or rows.outline_crosses_inset.ne(rows.served_outline_crosses_inset).any()):
+        raise ValueError("The served rule changed a core completeness or an edge flag")
     if rule == "qc-endocrine":
-        reached = rows.outline_reaches_image_edge.astype(bool) | rows.edge_member_cell.astype(bool)
-        if rows.core_complete.astype(bool).eq(reached).any():
+        reach = rows.outline_reaches_image_edge.astype(bool)
+        if rows.core_complete.astype(bool).eq(reach | rows.edge_member_cell.astype(bool)).any():
             raise ValueError("A core completeness disagrees with the image-edge rule")
+        # Checks independent of the rule's own test. An outline that crosses the stored 5 µm inset reaches the image
+        # edge (the inset and the reach limit are separate polygons). A field corrected to where the image holds valid
+        # data lies inside the audit's, so every flag the audit set stays set.
+        if (rows.outline_crosses_inset & ~reach).any():
+            raise ValueError("An outline crossing the 5 µm inset does not reach the image edge")
+        if ((rows.served_edge_member_cell & ~rows.edge_member_cell).any()
+                or (rows.served_outline_crosses_inset & ~rows.outline_crosses_inset).any()):
+            raise ValueError("The image edge cleared an edge flag of the audit")
     if rule == "qc-endocrine":
         expected = [classify_object(a, n) for a, n in zip(rows.core_area_um2, rows.qc_endocrine_core_cells)]
         if [None if pd.isna(c) else c for c in rows.rule_class] != expected:
@@ -254,6 +275,9 @@ def summarize(calls):
             now_complete_by_rule_class={k: int(v) for k, v in
                                         calls.loc[classed & complete & ~served_complete, "rule_class"].value_counts().items()}),
         acquisition_edge_cut_by_class={k: int(v) for k, v in calls.loc[edge, "final_class"].value_counts().items()},
+        edge_flags_added=dict(
+            edge_member_cell=int((calls.edge_member_cell & ~calls.served_edge_member_cell).sum()),
+            outline_crosses_inset=int((calls.outline_crosses_inset & ~calls.served_outline_crosses_inset).sum())),
         acquisition_edge_cut_by_rule_class={k: int(v) for k, v in calls.loc[edge, "rule_class"].value_counts().items()},
         rule_classes={k: int(ruled.get(k, 0)) for k in ["Islet", "EndocrineCluster", SINGLE, "none"]},
         final_classes={k: int(final.get(k, 0)) for k in ["Islet", "EndocrineCluster", SINGLE, "none"]},
@@ -293,48 +317,64 @@ def main(argv=None):
         raise ValueError("Inventory and object donors differ")
     if not set(roster.donor) <= set(tags):
         raise ValueError("Roster names an unknown donor")
-    frames, inputs, limits = [], {}, {}
+    frames, inputs, limits, insets = [], {}, {}, {}
     for tag in tags:
         cells = pd.read_parquet(args.inventory / f"{tag}.parquet", columns=CELL_COLUMNS)
         objects = pd.read_parquet(args.objects / f"{tag}.parquet")
         retired = roster.loc[roster.donor.eq(tag), "object_uuid"]
         inputs[tag] = dict(inventory_sha256=sha256(args.inventory / f"{tag}.parquet"),
                            objects_sha256=sha256(args.objects / f"{tag}.parquet"))
-        reaches = None
+        reaches = members = crosses = None
         if args.rule == "qc-endocrine":
             # Each object's own outline against the image edge: its served core outline before any reshaping.
             outlines = pd.read_parquet(args.geometry / f"{tag}.parquet", columns=["core_wkb"])
             if not set(objects.index) <= set(outlines.index):
                 raise ValueError(f"{tag}: an object lacks its outline")
-            visible, dx, dy = image_edge.field(args.image_edge, tag)
+            visible, insets[tag], dx, dy = image_edge.fields(args.image_edge, tag)
             limits[tag] = image_edge.reach_limit(visible, dx, dy)
-            reaches = pd.Series(image_edge.reaches_image_edge(shapely.from_wkb(outlines.loc[objects.index, "core_wkb"].to_numpy()),
-                                                              limits[tag]), index=objects.index)
-            # The object's cells crossing the inset, by the current assignment, must be the edge audit's member flag.
+            shapes = shapely.from_wkb(outlines.loc[objects.index, "core_wkb"].to_numpy())
+            reaches = pd.Series(image_edge.reaches_image_edge(shapes, limits[tag]), index=objects.index)
+            shapely.prepare(insets[tag])
+            crosses = pd.Series(~shapely.covers(insets[tag], shapes), index=objects.index)
+            # The object's cells crossing the inset, by the current assignment. On the audit's field they and the
+            # outlines crossing the inset are the audit's flags; a field cut to where the image holds valid data lies
+            # inside the audit's and can only add to them.
             crossing = pd.read_parquet(args.image_edge / "cells" / f"{tag}.parquet", columns=["outside_visible_inset"])
             if not cells.index.isin(crossing.index).all():
                 raise ValueError(f"{tag}: a cell lacks its image-edge test")
             crossed = set(cells.assigned_core_uuid[crossing.outside_visible_inset.reindex(cells.index).to_numpy(dtype=bool)].dropna())
-            if (objects.index.isin(crossed) != objects.corrected_edge_member_cell.astype(bool).to_numpy()).any():
+            members = pd.Series(objects.index.isin(crossed), index=objects.index)
+            corrected = image_edge.correction(args.image_edge, tag) is not None
+            served_member = objects.corrected_edge_member_cell.astype(bool)
+            served_cross = objects.corrected_outline_crosses_inset.astype(bool)
+            if (served_member & ~members).any() or (not corrected and members.ne(served_member).any()):
                 raise ValueError(f"{tag}: the edge audit's member-cell flag differs from the current cell assignment")
+            if (served_cross & ~crosses).any() or (not corrected and crosses.ne(served_cross).any()):
+                raise ValueError(f"{tag}: the edge audit's inset-crossing flag differs from the object outlines")
             inputs[tag].update(geometry_sha256=sha256(args.geometry / f"{tag}.parquet"),
                                image_field_sha256=sha256(args.image_edge / "fields" / f"{tag}.geojson"),
                                image_field_calibration_sha256=sha256(args.image_edge / "fields" / f"{tag}.json"),
-                               image_edge_cells_sha256=sha256(args.image_edge / "cells" / f"{tag}.parquet"))
-        frames.append(call_donor(tag, cells, objects, retired, labels, args.rule, reaches))
+                               image_edge_cells_sha256=sha256(args.image_edge / "cells" / f"{tag}.parquet"),
+                               image_field_corrected=corrected,
+                               edge_member_cell_added=int((members & ~served_member).sum()),
+                               outline_crosses_inset_added=int((crosses & ~served_cross).sum()))
+        frames.append(call_donor(tag, cells, objects, retired, labels, args.rule, reaches, members, crosses))
     calls = pd.concat(frames, ignore_index=True)
     if calls.object_id.duplicated().any():
         raise ValueError("Object UUID repeated across donors")
     cores = single_cell_cores(calls, args.cell_outlines) if args.rule == "qc-endocrine" else pd.DataFrame(columns=CORE_COLUMNS)
     for tag, rows in cores.groupby("donor"):
-        # The edge is decided on the served outline; a Single's cell outline inside it must not reach the edge either.
-        if image_edge.reaches_image_edge(shapely.from_wkb(rows.core_wkb.to_numpy()), limits[tag]).any():
-            raise ValueError(f"{tag}: a Single's cell outline reaches the image edge")
+        # A counted Single's cell lies inside the 5 µm inset, or it would have cut its object (the cell rule); its
+        # exported whole-cell outline must lie inside the stored inset too.
+        if not shapely.covers(insets[tag], shapely.from_wkb(rows.core_wkb.to_numpy())).all():
+            raise ValueError(f"{tag}: a Single's cell outline crosses the 5 µm inset")
     args.out.mkdir(parents=True, exist_ok=True)
     calls.to_parquet(args.out / "object_calls.parquet", index=False, compression="zstd")
     cores.to_parquet(args.out / "single_cell_cores.parquet", index=False, compression="zstd")
     changes = calls.loc[calls.class_changed | calls.disposition.ne(CLASSIFIED) | calls.outline.eq("single_cell")
-                        | calls.core_complete.ne(calls.served_core_complete)]
+                        | calls.core_complete.ne(calls.served_core_complete)
+                        | calls.edge_member_cell.ne(calls.served_edge_member_cell)
+                        | calls.outline_crosses_inset.ne(calls.served_outline_crosses_inset)]
     changes.to_csv(args.out / "object_call_changes.csv", index=False)
     receipt = dict(
         rule=args.rule, rule_text=classify_object.__doc__.strip() if args.rule == "qc-endocrine" else "served classes kept",

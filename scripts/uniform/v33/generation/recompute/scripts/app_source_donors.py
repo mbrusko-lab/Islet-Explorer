@@ -127,7 +127,8 @@ def run():
     METADATA = producer.get_donor_meta()
     # All physical cells, identities and eligibility are retained under the twelve object retirements.
     # Recheck the cohort reference frequencies independently against final inventory in the compiler.
-    FREQUENCIES = producer.prepare_cohort(BASE / "scientific")
+    # The run's scientific inventory: its edge-adjusted eligibilities are those of the run's image edge.
+    FREQUENCIES = producer.prepare_cohort(SCI)
     labels, frequencies = FREQUENCIES
     dump(SHARDS / "reference_frequencies.json", {"labels": labels, "frequencies": frequencies})
     wait_file(ROOT / "typing/READY.json")

@@ -6,6 +6,10 @@ becomes or stops being an Islet or Cluster; the bands of the Islets and Clusters
 outline held other cells takes the whole-cell outline of its one qualifying cell: the other cells leave its core and
 are released into the bands they lie in, like the cells of a removed Islet or Cluster. Under the served rule the call
 changes nothing, and the tables and receipt are those of December 4.
+
+The run's image edge (image_edges.py) adds a fourth. On an image whose field it corrects, the cells outside the
+corrected 5 µm inset lose their edge-adjusted eligibilities in every membership (refresh), and every band that reached
+past the corrected analysis Tissue is rebuilt within it, with its memberships.
 """
 import hashlib
 import json
@@ -35,6 +39,7 @@ sys.path.insert(0, str(HELPERS.parent))
 from build_halo_science import current_members, new_bands
 sys.path.insert(0, str(roots.CODE / "recompute/preflight"))
 from benchmark_geometry import SCIENCE, canonical_digest, digest_file, paths
+import image_edges
 import object_calls
 
 PARENT = ["assigned_core_uuid", "native_parent_kind", "display_parent", "display_name", "display_region"]
@@ -58,8 +63,9 @@ def make_donor(task):
     pyarrow.set_io_thread_count(1)
     src = paths(tag)
     old = read(src["geometry"])
-    spatial = read(src["cells"], PARENT + ["x_um", "y_um", *MEMBER_STATE[1:]])
-    members = read(src["members"])
+    # The cells' edge-adjusted eligibilities under the run's image edge, in the cell table and every membership.
+    spatial = image_edges.refresh(read(src["cells"], PARENT + ["x_um", "y_um", *MEMBER_STATE[1:]]), tag)
+    members = image_edges.refresh(read(src["members"]), tag, "cell_uuid")
     objects_path = SCIENCE / "objects" / f"{tag}.parquet"
     # The delta keeps the baseline completeness: a membership that stays keeps its state here, and the anatomy step
     # gives every membership its object's final completeness (the image-edge rule, object_calls.completeness).
@@ -67,9 +73,8 @@ def make_donor(task):
                                  completeness=False)
     no_endocrine, reclassed = object_calls.no_qc_endocrine_cell(tag), object_calls.changed(tag)
     dead = [*retired, *no_endocrine]
-    cal = json.loads(src["calibration"].read_text())
-    tissues = json.loads(src["coverage"].read_text())["features"]
-    tissue, = (shape(x["geometry"]) for x in tissues if x["properties"]["name"] == "Tissue")
+    cal = json.loads(image_edges.path(tag, "fields", ".json").read_text())
+    tissue = image_edges.tissue(tag)
     loaded = time.monotonic()
     assert old.index.is_unique and spatial.index.is_unique
     assert old.loc[retired].new_class.eq("EndocrineCluster").all()
@@ -89,9 +94,20 @@ def make_donor(task):
     intra = pd.Series(shapely.from_wkb(geo.core_wkb.to_numpy()), index=geo.index)
     before_owners = set(old.index[old.new_class.ne(SINGLE)])
     owners = set(objects.index[objects.new_class.ne(SINGLE)])
+    # On an image whose field the run corrects, the analysis Tissue ends at the corrected inset: every band of a kept
+    # Islet or Cluster that reached past it is rebuilt within it.
+    clipped = set()
+    if tag in image_edges.corrected():
+        audit = json.loads(src["coverage"].read_text())["features"]
+        removed = next(shape(x["geometry"]) for x in audit if x["properties"]["name"] == "Tissue").difference(tissue)
+        for uid in sorted(before_owners & owners):
+            band = shapely.from_wkb(old.at[uid, "core_plus_peri_wkb"]).difference(all_intra[uid])
+            if band.intersection(removed).area > 1e-6:
+                clipped.add(uid)
     # updated holds the current core of each reclassed object: its former core, or a reshaped Single's cell outline.
     peri, _ = new_bands(objects, intra, all_intra, {uid: intra[uid] for uid in reclassed}, set(dead) & before_owners,
-                        geo, cal["x_um_per_pixel"], tissue, before_owners)
+                        geo, cal["x_um_per_pixel"], tissue, before_owners, clipped)
+    assert clipped <= set(peri)
     assert geo.core_plus_peri_wkb.notna().eq(geo.index.isin(owners)).all()
     built = time.monotonic()
 
@@ -169,7 +185,7 @@ def make_donor(task):
                                final_peri_um2=band.area * square))
     timing = {"input_seconds": loaded-start, "geometry_seconds": built-loaded, "membership_parent_seconds": rebuilt-built,
               "delta_validation_seconds": time.monotonic()-rebuilt}
-    return boundaries, difference, parents, timing, digest_file(objects_path)
+    return boundaries, difference, parents, timing, digest_file(objects_path), sorted(clipped)
 
 
 def replay(files, retired, changes):
@@ -180,7 +196,7 @@ def replay(files, retired, changes):
     for file in files:
         tag = file.stem
         dead = [*retired.loc[retired.donor.eq(tag), "object_uuid"], *object_calls.no_qc_endocrine_cell(tag)]
-        old = read(file).set_index(ID).sort_index()
+        old = image_edges.refresh(read(file), tag, "cell_uuid").set_index(ID).sort_index()
         objects = read(SCIENCE / "geometry" / file.name, ["new_class"]).drop(index=dead)
         objects["new_class"] = object_calls.donor(tag).final_class.reindex(objects.index).astype(object)
         assert objects.new_class.notna().all()
@@ -223,8 +239,13 @@ def main():
     for tag, sources in source_hashes.items():
         for role, path in paths(tag).items():
             assert digest_file(path) == sources[role]["sha256"], f"Source file changed: {path}"
+    # The run's image edge is the audit's field, which the benchmark measured, except on the images it corrects.
+    for tag in source_hashes:
+        for role, (folder, suffix) in {"coverage": ("qupath-layers", ".geojson"), "calibration": ("fields", ".json")}.items():
+            image_edges.path(tag, folder, suffix)
+            assert image_edges.record()["files"][f"{folder}/{tag}{suffix}"]["audit_sha256"] == source_hashes[tag][role]["sha256"]
     expected = {"donor_results_by_tag": {r["donor"]: r for r in benchmark["donor_results"]}}
-    donors = sorted(set(retired.donor) | set(object_calls.affected_donors()))
+    donors = sorted(set(retired.donor) | set(object_calls.affected_donors()) | set(image_edges.corrected()))
     tasks = [(tag, retired.loc[retired.donor.eq(tag), "object_uuid"].tolist(), expected) for tag in donors]
     workers = benchmark["fastest_tested_workers"]
     with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
@@ -276,6 +297,9 @@ def main():
                                      "class_changes": sum(len(object_calls.changed(t)) for t in donors),
                                      "singles_given_their_cell_outline": sum(len(object_calls.reshaped(t)) for t in donors),
                                      "acquisition_edge_cut_objects_kept_uncounted": sum(len(object_calls.edge_cut(t)) for t in donors)}
+        if image_edges.corrected():
+            report["image_edge"] = {"record_sha256": image_edges.record_sha256(), "corrected": image_edges.corrected(),
+                                    "bands_rebuilt_within_the_corrected_tissue": {t[0]: r[5] for t, r in zip(tasks, results) if r[5]}}
         for name in tables:
             dest = HERE/name
             if dest.exists():

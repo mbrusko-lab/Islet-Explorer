@@ -51,11 +51,13 @@ def replacement_geometry(path, tag):
     return df.set_index('object_uuid')
 
 
-def new_bands(objects, cores, former, updated, lost_non_single, geom, pitch, tissue, formerly_large):
+def new_bands(objects, cores, former, updated, lost_non_single, geom, pitch, tissue, formerly_large, extra=()):
+    """Rebuild the peri bands of the Islets and Clusters near a changed or removed core, and of those in extra (bands
+    the analysis Tissue no longer holds whole): 20 µm around the core, outside every core, within the Tissue."""
     owners = objects.index[objects.new_class.ne(SINGLE)]
     shape_list = cores.loc[owners].to_numpy()
     tree = shapely.STRtree(shape_list)
-    affected = set(updated).intersection(owners)
+    affected = set(updated).intersection(owners) | set(extra).intersection(owners)
     for uid in (set(updated).intersection(set(owners) | formerly_large) | lost_non_single):
         check = [former[uid], updated[uid]] if uid in updated else [former[uid]]
         for g in check:

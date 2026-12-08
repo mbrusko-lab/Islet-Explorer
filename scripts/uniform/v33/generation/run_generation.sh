@@ -33,7 +33,9 @@ checkout "$V33_DATA_CHECKOUT/tmp/pubapp-endocrine-core-eligibility" 5d4a7f6992cf
 
 # The code revision of this run. The owner's rule runs from committed code only (plan decision 7).
 code_paths=("$here" "$repo/scripts/uniform/v33/endocrine_object_call.py" "$repo/scripts/uniform/v33/core_crosswalk.py"
-  "$repo/scripts/uniform/v33/image_edge.py" "$repo/app/shiny_app/config/v33_cell_labels.json")
+  "$repo/scripts/uniform/v33/image_edge.py" "$repo/scripts/uniform/v33/correct_image_edge.py"
+  "$repo/scripts/uniform/v33/image_edge_corrections.json" "$repo/scripts/uniform/v33/measure_valid_data.py"
+  "$repo/scripts/uniform/verified_label_counts.py" "$repo/app/shiny_app/config/v33_cell_labels.json")
 dirty=$(git --no-optional-locks -C "$repo" status --porcelain -- "${code_paths[@]}")
 if [ "$V33_OBJECT_RULE" = qc-endocrine ] && [ -n "$dirty" ]; then
   echo "Uncommitted generation code; the owner's rule runs from committed code only:" >&2; echo "$dirty" >&2; exit 1
@@ -78,17 +80,27 @@ py=$V33_TYPING_PYTHON
 r=$here/recompute
 step exclusion-freeze "$py" "$r/exclusion_gate.py" --freeze
 ki67=$V33_DATA_CHECKOUT/output/v33_registered_ki67_20261203
+# The edge of each image: the visible field of the 2026-12-02 edge audit, cut on an image whose channels do not hold
+# valid data up to it to where they do (image_edge.py, image_edge_corrections.json). The served rule keeps the
+# audit's field on every image.
+corrections=()
+if [ "$V33_OBJECT_RULE" = qc-endocrine ]; then
+  corrections=(--corrections "$repo/scripts/uniform/v33/image_edge_corrections.json")
+fi
+step image-edge "$py" "$repo/scripts/uniform/v33/correct_image_edge.py" \
+  --audit "$V33_WORK_CHECKOUT/output/full_dataset_v33_consolidation_20261202/image-edge" --out "$V33_RUN/image_edge" \
+  "${corrections[@]}"
 # The owner's rule gives a counted Single whose outline holds other cells its one qualifying cell's whole-cell
 # outline, read from the served QuPath project. The served rule keeps every outline; the step keeps its number.
-# The image edge decides which objects are cut by it: each object's own outline against the visible image field of
-# the 2026-12-02 edge audit (image_edge.py; owner, 2026-12-08).
+# The image edge decides which objects are cut by it: each object's own outline and cells against the run's visible
+# image field (image_edge.py; owner, 2026-12-08).
 outlines=()
 if [ "$V33_OBJECT_RULE" = qc-endocrine ]; then
   : "${V33_QUPATH:?V33_QUPATH (the QuPath launcher) is not set}"
   step cell-outlines "$py" "$here/qupath/cell_outlines.py" --inventory "$ki67/typing/inventory" \
     --vocabulary "$repo/app/shiny_app/config/v33_cell_labels.json"
   outlines=(--cell-outlines "$V33_RUN/cell_outlines" --geometry "$ki67/deployment/scientific/geometry"
-    --image-edge "$V33_WORK_CHECKOUT/output/full_dataset_v33_consolidation_20261202/image-edge")
+    --image-edge "$V33_RUN/image_edge")
 else
   n=$((n+1))
 fi

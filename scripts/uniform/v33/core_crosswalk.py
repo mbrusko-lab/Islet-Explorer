@@ -15,7 +15,8 @@ from uuid import UUID
 PREFIX = {"Islet": "Islet", "EndocrineCluster": "Cluster", "EndocrineSingle": "Single"}
 AREA_THRESHOLD_UM2 = Decimal("962")
 NO_QC_ENDOCRINE_CELL = "no_qc_endocrine_cell"
-# An object cut by the acquisition edge (corrected edge audit: core incomplete) is not counted (owner, 2026-12-07).
+# An object that reaches the image edge (its own outline, or one of its cells, within the 5 µm inset of the image
+# field; image_edge.py) is not counted (owner, 2026-12-07 and 2026-12-08).
 ACQUISITION_EDGE_CUT = "acquisition_edge_cut"
 
 

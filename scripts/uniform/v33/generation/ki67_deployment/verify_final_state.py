@@ -14,7 +14,7 @@ sys.path.insert(0,str(roots.CODE/'data_checkout_uniform'))
 from final_state import verify_memberships, verify_counts, require
 from endocrine_composition import targeted_halo_exclusions
 
-EDGE=(roots.WORK_CHECKOUT / 'output/full_dataset_v33_consolidation_20261202/image-edge')
+EDGE=roots.IMAGE_EDGE  # the run's image edge: the bands are clipped to its analysis Tissue
 FOLDERS=['inventory','objects','geometry','memberships','spatial_cells','drilldown','structure_coverage']
 CONTEXT=['assigned_core_uuid','display_parent','display_name','display_region','native_parent_kind']
 PUBLIC=['phenotype','public_broad_class','subtype_status','subtype','disposition','qc_typing_eligible',

@@ -17,5 +17,11 @@ r['object_only_exclusion_parent_updates_path']=str(DELTA/'cell_parent_delta.parq
 for d in donors:
     tag=d['donor'];r['donors'][tag].update(inventory_sha256=d['inventory_sha256'],final_context_sha256=d['final_context_sha256'])
     r['inventory_sha256'][tag]=d['inventory_sha256']
+    if 'figure_calls_sha256' in d:r['donors'][tag]['figure_calls_sha256']=d['figure_calls_sha256']
+# The run's image edge clears the edge-adjusted eligibilities of the cells outside the corrected inset of an image
+# whose field it corrects (image_edges.py); verified_label_counts.py accepts exactly those changes.
+if image_edges.corrected():
+    r['image_edge']=dict(verification_path=str(roots.IMAGE_EDGE/'verification.json'),verification_sha256=image_edges.record_sha256(),
+                         corrected=image_edges.corrected())
 writej(TYP/'READY.json',r)
 print('TYPING',sha(TYP/'READY.json'),flush=True)

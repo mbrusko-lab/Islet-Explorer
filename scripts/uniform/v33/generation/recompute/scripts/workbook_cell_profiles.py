@@ -7,6 +7,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 import roots
+import image_edges
 ROOT=roots.RUN
 BASE=roots.KI67/'deployment'
 
@@ -18,6 +19,12 @@ def run(shards, label):
         marks=[c for c in pq.read_schema(f).names if c.endswith('_pos')];assert len(marks)==31 and 'Ki67_pos' in marks
         cols=['cell_uuid','case_id','donor_status','phenotype','edge_adjusted_physical_eligible','edge_adjusted_nucleus_eligible']+marks
         d=pd.read_parquet(f,columns=cols).sort_values('cell_uuid').reset_index(drop=True)
+        if label=='baseline':
+            # The sealed generation's cells under the run's image edge: on an image whose field the run corrects, the
+            # cells outside the corrected inset are not analysis cells and leave the profile.
+            gone=image_edges.outside(f.stem).reindex(d.cell_uuid);assert gone.notna().all(),f.stem;gone=gone.to_numpy(dtype=bool)
+            assert f.stem in image_edges.corrected() or not gone.any(),f.stem
+            d=d.loc[~gone].reset_index(drop=True)
         assert d.cell_uuid.is_unique and d.phenotype.notna().all() and d.edge_adjusted_physical_eligible.all()
         assert not d.loc[~d.edge_adjusted_nucleus_eligible,'Ki67_pos'].notna().any()
         tag=f.stem;cid=d.case_id.iloc[0];status=d.donor_status.iloc[0];assert d.case_id.nunique()==d.donor_status.nunique()==1

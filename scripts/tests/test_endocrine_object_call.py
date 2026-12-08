@@ -6,7 +6,8 @@ Clusters and Islets. An object cut by the acquisition edge is excluded from all 
 class. A Single holds one cell: a counted Single whose outline holds other cells takes its cell's outline.
 Owner, 2026-12-08: the edge rule refers to the edge of the image. An object is cut by it when its own outline
 comes within one native pixel of the 5 µm inset of the visible field, or one of its cells crosses the inset; the
-classifier component it came from does not matter.
+classifier component it came from does not matter. The field is the run's image edge: the 2026-12-02 audit's, cut on
+an image whose channels do not hold valid data up to it to where they do (correct_image_edge.py).
 """
 import importlib
 import json
@@ -59,6 +60,7 @@ def toy_donor():
         "core_area_um2": [5000.0, 1500.0, 50.0, 300.0, 700.0, 400.0, 40.0],
         "corrected_core_complete": [True, False, True, True, True, False, True],
         "corrected_edge_member_cell": [False] * 7,
+        "corrected_outline_crosses_inset": [False] * 7,
     }, index=pd.Index([uid(i) for i in range(1, 8)], name="object_id"))
     cells = [  # object, QC pass, phenotype
         (1, True, "Beta cell"), (1, True, "Unresolved identity"), (1, True, "Endocrine"),
@@ -105,19 +107,29 @@ def write_outlines(folder, cells, shape=None):
     (folder / "cell_outlines/cell_outlines.json").write_text("{}\n")
 
 
-def write_field(folder, inset=INSET):
-    """The toy image's visible field and 5 µm inset, as the 2026-12-02 edge audit stores them."""
+def write_field(folder, inset=INSET, field=FIELD, correction=None):
+    """The toy image's visible field and 5 µm inset, as the 2026-12-02 edge audit stores them; with a correction, as
+    correct_image_edge.py writes a field cut to where the image holds valid data."""
     (folder / "fields").mkdir(parents=True, exist_ok=True)
-    (folder / "fields/ND_1.json").write_text(json.dumps(
-        {"donor": "ND_1", "width": 1000, "height": 1000, "x_um_per_pixel": PITCH, "y_um_per_pixel": PITCH,
-         "visible_field_inset_um": 5.0}))
+    meta = {"donor": "ND_1", "width": 1000, "height": 1000, "x_um_per_pixel": PITCH, "y_um_per_pixel": PITCH,
+            "visible_field_inset_um": 5.0}
+    if correction:
+        meta["valid_data_correction"] = correction
+    (folder / "fields/ND_1.json").write_text(json.dumps(meta))
     (folder / "fields/ND_1.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
-        {"type": "Feature", "properties": {"name": "Visible image field"}, "geometry": mapping(FIELD)},
+        {"type": "Feature", "properties": {"name": "Visible image field"}, "geometry": mapping(field)},
         {"type": "Feature", "properties": {"name": "5 µm inset"}, "geometry": mapping(inset)}]}))
 
 
-def write_inputs(folder, cells=None, objects=None, outline_cells=None, shape=None, crossing=()):
-    """The call step's inputs for the toy donor, uid(5) retired: cells in crossing cross the 5 µm inset."""
+# A corrected toy field: the image holds valid data only above y = 595 px, so the 5 µm inset ends 10 px lower.
+CUT_FIELD = shapely.box(0, 0, 1000, 595)
+CUT_INSET = shapely.box(10, 10, 990, 585)
+CORRECTION = {"valid_data_box_px": [0.0, 0.0, 1000.0, 595.0], "audit_field_sha256": "0" * 64, "rule": "test"}
+
+
+def write_inputs(folder, cells=None, objects=None, outline_cells=None, shape=None, crossing=(), corrected=False):
+    """The call step's inputs for the toy donor, uid(5) retired: cells in crossing cross the 5 µm inset; with
+    corrected, the field is CUT_FIELD."""
     toy_cells, toy_objects = toy_donor()
     cells = toy_cells if cells is None else cells
     objects = toy_objects if objects is None else objects
@@ -126,7 +138,10 @@ def write_inputs(folder, cells=None, objects=None, outline_cells=None, shape=Non
     cells.to_parquet(folder / "inventory/ND_1.parquet")
     objects.to_parquet(folder / "objects/ND_1.parquet")
     toy_geometry().to_parquet(folder / "geometry/ND_1.parquet")
-    write_field(folder / "image-edge")
+    if corrected:
+        write_field(folder / "image-edge", CUT_INSET, CUT_FIELD, CORRECTION)
+    else:
+        write_field(folder / "image-edge")
     pd.DataFrame({"outside_visible_inset": cells.index.isin(list(crossing))},
                  index=cells.index).to_parquet(folder / "image-edge/cells/ND_1.parquet")
     pd.DataFrame({"donor": ["ND_1"], "object_uuid": [uid(5)]}).to_csv(folder / "roster.csv", index=False)
@@ -265,7 +280,11 @@ class CallDonorTest(unittest.TestCase):
             self.assertIn("edge of the image", receipt["edge_rule_text"])
             self.assertEqual(set(receipt["inputs"]["ND_1"]), {"inventory_sha256", "objects_sha256", "geometry_sha256",
                                                              "image_field_sha256", "image_field_calibration_sha256",
-                                                             "image_edge_cells_sha256"})
+                                                             "image_edge_cells_sha256", "image_field_corrected",
+                                                             "edge_member_cell_added", "outline_crosses_inset_added"})
+            self.assertEqual([receipt["inputs"]["ND_1"][k] for k in ["image_field_corrected", "edge_member_cell_added",
+                                                                     "outline_crosses_inset_added"]], [False, 0, 0])
+            self.assertEqual(totals["edge_flags_added"], {"edge_member_cell": 0, "outline_crosses_inset": 0})
             # uid(2) changes completeness only.
             changes = pd.read_csv(out / "object_call_changes.csv")
             self.assertEqual(sorted(changes.object_id), sorted([uid(1), uid(2), uid(3), uid(4), uid(6)]))
@@ -371,12 +390,67 @@ class ImageEdgeTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "member-cell flag"):
                 main(call_args(folder, folder / "object_call"))
 
-    def test_a_singles_cell_outline_must_not_reach_the_edge(self):
+    def test_a_singles_cell_outline_must_lie_inside_the_stored_inset(self):
+        # The cell rule tests a cell's own outline against the stored inset, without the outline tolerance: a counted
+        # Single's cell outline inside the inset, however close, is accepted; one crossing it is an error.
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             write_inputs(folder, shape=shapely.box(300, 10.5, 308, 18))
-            with self.assertRaisesRegex(ValueError, "cell outline reaches the image edge"):
+            main(call_args(folder, folder / "object_call"))
+            cores = pd.read_parquet(folder / "object_call/single_cell_cores.parquet")
+            self.assertEqual(cores.object_id.tolist(), [uid(1)])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_inputs(folder, shape=shapely.box(300, 9.5, 308, 18))
+            with self.assertRaisesRegex(ValueError, "cell outline crosses the 5 µm inset"):
                 main(call_args(folder, folder / "object_call"))
+
+    def test_a_corrected_field_adds_the_edge_flags_it_implies(self):
+        # Cut at y = 595 px, the field no longer holds uid(2) whole: its outline and its Alpha cell c6 cross the new
+        # inset, so the Islet is cut by the image edge. uid(3) (no qualifying cell) and uid(6) also cross it.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_inputs(folder, crossing=["c6"], corrected=True)
+            main(call_args(folder, folder / "object_call"))
+            calls = pd.read_parquet(folder / "object_call/object_calls.parquet").set_index("object_id")
+            receipt = json.loads((folder / "object_call/object_calls.json").read_text())
+        self.assertEqual(calls.at[uid(2), "disposition"], ACQUISITION_EDGE_CUT)
+        self.assertEqual((calls.at[uid(2), "final_class"], calls.at[uid(2), "final_name"]), ("Islet", "Islet_2"))
+        self.assertTrue(calls.at[uid(2), "edge_member_cell"] and calls.at[uid(2), "outline_crosses_inset"])
+        self.assertFalse(calls.at[uid(2), "served_edge_member_cell"] or calls.at[uid(2), "served_outline_crosses_inset"])
+        self.assertEqual(sorted(calls.index[calls.outline_crosses_inset]), sorted([uid(2), uid(3), uid(6)]))
+        inputs = receipt["inputs"]["ND_1"]
+        self.assertEqual([inputs[k] for k in ["image_field_corrected", "edge_member_cell_added", "outline_crosses_inset_added"]],
+                         [True, 1, 3])
+        self.assertEqual(receipt["totals"]["edge_flags_added"], {"edge_member_cell": 1, "outline_crosses_inset": 3})
+
+    def test_the_audits_crossing_flag_must_match_the_outlines_on_its_own_field(self):
+        _, objects = toy_donor()
+        objects.loc[uid(4), "corrected_outline_crosses_inset"] = True  # uid(4) lies inside the inset
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            write_inputs(folder, objects=objects)
+            with self.assertRaisesRegex(ValueError, "inset-crossing flag"):
+                main(call_args(folder, folder / "object_call"))
+        with tempfile.TemporaryDirectory() as tmp:  # a corrected field may add a flag but never clear one
+            folder = Path(tmp)
+            write_inputs(folder, objects=objects, corrected=True)
+            with self.assertRaisesRegex(ValueError, "inset-crossing flag"):
+                main(call_args(folder, folder / "object_call"))
+
+    def test_an_outline_crossing_the_inset_must_reach_the_edge(self):
+        cells, objects = toy_donor()
+        crosses = pd.Series(False, index=objects.index)
+        crosses[uid(4)] = True  # uid(4) stays 1.2 px inside the inset: a crossing outline that does not reach the edge
+        with self.assertRaisesRegex(ValueError, "does not reach the image edge"):
+            call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine", toy_reaches(objects), crosses=crosses)
+
+    def test_the_image_edge_cannot_clear_an_audit_flag(self):
+        cells, objects = toy_donor()
+        objects.loc[uid(4), "corrected_edge_member_cell"] = True
+        members = pd.Series(False, index=objects.index)
+        with self.assertRaisesRegex(ValueError, "cleared an edge flag"):
+            call_donor("ND_1", cells, objects, [uid(5)], LABELS, "qc-endocrine", toy_reaches(objects), members=members)
 
 
 class GenerationReaderTest(unittest.TestCase):
@@ -439,6 +513,7 @@ class GenerationReaderTest(unittest.TestCase):
         self.assertEqual(self.calls.completeness("ND_1").to_dict(),
                          {uid(1): True, uid(2): True, uid(4): True, uid(6): False, uid(7): True})
         self.assertEqual(self.calls.edge_changed("ND_1"), [uid(2)])
+        self.assertEqual(self.calls.edge_flags_changed("ND_1"), [])
         self.assertEqual(self.calls.affected_donors(), ["ND_1"])
 
     def test_apply_writes_the_final_completeness_unless_asked_to_keep_the_served_one(self):
@@ -451,7 +526,17 @@ class GenerationReaderTest(unittest.TestCase):
         kept = self.calls.apply("ND_1", table, completeness=False)
         self.assertFalse(kept.at[uid(2), "corrected_core_complete"])
         table.loc[uid(7), "corrected_core_complete"] = False
-        with self.assertRaisesRegex(ValueError, "served core completeness"):
+        with self.assertRaisesRegex(ValueError, "served corrected_core_complete"):
+            self.calls.apply("ND_1", table)
+
+    def test_apply_writes_the_edge_flags_of_the_run(self):
+        _, objects = toy_donor()
+        columns = ["new_class", "new_name", "corrected_edge_member_cell", "corrected_outline_crosses_inset"]
+        table = objects.drop(index=uid(5))[columns]
+        out = self.calls.apply("ND_1", table)
+        self.assertFalse(out.corrected_edge_member_cell.any() or out.corrected_outline_crosses_inset.any())
+        table.loc[uid(2), "corrected_outline_crosses_inset"] = True
+        with self.assertRaisesRegex(ValueError, "served corrected_outline_crosses_inset"):
             self.calls.apply("ND_1", table)
 
     def test_a_reshaped_single_keeps_its_cell_and_releases_the_others(self):

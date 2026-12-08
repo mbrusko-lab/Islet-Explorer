@@ -20,10 +20,17 @@ def verify_assays():
         spec=STRUCT[tag]
         assert sha(DEP/'native-structures'/(tag+'.tsv.gz'))==spec['native_components_sha256']
         assay_inv=read(TYP/'inventory'/f,['edge_adjusted_physical_eligible','edge_adjusted_nucleus_eligible','Ki67_pos'])
-        before=read(BASE/'typing/inventory'/f,list(assay_inv))
-        pd.testing.assert_frame_equal(assay_inv,before);assert row['physical']==int(assay_inv.edge_adjusted_physical_eligible.sum())
+        # The run's image edge: on an image whose field it corrects, the cells outside the corrected inset are not
+        # analysis cells. Every other value is the sealed generation's.
+        before=image_edges.refresh(read(BASE/'typing/inventory'/f,list(assay_inv)),tag)
+        pd.testing.assert_frame_equal(assay_inv,before);physical=int(assay_inv.edge_adjusted_physical_eligible.sum())
+        if tag in image_edges.corrected():row=dict(row,physical=physical,physical_on_the_audit_field=row['physical'])
+        assert row['physical']==physical
         rows.append(row)
     v=copy.deepcopy(SOURCES)
+    if image_edges.corrected():
+        assert SOURCES['physical']==sum(r['physical'] for r in SOURCES['donors'])
+        v.update(donors=rows,physical=sum(r['physical'] for r in rows),image_edge_sha256=image_edges.record_sha256())
     v.update(anatomy_manifest_sha256=sha(TYP/'anatomy/manifest.json'),typing_ready_sha256=sha(TYP/'READY.json'),source_measurement_verification_sha256=sha(OLD/'measurements/verification.json'),evidence='All donor and cell IDs and physical, nuclear and Ki67 gates are exact across the object-only change. Reopened the original three assay tables and the display assays and scales by SHA-256 for every donor.')
     writej(dest/'verification.json',v)
     print('MEASUREMENTS',len(rows),flush=True)
@@ -49,7 +56,7 @@ def combine():
         lin.loc[stale,col]=lin.loc[stale,'object_id'].map(byid[col]).to_numpy()
     for col in ['image','new_name','new_class']:assert lin[col].eq(lin.object_id.map(byid[col])).all()
     save(lin,NEW/'lineage/active_source_to_object.parquet',False)
-    counts=pd.DataFrame([{k:v for k,v in r.items() if k not in ['files_sha256','retired','no_qc_endocrine_cell','class_changes','singles_given_their_cell_outline','acquisition_edge_cut']} for r in rows])
+    counts=pd.DataFrame([{k:v for k,v in r.items() if k not in ['files_sha256','retired','no_qc_endocrine_cell','class_changes','singles_given_their_cell_outline','acquisition_edge_cut','core_completeness_changes','image_edge']} for r in rows])
     counts['repaired_single']=counts.donor.map({tag:jd(OLD/'receipts'/(tag+'.json'))['repaired_single'] for tag in tags})
     tmp=NEW/'features/donor_census.partial.csv';counts.to_csv(tmp,index=False);tmp.replace(NEW/'features/donor_census.csv')
     active=obs.new_class.ne('EndocrineSingle');expect=expected_cohort()
@@ -63,7 +70,12 @@ def combine():
     val=np.divide(mac,denom,out=np.full(len(denom),np.nan),where=denom>0)
     # A reshaped Single holds one endocrine cell: its counts are measured again, and a review of its former outline's
     # macrophage fraction no longer applies, so it is a standard measured endpoint. Every other object keeps its values.
-    reshaped=obs.object_id.isin(object_calls.calls().index[object_calls.calls().outline.eq('single_cell')]).to_numpy();keep=~reshaped
+    reshaped=obs.object_id.isin(object_calls.calls().index[object_calls.calls().outline.eq('single_cell')]).to_numpy()
+    # An object holding an intra cell outside the corrected inset of an image whose field the run corrects is cut by
+    # the image edge and not served; its counts are measured again.
+    recounted=obs.object_id.isin([u for r in rows for u in r.get('image_edge',{}).get('objects_with_newly_ineligible_intra_cells',[])]).to_numpy()
+    assert obs.object_id[recounted].isin([u for t in tags for u in object_calls.edge_cut(t)]).all()
+    keep=~reshaped&~recounted
     np.testing.assert_array_equal(denom[keep],report.qc_eligible_intra_cells.to_numpy()[keep]);np.testing.assert_array_equal(mac[keep],report.qc_measured_intra_macrophages.to_numpy()[keep])
     np.testing.assert_allclose(val[keep],report.qc_measured_intra_macrophage_ratio.to_numpy()[keep],equal_nan=True)
     if reshaped.any():
@@ -90,7 +102,7 @@ def audit(tag):
     result=validator.check_donor((tag,TYP/'anatomy',ready,science))
     parity=read(NEW/'inventory'/f);typed=read(TYP/'inventory'/f)
     pd.testing.assert_frame_equal(parity[typed.columns],typed,check_dtype=False)
-    baseline=read(BASE/'typing/inventory'/f)
+    baseline=image_edges.refresh(read(BASE/'typing/inventory'/f),tag)
     pd.testing.assert_frame_equal(typed.drop(columns=PARENT),baseline.drop(columns=PARENT),check_dtype=False)
     flags=pd.read_parquet(NEW/'memberships'/f,columns=['endocrine_object_uuid','cell_uuid','region','edge_adjusted_physical_eligible'])
     obj=read(NEW/'objects'/f,['new_class','eligible_pair_current']);use=flags.endocrine_object_uuid.isin(obj.index[obj.new_class.ne('EndocrineSingle')])&flags.edge_adjusted_physical_eligible

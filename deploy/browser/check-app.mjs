@@ -214,7 +214,7 @@ try {
         .map(summary => summary.title);
       // Since 2026-10-21 each plot card's title is its chosen plot type, so its help is named by side.
       const wanted = ['Data Controls help', 'View Controls help', 'Left plot help', 'Right plot help',
-        'Composition By Donor help'];
+        'Composition By Subject help'];
       return labels.length > 0 && !labels.some(label => hormoneLabels.includes(label)) &&
         !labels.some(label => retiredPlain.has(plain(label)) || /unclassified|unresolved|subtype undetermined/i.test(label)) && metrics.length === 3 &&
         wanted.every(title => helpTitles.includes(title)) &&

@@ -547,12 +547,15 @@ workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
     )
   }
   p <- workbook_plotly(p, "shared_score_by_donor")
+  xaxis <- list(
+    title = "Donor ID (% of the donor's eligible objects on the axis)", type = "category",
+    categoryorder = "array", categoryarray = donors$case_id, tickmode = "array", tickvals = donors$case_id,
+    ticktext = paste0(donors$case_id, "<br>", share), tickangle = 0, automargin = TRUE
+  )
+  # Plotly's data-based autorange can omit empty categories at either end.
+  if (any(donors$n_objects == 0L)) xaxis$range <- c(-0.5, nrow(donors) - 0.5)
   plotly::layout(p,
-    xaxis = list(
-      title = "Donor ID (% of the donor's eligible objects on the axis)", type = "category",
-      categoryorder = "array", categoryarray = donors$case_id, tickmode = "array", tickvals = donors$case_id,
-      ticktext = paste0(donors$case_id, "<br>", share), tickangle = 0, automargin = TRUE
-    ),
+    xaxis = xaxis,
     yaxis = list(title = "Pseudotime (donor-balanced percentile)", range = c(0, 1), hoverformat = ".3f")
   )
 }

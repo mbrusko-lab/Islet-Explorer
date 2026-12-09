@@ -514,6 +514,7 @@ test_that("a donor with no fitted objects keeps its denominator but has no traje
   p <- plotly::plotly_build(env$workbook_donor_pseudotime_plot(w$donor_scores, w$trajectory_scores, colors))$x
   expect_true("6004<br>0%" %in% p$layout$xaxis$ticktext)
   expect_false(any(vapply(p$data, function(trace) "6004" %in% trace$x, logical(1))))
+  expect_equal(p$layout$xaxis$range, c(-0.5, 4.5))
   expect_workbook_error(env, function(w) set_donor("6004", "median_pseudotime", 0)(add_donor(w)),
     "A donor without fitted objects has registered trajectory summaries.")
 })

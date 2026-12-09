@@ -1,0 +1,33 @@
+# Python environment for the PubApp validation notebooks.
+#
+#   conda env create -f notebooks/pubapp_validation/environment.yml
+#   conda activate pubapp-validation
+#   python notebooks/pubapp_validation/build_notebooks.py --execute
+#
+# Versions are those of the scvi-env interpreter that executed the committed notebooks
+# (2026-12-09). The app-reference exporters (app_reference/export_*.R) also need Rscript with
+# the Shiny app's R packages; R is not part of this environment.
+name: pubapp-validation
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - pip
+  - pip:
+      - numpy==2.2.6
+      - pandas==2.3.3
+      - scipy==1.16.3
+      - statsmodels==0.14.5
+      - scikit-misc==0.5.1        # skmisc.loess, the R-compatible LOESS of the trajectory notebooks
+      - matplotlib==3.10.7
+      - anndata==0.12.4
+      - h5py==3.15.1
+      - duckdb==1.5.3
+      - pyarrow==22.0.0
+      - geopandas==1.1.1
+      - shapely==2.1.2
+      - pyogrio==0.11.1
+      - nbformat==5.10.4
+      - nbclient==0.10.2
+      - ipykernel==7.1.0
+      - jupyter_client==8.6.3

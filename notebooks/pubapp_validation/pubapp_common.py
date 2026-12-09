@@ -6,10 +6,10 @@ It does not import the app or its producers. Each notebook records its checks wi
 
 Data root
 ---------
-The default is the data the development PubApp serves since 2026-12-06
-(release `split-v33-dev-be0395ca0987-a3c48fe1`, app `a3c48fe`, data `be0395ca0987`).
-Production serves `844c1d31205a`, which differs only in the four trajectory workbook files.
-To check another release, set the environment variable PUBAPP_DATA_ROOT to its `data/`
+The default is what the production PubApp serves (release `split-v33-dev-844c1d31205a-f873ea09`,
+active since 2026-12-06: app `f873ea0`, data `v33-data-20261204-844c1d31205a`; the name's "dev"
+is historical). The development PubApp was stopped and masked on 2026-12-09; the notebooks work
+only with production. To check another release, set the environment variable PUBAPP_DATA_ROOT to its `data/`
 directory before starting the kernel, or reassign `DATA` in a notebook's configuration cell.
 """
 from __future__ import annotations
@@ -23,15 +23,17 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-RUN = Path('/data/panc_CODEX/Islet-Explorer/output/v33_balanced_pseudotime_20261204')
-DEFAULT_DATA = RUN / 'release/split/releases/v33-source-20261204-be0395ca0987/data'
+OUTPUT = Path('/data/panc_CODEX/Islet-Explorer/output')
+# The production data: a local copy whose MANIFEST.sha256 and release.env match the VM's byte for byte.
+DEFAULT_DATA = OUTPUT / 'v33_peri_cosine_dev_20261204/release/split/releases/v33-source-20261204-844c1d31205a/data'
 DATA = Path(os.environ.get('PUBAPP_DATA_ROOT', DEFAULT_DATA))
 RELEASE_DIR = DATA.parent
-APP = Path(os.environ.get('PUBAPP_APP_SOURCE', RUN / 'app-source/app/shiny_app'))
-# What the development PubApp serves (HANDOFF_20261208: unchanged since 2026-12-06 15:22 UTC):
-# release split-v33-dev-be0395ca0987-a3c48fe1 = app commit a3c48fe + data v33-data-20261204-be0395ca0987.
-DEV_RELEASE = os.environ.get('PUBAPP_DEV_RELEASE', 'split-v33-dev-be0395ca0987-a3c48fe1')
-DEV_APP_COMMIT, DEV_DATA_ID = DEV_RELEASE.rsplit('-', 1)[1][:7], DEV_RELEASE.split('-')[-2]
+# A clean worktree of the production app commit; its 126 app files match the VM's app manifest.
+APP = Path(os.environ.get('PUBAPP_APP_SOURCE', OUTPUT / 'production_app_f873ea0/app/shiny_app'))
+# What production serves (VM runtime/deployments/active.state, checked 2026-12-09):
+# release split-v33-dev-844c1d31205a-f873ea09 = app commit f873ea0 + data v33-data-20261204-844c1d31205a.
+SERVED_RELEASE = os.environ.get('PUBAPP_RELEASE', 'split-v33-dev-844c1d31205a-f873ea09')
+SERVED_APP_COMMIT, SERVED_DATA_ID = SERVED_RELEASE.rsplit('-', 1)[1][:7], SERVED_RELEASE.split('-')[-2]
 
 # ---- style (app DONOR_COLORS, Paul Tol bright) -------------------------------------------
 plt.rcParams.update({
@@ -49,7 +51,7 @@ PIXEL_SIZE_UM = 0.3774
 # ---- owner rules for labels (2026-12-08) ----------------------------------------------------
 # "THERE IS NO VASCULAR CLASS" / "THE 82 VASCULAR CELLS CAN BE ADDED TO UNCLASSIFIED". In this release the
 # label 'Vascular' holds only 82 cells whose broad lineage is vascular and whose subtype is undetermined,
-# the same fallback as 'Endocrine' and 'Immune'. The dev app (a3c48fe) lists it as a phenotype; notebook 00
+# the same fallback as 'Endocrine' and 'Immune'. The served app lists it as a phenotype; notebook 00
 # records that as a failed check. Checks still compare the app's served values; the notebooks' figures
 # and summaries count these cells as unclassified.
 NOT_A_CLASS = ('Vascular',)
@@ -164,7 +166,7 @@ def status_order(df: pd.DataFrame, status_col: str, donor_col: str) -> list:
 
 
 def data_id() -> str:
-    """Short id of the served data: the release name's trailing hash (be0395ca0987 by default)."""
+    """Short id of the served data: the release name's trailing hash (844c1d31205a by default)."""
     return RELEASE_DIR.name.rsplit('-', 1)[-1]
 
 

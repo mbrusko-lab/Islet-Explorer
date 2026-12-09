@@ -41,16 +41,16 @@ check('identity', 'release.env GIT_COMMIT equals manifest git_commit', env.get('
 check('identity', 'manifest built from a clean tree', f"git_dirty={man['git_dirty']}", man['git_dirty'] is False)
 note('identity', 'uniform release status', uni.get('status'))
 
-# The notebooks target what the development PubApp serves. The app's own R code (run by the
+# The notebooks target what the production PubApp serves. The app's own R code (run by the
 # app_reference exporters) must be that commit with no local edits to the served app files.
 import subprocess
 git = lambda *a: subprocess.run(['git', '-C', str(APP), *a], capture_output=True, text=True).stdout.strip()
 head = git('rev-parse', '--short=7', 'HEAD')
 dirty = git('status', '--porcelain', '--', 'R', 'app.R', 'www', 'python')
-note('identity', 'development PubApp release', DEV_RELEASE)
-check('identity', 'app source commit = the dev release\'s app commit', f'{head} vs {DEV_APP_COMMIT}', head == DEV_APP_COMMIT)
+note('identity', 'production PubApp release', SERVED_RELEASE)
+check('identity', 'app source commit = the production release\'s app commit', f'{head} vs {SERVED_APP_COMMIT}', head == SERVED_APP_COMMIT)
 check('identity', 'no local edits to the served app files', dirty or 'clean', dirty == '')
-check('identity', 'data root = the dev release\'s data', f'{data_id()} vs {DEV_DATA_ID}', data_id() == DEV_DATA_ID)
+check('identity', 'data root = the production release\'s data', f'{data_id()} vs {SERVED_DATA_ID}', data_id() == SERVED_DATA_ID)
 
 # %% [markdown]
 # ## 2. Served files against MANIFEST.sha256

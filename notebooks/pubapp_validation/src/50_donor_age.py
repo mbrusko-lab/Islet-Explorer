@@ -201,8 +201,10 @@ ax.legend(); plt.tight_layout(); plt.show()
 # * pooled composition of the donor's Islets and Clusters, intra and peri (0–20 µm) —
 #   the app's own *Composition by donor* table (notebook 22);
 # * donor endpoints (unclassified %, CHGA+ hormone-negative %) as the app serves them (notebook 22);
-# * workbook donor scores: median composition score, median pseudotime, endocrine and immune
-#   score medians, retained share (notebooks 10–11);
+# * workbook donor scores: the median of the fitted objects' trajectory score (`median_score`, the
+#   objects' `pseudotime_raw`) and the object count; the endocrine / immune half-score medians,
+#   median pseudotime and retained share where the served workbook has them (the dev balanced
+#   pseudotime did; production's peri-only cosine trajectory does not);
 # * donor medians of object diameter and intra-cell count over the objects the Plot tab keeps.
 #
 # Each panel: donors coloured by status; the title gives Spearman ρ and p over all donors.
@@ -217,9 +219,9 @@ ax.legend(); plt.tight_layout(); plt.show()
 # tests are adjusted for their three comparisons (section 10). This follows the donor-level histology analyses in the
 # reference papers (e.g. Richardson 2023, Campbell-Thompson 2021).
 #
-# *Sensitivity column.* `p_BH` gives the Benjamini–Hochberg adjustment over 12 distinct quantities
-# (`BH_FAMILY`): tissue area; Islets, Clusters and Singles per mm²; intra Beta, Alpha, Delta and CHGA+
-# hormone-negative %; CHGA+ hormone-negative %; retained share; median object diameter; median intra cells per
+# *Sensitivity column.* `p_BH` gives the Benjamini–Hochberg adjustment over the distinct quantities in `BH_FAMILY` (12, or 11 when the served workbook has no retained share)
+# : tissue area; Islets, Clusters and Singles per mm²; intra Beta, Alpha, Delta and CHGA+
+# hormone-negative %; CHGA+ hormone-negative %; retained share (where served); median object diameter; median intra cells per
 # object. It is shown for reference only (Melton 2025 reports both uncorrected and FDR marks) and is blank for
 # the other quantities.
 
@@ -262,12 +264,14 @@ vasc = vasc.assign(case_id=vasc.case_id.astype(str)).set_index('case_id').n.rein
 X['unclassified cells (%)'] = X['unclassified cells (%)'] + 100 * vasc / cells.reindex(X.index)
 note('per-donor table', 'Vascular cells added to unclassified (total; largest change in pp)', f'{int(vasc.sum())}; {(100 * vasc / cells.reindex(X.index)).max():.4f}')
 w = wb.set_index('case_id')
-X['median composition score'] = w.median_score
-X['median pseudotime'] = w.median_pseudotime
-X['median endocrine score'] = w.median_score_endocrine
-X['median immune score'] = w.median_score_immune
-X['retained share'] = w.retained_share
+X['median trajectory score (workbook)'] = w.median_score
 X['objects (workbook)'] = w.n_objects
+for col, lab in (('median_pseudotime', 'median pseudotime'), ('median_score_endocrine', 'median endocrine score'),
+                 ('median_score_immune', 'median immune score'), ('retained_share', 'retained share')):
+    if col in w:
+        X[lab] = w[col]
+note('per-donor table', 'workbook donor columns not served by this release',
+     [c for c in ('median_pseudotime', 'median_score_endocrine', 'median_score_immune', 'retained_share') if c not in w] or 'none')
 X['median object diameter (µm)'] = kept.groupby('case_id').islet_diam_um.median()
 X['median intra cells per object'] = comp[comp.object_class.isin(['Islet', 'EndocrineCluster'])].groupby('case_id').total_cells_core.median()
 X = X.astype(float)
@@ -275,6 +279,7 @@ BH_FAMILY = ['tissue area (mm²)', 'Islets per mm²', 'Clusters per mm²', 'Sing
              'intra Beta cell (%)', 'intra Alpha cell (%)', 'intra Delta cell (%)',
              'intra CHGA+ hormone-negative (%)', 'CHGA+ hormone-negative (%)', 'retained share',
              'median object diameter (µm)', 'median intra cells per object']
+BH_FAMILY = [q for q in BH_FAMILY if q in X]   # 'retained share' exists only where the workbook serves it
 from statsmodels.stats.multitest import multipletests
 def bh(p):
     """BH-adjusted p over the BH_FAMILY entries of p (indexed by quantity); NaN outside the family."""
@@ -369,7 +374,7 @@ axes[0].legend(fontsize=8); plt.tight_layout(); plt.show()
 # ## 6. Object-level distributions per donor, ordered by age
 #
 # The per-object values behind the donor medians: each donor's objects (Plot tab kept rows for the
-# Beta share and diameter; workbook fitted objects for the composition score), donors ordered by
+# Beta share and diameter; workbook fitted objects for the trajectory score), donors ordered by
 # age and coloured by status. Box = quartiles, whiskers 1.5 × IQR, outliers not drawn.
 
 # %%
@@ -378,7 +383,7 @@ obj = obj[obj.fitted.astype(str).str.upper().isin(['TRUE', '1'])]
 order = dm.sort_values('age_years_npod').index.tolist()
 panels = (('Beta share of intra cells (%) — Plot tab objects', kept, 'value'),
           ('object diameter (µm) — Plot tab objects', kept, 'islet_diam_um'),
-          ('composition score — workbook fitted objects', obj, 'pseudotime_raw'))
+          ('trajectory score (pseudotime_raw) — workbook fitted objects', obj, 'pseudotime_raw'))
 fig, axes = plt.subplots(len(panels), 1, figsize=(15, 3.4 * len(panels)), sharex=True)
 for ax, (title, df, col) in zip(axes, panels):
     data = [df.loc[df.case_id == c, col].dropna().values for c in order]
@@ -624,13 +629,13 @@ for label in DUNN.group.unique():
 #
 # Object-level distributions behind the donor values (objects are not independent: they are nested in donors,
 # so no test is run on them). Cumulative distributions of the Beta share and the diameter (Plot tab objects),
-# the composition score (workbook fitted objects), per status, young dashed and older solid. Legends give
+# the trajectory score (workbook fitted objects), per status, young dashed and older solid. Legends give
 # objects and donors.
 
 # %%
 kept['age_band'] = kept.case_id.map(dm.age_band); obj['age_band'] = obj.case_id.map(dm.age_band)
 panels = (('Beta share of intra cells (%)', kept, 'value'), ('object diameter (µm)', kept, 'islet_diam_um'),
-          ('composition score', obj, 'pseudotime_raw'))
+          ('trajectory score (pseudotime_raw)', obj, 'pseudotime_raw'))
 fig, axes = plt.subplots(len(panels), 3, figsize=(16, 3.6 * len(panels)))
 for i, (lab, df, col) in enumerate(panels):
     for j, s in enumerate(STATUSES):

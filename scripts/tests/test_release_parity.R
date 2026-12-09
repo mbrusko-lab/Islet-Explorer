@@ -430,7 +430,7 @@ test_that("the passthrough list follows the schema and refuses the wrong schema 
   expect_true(all(c("uniform_release.json", "endocrine_objects_by_donor.csv", "protein_phenotype_rules.csv",
                     "donor_metadata.csv", "adata_ins_root.h5ad") %in% five$required))
   expect_identical(five$optional, c("macrophage_intra_reportability.csv", "phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
-                                    "endocrine_object_audit.json"))
+                                    "endocrine_object_audit.json", "endocrine_object_classes.csv"))
   expect_error(builder$release_passthrough_files("1", uniform), "--schema 5")
   expect_error(builder$release_passthrough_files("5", frozen), "uniform root")
   expect_error(builder$release_passthrough_files("4", frozen), "Unsupported --schema 4")
@@ -485,6 +485,7 @@ test_that("compressed GeoJSON is read through GDAL's gzip file system", {
 test_that("reviewed publication preserves every outline across different cell counts", {
   builder <- new.env(parent = globalenv())
   sys.source("scripts/build_release_data.R", envir = builder)
+  sys.source("app/shiny_app/R/object_class_rule.R", envir = builder)
   root <- tempfile("reviewed-objects-")
   dir.create(file.path(root, "cells"), recursive = TRUE)
   on.exit(unlink(root, recursive = TRUE), add = TRUE)
@@ -511,8 +512,29 @@ test_that("reviewed publication preserves every outline across different cell co
   expect_equal(outlines$islet_key, c("Cluster_1", "Islet_2", "Cluster_3", "Single_4"))
   lookup <- outlines[1:3, ]
   data.table::fwrite(lookup[3:1, ], file.path(root, "islet_spatial_lookup.csv"))
-  census <- data.frame(case_id = 42L, islets = 1L, clusters = 2L, singles = 1L)
+  census <- data.frame(case_id = 42L, islets = 1L, clusters = 2L, singles = 1L, singles_Beta_cell = 1L,
+                       singles_Alpha_cell = 0L, singles_Delta_cell = 0L, `singles_CHGAplus_hormone-negative` = 0L,
+                       check.names = FALSE)
   data.table::fwrite(census, file.path(root, "endocrine_objects_by_donor.csv"))
+  # Classes under the owner's rule of 2026-12-07: QC-passing endocrine intra cells and core area.
+  ledger <- data.frame(case_id = 42L, object_uuid = c("c1", "i2", "c3", "s4"),
+                       object_name = c("Cluster_1", "Islet_2", "Cluster_3", "Single_4"),
+                       object_class = c("EndocrineCluster", "Islet", "EndocrineCluster", "EndocrineSingle"),
+                       core_area_um2 = c(500, 1000, 300, 50), intra_cells = c(2L, 3L, 3L, 1L),
+                       qc_endocrine_core_cells = c(2L, 2L, 3L, 1L),
+                       qc_endocrine_Beta_cell = c(0L, 2L, 0L, 1L), qc_endocrine_Alpha_cell = c(2L, 0L, 0L, 0L),
+                       qc_endocrine_Delta_cell = c(0L, 0L, 3L, 0L), `qc_endocrine_CHGAplus_hormone-negative` = 0L,
+                       check.names = FALSE)
+  write_release <- function(ledger, schema = "pancfloyd.single_object_membership/2") {
+    path <- file.path(root, "endocrine_object_classes.csv")
+    utils::write.csv(ledger, path, row.names = FALSE)
+    jsonlite::write_json(list(objects = 3L, single_object_census = list(schema = schema),
+                              object_call = list(rule = "qc-endocrine", schema = "pancfloyd.endocrine_object_classes/1",
+                                                 file = basename(path), classified = nrow(ledger),
+                                                 sha256 = builder$sha256_file(path))),
+                         file.path(root, "uniform_release.json"), auto_unbox = TRUE)
+  }
+  write_release(ledger)
   ids <- paste(lookup$case_id, lookup$islet_key, sep = "_")
   files <- file.path(root, "cells", paste0(ids, ".csv"))
   cells <- data.frame(cell_region = c("core", "peri"), phenotype = c("Macrophage", "Alpha cell"))
@@ -530,6 +552,13 @@ test_that("reviewed publication preserves every outline across different cell co
   parents <- data.frame(case_id = 42L, islet_key = "Islet_2")
   check <- function() builder$validate_reviewed_object_cohort(root, prepared, "Alpha cell", outlines, parents)
   expect_equal(check(), 3L)
+  wrong <- ledger
+  wrong$qc_endocrine_core_cells[2] <- wrong$qc_endocrine_Beta_cell[2] <- 1L  # one qualifying cell: a Single
+  write_release(wrong)
+  expect_error(check(), "class rule")
+  write_release(ledger, schema = "pancfloyd.single_object_membership/1")
+  expect_error(check(), "superseded object class rule")
+  write_release(ledger)
   parents$islet_key <- "Single_99"
   expect_error(check(), "tissue cell associations reference absent cores: 42_Single_99")
   parents$islet_key <- "Islet_2"
@@ -551,4 +580,91 @@ test_that("reviewed publication preserves every outline across different cell co
   unlink(files[1])
   prepared <- lapply(prepared, function(t) t[-1, , drop = FALSE])
   expect_error(check(), "drill-down object IDs disagree: 42_Cluster_1")
+})
+
+test_that("the release validator applies the endocrine object class rule", {
+  validator <- new.env(parent = globalenv())
+  sys.source("scripts/verify_release_data.R", envir = validator)
+  root <- tempfile("validated-objects-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
+  sha <- function(path) digest::digest(file = path, algo = "sha256", serialize = FALSE)
+  census_path <- file.path(root, "endocrine_objects_by_donor.csv")
+  class_path <- file.path(root, "endocrine_object_classes.csv")
+  census <- data.frame(case_id = 42L, islets = 1L, clusters = 1L, singles = 1L, singles_Beta_cell = 1L,
+                       singles_Alpha_cell = 0L, singles_Delta_cell = 0L, `singles_CHGAplus_hormone-negative` = 0L,
+                       check.names = FALSE)
+  ledger <- data.frame(case_id = 42L, object_uuid = c("c1", "i2", "s3"),
+                       object_name = c("Cluster_1", "Islet_2", "Single_3"),
+                       object_class = c("EndocrineCluster", "Islet", "EndocrineSingle"),
+                       core_area_um2 = c(500, 1000, 50), intra_cells = c(4L, 2L, 1L), qc_endocrine_core_cells = c(2L, 2L, 1L),
+                       qc_endocrine_Beta_cell = c(0L, 2L, 1L), qc_endocrine_Alpha_cell = c(2L, 0L, 0L),
+                       qc_endocrine_Delta_cell = 0L, `qc_endocrine_CHGAplus_hormone-negative` = 0L,
+                       check.names = FALSE)
+  dir.create(file.path(root, "geometry"))
+  geometry_path <- file.path(root, "geometry", "0042.gpkg")
+  geometry <- function(owners, empty_peri = FALSE) {
+    outlines <- data.frame(
+      classification = sprintf('{"name":"%s"}', c("Islet", "Islet", "EndocrineSingle", rep("IsletExpanded", 2))),
+      object_class = ledger$object_class[c(1:3, 1:2)],
+      name = c(ledger$object_name, paste0(ledger$object_name[1:2], "_exp20um")),
+      qupath_object_id = c(ledger$object_uuid, NA, NA),
+      parent_core_uuid = c(NA, NA, NA, owners))
+    box <- function(x, r) sf::st_polygon(list(rbind(c(x - r, -r), c(x + r, -r), c(x + r, r), c(x - r, r), c(x - r, -r))))
+    shapes <- sf::st_sfc(box(0, 2), box(20, 2), box(40, 2), box(0, if (empty_peri) 2 else 4), box(20, 4))
+    sf::st_write(sf::st_sf(outlines, geometry = shapes),
+                 geometry_path, layer = "segmentation", delete_layer = TRUE, quiet = TRUE)
+  }
+  # Writes the release's census, class table and uniform_release.json, and returns the manifest as read back.
+  write_release <- function(ledger, census, schema = "pancfloyd.single_object_membership/2", object_call = TRUE) {
+    utils::write.csv(census, census_path, row.names = FALSE)
+    utils::write.csv(ledger, class_path, row.names = FALSE)
+    uniform <- list(objects = 2L,
+                    single_object_census = list(schema = schema, file = basename(census_path), sha256 = sha(census_path)))
+    if (object_call) {
+      uniform$object_call <- list(rule = "qc-endocrine", schema = "pancfloyd.endocrine_object_classes/1",
+                                  file = basename(class_path), classified = nrow(ledger), sha256 = sha(class_path))
+    }
+    path <- file.path(root, "uniform_release.json")
+    jsonlite::write_json(uniform, path, auto_unbox = TRUE)
+    jsonlite::read_json(path, simplifyVector = TRUE)
+  }
+  check <- function(uniform) validator$check_release_object_classes(root, uniform, "app/shiny_app/R/object_class_rule.R")
+  geometry(c("c1", "i2"))
+  expect_true(check(write_release(ledger, census)))
+  geometry(c("c1", "s3"))
+  expect_error(check(write_release(ledger, census)), "exactly one band per Islet or Cluster UUID")
+  geometry(c("c1", "c1"))
+  expect_error(check(write_release(ledger, census)), "exactly one band per Islet or Cluster UUID")
+  geometry(c("c1", "i2"), empty_peri = TRUE)
+  expect_error(check(write_release(ledger, census)), "has no positive peri area")
+  geometry(c("c1", "i2"))
+  # A large object with one qualifying cell is a Single, whatever its area.
+  wrong <- ledger
+  wrong$qc_endocrine_core_cells[2] <- wrong$qc_endocrine_Beta_cell[2] <- 1L
+  expect_error(check(write_release(wrong, census)), "disagree with the class rule")
+  # An object without a QC-passing endocrine intra cell has no class and is not served.
+  wrong <- ledger
+  wrong$qc_endocrine_core_cells[1] <- wrong$qc_endocrine_Alpha_cell[1] <- 0L
+  expect_error(check(write_release(wrong, census)), "no qualifying endocrine cell")
+  # A Single holds one cell (owner, 2026-12-07).
+  wrong <- ledger
+  wrong$intra_cells[3] <- 7L
+  expect_error(check(write_release(wrong, census)), "Singles hold more than one cell")
+  wrong <- census
+  wrong$clusters <- 2L
+  expect_error(check(write_release(ledger, wrong)), "census of clusters disagrees")
+  wrong <- census
+  wrong$singles_Beta_cell <- 0L
+  wrong$singles_Alpha_cell <- 1L
+  expect_error(check(write_release(ledger, wrong)), "census of Beta cell Singles disagrees")
+  expect_error(check(write_release(ledger, census, schema = "pancfloyd.single_object_membership/1")),
+               "predates the object class rule")
+  expect_error(check(write_release(ledger, census, object_call = FALSE)), "under the current rule")
+  uniform <- write_release(ledger, census)
+  utils::write.csv(transform(census, islets = 2L), census_path, row.names = FALSE)
+  expect_error(check(uniform), "differs from the release")
+  uniform <- write_release(ledger, census)
+  utils::write.csv(ledger[-3, ], class_path, row.names = FALSE)
+  expect_error(check(uniform), "class table is missing or differs")
 })

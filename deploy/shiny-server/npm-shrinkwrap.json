@@ -25,7 +25,7 @@
         "nan": "^2.28.0",
         "optimist": "github:rstudio/node-optimist#dbbadda31e53b63225a57e172a528b1ddc52be52",
         "pause": "0.1.0",
-        "permessage-deflate": "0.1.7",
+        "permessage-deflate": "0.2.0",
         "q": "^1.5.1",
         "qs": "^6.16.0",
         "send": "^1.2.1",
@@ -3317,12 +3317,15 @@
       }
     },
     "node_modules/permessage-deflate": {
-      "version": "0.1.7",
-      "resolved": "https://registry.npmjs.org/permessage-deflate/-/permessage-deflate-0.1.7.tgz",
-      "integrity": "sha512-EUNi/RIsyJ1P1u9QHFwMOUWMYetqlE22ZgGbad7YP856WF4BFF0B7DuNy6vEGsgNNud6c/SkdWzkne71hH8MjA==",
+      "version": "0.2.0",
+      "resolved": "https://registry.npmjs.org/permessage-deflate/-/permessage-deflate-0.2.0.tgz",
+      "integrity": "sha512-mKSymp3UHoEfGFmV5Any2iLkjr0VCq5GOvL5YhX2fMku+fqVkN1IyTN6/fLaHyM86vvIXxd7jYlCA4G5jKmkqA==",
       "license": "Apache-2.0",
       "dependencies": {
         "safe-buffer": "*"
+      },
+      "engines": {
+        "node": ">=0.10.0"
       }
     },
     "node_modules/picocolors": {
@@ -4315,25 +4318,26 @@
       }
     },
     "node_modules/websocket-driver": {
-      "version": "0.7.5",
-      "resolved": "https://registry.npmjs.org/websocket-driver/-/websocket-driver-0.7.5.tgz",
-      "integrity": "sha512-ZL2+3c7kMBdIRCMz6l8jQMHyGVxj+UL+xVk74Ombiciboca8rHa15L86B19E5oh1pL9Ii/uj54gtsIrZGMo6zA==",
+      "version": "0.8.3",
+      "resolved": "https://registry.npmjs.org/websocket-driver/-/websocket-driver-0.8.3.tgz",
+      "integrity": "sha512-p8+UX0d2H+gKfbaHOhr201sNQ/+vmkCULSGqRJp5pOxzOG8KKGnbuzqDuhoPqnKNC/vgM1c0COdMKSTjasDNpA==",
       "license": "Apache-2.0",
       "dependencies": {
         "http-parser-js": ">=0.5.1",
         "safe-buffer": ">=5.1.0",
-        "websocket-extensions": ">=0.1.1"
+        "websocket-extensions": ">=0.2.0"
       },
       "engines": {
-        "node": ">=0.8.0"
+        "node": ">=0.10.0"
       }
     },
     "node_modules/websocket-extensions": {
-      "version": "0.1.4",
-      "resolved": "https://registry.npmjs.org/websocket-extensions/-/websocket-extensions-0.1.4.tgz",
-      "integrity": "sha512-OqedPIGOfsDlo31UNwYbCFMSaO9m9G/0faIHj5/dZFDMFqPTcx6UwqyOy3COEaEOg/9VsGIpdqn62W5KhoKSpg==",
+      "version": "0.3.0",
+      "resolved": "https://registry.npmjs.org/websocket-extensions/-/websocket-extensions-0.3.0.tgz",
+      "integrity": "sha512-BPYQfFy0QTIibncavBZWTnHn1SpJzq1f+2u6qPN6SnoaTwKNV5U/PKhgddcmGdPZuPnXXw41AYi0u8BqOkbEbA==",
+      "license": "Apache-2.0",
       "engines": {
-        "node": ">=0.8.0"
+        "node": ">=0.10.0"
       }
     },
     "node_modules/which": {

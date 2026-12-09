@@ -129,9 +129,8 @@ cluster_membership <- function(comp, leiden_col) {
 .distance_profile_cache <- new.env(parent = emptyenv())
 
 #' Counts of every analyzed cell by donor, phenotype and distance bin, plus each donor's tissue counts (cells
-#' outside every endocrine object and its band). Read once per worker from the cell-distance table, without the
-#' retired-label filter of load_cell_distance(): the immune total counts the cells without a subtype. NULL when the
-#' table is absent.
+#' outside every endocrine object and its band). The tissue reference includes cells without a measured distance
+#' or a subtype. Read once per worker; NULL when the table is absent.
 donor_distance_profile <- function() {
   if (!is.null(.distance_profile_cache$data)) return(.distance_profile_cache$data)
   if (!cell_distance_available()) return(NULL)
@@ -145,7 +144,7 @@ donor_distance_profile <- function() {
                       " ELSE '", DISTANCE_BIN_LABELS[length(DISTANCE_BIN_LABELS)], "' END")
       bins <- DBI::dbGetQuery(con, paste0(
         "SELECT CAST(case_id AS VARCHAR) AS case_id, donor_status, phenotype, ", cases, " AS bin, ",
-        "count(*) AS n FROM ", rel, " WHERE signed_dist IS NOT NULL GROUP BY 1, 2, 3, 4"))
+        "count(*) AS n FROM ", rel, " WHERE isfinite(signed_dist) GROUP BY 1, 2, 3, 4"))
       tissue <- DBI::dbGetQuery(con, paste0(
         "SELECT CAST(case_id AS VARCHAR) AS case_id, donor_status, phenotype, count(*) AS n FROM ", rel,
         " WHERE cell_region = 'tissue' GROUP BY 1, 2, 3"))
@@ -154,9 +153,9 @@ donor_distance_profile <- function() {
       df <- data.table::fread(CELL_DISTANCE_PATH, select = c("case_id", "donor_status", "cell_region",
                                                              "phenotype", "signed_dist"),
                               colClasses = list(character = c("case_id", "donor_status", "cell_region", "phenotype")))
-      df <- df[is.finite(df$signed_dist)]
-      df$bin <- as.character(cut(df$signed_dist, DISTANCE_BIN_BREAKS, labels = DISTANCE_BIN_LABELS, right = FALSE))
-      bins <- as.data.frame(df[, list(n = .N), by = c("case_id", "donor_status", "phenotype", "bin")])
+      d <- df[is.finite(df$signed_dist)]
+      d$bin <- as.character(cut(d$signed_dist, DISTANCE_BIN_BREAKS, labels = DISTANCE_BIN_LABELS, right = FALSE))
+      bins <- as.data.frame(d[, list(n = .N), by = c("case_id", "donor_status", "phenotype", "bin")])
       tissue <- as.data.frame(df[df$cell_region == "tissue", list(n = .N),
                                  by = c("case_id", "donor_status", "phenotype")])
       list(bins = bins, tissue = tissue)

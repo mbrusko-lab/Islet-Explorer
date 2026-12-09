@@ -124,7 +124,7 @@ viewer_server <- function(id, forced_image, current_tab) {
         error = function(e) e
       )
       if (inherits(names_vec, "error")) {
-        info$channel_error <- "The verified channel map for this donor is unavailable."
+        info$channel_error <- "The verified channel map for this subject is unavailable."
         return(info)
       }
       ch_b64 <- build_channel_config_b64(names_vec)

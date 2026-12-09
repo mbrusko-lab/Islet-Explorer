@@ -1,41 +1,92 @@
 source(.find_source("R/public_cell_labels.R"))
+source(.find_source("R/object_class_rule.R"))
 source(.find_source("R/object_counts.R"))
 
-test_that("current census counts unique objects and measures nuclear support independently", {
-  dir <- withr::local_tempdir()
+# A two-donor v33 release under the owner's object class rule (2026-12-07): one row per served object with its
+# intra cells, its QC-passing endocrine intra cells by type, and the census of schema 2. A Single holds one cell.
+.v33_ledger <- function() {
+  rows <- data.frame(case_id = c(1L, 1L, 1L, 1L, 2L),
+                     object_uuid = sprintf("00000000-0000-0000-0000-%012d", 1:5),
+                     object_name = c("Islet_1", "Cluster_2", "Single_3", "Single_4", "Single_1"),
+                     object_class = c("Islet", "EndocrineCluster", "EndocrineSingle", "EndocrineSingle", "EndocrineSingle"),
+                     core_area_um2 = c(1500, 961.5, 40, 2000, 30), intra_cells = c(6L, 3L, 1L, 1L, 1L),
+                     stringsAsFactors = FALSE)
+  types <- rbind(c(3, 1, 0, 0), c(0, 2, 0, 0), c(1, 0, 0, 0), c(0, 0, 1, 0), c(0, 0, 0, 1))
+  for (i in seq_along(OBJECT_CLASS_TYPE_COLUMNS)) rows[[OBJECT_CLASS_TYPE_COLUMNS[[i]]]] <- as.integer(types[, i])
+  rows$qc_endocrine_core_cells <- as.integer(rowSums(types))
+  rows
+}
+
+.v33_census <- function() {
+  d <- data.frame(case_id = c(1L, 2L), donor_status = c("ND", "T1D"), tissue_area_mm2 = c(2, 4),
+                  islets = c(1L, 0L), clusters = c(1L, 0L), singles = c(2L, 1L),
+                  single_census_schema = SINGLE_CENSUS_SCHEMA)
+  d$singles_Beta_cell <- c(1L, 0L)
+  d$singles_Alpha_cell <- c(0L, 0L)
+  d$singles_Delta_cell <- c(1L, 0L)
+  d[["singles_CHGAplus_hormone-negative"]] <- c(0L, 1L)
+  d$singles_endocrine_cell_edge_eligible <- c(2L, 1L)
+  d$singles_endocrine_cell_edge_excluded <- c(0L, 0L)
+  d$islets_per_mm2 <- d$clusters_per_mm2 <- d$singles_per_mm2 <- 0  # recomputed on load
+  d
+}
+
+.v33_release <- function(dir, census = .v33_census(), ledger = .v33_ledger(), schema = SINGLE_CENSUS_SCHEMA) {
   path <- file.path(dir, "endocrine_objects_by_donor.csv")
-  d <- data.frame(case_id=1, donor_status="ND", singles=4L, single_census_schema="pancfloyd.single_object_membership/1")
-  for (field in unname(V33_SINGLE_TYPE_COLUMNS)) d[[field]] <- 0L
-  d$singles_Beta_cell <- 1L
-  d$singles_unresolved_identity <- 1L
-  d$singles_multiple_eligible_cells <- 1L
-  d$singles_no_eligible_cells <- 1L
-  d$singles_with_eligible_cells <- 3L
-  d$singles_one_eligible_cell <- 2L
-  d$singles_with_eligible_nuclei <- 2L
-  d$singles_with_eligible_cells_without_eligible_nuclei <- 1L
-  save <- function(data) {
-    utils::write.csv(data, path, row.names=FALSE)
-    entry <- list(schema=d$single_census_schema, file=basename(path), objects=4L, typing_ready_sha256="typing",
-                  scientific_ready_sha256="nuclei", sha256=digest::digest(file=path, algo="sha256", serialize=FALSE))
-    list(review_schema="uniform.terminal_typing/33", donors=1L, single_object_census=entry,
-         typing_ready_sha256="typing", scientific_ready_sha256="nuclei")
-  }
-  manifest <- save(d)
-  actual <- read_object_counts(path, manifest)
+  utils::write.csv(census, path, row.names = FALSE)
+  classes <- file.path(dir, OBJECT_CLASS_FILE)
+  utils::write.csv(ledger, classes, row.names = FALSE)
+  sha <- function(p) digest::digest(file = p, algo = "sha256", serialize = FALSE)
+  list(path = path, manifest = list(
+    review_schema = "uniform.terminal_typing/33", donors = nrow(census), objects = 2L,
+    typing_ready_sha256 = "typing", scientific_ready_sha256 = "nuclei",
+    single_object_census = list(schema = schema, file = basename(path), objects = sum(census$singles),
+                                typing_ready_sha256 = "typing", scientific_ready_sha256 = "nuclei", sha256 = sha(path)),
+    object_call = list(rule = OBJECT_CLASS_RULE, schema = OBJECT_CLASS_SCHEMA, file = OBJECT_CLASS_FILE,
+                       sha256 = sha(classes), classified = nrow(ledger))))
+}
+
+test_that("the v33 census counts final classes and types each Single by its one endocrine cell", {
+  release <- .v33_release(withr::local_tempdir())
+  actual <- read_object_counts(release$path, release$manifest)
   expect_true(current_single_census(actual))
-  expect_equal(sum(actual[unname(V33_SINGLE_TYPE_COLUMNS)]), actual$singles)
-  expect_equal(actual$singles_unresolved_identity, 1)
-  expect_false("singles_not_analysed" %in% names(actual))
-  expect_false(any(grepl("no nucleus", single_census_header(actual), ignore.case=TRUE)))
-  expect_error(read_object_counts(path, NULL), "matching release")
-  changed <- d
-  changed$singles_missing_identity <- NA_integer_
-  expect_error(read_object_counts(path, save(changed)), "incomplete")
-  expect_error(read_object_counts(path, manifest), "does not match")
-  changed <- d
-  changed$singles_with_eligible_nuclei <- 0L
-  expect_error(read_object_counts(path, save(changed)), "does not reconcile")
+  expect_equal(rowSums(actual[unname(SINGLE_TYPE_COLUMNS)]), actual$singles)
+  expect_equal(actual$singles_per_mm2, c(1, 0.25))
+  expect_equal(actual$islets_per_mm2, c(0.5, 0))
+  expect_true(any(grepl("pass cell QC", single_census_header(actual))))
+  expect_error(read_object_counts(release$path, NULL), "matching release")
+})
+
+test_that("the v33 census refuses objects that break the class rule or the census", {
+  dir <- withr::local_tempdir()
+  release <- function(...) .v33_release(dir, ...)
+  read <- function(r) read_object_counts(r$path, r$manifest)
+  ledger <- .v33_ledger()
+  ledger$object_class[4] <- "EndocrineCluster"  # 2,000 µm² but one qualifying cell: a Single
+  ledger$object_name[4] <- "Cluster_5"
+  expect_error(read(release(ledger = ledger)), "class rule")
+  ledger <- .v33_ledger()
+  ledger[3, c("qc_endocrine_core_cells", "qc_endocrine_Beta_cell")] <- 0L  # no qualifying cell: not served
+  expect_error(read(release(ledger = ledger)), "no qualifying endocrine cell")
+  ledger <- .v33_ledger()
+  ledger$intra_cells[4] <- 7L  # a Single's outline holding other cells
+  expect_error(read(release(ledger = ledger)), "Singles hold more than one cell")
+  ledger <- .v33_ledger()
+  ledger$intra_cells[1] <- 3L  # fewer cells than its four qualifying cells
+  expect_error(read(release(ledger = ledger)), "fewer cells than qualify")
+  census <- .v33_census()
+  census[1, c("singles_Beta_cell", "singles_Delta_cell")] <- c(2L, 0L)
+  expect_error(read(release(census = census)), "Beta cell Singles")
+  census <- .v33_census()
+  census$singles_endocrine_cell_edge_excluded[1] <- 1L
+  expect_error(read(release(census = census)), "does not reconcile")
+  census <- .v33_census()
+  census[1, c("singles_endocrine_cell_edge_eligible", "singles_endocrine_cell_edge_excluded")] <- c(1L, 1L)
+  expect_error(read(release(census = census)), "reaching the image edge is not counted")
+  expect_error(read(release(schema = "pancfloyd.single_object_membership/1")), "does not match")
+  current <- release()
+  utils::write.csv(.v33_ledger()[-5, ], file.path(dir, OBJECT_CLASS_FILE), row.names = FALSE)
+  expect_error(read(current), "differs from the release")
 })
 
 test_that("legacy object tables use the original Single categories", {
@@ -65,19 +116,19 @@ test_that("legacy object tables use the original Single categories", {
 
 test_that("v33 bars show classified endocrine types as a proportion within each donor", {
   d <- data.frame(case_id = c("11", "22", "33"), donor_status = factor(c("ND", "Aab+", "T1D")),
-                  single_census_schema = "pancfloyd.single_object_membership/1")
-  for (field in unname(V33_SINGLE_TYPE_COLUMNS)) d[[field]] <- c(4L, 9L, 7L)
+                  single_census_schema = SINGLE_CENSUS_SCHEMA)
   d$singles_Beta_cell <- c(6L, 0L, 0L)
   d$singles_Alpha_cell <- c(0L, 3L, 0L)
   d$singles_Delta_cell <- c(1L, 0L, 0L)
   d[["singles_CHGAplus_hormone-negative"]] <- c(0L, 1L, 0L)
-  d$singles_Endocrine_subtype_undetermined <- c(1L, 0L, 9L)
-  d$singles <- rowSums(d[unname(V33_SINGLE_TYPE_COLUMNS)])
+  d$singles <- rowSums(d[unname(SINGLE_TYPE_COLUMNS)])
+  d$singles_endocrine_cell_edge_eligible <- d$singles
+  d$singles_endocrine_cell_edge_excluded <- 0L
 
   export <- object_counts_export(d)
   expect_equal(export$singles_classified_endocrine, c(7, 4, 0))
   expect_equal(export$proportion_singles_Beta_cell, c(6/7, 0, NA))
-  expect_false(any(setdiff(V33_SINGLE_TYPE_COLUMNS, SINGLE_TYPE_COLUMNS) %in% names(export)))
+  expect_true(all(SINGLE_EDGE_COLUMNS %in% names(export)))
   p <- .single_type_plot(d)
   expect_equal(p$layout$barmode, "stack")
   expect_match(p$layout$yaxis$tickformat, "%")

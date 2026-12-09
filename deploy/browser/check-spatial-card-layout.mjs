@@ -148,12 +148,11 @@ async function plotSnapshot() {
   return page.evaluate(() => {
     const fields = trace => ({ name: trace.name, x: Array.from(trace.x || []), y: Array.from(trace.y || []),
       error: trace.error_y, dash: trace.line?.dash });
-    const gradient = document.getElementById('spatial-immune_gradient')?.data || [];
+    // b0378d1 (2026-12-04) removed the immune gradient, insulitis and beta-immune cards; the remaining cohort cards
+    // must not follow the tissue donor.
     return { donor: document.getElementById('spatial-donor').value,
-      gradientDonor: gradient.filter(t => /^Donor /.test(t.name || '')).map(fields),
-      gradientCohort: gradient.filter(t => !/^Donor /.test(t.name || '')).map(fields),
       others: Object.fromEntries(['spatial-leiden_umap', 'spatial-spatial_umap_immune', 'spatial-cluster_composition',
-        'spatial-insulitis_bars', 'spatial-beta_immune'].map(id => [id, (document.getElementById(id)?.data || []).map(fields)])),
+        'spatial-enrichment_bars', 'spatial-enrichment_heatmap'].map(id => [id, (document.getElementById(id)?.data || []).map(fields)])),
       tissue: document.querySelector('#spatial-tissue_scatter img').src,
     };
   });
@@ -185,7 +184,8 @@ try {
       visible: el.closest('.shiny-input-container').getBoundingClientRect().height > 0,
       closed: [...document.querySelectorAll('.tab-pane.active .tab-controls details')].every(x => !x.open) }));
     assert(state.outside && state.visible && state.closed);
-    assert.equal(state.heading, 'Donor For Tissue And Immune Gradient'); return state;
+    // Renamed in b0378d1 (2026-12-04), when the immune gradient card was removed.
+    assert.equal(state.heading, 'Tissue Scatter Donor'); return state;
   });
   if (scope === 'all') for (const width of [1200, 1600]) await check(`default_tissue_${width}`, () => captureTissue('default', width));
   await check('gal3_dense_selection', async () => {
@@ -234,8 +234,9 @@ try {
     assert.deepEqual(reset.domain, before.domain); assert(reset.stableOutputElement);
     return { before: before.domain, zoom: zoom.domain, reset: reset.domain, events };
   });
-  if (scope === 'all') await check('donor_changes_tissue_and_gradient_overlay_only', async () => {
-    await page.waitForFunction(() => document.getElementById('spatial-immune_gradient')?.data?.some(t => /^Donor /.test(t.name || '')));
+  if (scope === 'all') await check('donor_changes_tissue_only', async () => {
+    await page.waitForFunction(() => ['spatial-leiden_umap', 'spatial-cluster_composition']
+      .every(id => document.getElementById(id)?.data?.length));
     await idle(); const before = await plotSnapshot();
     const next = await page.$eval('#spatial-donor', el => Object.keys(el.selectize?.options || {}).find(value => value !== el.value));
     assert(next, 'Second donor missing');
@@ -245,13 +246,12 @@ try {
     const option = `.selectize-dropdown .option[data-value=${JSON.stringify(next)}]`;
     await page.waitForSelector(option, { visible: true });
     await page.click(option); await handle.dispose();
-    await page.waitForFunction(next => document.getElementById('spatial-donor').value === next &&
-      document.getElementById('spatial-immune_gradient')?.data?.some(t => (t.name || '').startsWith(`Donor ${Number(next)} (`)), {}, next);
+    await page.waitForFunction((next, src) => document.getElementById('spatial-donor').value === next &&
+      document.querySelector('#spatial-tissue_scatter img')?.src !== src, {}, next, before.tissue);
     await tissueReady(); const after = await plotSnapshot();
-    assert.notEqual(before.tissue, after.tissue); assert.notDeepEqual(before.gradientDonor, after.gradientDonor);
-    assert.deepEqual(before.gradientCohort, after.gradientCohort); assert.deepEqual(before.others, after.others);
-    return { beforeDonor: before.donor, afterDonor: after.donor, changedOverlay: after.gradientDonor.map(t => t.name),
-      unaffectedCards: Object.keys(after.others), cohortUnchanged: true, tissueChanged: true };
+    assert.notEqual(before.tissue, after.tissue); assert.deepEqual(before.others, after.others);
+    return { beforeDonor: before.donor, afterDonor: after.donor,
+      unaffectedCards: Object.keys(after.others).filter(id => after.others[id].length), tissueChanged: true };
   });
   for (const width of [1200, 1600]) await check(`distance_controls_and_headings_${width}`, async () => {
     await page.setViewport({ width, height: 1300, deviceScaleFactor: 1 }); await idle();

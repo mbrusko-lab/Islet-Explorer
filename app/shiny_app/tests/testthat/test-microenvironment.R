@@ -22,17 +22,6 @@ test_that("overlap captions retain the distinction between marker area and cell 
   expect_identical(drilldown_measure_label(c("crossed_frac_nerve", "crossed_frac_lymphatic",
       "crossed_frac_vessel", "PDPN", "B3TUBB", "CD34")),
     c("βIII-tubulin overlap fraction", "Podoplanin overlap fraction", "CD31 overlap fraction", "PDPN", "B3TUBB", "CD34"))
-  env <- new.env(parent = globalenv())
-  env$phenotype_is_unclassified <- function(x) x == "Unclassified"
-  env$phenotype_text <- identity
-  sys.source(.find_source("R/mod_trajectory_server.R"), env)
-  keys <- c("peri_Endothelium Lymphatic__count", "peri_Endothelium Lymphatic__lymphatic", "peri_Neural__nerve",
-            "peri_Neural__vessel")
-  caption <- env$trajectory_inputs_text(keys, include_source = TRUE)
-  expect_match(caption[1], "Endothelium Lymphatic Podoplanin overlap", fixed = TRUE)
-  expect_match(caption[1], "Neural βIII-tubulin overlap", fixed = TRUE)
-  expect_match(caption[1], "Neural CD31 overlap", fixed = TRUE)
-  expect_identical(caption[2], paste("Source column:", paste(keys, collapse = ", ")))
 })
 
 test_that("each native marker outline receives its own drilldown legend entry", {

@@ -45,6 +45,16 @@ async function highlighted(key) {
       +overlay.getAttribute('data-point-x') === trace.x[i] && +overlay.getAttribute('data-point-y') === trace.y[i];
   }), {}, ids, key);
 }
+// Since 2026-10-26 "Clear selection" sits in the tab's Data controls, which start collapsed: open them, press it and
+// restore the panel as it was.
+async function clearSelection() {
+  const wasOpen = await page.$eval('#traj-clear_link_selection', el => el.closest('details')?.open ?? true);
+  const toggle = () => page.$eval('#traj-clear_link_selection', el => el.closest('details').querySelector('summary').click());
+  if (!wasOpen) await toggle();
+  await page.waitForFunction(() => document.getElementById('traj-clear_link_selection')?.getClientRects().length > 0);
+  await page.click('#traj-clear_link_selection');
+  if (!wasOpen) await toggle();
+}
 async function emit(id, event, key) {
   await page.evaluate((id, event, key) => {
     const gd = document.getElementById(id);
@@ -190,14 +200,28 @@ try {
     await highlighted(key);
   });
   await check('feature, scale, size and color changes preserve pin and point identity', async () => {
-    await choose('traj-pt_scale', 'raw'); await highlighted(key);
+    await choose('traj-pt_scale', 'score'); await highlighted(key);
     await choose('traj-traj_y_mode', 'marker');
     await page.waitForSelector('#traj-traj_feature');
     await choose('traj-traj_feature', 'INS'); await highlighted(key);
     await choose('traj-traj_color_by', 'donor_id'); await highlighted(key);
     await choose('traj-traj_color_by', 'leiden_0.3'); await highlighted(key);
     await choose('traj-traj_point_size', 'uniform'); await highlighted(key);
-    assert.match(await page.$eval('#traj-traj_umap_feature_title', el => el.textContent), /^UMAP: INS\b/);
+    if (await page.$('#traj-workbook_umap_right')) {
+      // With a registered analysis the lower UMAP has its own colour selector and no feature title; recolouring it
+      // must keep the pin on the same object in every plot.
+      for (const value of ['frac_alpha', 'frac_beta']) {
+        await page.evaluate(() => {
+          window.previousLowerOverlay = document.querySelector('#traj-traj_umap_feature .trajectory-link-highlight');
+        });
+        await page.$eval('#traj-workbook_umap_right', (el, value) => el.selectize.setValue(value), value);
+        await page.waitForFunction(() =>
+          document.querySelector('#traj-traj_umap_feature .trajectory-link-highlight') !== window.previousLowerOverlay);
+        await ready(); await highlighted(key);
+      }
+    } else {
+      assert.match(await page.$eval('#traj-traj_umap_feature_title', el => el.textContent), /^UMAP: INS\b/);
+    }
   });
   await check('UMAP PNG downloads retain publication dimensions', async () => {
     for (const id of ['traj-dl_umap_donor', 'traj-dl_umap_feature']) {
@@ -208,7 +232,7 @@ try {
     }
   });
   await check('clear and close remove pin and details', async () => {
-    await page.click('#traj-clear_link_selection'); await highlighted(null);
+    await clearSelection(); await highlighted(null);
     await emit(ids[2], 'plotly_click', other); await highlighted(other);
     await page.waitForSelector('#traj-clear_segmentation');
     await page.click('#traj-clear_segmentation'); await highlighted(null);
@@ -238,7 +262,7 @@ try {
   });
   // An object in the saved Spatial UMAP also belongs to the larger four-cell trajectory cohort.
   await check('a selection on the Spatial UMAPs is pinned on the Trajectory plots', async () => {
-    await page.click('#traj-clear_link_selection'); await highlighted(null);
+    await clearSelection(); await highlighted(null);
     await page.click('a[data-value="Spatial"]');
     await page.waitForFunction(() => ['spatial-leiden_umap', 'spatial-spatial_umap_immune'].every(id =>
       document.getElementById(id)?.querySelector('.trajectory-link-highlight')));
@@ -257,7 +281,7 @@ try {
     await page.waitForSelector('#spatial-segmentation_viewer_panel #islet_segmentation_view');
     await page.click('a[data-value="Trajectory"]');
     await ready(); await highlighted(picked);
-    await page.click('#traj-clear_link_selection'); await highlighted(null);
+    await clearSelection(); await highlighted(null);
   });
   await check('no visible output errors or browser exceptions', async () => {
     const errors = await page.$$eval('.shiny-output-error', elements => elements.filter(e=>e.getClientRects().length).map(e=>e.textContent));

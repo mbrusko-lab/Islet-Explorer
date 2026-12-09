@@ -93,8 +93,8 @@ For example, changing a Plot filter updates an input over the Shiny connection, 
 | `mod_viewer_ui.R` / `mod_viewer_server.R` | Image selection and local Avivator embedding |
 | `mod_spatial_ui.R` / `mod_spatial_server.R` | Neighborhood summaries, donor tissue views, distance analyses, and exports |
 | `mod_statistics_*`, `mod_inflammation_*`, `mod_ai_assistant_*` | Retained optional modules; their UI and server wiring are gated off in the reviewer profile |
-| `paga_layout.R` / `python/paga_pseudotime.py` | R-to-Python bridge and graph/diffusion calculations for the selected population |
-| `barlow_pseudotime.R` | Composition-based diffusion pseudotime support |
+| `paga_layout.R` / `balanced_trajectory.R` | Registered pseudotime and PAGA layout (`trajectory_registered()`, `paga_result()`) and the Trajectory tab's donor-weighted bins, fractions, labels and provenance; `python/paga_pseudotime.py` is the retired live fit |
+| `barlow_pseudotime.R` | Composition feature table and cell-type ratio values; its diffusion fit is unused |
 | `spatial_helpers.R`, `segmentation_helpers.R`, `drilldown_helpers.R` | Data queries, indexed geometry access, and per-islet cell loading/rendering |
 | `viewer_helpers.R` | Controlled image/path selection and viewer configuration |
 | `utils_safe_join.R`, `utils_stats.R` | Data-join and statistical helpers with consequences for scientific correctness |

@@ -519,12 +519,10 @@ shinyOptions(cache = cachem::cache_mem(max_size = 256 * 1024^2))
   }
 )
 
-# Warm the per-process trajectory caches. The scanpy diffusion pseudotime (about 12 s) and the PAGA
-# layout (about 5 s) of the default cohort are computed once per R process; until now the first
-# reviewer to open the Trajectory tab after each activation paid for them (performance baseline,
-# 2026-10-24). Computed here, before the first session, they fall inside the unit's start period,
-# which its health check hides. On by default in production; ISLET_WARM_TRAJECTORY=1|0 overrides
-# it (local development restarts faster without it).
+# Warm the per-process trajectory caches. The registered trajectory tables and the display layout of
+# the PAGA panels are read once per R process. Read here, before the first session, they fall inside
+# the unit's start period, which its health check hides. On by default in production;
+# ISLET_WARM_TRAJECTORY=1|0 overrides it (local development restarts faster without it).
 .warm_trajectory_default <- if (identical(tolower(Sys.getenv("ISLET_RUNTIME_MODE", "development")),
                                           "production")) "1" else "0"
 if (identical(Sys.getenv("ISLET_WARM_TRAJECTORY", .warm_trajectory_default), "1")) {
@@ -536,8 +534,7 @@ if (identical(Sys.getenv("ISLET_WARM_TRAJECTORY", .warm_trajectory_default), "1"
     # The process's first PNG draw builds the font cache; one small text draw here moves it before the health
     # check (islet_warm_png(), 00_globals.R).
     islet_warm_png()
-    !is.null(compute_scanpy_pseudotime(TRAJ_MIN_CELLS, Inf)) &&
-      !is.null(paga_result(TRAJ_MIN_CELLS, Inf))
+    !is.null(trajectory_registered()) && !is.null(paga_result())
   }, error = function(e) FALSE)
   islet_log_event(if (isTRUE(.warm_trajectory_ok)) "trajectory_warm_ok" else "trajectory_warm_failed")
 }

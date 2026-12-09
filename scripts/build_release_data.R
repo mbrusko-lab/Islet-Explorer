@@ -345,6 +345,14 @@ validate_reviewed_object_cohort <- function(source_root, prepared, endocrine, ou
       stop("Reviewed ", column, " census disagrees with saved outlines.", call. = FALSE)
     }
   }
+  # The object class rule (owner, 2026-12-07; app/shiny_app/R/object_class_rule.R): every served object, Singles
+  # included, agrees with its QC-passing endocrine intra cells and core area, and no object without one is served.
+  release <- jsonlite::read_json(file.path(source_root, "uniform_release.json"), simplifyVector = TRUE)
+  if (!identical(release$single_object_census$schema, SINGLE_CENSUS_SCHEMA)) {
+    stop("The reviewed root was built under a superseded object class rule (Single census ",
+         release$single_object_census$schema %||% "absent", ").", call. = FALSE)
+  }
+  check_object_classes(read_object_classes(source_root, release), census, release, outlines)
   # Singles are inventoried individually in the geometry and donor census.
   # The object plots and per-object cell exports cover Islets and Clusters.
   measured_classes <- outlines$object_class != "EndocrineSingle"
@@ -418,6 +426,27 @@ validate_reviewed_object_cohort <- function(source_root, prepared, endocrine, ou
 #' root (uniform_release.json present) must be released as schema 5: under schema 1 the app would run with
 #' the frozen 15-donor behaviour (no uniform typing text, no object-count card, no composition-embedding
 #' method text) and never say so.
+release_workbook_files <- function(source_root) {
+  tables <- paste0("workbook_", c("object_scores", "donor_scores", "model", "leiden_stability",
+                                 "endpoints", "contrasts", "cluster_composition", "marker_profiles"), ".csv")
+  proof <- "workbook_ready.json"
+  present <- list.files(source_root, pattern = "^workbook_.*[.]csv$")
+  if (!length(present) && !file.exists(file.path(source_root, proof))) return(character())
+  if (!setequal(present, tables) || !file.exists(file.path(source_root, proof))) {
+    stop("Incomplete cohort workbook tables or missing provenance receipt.", call. = FALSE)
+  }
+  receipt <- jsonlite::read_json(file.path(source_root, proof), simplifyVector = FALSE)
+  if (anyDuplicated(names(receipt$files)) || !setequal(names(receipt$files), tables)) {
+    stop("Cohort workbook receipt does not identify all eight tables.", call. = FALSE)
+  }
+  for (filename in tables) {
+    if (!identical(sha256_file(file.path(source_root, filename)), receipt$files[[filename]])) {
+      stop("Cohort workbook table differs from its receipt: ", filename, call. = FALSE)
+    }
+  }
+  c(tables, proof)
+}
+
 release_passthrough_files <- function(schema, source_root) {
   schema <- as.character(schema)
   if (!(schema %in% RELEASE_SCHEMAS)) {
@@ -439,9 +468,9 @@ release_passthrough_files <- function(schema, source_root) {
   }
   list(required = c("adata_ins_root.h5ad", "barlow_islet_features.csv", "islet_spatial_lookup.csv",
                     "donor_metadata.csv", "uniform_release.json", "endocrine_objects_by_donor.csv",
-                    "protein_phenotype_rules.csv"),
+                    "protein_phenotype_rules.csv", release_workbook_files(source_root)),
        optional = c("macrophage_intra_reportability.csv", "phenotype_rules.csv", "component_selection.json", "component_selection_audit.json",
-                    "endocrine_object_audit.json"))
+                    "endocrine_object_audit.json", "endocrine_object_classes.csv"))
 }
 
 # The image bundle: every file of the image tree plus, for each OME-TIFF that is a symlink, the XML and
@@ -717,6 +746,7 @@ build_release <- function(options) {
   source(file.path(repo_root, "app", "shiny_app", "R", "utils_safe_join.R"), local = globalenv())
   source(file.path(repo_root, "app", "shiny_app", "R", "01_runtime_data_backend.R"), local = globalenv())
   source(file.path(repo_root, "app", "shiny_app", "R", "data_loading.R"), local = globalenv())
+  source(file.path(repo_root, "app", "shiny_app", "R", "object_class_rule.R"), local = globalenv())
   # prep_data() adds the phenotype group aggregates ("All endocrine cells", "All T cells", "All macrophages"; app
   # commit 82ce23e), whose root-aware helpers live in 00_globals.R. Evaluate exactly those definitions, as
   # verify_release_parity.R does, rather than the UI stack.
@@ -725,7 +755,7 @@ build_release <- function(options) {
                        "CD45_RULE_LABEL", "CD45_TOP_MARKER_LABEL", "root_has_top_marker_labels",
                        "root_cd45_is_rule_label", "top_marker_labels", "PHENOTYPE_GROUP_AGGREGATES",
                        "UNCLASSIFIED_KEYS", "UNCLASSIFIED_PARENT", "UNCLASSIFIED_RAW_TO_KEY",
-                       "unclassified_collapse",
+                       "unclassified_collapse", "phenotype_is_unclassified",
                        "phenotype_group", "phenotype_is_conflict", "is_phenotype_aggregate", "phenotype_aggregate_members",
                        "phenotype_aggregates_for", "add_phenotype_aggregate_columns")
   for (expr in parse(file.path(repo_root, "app", "shiny_app", "R", "00_globals.R"))) {
@@ -810,6 +840,28 @@ build_release <- function(options) {
     if (file.exists(plain)) plain else zipped
   }, character(1))
   if (!length(geometry_sources)) stop("No segmentation GeoJSON sources found", call. = FALSE)
+  reuse_geometry <- options$reuse_geometry_root
+  verified_geometry <- NULL
+  if (!is.null(reuse_geometry)) {
+    prior_manifest <- file.path(reuse_geometry,"manifest.json")
+    if (is.null(options$reuse_geometry_manifest_sha256) ||
+        !identical(sha256_file(prior_manifest),options$reuse_geometry_manifest_sha256))
+      stop("Unverified previous data manifest for geometry reuse.",call.=FALSE)
+    prior <- jsonlite::read_json(prior_manifest,simplifyVector=FALSE)
+    verified_geometry <- prior$artifacts$geometry
+    previous_geom <- file.path(reuse_geometry,verified_geometry$relative_path)
+    if (!identical(sha256_tree(previous_geom),verified_geometry$sha256))
+      stop("Previous GeoPackage tree differs from its manifest.",call.=FALSE)
+    inputs <- stats::setNames(vapply(prior$canonical_sources,function(x)x$sha256,character(1)),
+                              vapply(prior$canonical_sources,function(x)x$path,character(1)))
+    for (src in geometry_sources) {
+      relative <- substring(normalizePath(src),nchar(source_root)+2L)
+      if (!identical(sha256_file(src),unname(inputs[relative])))
+        stop("Geometry source differs from previously materialized input: ",relative,call.=FALSE)
+    }
+    if (length(geometry_sources)!=verified_geometry$file_count)
+      stop("Current and previous geometry donor counts differ.",call.=FALSE)
+  }
   geometry_counts <- list()
   reviewed_outlines <- list()
   for (src in geometry_sources) {
@@ -817,13 +869,24 @@ build_release <- function(options) {
     target <- file.path(staging, "geometry", paste0(donor, ".gpkg"))
     dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
     # Each feature keeps its stored type (no promotion of a POLYGON / MULTIPOLYGON mix), as the app reads it.
-    geom <- sf::st_read(release_geometry_dsn(src), quiet = TRUE, options = "ARRAY_AS_STRING=YES",
-                        promote_to_multi = FALSE)
-    sf::st_crs(geom) <- NA
-    sf::st_write(geom, target, layer = "segmentation", driver = "GPKG",
-                 layer_options = "SPATIAL_INDEX=YES", quiet = TRUE)
-    geometry_counts[[donor]] <- nrow(geom)
+    if (is.null(reuse_geometry)) {
+      geom <- sf::st_read(release_geometry_dsn(src), quiet = TRUE, options = "ARRAY_AS_STRING=YES",
+                          promote_to_multi = FALSE)
+      sf::st_crs(geom) <- NA
+      sf::st_write(geom, target, layer = "segmentation", driver = "GPKG",
+                   layer_options = "SPATIAL_INDEX=YES", quiet = TRUE)
+      geometry_counts[[donor]] <- nrow(geom)
+    } else {
+      copy_one(file.path(previous_geom,basename(target)),target,mode)
+      geometry_counts[[donor]] <- verified_geometry$feature_counts[[donor]]
+      if (is.null(geometry_counts[[donor]])) stop("Missing verified feature count for ",donor)
+      if (isTRUE(label_groups$reviewed_typing)) {
+        geom <- sf::st_read(target,layer="segmentation",quiet=TRUE,promote_to_multi=FALSE)
+        stopifnot(nrow(geom)==geometry_counts[[donor]])
+      }
+    }
     if (isTRUE(label_groups$reviewed_typing)) {
+      check_v33_band_geometry(geom, donor)
       reviewed_outlines[[donor]] <- reviewed_endocrine_geometry(geom, donor)
     }
   }

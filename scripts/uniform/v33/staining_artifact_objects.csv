@@ -1,0 +1,4 @@
+donor,object_uuid,served_name,basis
+T1D_6533,4e9e593e-228f-4d92-a1c4-8b4a97681a7e,Cluster_283,"Owner, 2026-12-08: a halo staining artifact. The December 3 artifact review left it for review at confirmed focus T1D_6533-001: five GCG-positive pixels remain more than 10 um away in a different nucleated segment."
+Aab_6549,f9a0c136-79f9-487b-a48c-db937a67efec,Cluster_132,"The December 3 artifact review left it for review at confirmed focus Aab_6549-003: suppressing the focus removed the classifier call, and no direct hormone pixel remains. Excluded with T1D_6533 Cluster_283 (owner, 2026-12-08)."
+Aab_6505,f6b00eab-e02d-4cf4-baf8-fde07c247f13,Single_380,"The December 3 artifact review left it for review at confirmed focus Aab_6505-021 (then Cluster_21): eighteen INS-positive pixels remain in a nucleated segment next to the artifact. Excluded with T1D_6533 Cluster_283 (owner, 2026-12-08)."

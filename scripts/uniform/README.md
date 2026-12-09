@@ -671,7 +671,10 @@ Trajectory tab does not use it: it fits every object with ten or more core cells
 `barlow_islet_features.csv`), whatever its class. `barlow_islet_features.csv` carries every label's ratio and count
 in both regions; which of them feed the pseudotime graph is decided when the app fits it (owner, 2026-11-18: the
 endocrine classes in the core only, exocrine in the peri-islet band only, macrophages by Gal3, no QC class;
-`app/shiny_app/docs/trajectory.md`, "Current graph inputs").
+`app/shiny_app/docs/trajectory.md`, "Current graph inputs"). That fit is historical: since 2026-12-04 the Trajectory tab
+reads the registered ND-referenced balanced pseudotime of the objects with a typed intra β cell: 2,039 on
+2026-12-04, 1,897 since the 2026-12-07 refit under the endocrine object class rule
+(`scripts/uniform/balanced_pseudotime.py`; `app/shiny_app/docs/trajectory.md`, sections 13 and 14).
 
 ### Production release (data schema 5), 2026-10-22
 

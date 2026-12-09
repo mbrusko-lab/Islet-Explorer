@@ -145,17 +145,17 @@ barlow_features <- function() {
 }
 
 BARLOW_ROOT_POLICY <- "nd_after_geometric_endpoint"
-BARLOW_ROOT_METHOD <- "Nearest ND anatomical islet to the donor-weighted representative of the selected diffusion endpoint"
+BARLOW_ROOT_METHOD <- "Nearest ND anatomical islet to the subject-weighted representative of the selected diffusion endpoint"
 
 barlow_geometric_references <- function(dm, eigenvalues, back, sub) {
   sub <- as.data.frame(sub)
   required <- c("case_id", "islet_id", "qupath_object_id")
   if (!all(required %in% names(sub)) || anyNA(sub[required]))
-    stop("Geometry-first selection requires donor, islet ID and a unique native object UUID.")
+    stop("Geometry-first selection requires subject, islet ID and a unique native object UUID.")
   uuid <- as.character(sub$qupath_object_id)
   donor <- as.character(sub$case_id)
   if (anyDuplicated(uuid) || any(!nzchar(uuid)) || any(!nzchar(donor)))
-    stop("Geometry-first selection requires unique native object UUIDs and identified donors.")
+    stop("Geometry-first selection requires unique native object UUIDs and identified subjects.")
   if (!is.matrix(dm) || ncol(dm) != length(eigenvalues) || length(back) != nrow(sub))
     stop("Object rows and diffusion coordinate dimensions must agree.")
   n <- nrow(dm)

@@ -597,6 +597,26 @@ ISLET_UMAP_MARKER <- list(size = 4, opacity = 0.9, outline = 0.6)
 #' Row order for drawing UMAP points: a fixed interleave (golden-ratio stride), the same on every render.
 islet_umap_order <- function(n) order((seq_len(n) * 0.6180339887498949) %% 1)
 
+#' TRUE for positive values whose 99th percentile is more than ten times their median: on a linear colour scale
+#' almost every point would take the darkest colour.
+umap_colour_is_skewed <- function(v) {
+  v <- v[is.finite(v)]
+  length(v) >= 10L && all(v > 0) && {
+    q <- stats::quantile(v, c(0.5, 0.99), names = FALSE)
+    q[1] > 0 && q[2] / q[1] > 10
+  }
+}
+
+#' Colour-bar ticks for log10-coloured values, labelled in the original units.
+umap_log_ticks <- function(lim) {
+  decades <- seq(floor(lim[1]), ceiling(lim[2]))
+  steps <- if (diff(lim) > 2) 1 else c(1, 2, 5)   # whole decades over a wide range, else 1-2-5
+  at <- sort(unique(as.vector(outer(steps, 10^decades))))
+  at <- at[log10(at) >= lim[1] - 1e-9 & log10(at) <= lim[2] + 1e-9]
+  if (length(at) < 2L) at <- signif(10^seq(lim[1], lim[2], length.out = 4), 2)
+  list(tickmode = "array", tickvals = log10(at), ticktext = format(at, big.mark = ",", scientific = FALSE, trim = TRUE))
+}
+
 #' `color` names a discrete column (colored by `pal`, a named vector) or a numeric one (inferno, scaled to its
 #' range, with a color bar titled `colorbar_title`; NA gray).
 islet_umap_plotly <- function(df, x, y, colour, pal = NULL, text, key = NULL, source = NULL,
@@ -610,11 +630,21 @@ islet_umap_plotly <- function(df, x, y, colour, pal = NULL, text, key = NULL, so
                  line = list(color = paper, width = ISLET_UMAP_MARKER$outline))
   if (numeric_colour) {
     v <- df[[colour]]
-    lim <- if (!is.null(limits)) limits else if (any(is.finite(v))) range(v, na.rm = TRUE) else c(0, 1)
+    title <- colorbar_title %||% colour
+    # A positive, right-skewed measure (object area, cell counts) on a linear scale draws nearly every point at
+    # the dark end (owner, 2026-12-09); it is coloured on a log10 scale with ticks in its own units.
+    if (is.null(limits) && !length(colorbar_ticks) && umap_colour_is_skewed(v)) {
+      v <- ifelse(is.finite(v) & v > 0, log10(v), NA_real_)
+      lim <- range(v, na.rm = TRUE)
+      colorbar_ticks <- umap_log_ticks(lim)
+      title <- paste0(title, " (log scale)")
+    } else {
+      lim <- if (!is.null(limits)) limits else if (any(is.finite(v))) range(v, na.rm = TRUE) else c(0, 1)
+    }
     stops <- substr(viridisLite::inferno(11), 1, 7)
     scale <- lapply(seq_along(stops), function(i) list((i - 1) / (length(stops) - 1), stops[i]))
     marker <- c(marker, list(color = ifelse(is.finite(v), v, NA), colorscale = scale, cmin = lim[1], cmax = lim[2],
-                             showscale = TRUE, colorbar = c(list(title = list(text = colorbar_title %||% colour)), colorbar_ticks)))
+                             showscale = TRUE, colorbar = c(list(title = list(text = title)), colorbar_ticks)))
   } else {
     col <- unname(pal[as.character(df[[colour]])])
     col[is.na(col)] <- "#9d9d9d"
@@ -785,7 +815,10 @@ unclassified_collapse <- function(labels) {
                "panel undetected", "panel undected", "other supported lineage", "missing cell identity",
                "multiple eligible intra cells", "no eligible intra cells", "endocrine", "immune",
                "endocrine, subtype undetermined", "endocrine subtype undetermined",
-               "immune, subtype undetermined", "immune subtype undetermined"))
+               "immune, subtype undetermined", "immune subtype undetermined",
+               # No Vascular class (owner, 2026-12-08): the label holds the vascular-lineage cells whose subtype
+               # is undetermined, the same fallback as Endocrine and Immune, so they count as unclassified.
+               "vascular", "vascular, subtype undetermined", "vascular subtype undetermined"))
   labels[labels %in% source[hidden]] <- "Unclassified"
   labels
 }
@@ -951,6 +984,8 @@ PHENOTYPE_DISPLAY_NAMES <- c(
   "Beta cell" = "Endocrine Beta", "Alpha cell" = "Endocrine Alpha", "Delta cell" = "Endocrine Delta",
   "CHGA+ hormone-negative" = "Endocrine CHGA+ hormone-negative", "Endocrine" = "Endocrine",
   "CD8a Tcell" = "T Cell CD8a+", "CD4 Tcell" = "T Cell CD4+", "T cell" = "T Cell", "B cell" = "B Cell",
+  # the exocrine classes of the approved v33 vocabulary (config/v33_cell_labels.json, terminal_to_native)
+  "Acinar cell" = "Exocrine Acinar", "Ductal cell" = "Exocrine Ductal",
   # the frozen typing's CSV forms (PHENOTYPE_ALIASES)
   "CD8 T cell" = "T Cell CD8+", "CD4 T cell" = "T Cell CD4+",
   # the group aggregates (PHENOTYPE_GROUP_AGGREGATES)
@@ -1452,7 +1487,7 @@ phenotype_rules_modal_ui <- function() {
       title = "Cell Phenotype Rules", size = "l", easyClose = TRUE,
       footer = shiny::modalButton("Close"),
       if (file.exists(data_path("uniform_release.json"))) shiny::tagList(
-        shiny::tags$p("All 20 donors are typed by one workflow: the Islet-Explorer-Senior cell typing, ported to ",
+        shiny::tags$p("All 20 subjects are typed by one workflow: the Islet-Explorer-Senior cell typing, ported to ",
           "this CODEX panel. Marker values are spillover-corrected (REDSEA), aligned between images (UniFORM) and ",
           "put on one cohort scale from background to the 99.9th percentile."),
         shiny::tags$p("Endocrine cells are called only inside an endocrine object (Islet, Cluster or Single; a ",
@@ -1495,8 +1530,8 @@ phenotype_rules_modal_ui <- function() {
           if (root_cd45_is_rule_label()) paste0(" The CD45 rule's leukocytes are listed as ",
                                                 phenotype_text(CD45_RULE_LABEL), "."))
       ) else shiny::tagList(
-        shiny::tags$p("The original 15 donors retain their saved phenotype labels. ",
-          "The rules below were accepted for the added donors 6090, 6232, 6520, 6539 and 6558."),
+        shiny::tags$p("The original 15 subjects retain their saved phenotype labels. ",
+          "The rules below were accepted for the added subjects 6090, 6232, 6520, 6539 and 6558."),
         shiny::tags$p("A marker is positive at a gate-rescaled signal of 0.5 or higher. ",
           "Rules are applied from parent to child. Conflicting lineages and unsupported cells remain Unknown; ",
           "conflicting subtypes retain their parent label. These rules do not assign Acinar, ECAD+ or Structural.")
@@ -1909,7 +1944,7 @@ identity_structure_text <- function() paste0(
   "Collagen IV contributes area and distance measurements, not cell identity.")
 
 identity_typing_help_ui <- function() shiny::tagList(
-  shiny::tags$p("All donors use the release's panel- and tissue-specific marker registry. Positivity and canary ",
+  shiny::tags$p("All subjects use the release's panel- and tissue-specific marker registry. Positivity and canary ",
     "levels are set separately for each image and marker using the selected reference populations. Typing uses ",
     "despeckled, spillover-corrected REDSEA measurements. The plotted marker scale is per image, from its level ",
     "to its 99.9th percentile, clipped to [0, 1]."),
@@ -1955,7 +1990,7 @@ identity_phenotype_definitions_ui <- function() {
   }
   if (root_has_terminal_review()) {
     reviewed <- utils::read.csv(data_path("protein_phenotype_rules.csv"), stringsAsFactors = FALSE)
-    defs <- stats::setNames(reviewed$note, reviewed$label)
+    defs <- stats::setNames(subject_wording(reviewed$note), reviewed$label)
   }
   defs <- defs[phenotype_is_kept(names(defs))]
   shiny::tagList(
@@ -2073,9 +2108,11 @@ object_class_selector <- function(input_id) {
 object_classes_help <- function() {
   if (!is_uniform_root()) return(NULL)
   if (root_has_v33_review()) return(shiny::tags$p(shiny::tags$strong("Endocrine objects."),
-    " The Plot and Spatial selectors choose Islets, Clusters or both. The object census counts each retained Single once.",
-    " Each Single has measured intra contents and no peri region. The census shows the identity when exactly one",
-    " intra cell is physically eligible, with separate counts for zero or multiple eligible cells."))
+    " The Plot and Spatial selectors choose Islets, Clusters or both. An object's class counts its intra cells that",
+    " pass cell QC and are typed Beta, Alpha, Delta or CHGA+ hormone-negative: one such cell makes a Single, two or",
+    " more an Islet (intra area at least 962 µm²) or a Cluster. Objects without such a cell and objects that",
+    " reach the edge of the image are not counted. A Single is its one cell and has no peri region; the census counts",
+    " each Single once, by the type of its cell."))
   shiny::tags$p(shiny::tags$strong("Endocrine objects."),
     " The selector in the Data controls of the Plot and Spatial tabs (the two are kept in step) chooses the ",
     "classes analyzed. In the v33 cohort, Islets have a reviewed intra area of at least 962 µm². ",
@@ -2084,7 +2121,7 @@ object_classes_help <- function() {
     "A Single (one endocrine cell outside any islet or cluster) ",
     "is not an analysis object: it has no intra or peri region, and its cell is an ordinary tissue cell, which ",
     "may fall in a neighboring object's peri region. Singles are only counted (the Plot tab's Endocrine objects per ",
-    "donor card) and drawn on the segmentation map.")
+    "subject card) and drawn on the segmentation map.")
 }
 
 #' Help paragraph on how cells are typed, shared by every tab's help popover.
@@ -2092,11 +2129,11 @@ cell_typing_help <- function() {
   if (root_has_identity_typing()) return(identity_typing_help_ui())
   if (!is_uniform_root()) {
     return(shiny::tags$p(shiny::tags$strong("Cell labels."),
-      " The original 15 donors retain their saved cell labels; the five additions use reviewed reconstructed ",
+      " The original 15 subjects retain their saved cell labels; the five additions use reviewed reconstructed ",
       "phenotype rules. Phenotype comparisons span both methods."))
   }
   shiny::tags$p(shiny::tags$strong("Cell labels."),
-    " Every cell of all 20 donors is typed by one workflow. The phenotypes listed are Endocrine Beta, Alpha and ",
+    " Every cell of all 20 subjects is typed by one workflow. The phenotypes listed are Endocrine Beta, Alpha and ",
     "Delta, Endocrine CHGA⁺ hormone-negative (an endocrine cell with no hormone), T Cell CD8a⁺ and CD4⁺, B Cell, ",
     if (root_has_marker_profile_labels()) paste0("Macrophage named by Gal3 (LGALS3) status (e.g. ",
       phenotype_text("Macrophage_LGALS3-"), ")") else "Macrophage",
@@ -2269,6 +2306,13 @@ phenotype_retired <- function() {
 #' "any of" group is omitted when the child's own positive evidence already
 #' satisfies it. Otherwise the Rules1 reference (`format_phenotype_rule()`) is
 #' used. Returns a named character vector in palette order.
+#' Display text from a release file says "subject" where the file says "donor" (owner, 2026-12-09:
+#' "Everywhere the term donor is used, change it to subject"); the file itself is not changed.
+subject_wording <- function(x) {
+  x <- gsub("\\bDonor(s?)\\b", "Subject\\1", x, perl = TRUE)
+  gsub("\\bdonor(s?)\\b", "subject\\1", x, perl = TRUE)
+}
+
 phenotype_marker_definitions <- function(path = data_path("protein_phenotype_rules.csv")) {
   kept <- phenotype_keep(names(PHENOTYPE_COLORS))
   if (!file.exists(path)) {
@@ -2411,8 +2455,8 @@ phenotype_marker_definitions_ui <- function() {
   shiny::tagList(
     shiny::tags$h6(style = "margin-top: 12px; font-weight: 700;", "Phenotype marker definitions"),
     shiny::tags$p(style = "color: var(--islet-fg-muted);",
-      if (protein) paste0("Rules accepted for the five added donors (a marker is positive at a gate-rescaled ",
-                          "signal of 0.5 or higher). The original 15 donors keep their saved labels.")
+      if (protein) paste0("Rules accepted for the five added subjects (a marker is positive at a gate-rescaled ",
+                          "signal of 0.5 or higher). The original 15 subjects keep their saved labels.")
       else "Rules1 marker reference (a partial reference for the saved labels)."),
     shiny::tags$ul(style = "padding-left: 18px; margin-bottom: 6px;",
       lapply(names(defs), function(n)

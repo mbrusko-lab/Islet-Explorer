@@ -262,7 +262,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       age_vals <- as.numeric(pd$comp$age)
       age_vals <- age_vals[is.finite(age_vals)]
       if (length(age_vals) == 0) return(NULL)
-      sliderInput(ns("age_range"), "Donor Age (years)",
+      sliderInput(ns("age_range"), "Subject Age (years)",
                   min = floor(min(age_vals)), max = ceiling(max(age_vals)),
                   value = c(floor(min(age_vals)), ceiling(max(age_vals))), step = 1)
     })
@@ -660,7 +660,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         show_points = isTRUE(input$show_points), pt_size = input$pt_size %||% 3, pt_alpha = input$pt_alpha %||% 0.4,
         log_y = isTRUE(input$log_scale), box = identical(input$dist_type, "Box"),
         ylab = measure_axis_label(),
-        title = paste0(measure_name(), " across donor groups", outlier_title_suffix(dd$summary)),
+        title = paste0(measure_name(), " across subject groups", outlier_title_suffix(dd$summary)),
         clip = axis_clip()))
       trajectory_link_plot(fig, ns)
     }
@@ -782,7 +782,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         clinical = {
           cl <- clinical_choices()
           c_col <- card_choice(card, "clinical", cl) %||% unname(cl[1])
-          if (is.null(c_col) || is.na(c_col)) plotly_islet_empty("No donor clinical values in this data") else
+          if (is.null(c_col) || is.na(c_col)) plotly_islet_empty("No subject clinical values in this data") else
             plot_clinical_figure(kept, plot_clinical_values(kept, c_col), names(cl)[match(c_col, cl)], ylab, name,
                                  status_cols, color_by, donor_id_palette(kept), log_y, input$pt_size %||% 3,
                                  input$pt_alpha %||% 0.4, isTRUE(input$show_points), clip = axis_clip(),
@@ -825,16 +825,16 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       kept <- card_kept_rows(rows)
       switch(type,
         diameter = list(df = binned_summary(rows), lines = c(
-          "Rows are per (donor status x diameter bin). y/ymin/ymax are the plotted values for the chosen Statistic.",
-          "Individual objects are not in this file: choose By donor status for per-object values.")),
+          "Rows are per (subject status x diameter bin). y/ymin/ymax are the plotted values for the chosen Statistic.",
+          "Individual objects are not in this file: choose By subject status for per-object values.")),
         status = list(df = per_object(rows), lines =
           "is_outlier marks the ghost x markers. Rows are NOT dropped, so the full distribution is exportable."),
         donor_medians = list(df = donor_median_table(kept), lines =
-          "One row per donor: median and quartiles (q1, q3) of the measure over its objects."),
+          "One row per subject: median and quartiles (q1, q3) of the measure over its objects."),
         ecdf = list(df = ecdf_table(kept), lines =
-          "Per donor status, each object's value and the proportion of the status's objects at or below it."),
+          "Per subject status, each object's value and the proportion of the status's objects at or below it."),
         donor_curves = list(df = per_object(kept), lines =
-          "Per-object values behind each donor's curve (a density over the donor's objects)."),
+          "Per-object values behind each subject's curve (a density over the subject's objects)."),
         xy = {
           xs <- flat_choices(x_measure_choices())
           x_col <- card_choice(card, "x_measure", xs) %||% unname(xs[1])
@@ -847,7 +847,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
           c_col <- card_choice(card, "clinical", cl) %||% unname(cl[1])
           kept$clinical <- plot_clinical_values(kept, c_col)
           list(df = donor_median_table(kept, extra = "clinical"), lines = paste0(
-            "One row per donor: median and quartiles of the measure over its objects; clinical: ",
+            "One row per subject: median and quartiles of the measure over its objects; clinical: ",
             names(cl)[match(c_col, cl)], " (NA: not recorded; HbA1c 0 is treated as not recorded)"))
         },
         density = list(df = per_object(kept), lines = "Per-object values behind the density contours.")
@@ -896,7 +896,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     output$composition_include_ui <- renderUI({
       region <- input$composition_region %||% "core"
       markers <- macrophage_markers()
-      choices <- isolate(composition_include_choices())
+      choices <- donor_composition_region_choices(region, isolate(composition_include_choices()))
       selected <- if (identical(isolate(include_region()), region))
         remap_macrophage_selection(isolate(input$composition_include), choices)
       else donor_composition_default_include(region, choices)
@@ -939,15 +939,16 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         desc <- tryCatch(get_selection_description(), error = function(e) character(0))
         desc <- desc[!grepl("^(Data Layer|Selection|Source column|Metric|Statistic|Bin Width|Zero-value|Outlier)", desc)]
         write_islet_csv(file, tab, c(
-          "Plot \u2014 Composition by donor",
+          "Plot \u2014 Composition by subject",
           paste("Region:", input$composition_region %||% "core"),
           paste("Included phenotypes:", if (length(composition_include()))
             paste(phenotype_text(composition_include()), collapse = "; ") else "None"),
           desc,
-          "cells: the donor's cells of the phenotype, pooled over its selected objects; total_cells: all its cells there",
+          "cells: the subject's cells of the phenotype, pooled over its selected objects; total_cells: all its cells there",
           "proportion = 100 * cells / total_cells; proportion_selected = 100 * cells / shown_cells (the plotted percentage)",
-          "shown_cells sums the included phenotypes per donor. Only included categories are exported.",
-          "total_cells includes all eligible cells in the region. Original proportions may sum to less than 100%."))
+          "shown_cells sums the included phenotypes per subject. Only included categories are exported.",
+          "total_cells includes all eligible cells in the region except peri endocrine cells. Original proportions may sum to less than 100%.",
+          "peri_endocrine_cells: the subject's endocrine cells in the peri region, a measure of proximity to other endocrine objects, not a cell type; left out of cells and total_cells (owner, 2026-12-08)"))
       }
     )
 
@@ -968,7 +969,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       thr <- suppressWarnings(as.numeric(outlier_threshold()))
       if (!is.finite(thr)) thr <- 3
       header <- if (filter_on) {
-        sprintf("\u26a0\ufe0f %d Outlier%s Excluded (|z| > %g within donor status)",
+        sprintf("\u26a0\ufe0f %d Outlier%s Excluded (|z| > %g within subject status)",
                 nrow(outlier_data),
                 ifelse(nrow(outlier_data) > 1, "s", ""), thr)
       } else {
@@ -1085,7 +1086,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
 
     output$object_counts_plot <- renderPlotly({
       d <- object_counts_data()
-      if (is.null(d) || nrow(d) == 0) return(plotly_islet_empty("No donors selected"))
+      if (is.null(d) || nrow(d) == 0) return(plotly_islet_empty("No subjects selected"))
       object_counts_plot(d, input$object_count_measure %||% "singles_per_mm2", donor_colors_reactive())
     })
 
@@ -1094,8 +1095,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       content = function(file) {
         d <- object_counts_data()
         write_islet_csv(file, object_counts_export(d), islet_csv_header(
-          "Plot — endocrine objects per donor",
-          paste("Donor status:", paste(validated_groups(), collapse = ", ")),
+          "Plot — endocrine objects per subject",
+          paste("Subject status:", paste(validated_groups(), collapse = ", ")),
           single_census_header(d),
           "*_per_mm2: objects per mm2 of the section's tissue outline",
           paste("Rows:", if (is.null(d)) 0 else nrow(d), "donors")))
@@ -1119,7 +1120,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       desc <- c(desc, paste("Selection:", feature_display_label(selection)), paste("Source column:", selection))
       desc <- c(desc, paste("Metric:", validated_metric()))
 
-      desc <- c(desc, paste("Donor Groups:", paste(validated_groups(), collapse = ", ")))
+      desc <- c(desc, paste("Subject Groups:", paste(validated_groups(), collapse = ", ")))
 
       desc <- c(desc, aab_filter_description(input$aab_flags))
 
@@ -1130,7 +1131,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       desc <- c(desc, paste("Endocrine objects:",
                             if (is.null(oc)) "Islet" else paste(sort(unique(as.character(oc))), collapse = ", ")))
       if (!is.null(input$age_range) && length(input$age_range) == 2) {
-        desc <- c(desc, paste("Donor Age Range:",
+        desc <- c(desc, paste("Subject Age Range:",
                               input$age_range[1], "-", input$age_range[2], "years"))
       }
       if (!is.null(input$gender_filter)) {
@@ -1153,7 +1154,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
                             if (isTRUE(input$exclude_zero_top)) "ON" else "OFF"))
       desc <- c(desc, paste("Outlier filter:",
                             if (isTRUE(remove_outliers()))
-                              paste0("ON (|z| > ", outlier_threshold(), " per donor status)")
+                              paste0("ON (|z| > ", outlier_threshold(), " per subject status)")
                             else "OFF"))
 
       return(desc)

@@ -8,8 +8,14 @@ trajectory_linked_plotly <- function(output_id, height) {
 
 trajectory_ui <- function(id) {
   ns <- NS(id)
-  ready <- workbook_analysis()$ready
-  peri_fit <- identical(ready$graph_policy, "peri_nonexocrine_size_adjusted_cosine")
+  # The registered analysis of this data root, or NULL. Its provenance record names the tested fractions.
+  analysis <- workbook_analysis()
+  ready <- analysis$ready
+  n_donors <- suppressWarnings(as.integer(ready$n_donors %||% NA)[1])
+  donor_share <- if (!is.na(n_donors) && n_donors > 0) sprintf("Every subject is 1/%d of the axis", n_donors)
+                 else "Every subject has the same share of the axis"
+  # Public names of the nine input classes.
+  class_label <- function(class) unname(phenotype_text(class))
   linked_help <- tags$p(tags$strong("Linked plots."),
     " Hover over an object in either UMAP or the pseudotime scatter to highlight it in all three. Click to select it",
     " and open its segmentation map; Clear selection (Data controls) releases it. An object selected on the Plot",
@@ -23,38 +29,34 @@ trajectory_ui <- function(id) {
       control_panel("Data controls",
       help = list(
         phenotype_rules_button("show_phenotype_rules_traj"),
-        tags$p("Data controls choose what is fitted and plotted. Click the panel's title to open or close it. The",
+        tags$p("Data controls choose what is plotted. Click the panel's title to open or close it. The",
                " heatmap and PAGA cards keep their own selectors."),
         tags$p(tags$strong("Fitted objects."),
-               if (peri_fit) ready$trajectory_eligibility else " The graph includes complete islets and clusters with at least one typed intra β cell and at least one measured peri cell.",
-               if (peri_fit) ready$trajectory_description else " Counts and structural overlap are scaled by all typed intra endocrine cells in the object. The class selector on the Plot and Spatial tabs applies only there."),
-        tags$p(tags$strong("Comparing donors."),
-               " Each eligible object contributes its tissue profile to the graph. Sections with more eligible objects can have more influence on the ordering.",
-               " The geometric rule compares the donors represented near each end before consulting disease status. For disease-group comparisons, each donor contributes one median score.",
-               " Hover over a donor’s median in Shared trajectory by donor to see its object count."),
+               " The axis holds complete islets and clusters with at least one typed intra β cell and at least one",
+               " measured peri cell. The status line gives the count and each subject's share of the axis."),
+        tags$p(tags$strong("Comparing subjects."), paste0(
+               " ", donor_share, ", whatever its number of objects. Trend lines and the strips under the scatter",
+               " use the same subject weights. Pseudotime by subject shows each subject's distribution and the share of",
+               " its eligible objects that are on the axis.")),
         tags$p(tags$strong("Y axis."),
-               " Marker expression is the mean of the object's intra cells on the cohort marker scale (0-1). Cell-type",
-               " ratio is log(1 + cells / intra endocrine cells) for the chosen phenotype and region.",
-               " Select Intra only to compare endocrine subtypes.",
-               if (root_has_v33_review())
-                 " The v33 ratio uses intra α, β, δ and CHGA⁺ hormone-negative cells as its denominator. Cells identified only as Endocrine contribute to the broad Endocrine census."
-               else " All intra endocrine cells form the denominator."),
+               " Cell-type fraction is the percentage of the stated denominator: typed intra endocrine cells for",
+               " the endocrine classes, all intra + peri (0–20 µm) cells for the immune classes, and the region's",
+               " cells outside the five immune input classes for the other classes. Cell-type ratio is",
+               " log(1 + cells / intra endocrine cells). Marker expression is the mean of the object's intra cells",
+               " on the cohort marker scale (0-1). Marker means and ratios are not tested against the score."),
         cell_typing_help(),
         unclassified_help_ui()),
-      # The status line reports how many eligible objects received pseudotime.
+      # The status line reports the eligible objects, the objects on the axis and each donor's share.
       uiOutput(ns("traj_status")),
-      control_grid(columns = 4,
+      control_grid(columns = 3,
         control_group("Measure",
-          # Y-axis measure. Marker expression is the core-cell protein mean from .X
-          # on the cohort marker scale; the cell-type ratio is Barlow et al.'s Fig 2F y-axis,
-          # log(# cells / # endocrine cells), which removes the islet-size
-          # confound that a raw count or proportion carries.
+          # Y-axis measure: the fraction a registered feature test is about, the cell-type ratio
+          # log(1 + cells / intra endocrine cells), or the mean marker expression of the intra cells.
           selectInput(ns("traj_y_mode"), "Y axis",
-                      choices = c("Marker expression" = "marker",
-                                  "Cell-type ratio (log1p per intra endocrine cell)" = "ratio"),
-                      selected = "ratio")
-        ),
-        control_group("Region",
+                      choices = c("Cell-type fraction (%)" = "fraction",
+                                  "Cell-type ratio (log1p per intra endocrine cell)" = "ratio",
+                                  "Marker expression" = "marker"),
+                      selected = "fraction"),
           conditionalPanel(
             condition = "input.traj_y_mode == 'ratio'", ns = ns,
             selectInput(ns("traj_ratio_region"), "Count cells in",
@@ -62,6 +64,15 @@ trajectory_ui <- function(id) {
           )
         ),
         control_group("Feature",
+          # The tested fractions are part of the page, so the selector exists in every mode. Its region is
+          # the heading of each group of choices.
+          conditionalPanel(
+            condition = "input.traj_y_mode == 'fraction'", ns = ns,
+            selectInput(ns("traj_fraction_feature"), "Cell class",
+                        choices = balanced_feature_choices(ready),
+                        selected = balanced_feature_default(ready))
+          ),
+          # The cell-type selector of ratio mode or the marker selector of marker mode.
           uiOutput(ns("traj_feature_selector"))
         ),
         # Owner, 2026-10-26: the Clear selection button lives in the Data controls.
@@ -73,22 +84,23 @@ trajectory_ui <- function(id) {
           tags$p("View controls change how the pseudotime scatter and the UMAPs are drawn. Click the panel's title",
                  " to open or close it."),
           tags$p(tags$strong("Pseudotime scale."),
-                 " Rank-normalized spreads objects evenly from 0 to 1; Raw DPT keeps the diffusion distances."),
+                 " Subject-balanced percentile runs from 0 to 1 with every subject counting equally. Score is the value",
+                 " the percentile is taken from; 0 is the ND mean."),
           tags$p(tags$strong("Trend lines."),
-                 " LOESS fits, overall or per donor status, with an optional 95% confidence band.")),
+                 " LOESS fits, overall or per subject status, weighted so that every subject counts equally, with an",
+                 " optional 95% confidence band.")),
         control_grid(columns = 3,
           control_group("Pseudotime and trends",
             selectInput(ns("pt_scale"), "Pseudotime scale",
-                       choices = c("Rank-normalized" = "rank",
-                                   "Raw DPT" = "raw"),
-                       selected = "rank"),
+                       choices = BALANCED_PT_SCALES,
+                       selected = "percentile"),
             selectInput(ns("traj_show_trend"), "Trend lines",
                        choices = c("None" = "none",
                                    "Overall" = "overall",
-                                   "By Donor Status" = "by_donor"),
+                                   "By Subject Status" = "by_donor"),
                        selected = "by_donor"),
             checkboxInput(ns("traj_trend_ci"), "95% CI band on trends",
-                          value = FALSE)
+                          value = TRUE)
           ),
           control_group("Points",
             checkboxInput(ns("traj_spread_ties"), "Spread tied points (display only)", value = TRUE),
@@ -98,20 +110,20 @@ trajectory_ui <- function(id) {
                                    "Uniform" = "uniform"),
                        selected = "total_cells"),
             sliderInput(ns("traj_point_size_slider"), "Point size",
-                        min = 0.5, max = 5.0, value = 1.5, step = 0.1),
+                        min = 0.5, max = 5.0, value = 3.7, step = 0.1),
             sliderInput(ns("traj_alpha"), "Point transparency",
                         min = 0, max = 0.95, value = 0.4, step = 0.05)
           ),
           control_group("Color",
             selectInput(ns("traj_color_by"), "Color points by",
-                       choices = c("Donor Status" = "donor_status",
-                                   "Donor ID" = "donor_id",
+                       choices = c("Subject Status" = "donor_status",
+                                   "Subject ID" = "donor_id",
                                    "Leiden (res 0.3)" = "leiden_0.3",
                                    "Leiden (res 0.5)" = "leiden_0.5",
                                    "Leiden (res 0.8)" = "leiden_0.8",
                                    "Leiden (res 1.0)" = "leiden_1.0"),
                        selected = "donor_status"),
-            selectInput("traj_donor_palette", "Donor status colors",
+            selectInput("traj_donor_palette", "Subject status colors",
                         choices = names(DONOR_PALETTES),
                         selected = "Bright"),
             div(style = "border: 1px solid var(--islet-border-strong); padding: 8px 10px; border-radius: 5px; background-color: var(--islet-surface-2);",
@@ -122,36 +134,56 @@ trajectory_ui <- function(id) {
       )
     ),
     fluidRow(class = "trajectory-overview-row",
-      # Left card: Scatterplot and heatmaps (narrowed from col-8)
+      # Left card: the scatter, the three status strips and the registered test of the selected class.
       column(7,
         div(class = "card trajectory-controls trajectory-main-card", style = "padding: 15px;",
           card_title_help("Pseudotime", help = list(
             tags$p("Each fitted object's selected value against pseudotime. The three strips below use the same 25 bins.",
-                   " Each row shows how that disease status's islets are distributed across pseudotime; hover for the",
-                   " islet count and the status contribution within each bin."),
-            tags$p(tags$strong("Pseudotime."),
-                   if (peri_fit) paste("Nine non-exocrine peri (0–20 µm) cell types contribute counts and measured overlap with βIII-tubulin, Podoplanin and CD31 structures.",
-                     "Each positive measurement is compared with detections in similarly sized objects from other donors, adjusting for object area, intra cell count, typed intra endocrine count and peri cell count.") else paste0(
-                   " Diffusion pseudotime (scanpy DPT) on each object's cell make-up, after Barlow et al. 2024:",
-                   " log(1 + cells / endocrine cells) for each cell class. The endocrine classes are counted in the",
-                   " intra only and exocrine cells in the peri region (0–20 µm) only; macrophages enter as Gal3\u207a",
-                   " and Gal3\u207b, and the T cell, B cell, stromal, endothelial and neural classes pooled across intra and peri before normalization.",
-                   " Each retained phenotype additionally contributes its summed βIII-tubulin, Podoplanin and CD31 overlap fractions, normalized in the same way."),
-                   " Inputs that do not vary are dropped. Objects are linked to their 15 nearest neighbors by cosine",
-                   " distance. The two farthest profiles in multiscale diffusion space define the endpoints.",
-                   " The nearest 5% of profiles at each end form its neighborhood. The end represented by more distinct donors supplies the reference neighborhood.",
-                   " Within the selected neighborhood, the representative is the observed object with the smallest mean diffusion distance to the other objects, weighting each donor equally. Both steps use donor IDs with diagnosis hidden.",
-                   " The star marks the nearest ND anatomical islet to that representative within the same neighborhood. Native object UUID resolves distance ties.",
-                   " Objects with identical graph inputs share a score."),
-            tags$p(tags$strong("Reading it."),
-                   " Tied points are spread for visibility, including equal minima and maxima.",
-                   " Hover shows the measured values. Clear Spread tied points to see exact positions.",
-                   " Larger baseline values indicate greater diffusion distance from the root.",
-                   " Pseudotime measures cross-sectional tissue similarity to the reference. Each donor contributed tissue at a single time point."),
+                   " Each row shows how that disease status's subject weight is spread along the axis, with every subject",
+                   " counting equally; hover for the share and the object count in each bin."),
+            tags$p(tags$strong("Pseudotime."), paste0(
+                   " Each object gets a score from nine cell fractions in two halves. Endocrine half, intra: ",
+                   class_label("Beta cell"), " share (lower = higher pseudotime) and ", class_label("Alpha cell"), ", ",
+                   class_label("Delta cell"), " and ", class_label("CHGA+ hormone-negative"),
+                   " shares (higher = higher pseudotime) of the typed intra endocrine cells. Immune half, intra + peri (0–20 µm): ",
+                   class_label("CD8a Tcell"), ", ", class_label("CD4 Tcell"), ", ", class_label("B cell"), ", ",
+                   class_label("Macrophage_LGALS3+"), " and ", class_label("Macrophage_LGALS3-"),
+                   " as fractions of all cells (higher = higher pseudotime).")),
+            tags$p(tags$strong("Comparison set."),
+                   " Each fraction is ranked among ND objects of similar size: the 200 ND objects nearest in cell",
+                   " count and intra area, taken from the other ND subjects when the object is itself ND. An object",
+                   " with one to three intra endocrine cells has its endocrine fractions ranked among ND objects",
+                   " with the same endocrine count. Every ND subject carries the same weight."),
+            tags$p(tags$strong("Normal score."),
+                   " The rank is expressed as a percentile and converted to the matching value of a standard normal",
+                   " curve, so the nine fractions share one scale. In each half the signed values are added and",
+                   " scaled. The score is the mean of the two halves; 0 is the ND mean."),
+            tags$p("Pseudotime is the percentile of the score among the fitted objects with every subject counting",
+                   " equally. There is no root object. Diagnosis is used once, to name the ND reference subjects."),
+            tags$p(tags$strong("Reading it."), paste0(
+                   " The score is a cross-sectional ordering. Each subject contributed tissue at a single time point,",
+                   " and chronology is unknown. ", class_label("Beta cell"), " share is half of the score, so its",
+                   " trend along the axis is built in. One cell can move a small object far: hover shows each",
+                   " object's largest one-cell shift and marks objects with one or two intra endocrine cells and",
+                   " objects outside the ND size range. Tied points are spread for visibility; clear Spread tied",
+                   " points to see exact positions.")),
+            tags$p(tags$strong("Partial correlation."),
+                   " For the selected class the line under the plot reports, inside each subject, the correlation",
+                   " between the class fraction (ranked against ND objects of the same size) and the score after",
+                   " removing what log cell count and log intra area explain. Subjects are the replicates: the median",
+                   " over subjects, the number of subjects with the same sign, a Wilcoxon signed-rank p and a",
+                   " Benjamini–Hochberg q. An input class is compared with the other half of the score only."),
             linked_help,
             unclassified_help_ui())),
           trajectory_linked_plotly(ns("traj_scatter"), height = 850),
-          plotlyOutput(ns("traj_heatmap"), height = 112)
+          plotlyOutput(ns("traj_heatmap"), height = 112),
+          # The registered test of the selected class, and every registered test as a CSV. The button stays
+          # on the page in every Y-axis mode.
+          div(style = "display: flex; align-items: flex-start; gap: 12px; margin-top: 8px;",
+            div(style = "flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; color: var(--islet-fg);",
+              textOutput(ns("traj_feature_stats"))),
+            downloadButton(ns("dl_feature_tests_csv"), "Download feature tests CSV",
+                           class = "btn-sm btn-outline-secondary"))
         )
       ),
       # Keep the UMAP and pseudotime cards in one row; segmentation gets its own
@@ -163,18 +195,18 @@ trajectory_ui <- function(id) {
                    " These panels use the saved layout shown on the Spatial tab. The composition embedding uses",
                    " each object's intra endocrine proportions (Beta, Alpha, Delta and CHGA⁺ hormone-negative).",
                    " Objects with a pseudotime and no saved coordinates still appear in the scatter and PAGA.",
-                   if (is.null(workbook_analysis())) " The upper UMAP shows donor status and the lower UMAP shows the selected feature." else " Choose disease group, donor ID, final Leiden cluster, calibrated intra area (µm²) or one of the four fitted fractions for each panel. Each fraction uses all four typed intra endocrine populations as its denominator."),
+                   if (is.null(analysis)) " The upper UMAP shows subject status and the lower UMAP shows the selected feature." else " Choose disease group, subject ID, final Leiden cluster, calibrated intra area (µm²) or one of the four fitted fractions for each panel. Each fraction uses all four typed intra endocrine populations as its denominator. Hover shows each object's pseudotime and score."),
             linked_help,
             unclassified_help_ui())),
           tags$p(textOutput(ns("traj_umap_coverage"), inline = TRUE)),
-          if (is.null(workbook_analysis())) h5("UMAP: Donor Status", style = "font-size: 13px; margin-top: 8px;") else
+          if (is.null(analysis)) h5("UMAP: Subject Status", style = "font-size: 13px; margin-top: 8px;") else
             selectInput(ns("workbook_umap_left"), "Upper UMAP color", SPATIAL_UMAP_COLOR_CHOICES, selected="donor_status"),
           trajectory_linked_plotly(ns("traj_umap_donor"), height = 320),
           div(style = "text-align: right; margin-top: 6px;",
             downloadButton(ns("dl_umap_donor"), "Download PNG",
                            class = "btn-sm btn-outline-primary")),
           hr(style = "margin: 12px 0;"),
-          if (is.null(workbook_analysis())) h5(textOutput(ns("traj_umap_feature_title"), inline = TRUE),
+          if (is.null(analysis)) h5(textOutput(ns("traj_umap_feature_title"), inline = TRUE),
              style = "font-size: 13px; margin-top: 0;") else
             selectInput(ns("workbook_umap_right"), "Lower UMAP color", SPATIAL_UMAP_COLOR_CHOICES, selected="frac_beta"),
           trajectory_linked_plotly(ns("traj_umap_feature"), height = 320),
@@ -198,8 +230,8 @@ trajectory_ui <- function(id) {
       column(12,
         div(class = "card", style = "padding: 15px; margin-bottom: 20px;",
           card_title_help("Multi-Feature Heatmap", style = "color: var(--islet-heading); margin: 0 0 8px;",
-            help = list(tags$p("Pseudotime is cut into equal bins; each row is a feature's bin means, standardized",
-                               " across bins and clipped at \u00b12.5."),
+            help = list(tags$p("The pseudotime scale shown is cut into equal bins; each row is a feature's subject-weighted",
+                               " bin means, standardized across bins and clipped at ±2.5."),
                         unclassified_help_ui())),
           fluidRow(
             column(8, uiOutput(ns("multi_heatmap_marker_selector"))),
@@ -214,27 +246,22 @@ trajectory_ui <- function(id) {
         )
       )
     ),
-    # ---- PAGA force-directed layout (Barlow et al. Fig 2B/2E) ----------
-    # The feature-vs-pseudotime scatter above cannot be de-overplotted by any
-    # axis transform: the pile-up is at EXACT zero (95.6% of islets have no CD8a
-    # T cell, 98.2% no B cell) and log(0) is still 0. This 2-D graph embedding
-    # is the plot that actually separates islets -- 8.1% overplotted vs 84-96%.
+    # ---- Display graph of the two half-scores (PAGA-initialised force-directed layout) ----
+    # Two panels draw the registered layout, each with its own color choice. The layout is read on request.
     fluidRow(
       column(12,
         div(class = "card paga-comparison-card", style = "padding: 15px; margin-bottom: 20px; overflow: visible;",
           card_title_help("PAGA Force-Directed Layout",
             style = "color: var(--islet-heading); margin: 0 0 8px;",
-            help = list(tags$p("Barlow et al.'s PAGA-initialized force-directed layout of the same graph (cosine,",
-                               " 15 neighbors, Leiden resolution 1). Each point is an object; the axes are layout",
-                               " coordinates with no units, so only relative position means anything. It is built on",
-                               " request, on the same objects as the pseudotime. Both panels show that same fit, each with its own color choice."),
+            help = list(tags$p("A PAGA-initialised force-directed layout of a 15-nearest-neighbour graph on the two",
+                               " half-scores (Leiden resolution 1). It draws the two halves of the score in two",
+                               " dimensions. It does not order the objects and is not evidence for the score. The axes",
+                               " have no units."),
                         tags$p("Nearby markers are shifted by up to 2% of the longest fitted axis span for readability. Both panels use the same shifts, and the CSV includes the fitted and displayed positions."),
-                        tags$p("The DPT root arrow marks the ND anatomical islet nearest the donor-weighted representative within the selected endpoint neighborhood.",
-                               " Baseline diffusion pseudotime is zero at this object in both panels."),
-                        tags$p("Choose a donor characteristic under Color by to see its recorded value across the layout. Each islet inherits its donor’s value. For numeric gradients, gray points have a missing, inapplicable, or censored value; hover for details."),
+                        tags$p("Choose a subject characteristic under Color by to see its recorded value across the layout. Each islet inherits its subject’s value. For numeric gradients, gray points have a missing, inapplicable, or censored value; hover for details."),
                         tags$p("Hover over an object to highlight it in both PAGA panels and the other linked plots. Click to open its segmentation map."),
                         unclassified_help_ui())),
-          checkboxInput(ns("paga_show_layout"), "Build and show PAGA layout",
+          checkboxInput(ns("paga_show_layout"), "Show PAGA layout",
                         value = FALSE),
           conditionalPanel(
             condition = "input.paga_show_layout", ns = ns,

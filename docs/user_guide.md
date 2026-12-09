@@ -255,8 +255,16 @@ all objects are retained unless an explicit filter excludes them.
 **Cell Populations** offers proportions, counts and area-based densities.
 **Microenvironment** offers structural area proportions. Islets and Clusters are
 analysis objects; Singles are counted in **Endocrine Objects Per Donor** and drawn
-on the segmentation map, but do not enter islet-level analyses. Trajectory instead
-uses all endocrine objects with at least ten core cells.
+on the segmentation map, but do not enter islet-level analyses. An object's class
+comes from its intra cells that pass cell QC and are typed Beta, Alpha, Delta or
+CHGA+ hormone-negative (2026-12-07): one such cell makes a Single, two or more make
+an Islet when the core area is at least 962 µm² and a Cluster otherwise. A Single
+is its one cell, drawn with that cell's outline. Objects without such a cell, and
+objects that reach the edge of the image (the object's outline comes within one
+pixel of the 5 µm inset of the image, or one of its cells crosses that inset), are
+kept in the source records but are not counted or served; the cells of edge-cut
+objects still count in whole-tissue totals. The Trajectory tab places the Islets and Clusters with at least one typed
+intra β cell on its axis.
 
 Open **View Controls** to set point coloring, donor palette, point size,
 transparency, axis ranges and plot-specific summaries. Each plot card has its own
@@ -307,71 +315,77 @@ The word *density* is reused in several places with different denominators. Each
 
 ## Trajectory Tab
 
-The v33 trajectory measures cross-sectional tissue similarity among 2,039 complete islets and clusters with a typed intra β cell and measured peri cells (0–20 µm). The cosine 15-nearest-neighbor graph uses 61 cell-abundance and structural-overlap inputs normalized by the typed intra α, β, δ and CHGA⁺ hormone-negative cell count.
+The Trajectory tab shows one registered pseudotime, the ND-referenced balanced score
+(method `nd_reference_balanced_percentile`, 2026-12-04; refitted on 2026-12-07 after object
+classes were assigned from QC-passing endocrine cells). It orders the 1,897 islets and
+clusters with at least one typed intra β cell, from 20 donors (ND 1,086, Aab+ 730 and
+T1D 81 objects). The other 1,953 of the 3,850 composition objects have no value. The app
+reads the registered values and layout from the release (`workbook_object_scores.csv`,
+`workbook_ready.json`); it fits nothing and has no root object.
 
-The two most distant diffusion profiles define the ends. With diagnosis hidden, the nearest 5% of profiles at each end are compared for donor support. Within the end represented by more donors, an observed object represents the neighborhood by minimizing mean diffusion distance with equal weight per donor. The zero is the nearest ND anatomical islet to that representative in the same neighborhood. In the registered Scanpy fit the representative is donor 6538’s Islet_34 and the zero is donor 6516’s Islet_19. The scatter identifies its fitting engine, including any destiny fallback used with an unregistered dataset.
+**How the score is built.** Nine cell fractions in two halves, with fixed directions:
 
-### Layout
+- *Endocrine half, intra:* the Endocrine Beta share (lower = higher pseudotime) and the
+  Endocrine Alpha, Endocrine Delta and Endocrine CHGA⁺ hormone-negative shares (higher =
+  higher pseudotime) of the typed intra endocrine cells.
+- *Immune half, intra + peri (0–20 µm):* T Cell CD8a⁺, T Cell CD4⁺, B Cell, Macrophage
+  Gal3⁺ and Macrophage Gal3⁻ as fractions of all cells (higher = higher pseudotime).
 
-The Trajectory tab uses a full-width layout (no sidebar). All controls are inline.
-The pseudotime and UMAP cards align, followed by the Segmentation Map in its own
-full-width row with consistent spacing. Card headings capitalize every word;
-method explanations and attribution remain in the **?** help.
+Each fraction is ranked among the 200 objects of the seven ND donors that are nearest in
+size (log cell count and log intra area); an ND donor's object is compared with the other
+six ND donors only. The rank becomes a normal score centred on the ND mean. Each half is
+the signed sum of its normal scores divided by its donor-weighted spread, and the score
+is the mean of the two halves (0 = ND mean). Pseudotime is the donor-weighted percentile
+of the score: every donor is 1/20 of the axis, whatever its number of objects.
+
+The score is a cross-sectional ordering; chronology is unknown. Objects of one donor are
+not independent replicates. Method, guards, measurements and limits are in
+[section 13 of the trajectory reference](../app/shiny_app/docs/trajectory.md).
 
 ### Components
 
-1. **Pseudotime Scatter** — The selected marker mean or cell-type/endocrine-cell ratio
-   against raw or rank-normalized diffusion pseudotime. Points can be colored by donor
-   status, donor, or a retained H5AD Leiden assignment.
-
-2. **Pseudotime Status Heatmap** — Three thin aligned rows below the scatter, one for ND, Aab+ and T1D, divided into the same 25 pseudotime bins. Color strength shows each status's share of its own fitted islets in a bin. Hover a bin for its islet count, share of that status's cohort, and contribution to the bin. The rows make shifts in each status's distribution visible from left to right; pseudotime is a model ordering and does not establish disease progression.
-
-3. **Multi-Feature Heatmap** — Z-scored expression of user-selected markers along pseudotime bins. Default markers: INS, GCG, SST, CD3e, CD8a, CD68, CD45, HLADR. Blue-white-red diverging colormap, z-scores clamped to [-2.5, 2.5].
-
-**Y-axis scale on the scatter** — The frozen v19/v20 roots export per-image marker values
-scaled as `(x − level) / (p99.9 − level)`, clipped to `[0, 1]`, then averaged over the object's
-core cells. Their measurement and level provenance is in `uniform_release.json`; these
-are not scVI values or raw fluorescence. The multi-feature heatmap separately standardizes
-each marker across pseudotime bins. The owner's acquisition restriction means CODEX INS
-intensity is not an approved quantitative between-donor hypothesis endpoint; see
-[the measurement review](ins_measurement_review_20261026.md).
-
-4. **UMAP Cards** — Both panels use the saved Spatial composition coordinates. The Trajectory panels display fitted objects. The Spatial composition embedding includes all 4,635 composition-eligible objects.
-
-5. **PAGA Force-Directed Layout** — Two views show the same ForceAtlas2 layout with independent color choices. The defaults are Pseudotime on the left and Donor Status on the right. Hover and click link to the other trajectory plots and the segmentation map. A margin arrow points to the zero at its fitted coordinates. The CSV provides the fitted and displayed coordinates for both panels.
-
-6. **Click Interaction** — Click a pseudotime point to:
-   - Highlight the selected islet
-   - Open the segmentation viewer panel
-   - Jump to the OME-TIFF Viewer tab for that donor
+1. **Pseudotime Scatter** — the selected value against pseudotime. The default Y axis is a
+   registered cell-type fraction (**Cell class**: the nine inputs and 21 applicable classes
+   in three regions, default Endocrine Beta). A cell-type ratio (log1p cells per typed intra
+   endocrine cell) and a marker mean remain selectable. Trend lines are LOESS fits weighted
+   by donor weight, with a 95% band. Hover gives pseudotime, score, value, cell count, the
+   object's largest one-cell shift, and flags for objects with 1–2 intra endocrine cells or
+   outside the ND size range.
+2. **Status strips** — three rows (ND, Aab+, T1D) in 25 pseudotime bins. Each row shows how
+   that status's donor weight is spread along the axis, every donor counting equally; hover
+   gives the share and the object count.
+3. **Statistics line** — the registered within-donor test of the selected fraction: median
+   partial correlation with the score holding log cell count and log intra area, number of
+   donors (T1D donors), donors with the same sign, Wilcoxon signed-rank p and
+   Benjamini–Hochberg q. An input is tested against the other half-score only. **Download
+   feature tests CSV** gives all 30 registered rows.
+4. **Multi-Feature Heatmap** — z-scored marker means in pseudotime bins, with bin means
+   weighted by donor weight.
+5. **UMAP Cards** — the saved composition embedding of the objects on the axis; hover gives
+   pseudotime and score.
+6. **Pseudotime by donor** — one box per donor over pseudotime with the donor median; the
+   percentage under each donor is the share of its eligible objects that are on the axis.
+7. **PAGA Force-Directed Layout** — **Show PAGA layout** displays the registered ForceAtlas2
+   layout of a 15-neighbour graph on the two half-scores (Leiden resolution 1, 26 clusters)
+   in two panels with independent colour choices. It displays the score's two components;
+   it is not evidence for the order.
+8. **Click Interaction** — click a point in the scatter, a UMAP or a PAGA panel to select the
+   object, open the segmentation viewer and link the Viewer tab to its donor.
 
 ### Controls
 
-- **Y axis**: Switch between a protein marker mean (31-marker panel) and
-  log1p(cells of the selected type / typed intra endocrine cells). Ratio counts can use intra, peri (0–20 µm), or both, with endocrine subtypes counted in the intra region.
-- **Trend lines**: None, Overall (single LOESS), or By Donor Status (ND/Aab+/T1D separate LOESS curves)
-- **Color points by**: Donor Status (default), Donor ID, or Leiden cluster at any of 4 resolutions (0.3 / 0.5 / 0.8 / 1.0)
-- **Pseudotime scale**: Rank-normalized (default) spreads the fitted cohort uniformly;
-  Raw DPT preserves its original spacing. Rank transformation can change apparent curve
-  shape, so use raw DPT when density along the manifold matters.
-- **Point size by**: Cell Count (default), Islet Diameter, or Uniform
-  - *Cell Count* sizes points by `sqrt(total_cells)` — small islets (3-10 cells) appear as tiny dots, large islets (100+ cells) as large dots. This honestly represents measurement quality.
-- **Point transparency**: 0 (fully opaque) to 0.95 (highly transparent). Default 0.4. Moving the slider right increases transparency.
-- **Point size**: Base point size slider (0.5-5.0)
-- **Fitted objects** — At least one typed intra β cell and measured peri cells are required. The other tabs’ endocrine object selectors apply only to their own plots.
-
-### Cell-Count-Weighted Trends
-
-Trend lines use log1p(cell count) weights. Each point’s tooltip gives its cell count.
+- **Y axis**: Cell-type fraction (%) (default), cell-type ratio, or marker mean.
+- **Pseudotime scale**: Donor-balanced percentile (default, 0 to 1) or Score (0 = ND mean).
+- **Trend lines**: None, Overall, or By Donor Status (default).
+- **Color points by**, **Point size by** (Cell Count by default), point transparency and size.
 
 ### Interpretation Limits
 
-Pseudotime is an ordering of compositional similarity, not elapsed time or proof of a
-causal ND → Aab+ → T1D transition. Multiple objects from one donor are not independent
-donor replicates. Legacy 15-donor trajectory findings do not validate the current 20-donor
-candidate or its changed cell identities. Treat marker
-trends as exploratory and preserve the displayed cell range, engine, scale, and donor
-context in any exported interpretation.
+The β share is half of the score by design, so its trend along the axis is built in. One
+cell can move a small object far along the axis, and objects with one endocrine cell are
+ordered by the immune half alone. Only β-containing objects are on the axis: about 73% of
+eligible ND, 52% of Aab+ and 6% of T1D objects. Report trends with their donor context and
+the registered test; the app gives measurements, not conclusions.
 
 ---
 

@@ -94,7 +94,7 @@ and direct-lookup drill-down files in file formats suited to their access patter
 
 - **4 reviewer-facing tabs**: Plot, Trajectory, Viewer, and Spatial
 - **Single-cell drill-down**: Click any islet to view segmentation boundaries and cell composition
-- **Composition trajectory**: Barlow-style PAGA/ForceAtlas2 and diffusion pseudotime, refit for the selected islet cell-count range
+- **Trajectory**: the registered ND-referenced, donor-balanced pseudotime of the 1,897 objects with a typed intra β cell (object classes from QC-passing endocrine cells, 2026-12-07), with a PAGA/ForceAtlas2 display of its two half-scores; nothing is fitted in the app
 - **Spatial neighborhood analysis**: Immune infiltration, enrichment z-scores, distance metrics
 - **Leiden clustering**: 4 resolution levels with UMAP visualization
 - **Configurable palettes**: Bright (default), Paul Tol, Okabe-Ito, Diverging — synced across all tabs
@@ -147,7 +147,7 @@ production release.
 | `sf` | GeoJSON/GeoPackage segmentation access |
 | `DBI`, `duckdb` | Embedded read-only Parquet queries and release loading |
 | `anndata`, `reticulate` | H5AD loading and Python trajectory bridge |
-| `destiny` | Composition diffusion pseudotime |
+| `destiny` | Required by `barlow_features()` to read the composition feature table; its diffusion fit is no longer reachable |
 | `httr2` | Dormant AI module only; not used in reviewer production |
 | `vitessceR` | Embedded OME-TIFF viewer (optional) |
 
@@ -188,15 +188,15 @@ Primary exploration interface with sidebar controls shared with Statistics.
 
 ### Trajectory Tab
 
-The reviewer view uses one composition-derived trajectory rather than a menu of
-non-comparable pseudotimes. It follows the Barlow-style workflow: phenotype-composition
-features, scanpy diffusion pseudotime, and a PAGA-initialized ForceAtlas2 graph;
-`destiny` supplies the explicit local fallback for the pseudotime axis when scanpy is
-unavailable. The scatter fits DPT first; Leiden/PAGA/ForceAtlas2 is deferred until the
-reviewer asks to show the PAGA layout. Changing the cell-count range refits the trajectory
-on that selected cohort.
+The reviewer view shows one registered pseudotime (2026-12-04): the ND-referenced balanced
+score of `scripts/uniform/balanced_pseudotime.py`. Each object with a typed intra β cell is
+compared with size-matched objects of the seven ND donors on nine cell fractions in two
+equal halves (endocrine composition, intra; immune cells, intra + peri (0–20 µm)), and every
+donor is 1/20 of the axis. The app reads the registered values and display graph from the
+release and fits nothing. The score is a cross-sectional ordering; chronology is unknown.
+See section 13 of `app/shiny_app/docs/trajectory.md`.
 
-- **Pseudotime scatter**: Marker expression or cell-type/endocrine-cell ratio against rank-normalized or raw DPT
+- **Pseudotime scatter**: A cell-type fraction, cell-type ratio or marker mean against the donor-balanced percentile or the score, with the registered within-donor test of the selected fraction
 - **PAGA layout**: Interactive force-directed embedding colored by status, donor, cluster, or feature
 - **Cell-count-aware display**: Point size can reflect islet cell count or diameter
 - **Trend and heatmap views**: Overall/by-status trends and binned multi-feature heatmap

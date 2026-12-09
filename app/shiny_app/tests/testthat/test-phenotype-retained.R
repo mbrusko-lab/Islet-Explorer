@@ -79,7 +79,7 @@ test_that("wide app exports omit Conflict columns without changing source totals
 
 test_that("identity reference lists displayed phenotypes only", {
   env <- .retained_env()
-  .load_defs("R/00_globals.R", "identity_phenotype_definitions_ui", env)
+  .load_defs("R/00_globals.R", c("identity_phenotype_definitions_ui", "subject_wording"), env)
   env$root_has_selected_endocrine <- function() TRUE
   env$root_has_terminal_review <- function() FALSE
   env$identity_structure_text <- function() "Structure-qualified cell rules."
@@ -141,7 +141,7 @@ test_that("protein rules compose parent constraints for retained labels only", {
 
 test_that("v27 help presents the reviewed subtype evidence and terminal labels", {
   env <- .retained_env()
-  .load_defs("R/00_globals.R", "identity_phenotype_definitions_ui", env)
+  .load_defs("R/00_globals.R", c("identity_phenotype_definitions_ui", "subject_wording"), env)
   env$root_has_terminal_review <- function() TRUE
   env$root_has_selected_endocrine <- function() FALSE
   env$identity_structure_text <- function() "Structure-qualified cell rules."
@@ -152,6 +152,8 @@ test_that("v27 help presents the reviewed subtype evidence and terminal labels",
   env$data_path <- function(...) source
   html <- as.character(env$identity_phenotype_definitions_ui())
   expect_match(html, "CD8a direct or inferred", fixed = TRUE)
+  expect_match(as.character(env$subject_wording("other donors’ votes; Donor ID; donor_status")),
+               "other subjects’ votes; Subject ID; donor_status", fixed = TRUE)
   expect_false(grepl("Unclassified", html, fixed = TRUE))
   expect_false(grepl("Panel undected", html, fixed = TRUE))
   expect_false(grepl(">Panel undetected<", html, fixed = TRUE))

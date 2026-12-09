@@ -755,7 +755,7 @@ build_release <- function(options) {
                        "CD45_RULE_LABEL", "CD45_TOP_MARKER_LABEL", "root_has_top_marker_labels",
                        "root_cd45_is_rule_label", "top_marker_labels", "PHENOTYPE_GROUP_AGGREGATES",
                        "UNCLASSIFIED_KEYS", "UNCLASSIFIED_PARENT", "UNCLASSIFIED_RAW_TO_KEY",
-                       "unclassified_collapse",
+                       "unclassified_collapse", "phenotype_is_unclassified",
                        "phenotype_group", "phenotype_is_conflict", "is_phenotype_aggregate", "phenotype_aggregate_members",
                        "phenotype_aggregates_for", "add_phenotype_aggregate_columns")
   for (expr in parse(file.path(repo_root, "app", "shiny_app", "R", "00_globals.R"))) {

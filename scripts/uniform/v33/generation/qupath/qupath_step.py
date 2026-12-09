@@ -472,6 +472,8 @@ def _certify(tag):
     assert digest(NEW / "receipts" / (tag + ".json")) == config["scientific_receipt_sha256"], tag
     assert sample["cells"] == proof["cells"] == measures["cells"] == applied["cells"] == parity["cells"], tag
     assert applied["edge_display_fills"] == measures["edge_display_fills"] == parity["edge_display_fills"], tag
+    assert applied["excluded_display_fills"] == parity["excluded_display_fills"], tag
+    assert applied["object_rings"] == measures["object_rings"] == parity["object_rings"] == 0, tag
     # Every cell's class, parent, displayed object and region, and edge flags, against the typing inventory.
     cells = pd.read_csv(RECEIPTS / (tag + ".final.cells.tsv.gz"), sep="\t", keep_default_na=False, dtype="str").set_index("cell_uuid")
     fields = ["native_class", "native_parent_kind", "display_parent", "display_name", "display_region",
@@ -566,7 +568,7 @@ def _certify(tag):
     assert measures["counted_classes"] == counted_classes, tag
     return dict(donor=tag, entry_id=acq["entry_id"], cells=len(cells), objects=len(current), classes=classes,
                 counted_classes=counted_classes, acquisition_edge_cut=len(edge), single_cell_outlines=len(reshaped),
-                edge_display_fills=applied["edge_display_fills"],
+                edge_display_fills=applied["edge_display_fills"], excluded_display_fills=applied["excluded_display_fills"],
                 no_qc_endocrine_cell=int(kept.disposition.eq(NONE).sum()), staining_artifact=int(kept.disposition.eq(ARTIFACT).sum()),
                 merged_into_core=int(kept.disposition.eq(MERGED).sum()),
                 peri=sample["peri"], annotations=sample["annotations"], edge_bands_removed=applied["edge_bands_removed"],
@@ -585,7 +587,7 @@ def certify():
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         rows = list(pool.map(_certify, tags))
     keys = ["cells", "objects", "no_qc_endocrine_cell", "staining_artifact", "merged_into_core", "acquisition_edge_cut", "single_cell_outlines",
-            "peri", "annotations", "bands_added", "bands_removed", "edge_bands_removed", "edge_band_cells", "edge_display_fills", "class_changes",
+            "peri", "annotations", "bands_added", "bands_removed", "edge_bands_removed", "edge_band_cells", "edge_display_fills", "excluded_display_fills", "class_changes",
             "updated_cell_parents", "updated_cell_edge_flags"]
     totals = {k: sum(r[k] for r in rows) for k in keys}
     final, shown = object_calls.totals(), object_calls.counted_totals()

@@ -37,7 +37,7 @@ import shapely
 import roots
 
 sys.path.insert(0, str(roots.CODE.parent))
-from object_geometry import validate_physical_bands  # noqa: E402
+from object_geometry import DISPLAY_GRID_PX, interior_rings, validate_physical_bands  # noqa: E402
 from core_crosswalk import MERGED  # noqa: E402
 
 CALL = roots.RUN / "object_call"
@@ -300,6 +300,14 @@ def apply_core_geometry(tag, objects):
         result.at[uid, "core_wkb"] = candidate
         if "core_area_um2" in result:
             result.at[uid, "core_area_um2"] = float(edit.candidate_area_um2)
+    if rule() == "qc-endocrine":
+        # Objects have no holes (owner, 2026-12-08/09): no counted core keeps an interior ring, here or on QuPath's
+        # 0.01-pixel display grid. A reshaped Single takes its cell's outline later, which the object call checked.
+        check = sorted((set(counted(tag)) - set(reshaped(tag))) & set(result.index))
+        holed = [uid for uid, shape in zip(check, shapely.from_wkb(result.loc[check, "core_wkb"].to_numpy()))
+                 if interior_rings(shape) or interior_rings(shapely.set_precision(shape, DISPLAY_GRID_PX, mode="valid_output"))]
+        if holed:
+            raise ValueError(f"{tag}: counted cores with interior rings: {holed[:5]}")
     return result
 
 

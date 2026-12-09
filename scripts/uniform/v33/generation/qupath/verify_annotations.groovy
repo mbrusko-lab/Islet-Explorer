@@ -1,8 +1,8 @@
 // Compare one donor's edited hierarchy with the hierarchy it was copied from, independently of the edit script.
 // Every annotation must remain at its parent with its expected class and name; outside the endocrine objects and
 // their bands its shape must be unchanged; only the bands the object call names may be removed or added; the
-// cells must all remain. An endocrine object keeps its outline, except a reshaped Single and display-only
-// ring fills of edge-cut objects. Derived from the served generation's
+// cells must all remain. An endocrine object keeps its outline, except a reshaped Single, a closed core and display-only
+// ring fills of edge-cut and uncounted objects; no object outline keeps a ring. Derived from the served generation's
 // verify_annotation_parents.groovy.
 import java.awt.image.BufferedImage
 import java.util.zip.GZIPInputStream
@@ -44,7 +44,8 @@ def removed=source.findAll{label(it)==bandClass && !keepsBand(calls[it.metadata[
 def added=cfg.objects.findAll{keepsBand(it) && !(it.served_class in banded)}.collect{it.band_uuid} as Set
 def sourceIds=source.collect{it.ID.toString()} as Set
 def freshCells=fresh.cellObjects.collectEntries{[(it.ID.toString()):it]}
-int checked=0, reshaped=0, renamed=0, reclassed=0, outlines=0, edgeFills=0
+int checked=0, reshaped=0, renamed=0, reclassed=0, outlines=0, edgeFills=0, excludedFills=0
+def ringsOf={g->(0..<g.numGeometries).sum(0){i->def p=g.getGeometryN(i);p instanceof org.locationtech.jts.geom.Polygon?p.numInteriorRing:0}}
 source.each{o->
     String id=o.ID.toString()
     if(removed.contains(id)){assert !staged.containsKey(id):[tag,id];return}
@@ -66,6 +67,15 @@ source.each{o->
             def shells=UnaryUnionOp.union(parts.collect{it.factory.createPolygon(it.exteriorRing)})
             assert after.valid && shells.equalsTopo(after):[tag,id,'edge display differs from original shells']
             if(parts.any{it.numInteriorRing>0})edgeFills++
+        }else if(gone(r)){
+            // An object that is not counted shows its native outline without holes (display only).
+            def before=o.ROI.geometry, after=n.ROI.geometry
+            if(ringsOf(before)>0){
+                def parts=(0..<before.numGeometries).collect{before.getGeometryN(it)}.findAll{it instanceof org.locationtech.jts.geom.Polygon}
+                def shells=UnaryUnionOp.union(parts.collect{it.factory.createPolygon(it.exteriorRing)})
+                assert after.valid && shells.equalsTopo(after):[tag,id,'excluded display differs from original shells']
+                excludedFills++
+            }else assert before.equalsTopo(after):[tag,id,'object outline changed']
         }else if(r.core_geometry_edited){
             def g=n.ROI.geometry
             assert edited[id] && g.valid && g.equalsTopo(edited[id]):[tag,id,'edited core differs from certified display geometry']
@@ -85,6 +95,8 @@ source.each{o->
 }
 def appeared=staged.keySet()-sourceIds
 assert appeared==added:[tag,appeared.size(),added.size()]
+def holed=staged.values().findAll{calls.containsKey(it.ID.toString()) && ringsOf(it.ROI.geometry)>0}
+assert holed.isEmpty():[tag,'object outlines with interior rings',holed*.name.take(5)]
 appeared.each{id->
     def n=staged[id], c=calls[n.metadata['parent_core_uuid']]
     assert label(n)==bandClass && n.parent.isRootObject() && c && keepsBand(c) && c.band_uuid==id && n.name==c.final_name+'_exp20um':[tag,id]
@@ -93,7 +105,7 @@ assert checked+appeared.size()==staged.size() && source.size()-removed.size()==c
 def f=new File(root,'receipts/'+tag+'.annotations.json'), tmp=new File(f.toString()+'.partial')
 tmp.text=json.toJson([donor:tag,annotations:staged.size(),checked:checked,removed:removed.sort(),added:appeared.sort(),
                       bands_reshaped:reshaped,objects_renamed:renamed,objects_reclassed:reclassed,outlines_from_cells:outlines,
-                      edge_display_fills:edgeFills,
+                      edge_display_fills:edgeFills,excluded_display_fills:excludedFills,object_rings:0,
                       cells:fresh.cellObjects.size()])
 assert tmp.renameTo(f)
 System.exit(0)

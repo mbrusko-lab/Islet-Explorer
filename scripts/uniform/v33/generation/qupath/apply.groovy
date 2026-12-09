@@ -34,6 +34,7 @@ import org.locationtech.jts.geom.util.GeometryCombiner
 import org.locationtech.jts.algorithm.locate.IndexedPointInAreaLocator
 import org.locationtech.jts.io.WKBReader
 import org.locationtech.jts.operation.distance.IndexedFacetDistance
+import org.locationtech.jts.operation.union.UnaryUnionOp
 
 def (folder,tag,destination,phase)=args
 def dest=new File(destination), json=GsonTools.getInstance(true)
@@ -57,6 +58,9 @@ def label={it?.pathClass?.toString()?:''}
 // The class an object has in the scientific tables: its own, or for an edge-cut object its served class.
 def physical={o->def l=label(o);l in types?l:(l==excluded[EDGE]?o.metadata['served_class_20261204']:null)}
 def isObject={label(it) in types || label(it) in excluded.values()}
+// Interior rings of a geometry's polygons; an endocrine object shows none in any phase (owner, 2026-12-08/09).
+def ringsOf={g->(0..<g.numGeometries).sum(0){i->def p=g.getGeometryN(i);p instanceof org.locationtech.jts.geom.Polygon?p.numInteriorRing:0}}
+int excludedDisplayFills=0
 def ann=h.annotationObjects, cells=h.cellObjects, byCell=cells.collectEntries{[(it.ID.toString()):it]}
 def cores=ann.findAll(isObject).collectEntries{[(it.ID.toString()):it]}
 def bandOf=ann.findAll{label(it)==bandClass}.collectEntries{[(it.metadata['parent_core_uuid']):it]}
@@ -131,6 +135,15 @@ if(!verify){
         if(gone(r)){
             ml.removeAll((objectMeasures+isletMeasures+[kind[r.served_class]+': UID']) as String[])
             isletMetadata.each{o.metadata.remove(it)}
+            // An object that is not counted keeps its native outline, shown without holes (display only; it holds
+            // no cells and is in no served table).
+            def g=o.ROI.geometry
+            if(ringsOf(g)>0){
+                def parts=(0..<g.numGeometries).collect{g.getGeometryN(it)}.findAll{it instanceof org.locationtech.jts.geom.Polygon}
+                def shells=UnaryUnionOp.union(parts.collect{it.factory.createPolygon(it.exteriorRing)})
+                assert shells.valid && !shells.empty && ringsOf(shells)==0:[tag,r.served_name,'excluded display fill']
+                o.setROI(constructor.newInstance(shells,o.ROI.imagePlane));excludedDisplayFills++
+            }
         }else if(r.final_class!=r.served_class){
             ml.remove(kind[r.served_class]+': UID')
             if(r.served_class=='Islet'){ml.removeAll(isletMeasures as String[]);isletMetadata.each{o.metadata.remove(it)}}
@@ -162,6 +175,8 @@ def checked=checkFeatures(image,h,features,tag,verify,displayProof.measurementCo
 // The call as it now stands in the hierarchy, in both phases.
 def anns=h.annotationObjects
 def coresNow=anns.findAll(isObject).collectEntries{[(it.ID.toString()):it]}
+def objectRings=coresNow.values().sum(0){ringsOf(it.ROI.geometry)}
+assert objectRings==0:[tag,'object outlines with interior rings',coresNow.values().findAll{ringsOf(it.ROI.geometry)>0}*.name.take(5)]
 def bandsNow=anns.findAll{label(it)==bandClass}.collectEntries{[(it.metadata['parent_core_uuid']):it]}
 assert coresNow.keySet()==objects*.object_uuid.toSet() && bandsNow.size()==anns.count{label(it)==bandClass}
 assert bandsNow.keySet()==objects.findAll(finalBanded)*.object_uuid.toSet()
@@ -224,6 +239,7 @@ def receipt=[donor:tag,phase:phase,cells:cells.size(),annotations:anns.size(),cl
              class_changes:objects.count{!gone(it) && it.final_class!=it.served_class},
              no_qc_endocrine_cell:objects.count{it.disposition==NONE},staining_artifact:objects.count{it.disposition==ARTIFACT},
              changed_parents:verify?null:cfg.parents.size(),edge_flags:cfg.edge_flags.size(),shapes:displayProof.shapes,
-             edge_display_fills:displayProof.edgeDisplayFills,features:checked,distances:distances]
+             edge_display_fills:displayProof.edgeDisplayFills,excluded_display_fills:verify?null:excludedDisplayFills,
+             object_rings:objectRings,features:checked,distances:distances]
 def f=new File(dest,'receipts/'+tag+'.'+phase+'.json');def tmp=new File(f.toString()+'.partial');tmp.text=json.toJson(receipt);assert tmp.renameTo(f)
 image.server.close();System.exit(0)

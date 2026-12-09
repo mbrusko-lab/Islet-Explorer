@@ -33,7 +33,7 @@ import image_edge  # noqa: E402
 from core_crosswalk import (ACQUISITION_EDGE_CUT, NO_QC_ENDOCRINE_CELL, STAINING_ARTIFACT, classify_object,  # noqa: E402
                             rename_changed)
 from endocrine_object_call import call_donor, endocrine_labels, main  # noqa: E402
-from object_geometry import (fill_interior_rings, limit_invaginations, merged_core_groups,  # noqa: E402
+from object_geometry import (DISPLAY_GRID_PX, close_core, fill_interior_rings, interior_rings, limit_invaginations, merged_core_groups,  # noqa: E402
                              reassociate_added_area, ring_additions_by_object, screen_neighbors,
                              validate_physical_bands)
 from reviewed_geometry import reconcile_membership  # noqa: E402
@@ -104,6 +104,40 @@ class GeometryRules(unittest.TestCase):
         filled = fill_interior_rings(outline)
         self.assertEqual(filled.difference(outline).area, 1)
         self.assertFalse(filled.intersects(shapely.Point(9, 0.5)))
+
+    def test_close_core_removes_zero_area_rings(self):
+        # A ring with no area is not a hole (owner, 2026-12-09): it is removed and the area does not change.
+        sliver = [(2, 2), (6, 2), (6, 2 + 1e-12), (2, 2 + 1e-12), (2, 2)]
+        outline = shapely.Polygon([(0, 0), (10, 0), (10, 10), (0, 10)], [sliver])
+        self.assertEqual(interior_rings(outline), 1)
+        closed, rings, bays = close_core(outline)
+        self.assertEqual((interior_rings(closed), rings), (0, 1))
+        self.assertAlmostEqual(closed.area, 100)
+        self.assertEqual(bays, 0)
+
+    def test_close_core_fills_a_bay_the_display_grid_closes(self):
+        # A bay whose mouth is narrower than QuPath's 0.01-pixel grid becomes a hole there, so it is filled.
+        mouth = DISPLAY_GRID_PX * 0.4
+        bay = shapely.box(4, 4, 6, 6).union(shapely.box(5 - mouth / 2, 6, 5 + mouth / 2, 10))
+        outline = shapely.box(0, 0, 10, 10).difference(bay)
+        self.assertEqual(interior_rings(outline), 0)
+        self.assertGreater(interior_rings(shapely.set_precision(outline, DISPLAY_GRID_PX, mode="valid_output")), 0)
+        closed, rings, bays = close_core(outline)
+        self.assertEqual(rings, 0)
+        self.assertEqual(interior_rings(shapely.set_precision(closed, DISPLAY_GRID_PX, mode="valid_output")), 0)
+        self.assertAlmostEqual(bays, 4, places=1)
+        self.assertLess(outline.difference(closed).area, 1e-12)
+
+    def test_close_core_keeps_parts_apart_and_open_bays_open(self):
+        first = shapely.box(0, 0, 8, 8).difference(shapely.box(2, 2, 3, 3))
+        second = shapely.box(10, 0, 12, 2).difference(shapely.box(10.5, 0.5, 11, 1))
+        closed, rings, _ = close_core(first.union(second))
+        self.assertEqual((len(shapely.get_parts(closed)), rings, interior_rings(closed)), (2, 2, 0))
+        self.assertFalse(closed.intersects(shapely.Point(9, 0.5)))
+        notch = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 4, 6, 10))  # a wide bay stays a bay
+        same, rings, bays = close_core(notch)
+        self.assertIs(same, notch)
+        self.assertEqual((rings, bays), (0, 0))
 
     def test_ring_fills_respect_tissue_and_other_core_exclusions(self):
         host = shapely.box(0, 0, 10, 10).difference(shapely.box(2, 2, 8, 8))
@@ -567,6 +601,55 @@ class CallDonorTest(unittest.TestCase):
             self.assertEqual(audit.at[uid(6), "disposition"], "acquisition_edge_preserved")
             assignments = pd.read_parquet(out / "cell_assignment_changes.parquet")
             self.assertEqual(assignments[["cell_uuid", "final_core_uuid"]].values.tolist(), [["c13", uid(2)]])
+
+    def test_every_object_hole_is_filled_even_where_tissue_has_a_hole(self):
+        # Owner, 2026-12-08/09: objects have no holes. A hole the Tissue outline also has is filled too.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            geometry = toy_geometry()
+            hole = shapely.box(540, 540, 560, 560)
+            geometry.loc[uid(2), "core_wkb"] = shapely.box(500, 500, 600, 600).difference(hole).wkb
+            cells, objects = toy_donor()
+            objects.loc[uid(2), "core_area_um2"] = (10000 - 400) * PITCH**2
+            write_inputs(folder, geometry=geometry, objects=objects)
+            (folder / "image-edge/qupath-layers/ND_1.geojson").write_text(json.dumps({
+                "type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "Tissue"},
+                                                           "geometry": mapping(INSET.difference(hole))}]}))
+            out = folder / "object_call"
+            main(call_args(folder, out))
+            audit = pd.read_parquet(out / "core_ring_audit.parquet").set_index("object_id")
+            self.assertEqual(audit.at[uid(2), "disposition"], "filled")
+            self.assertEqual(audit.at[uid(2), "protected_area_um2"], 0)
+            edits = pd.read_parquet(out / "core_geometry_edits.parquet").set_index("object_id")
+            self.assertEqual(interior_rings(shapely.from_wkb(edits.at[uid(2), "candidate_core_wkb"])), 0)
+            self.assertAlmostEqual(edits.at[uid(2), "added_area_um2"], 100)
+            closures = json.loads((out / "object_calls.json").read_text())["core_closures"]
+            self.assertEqual((closures["objects"], closures["rings_removed"]), (1, 1))
+            self.assertAlmostEqual(closures["added_area_um2"], 100)
+
+    def test_a_hole_holding_another_objects_core_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            geometry = toy_geometry()
+            geometry.loc[uid(2), "core_wkb"] = shapely.box(500, 500, 600, 600).difference(
+                shapely.box(530, 530, 570, 570)).wkb
+            geometry.loc[uid(3), "core_wkb"] = shapely.box(540, 540, 560, 560).wkb
+            cells, objects = toy_donor()
+            objects.loc[uid(2), "core_area_um2"] = (10000 - 1600) * PITCH**2
+            objects.loc[uid(3), "core_area_um2"] = 400 * PITCH**2
+            write_inputs(folder, geometry=geometry, objects=objects)
+            with self.assertRaisesRegex(ValueError, "closed hole reaches the core"):
+                main(call_args(folder, folder / "object_call"))
+
+    def test_a_singles_cell_outline_with_a_hole_is_refused(self):
+        # A Single's outline is its cell's segmentation, which the object call does not change.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            cells, _ = toy_donor()
+            holed = shapely.box(320, 320, 330, 330).difference(shapely.box(324, 324, 326, 326))
+            write_inputs(folder, outline_shapes={"c0": holed})
+            with self.assertRaisesRegex(ValueError, "cell outline (contains an interior ring|has a hole)"):
+                main(call_args(folder, folder / "object_call"))
 
     def test_a_single_needs_its_cells_outline_as_one_polygon(self):
         cells, _ = toy_donor()

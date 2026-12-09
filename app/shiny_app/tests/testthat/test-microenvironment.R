@@ -6,7 +6,9 @@ test_that("microenvironment selector captions preserve the original regional tar
   feature <- Filter(function(expr) is.call(expr) && identical(expr[[1]], as.name("<-")) &&
                        identical(expr[[2]], as.name("feature_display_label")), parse(.find_source("R/00_globals.R")))
   feature_label <- eval(feature[[1L]])
-  regions <- c("islet_core", "islet_band", "islet_union")
+  # Owner, 2026-12-09: microenvironment densities are offered for intra + peri only.
+  regions <- "islet_union"
+  expect_length(choices, 1L)
   for (i in seq_along(regions)) {
     keys <- paste(classes, regions[i], sep = "|")
     expect_identical(unname(choices[[i]][markers]), keys)

@@ -297,7 +297,11 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     traj_load_attempted <- reactiveVal(FALSE)
     # The provenance record of the registered analysis. NULL when this data root registers none.
     registered_ready <- function() tryCatch(workbook_analysis()$ready, error = function(e) NULL)
-    y_mode <- function() input$traj_y_mode %||% "fraction"
+    # "fraction" is no longer offered (owner, 2026-12-09); a stale or forged value falls back to the ratio.
+    y_mode <- function() {
+      mode <- input$traj_y_mode %||% "ratio"
+      if (mode %in% c("ratio", "marker")) mode else "ratio"
+    }
     pt_scale <- function() input$pt_scale %||% "percentile"
 
     # ---------- Lazy H5AD loader ----------
@@ -867,8 +871,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       # Labels: the y-axis names the quantity and its denominator or scale, not just the feature (a fraction, a
       # ratio and a marker mean are different units on the same plot slot).
       spread_ties <- isTRUE(input$traj_spread_ties %||% TRUE)
-      y_label <- selected_measure_label()
-      if (spread_ties) y_label <- paste0(y_label, "<br>(ties spread for display)")
+      # Owner, 2026-12-09: the y-axis title drops "(0–20 µm)" and "(ties spread for display)".
+      y_label <- trimws(gsub(" ?\\(0[-–]20 µm\\)", "", selected_measure_label()))
 
       # The figure weights its LOESS trends by df$donor_weight, so every donor counts equally, and ends
       # each hover with the object's registered flags.
@@ -1563,18 +1567,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         return(div(style = "font-size: 11px; color: var(--islet-fg-subtle); padding-top: 6px;",
           paste0(paga_unavailable, ".")))
       }
-      graph <- registered_ready()$display_graph
-      div(style = paste0("padding: 7px 9px; border-radius: 4px; font-size: 11px;",
-                         " line-height: 1.45; color: var(--islet-info-fg); background: var(--islet-info-bg);",
-                         " border-left: 3px solid #4477AA;"),
-        sprintf("%s objects in %s Leiden clusters (resolution %s). ",
-                format(nrow(d), big.mark = ","), attr(d, "n_clusters") %||% graph$n_clusters %||% "NA",
-                format(as.numeric(graph$leiden_resolution %||% 1))),
-        sprintf("The layout is drawn from the two half-scores: a %s-nearest-neighbour graph, %s layout. ",
-                graph$neighbours %||% 15,
-                if (identical(attr(d, "layout_key") %||% graph$layout_key, "X_draw_graph_fa"))
-                  "PAGA-initialised ForceAtlas2" else "PAGA-initialised force-directed"),
-        "It does not order the objects and is not evidence for the score.")
+      NULL
     })
 
     paga_figure <- function(colour_by, output_id) {

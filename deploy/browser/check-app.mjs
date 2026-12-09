@@ -201,7 +201,8 @@ try {
       const retired = ['Endocrine', 'Acinar', 'Endothelial', 'T cell', 'Immune',
         'Unknown', 'ECAD+', 'Structural', 'APCs', 'Hematopoietic', 'Mesenchymal', 'Panel undetected'];
       // The QuPath hormone-positivity fractions were withdrawn on 2026-10-14 (not comparable across the
-      // cohort), so Cell Populations is the default layer and carries its % / Counts / Density selector.
+      // cohort), so Cell Populations is the default layer and carries its % / Density selector (the intra cell count
+      // per object was withdrawn on 2026-12-09).
       const hormoneLabels = ['Insulin+ positivity fraction', 'Glucagon+ positivity fraction',
         'Somatostatin+ positivity fraction'];
       const metrics = [...document.querySelectorAll('input[name="plot-metric"]')].map(input => input.value);
@@ -216,7 +217,7 @@ try {
       const wanted = ['Data Controls help', 'View Controls help', 'Left plot help', 'Right plot help',
         'Composition By Subject help'];
       return labels.length > 0 && !labels.some(label => hormoneLabels.includes(label)) &&
-        !labels.some(label => retiredPlain.has(plain(label)) || /unclassified|unresolved|subtype undetermined/i.test(label)) && metrics.length === 3 &&
+        !labels.some(label => retiredPlain.has(plain(label)) || /unclassified|unresolved|subtype undetermined/i.test(label)) && metrics.length === 2 &&
         wanted.every(title => helpTitles.includes(title)) &&
         !plotTab.querySelector('details.card-help[open]') &&
         !document.querySelector('#plot-dynamic_selector .help-block, #plot-metric_selector .help-block') &&
@@ -479,7 +480,7 @@ try {
     }, trajectoryPlots));
     // The scale selector switches between the registered percentile and the registered score, and the line
     // under the scatter reports the registered test of the selected class.
-    await check('trajectory_scale_switch_and_tested_fraction', async () => {
+    await check('trajectory_scale_switch_and_ratio_default', async () => {
       const axis = () => page.$eval('#traj-traj_scatter', graph => {
         const title = graph.layout?.xaxis?.title;
         const x = graph.data.filter(t => t.meta?.trajectory_role === 'islet').flatMap(t => Array.from(t.x));
@@ -495,23 +496,26 @@ try {
       const statisticsStart = start => page.waitForFunction(start =>
         (document.getElementById('traj-traj_feature_stats')?.textContent || '').trim().startsWith(start), {}, start);
       await axisTitled('Pseudotime (subject-balanced percentile)');
-      await statisticsStart('Input of the score (endocrine half)');
+      // Owner, 2026-12-09: the cell-type fraction is no longer offered; the cell-type ratio is the default and its
+      // y-axis title carries neither the band width nor the tie note.
+      const yMode = await page.$eval('#traj-traj_y_mode', el => ({
+        value: el.selectize ? el.selectize.getValue() : el.value,
+        choices: el.selectize ? Object.keys(el.selectize.options) : [...el.options].map(o => o.value) }));
+      if (yMode.value !== 'ratio' || yMode.choices.includes('fraction')) return { passed: false, y_mode: yMode };
+      await statisticsStart('Marker means and cell-type ratios are not tested against the score');
+      const yTitle = await page.$eval('#traj-traj_scatter', graph => {
+        const title = graph.layout?.yaxis?.title;
+        return String(typeof title === 'string' ? title : title?.text ?? '');
+      });
       const percentile = await axis();
       if (!(await choose('traj-pt_scale', 'score'))) return false;
       await axisTitled('Score (0 = ND mean)');
       const score = await axis();
       await choose('traj-pt_scale', 'percentile');
       await axisTitled('Pseudotime (subject-balanced percentile)');
-      if (!(await choose('traj-traj_fraction_feature', 'Acinar cell [peri]'))) return false;
-      await statisticsStart('Within-subject partial correlation with the score');
-      await choose('traj-traj_fraction_feature', 'Endothelium Lymphatic [intra]');
-      await statisticsStart('Not estimable');
-      await choose('traj-traj_y_mode', 'marker');
-      await statisticsStart('Marker means and cell-type ratios are not tested against the score');
-      await choose('traj-traj_y_mode', 'fraction');
-      await choose('traj-traj_fraction_feature', 'Beta cell [input]');
-      await statisticsStart('Input of the score (endocrine half)');
-      return { passed: percentile.low > -0.05 && percentile.high < 1.05 && score.low < -0.3 && score.high > 1,
+      const cleanTitle = yTitle.length > 0 && !/0[-–]20/.test(yTitle) && !/ties/i.test(yTitle);
+      return { passed: cleanTitle && percentile.low > -0.05 && percentile.high < 1.05 && score.low < -0.3 &&
+                 score.high > 1, y_title: yTitle,
                percentile_within_unit_interval: percentile.low > -0.05 && percentile.high < 1.05,
                score_spans_zero: score.low < 0 && score.high > 0 };
     });
@@ -561,7 +565,7 @@ try {
         const alpha = await lowerUmap('α-cell fraction', beta);
         await choose('traj-workbook_umap_right', 'frac_beta');
         await lowerUmap('β-cell fraction', null);
-        await choose('traj-traj_y_mode', 'fraction');
+        await choose('traj-traj_y_mode', 'ratio');
         return { passed: afterFeature === beta && alpha !== beta, registered, regions: observations,
                  lower_umap_unchanged_by_y_feature: afterFeature === beta, lower_umap_recoloured: alpha !== beta,
                  beta_colors: new Set(beta.split('|')).size, alpha_colors: new Set(alpha.split('|')).size };
@@ -585,7 +589,7 @@ try {
       await page.waitForFunction(() => document.getElementById('traj-traj_feature')?.selectize?.options.INS);
       await page.$eval('#traj-traj_feature', el => el.selectize.setValue('INS'));
       const markerColors = await gradient('ins');
-      await choose('traj-traj_y_mode', 'fraction');
+      await choose('traj-traj_y_mode', 'ratio');
       return { passed: true, registered, regions: observations, core_beta_colors: ratioColors,
                insulin_colors: markerColors };
     });

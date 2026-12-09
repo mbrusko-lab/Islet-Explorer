@@ -37,14 +37,16 @@ aab_filter_description <- function(selected) {
   paste("Recorded positive for any selected autoantibody", paste(assays, collapse = ", "))
 }
 
-cohort_diameter_range <- function(prepared) {
+#' The served objects' area range in whole µm² (owner, 2026-12-09: filter by area, not diameter; no long decimals).
+cohort_area_range <- function(prepared) {
   diameters <- prepared$comp$islet_diam_um
   if (is.null(diameters)) {
     area <- prepared$comp$core_region_um2 %||% prepared$core_area$core_region_um2
     if (!is.null(area)) diameters <- compute_diameter_um(area)
   }
-  diameters <- diameters[is.finite(diameters) & diameters >= 0]
-  if (length(diameters)) range(diameters) else numeric()
+  areas <- object_area_um2(diameters)
+  areas <- areas[is.finite(areas) & areas >= 0]
+  if (length(areas)) c(floor(min(areas)), ceiling(max(areas))) else numeric()
 }
 
 plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plot"),
@@ -145,6 +147,10 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       if (!islet_valid_scalar_choice(
         value, c("Percentage", "Counts", "Density"), "plot_metric_invalid"
       )) return("Percentage")
+      # Intra measures offer no Counts metric (owner, 2026-12-09); a stale value from a peri measure falls back.
+      w <- validated_selection() %||% ""
+      if (identical(value, "Counts") && !startsWith(w, "peri_prop_") && !startsWith(w, "combined_prop_"))
+        return("Percentage")
       value
     })
 
@@ -233,10 +239,10 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
                          selected = "Percentage", inline = TRUE)
           )
         } else {
+          # No "Cells per object, intra" (owner, 2026-12-09).
           tagList(
             radioButtons(ns("metric"), "Metric",
                          choices = c("% of intra cells"            = "Percentage",
-                                     "Cells per object, intra"     = "Counts",
                                      "Cells per mm² of intra area" = "Density"),
                          selected = "Percentage", inline = TRUE)
           )
@@ -247,13 +253,13 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     # ---- Age & Sex filter UIs (visible only when demographics available) ----
     # (data column is `gender`; user-facing label is "Sex")
     # Use the unfiltered cohort once. Other Plot controls must not reset either handle.
-    diameter_bounds <- reactive(cohort_diameter_range(prepared_all()))
-    output$diameter_filter_ui <- renderUI({
-      bounds <- diameter_bounds()
-      if (!length(bounds)) return(tags$p("Calibrated object diameters are unavailable."))
-      if (bounds[1] == bounds[2]) return(tags$p(sprintf("All measured objects have diameter %.3g µm.", bounds[1])))
-      sliderInput(ns("diam_range"), "Object diameter range (µm)", min = bounds[1], max = bounds[2],
-                  value = bounds, step = 0.0000001, round = FALSE)
+    area_bounds <- reactive(cohort_area_range(prepared_all()))
+    output$area_filter_ui <- renderUI({
+      bounds <- area_bounds()
+      if (!length(bounds)) return(tags$p("Calibrated object areas are unavailable."))
+      if (bounds[1] == bounds[2]) return(tags$p(sprintf("All measured objects have area %s µm².", bounds[1])))
+      sliderInput(ns("area_range"), "Object area (µm²)", min = bounds[1], max = bounds[2],
+                  value = bounds, step = 1, round = TRUE, sep = ",")
     })
 
     output$age_filter_ui <- renderUI({
@@ -288,24 +294,20 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
     # Reactive data chain:  raw_df_base -> raw_df -> plot_df -> summary_df
     # ===========================================================================
 
-    # ---- The Data controls' object filters: diameter range, age, sex, recorded autoantibody positivity ----
+    # ---- The Data controls' object filters: area range, age, sex, recorded autoantibody positivity ----
     # Shared by the plot cards (raw_df_base) and the Composition by donor card. `out` needs a donor_status column.
     apply_plot_filters <- function(out) {
-      # Apply diameter range filter
-      if (!is.null(input$diam_range) && length(input$diam_range) == 2) {
-        diam_min <- as.numeric(input$diam_range[1])
-        diam_max <- as.numeric(input$diam_range[2])
-        if (is.finite(diam_min) && is.finite(diam_max)) {
-          # Browser numeric inputs round the measured extrema during serialization.
-          bounds <- diameter_bounds()
-          if (length(bounds)) {
-            if (isTRUE(all.equal(diam_min, bounds[1], tolerance = 1e-8))) diam_min <- bounds[1]
-            if (isTRUE(all.equal(diam_max, bounds[2], tolerance = 1e-8))) diam_max <- bounds[2]
-          }
+      if (!"islet_area_um2" %in% names(out)) out$islet_area_um2 <- object_area_um2(out$islet_diam_um)
+      # Area range: the slider's whole-µm² ends are the floor and ceiling of the measured extremes, so the
+      # full range keeps every object.
+      if (!is.null(input$area_range) && length(input$area_range) == 2) {
+        area_min <- as.numeric(input$area_range[1])
+        area_max <- as.numeric(input$area_range[2])
+        if (is.finite(area_min) && is.finite(area_max)) {
           out <- out %>%
-            dplyr::filter(is.finite(islet_diam_um) &
-                          islet_diam_um >= diam_min &
-                          islet_diam_um <= diam_max)
+            dplyr::filter(is.finite(islet_area_um2) &
+                          islet_area_um2 >= area_min &
+                          islet_area_um2 <= area_max)
         }
       }
 
@@ -491,7 +493,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       selection_label <- feature_display_label(selection_label[1])
 
       bw <- suppressWarnings(as.numeric(input$binwidth))
-      if (length(bw) != 1 || !is.finite(bw) || bw <= 0) bw <- 50
+      if (length(bw) != 1 || !is.finite(bw) || bw <= 0) bw <- PLOT_AREA_BIN_DEFAULT
 
       # Flag outliers using the shared helper. z-score per donor status,
       # threshold from the live slider. The exclusion flag controls whether
@@ -512,7 +514,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
             Case_ID       = outliers$`Case ID`,
             Islet         = outliers$islet_key,
             Donor_Status  = outliers$donor_status,
-            Diameter_um   = round(outliers$islet_diam_um, 1),
+            Area_um2      = round(outliers$islet_area_um2),
             Value         = round(outliers$value, 3),
             Z_Score       = round(outliers$outlier_score, 2),
             stringsAsFactors = FALSE
@@ -524,8 +526,8 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
 
       attr(df, "outlier_summary") <- summary
 
-      # Attach diameter bins
-      df <- bin_islet_sizes(df, "islet_diam_um", bw)
+      # Attach area bins (diam_bin / diam_mid keep their names; they hold areas in µm²)
+      df <- bin_islet_sizes(df, "islet_area_um2", bw)
       df
     })
 
@@ -601,7 +603,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         counts = identical(validated_metric(), "Counts"), smooth = identical(input$add_smooth, "LOESS"),
         stat_label = if (is.na(stat_label)) "Mean" else unname(stat_label),
         ylab = measure_axis_label(),
-        title = paste0(measure_name(), " vs Islet Size", outlier_title_suffix(attr(raw_rows, "outlier_summary"))),
+        title = paste0(measure_name(), " vs Object Area", outlier_title_suffix(attr(raw_rows, "outlier_summary"))),
         clip = axis_clip()))
       trajectory_link_plot(fig, ns)
     }
@@ -701,8 +703,10 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         dd <- dist_data()
         if (is.null(dd) || is.null(dd$all) || !nrow(dd$all)) return(NULL)
         bw <- suppressWarnings(as.numeric(input$binwidth))
-        if (length(bw) != 1 || !is.finite(bw) || bw <= 0) bw <- 50
-        df <- bin_islet_sizes(dd$all, "islet_diam_um", bw)
+        if (length(bw) != 1 || !is.finite(bw) || bw <= 0) bw <- PLOT_AREA_BIN_DEFAULT
+        all <- dd$all
+        if (!"islet_area_um2" %in% names(all)) all$islet_area_um2 <- object_area_um2(all$islet_diam_um)
+        df <- bin_islet_sizes(all, "islet_area_um2", bw)
         attr(df, "outlier_summary") <- dd$summary
       }
       if (is.null(df) || !nrow(df)) return(NULL)
@@ -732,7 +736,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
         current <- isolate(input[[x_id]])
         updateSelectInput(session, x_id, choices = xs,
                           selected = if (!is.null(current) && current %in% unlist(xs)) current else
-                            intersect(c("immune_frac_peri", "islet_diam_um"), unlist(xs))[1])
+                            intersect(c("immune_frac_peri", "islet_area_um2"), unlist(xs))[1])
         c_id <- paste0(card, "_clinical")
         current <- isolate(input[[c_id]])
         updateSelectInput(session, c_id, choices = cl,
@@ -817,7 +821,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       rows <- tryCatch(card_rows(card), error = function(e) NULL)
       per_object <- function(df, extra = NULL) {
         if (is.null(df) || !nrow(df)) return(NULL)
-        want <- c("Case ID", "islet_key", "donor_status", "value", extra, "islet_diam_um", "total_cells_core",
+        want <- c("Case ID", "islet_key", "donor_status", "value", extra, "islet_area_um2", "total_cells_core",
                   "total_cells_peri", "is_outlier", "outlier_score")
         df[, intersect(want, colnames(df)), drop = FALSE]
       }
@@ -825,7 +829,7 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       kept <- card_kept_rows(rows)
       switch(type,
         diameter = list(df = binned_summary(rows), lines = c(
-          "Rows are per (subject status x diameter bin). y/ymin/ymax are the plotted values for the chosen Statistic.",
+          "Rows are per (subject status x area bin); diam_bin / diam_mid hold the bin's object area in µm². y/ymin/ymax are the plotted values for the chosen Statistic.",
           "Individual objects are not in this file: choose By subject status for per-object values.")),
         status = list(df = per_object(rows), lines =
           "is_outlier marks the ghost x markers. Rows are NOT dropped, so the full distribution is exportable."),
@@ -1003,11 +1007,12 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       keys <- plot_link_keys(df)
       ok <- !is.na(keys)
       if (!any(ok)) return(character(0))
-      diam <- if ("islet_diam_um" %in% names(df)) suppressWarnings(as.numeric(df$islet_diam_um)) else rep(NA_real_, nrow(df))
+      area <- if ("islet_area_um2" %in% names(df)) suppressWarnings(as.numeric(df$islet_area_um2)) else
+        object_area_um2(if ("islet_diam_um" %in% names(df)) df$islet_diam_um else rep(NA_real_, nrow(df)))
       value <- if ("value" %in% names(df)) suppressWarnings(as.numeric(df$value)) else rep(NA_real_, nrow(df))
       text <- paste0(df$`Case ID`, " · ", df$islet_key,
                      "<br>", df$donor_status,
-                     ifelse(is.finite(diam), paste0(" · ", round(diam), " µm"), ""),
+                     ifelse(is.finite(area), paste0(" · ", format(round(area), big.mark = ","), " µm²"), ""),
                      "<br>Value: ", ifelse(is.finite(value), as.character(signif(value, 4)), "NA"))
       stats::setNames(text[ok], keys[ok])
     }
@@ -1142,10 +1147,10 @@ plot_server <- function(id, prepared, selected_islet, active_tab = reactive("Plo
       }
 
       desc <- c(desc, paste("Statistic:", input$stat %||% "mean_se"))
-      desc <- c(desc, paste("Bin Width:", input$binwidth %||% "50", "\u00b5m"))
-      if (!is.null(input$diam_range) && length(input$diam_range) == 2) {
-        desc <- c(desc, paste("Diameter Range:",
-                              input$diam_range[1], "-", input$diam_range[2], "\u00b5m"))
+      desc <- c(desc, paste("Area Bin Width:", input$binwidth %||% PLOT_AREA_BIN_DEFAULT, "\u00b5m\u00b2"))
+      if (!is.null(input$area_range) && length(input$area_range) == 2) {
+        desc <- c(desc, paste("Object Area Range:",
+                              input$area_range[1], "-", input$area_range[2], "\u00b5m\u00b2"))
       }
 
       # Analysis-rule state. Without these a file with 17 outliers removed is

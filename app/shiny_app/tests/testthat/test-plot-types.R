@@ -419,7 +419,7 @@ test_that("density contours enclose fixed shares of each status and follow the a
   shown <- vapply(p$x$data, function(t) isTRUE(t$showlegend), TRUE)
   expect_equal(sum(shown), 2)
   xr <- p$x$layout$xaxis$range
-  expect_lt(xr[2], 2000)
+  expect_lt(xr[2], pi * (2000 / 2)^2 / 100)            # x is object area; the huge objects stay off scale
   xs <- unlist(lapply(p$x$data, `[[`, "x"))
   expect_true(all(xs <= xr[2] & xs >= xr[1]))
   # mostly-zero, few-valued measures keep a usable bandwidth instead of one blob per value

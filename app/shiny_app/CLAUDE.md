@@ -59,6 +59,17 @@ Deep details for the modular Shiny app under `app/shiny_app/`. The top-level `CL
 - **UMAP continuous colours**: a positive measure whose 99th percentile exceeds ten times its median (object area)
   is coloured on a log10 scale with ticks in its own units (`umap_colour_is_skewed()`, `umap_log_ticks()`), so the
   points are not nearly all black. Fractions keep their fixed 0-1 linear scale.
+- **Plot tab size measure is object area (2026-12-09 evening)**: the x axis, filter slider (whole µm², `area_range`),
+  bins (`PLOT_AREA_BIN_DEFAULT` = 1000 µm²) and CSV column are the object area `pi * (islet_diam_um / 2)^2`
+  (`object_area_um2()`, equal to `core_region_um2`). Plot type ids `diameter` / `density` are kept for saved inputs and
+  the browser check; their labels read "Against area" / "Density against area". The intra metric offers % of intra
+  cells and cells per mm² of intra area only (no cells per object). Microenvironment areas are offered for intra + peri
+  only (`MICROENVIRONMENT_SERVED_REGIONS`). Help popovers are pared to a few sentences.
+- **Trajectory Y axis**: cell-type ratio (default) or marker expression; the cell-type fraction choice and its selector
+  are gone (the registered feature tests CSV stays). The ratio axis title drops "(0–20 µm)" and the tie note.
+  The PAGA card has no text banner (the help popover keeps the description).
+- **Spatial Neighborhood Analysis**: the composition card's Region / Summary / Baseline / Axis range sit in one compact
+  grid beside the phenotype checkboxes (`.nbr-enrich-controls`); the distance card's six control groups are one row.
 
 ## Spatial Neighborhood Analysis
 

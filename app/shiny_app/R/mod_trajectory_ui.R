@@ -39,11 +39,9 @@ trajectory_ui <- function(id) {
                " use the same subject weights. Pseudotime by subject shows each subject's distribution and the share of",
                " its eligible objects that are on the axis.")),
         tags$p(tags$strong("Y axis."),
-               " Cell-type fraction is the percentage of the stated denominator: typed intra endocrine cells for",
-               " the endocrine classes, all intra + peri (0–20 µm) cells for the immune classes, and the region's",
-               " cells outside the five immune input classes for the other classes. Cell-type ratio is",
-               " log(1 + cells / intra endocrine cells). Marker expression is the mean of the object's intra cells",
-               " on the cohort marker scale (0-1). Marker means and ratios are not tested against the score."),
+               " Cell-type ratio is log(1 + cells / intra endocrine cells), with peri meaning 0–20 µm. Marker",
+               " expression is the mean of the object's intra cells on the cohort marker scale (0-1). Neither is",
+               " tested against the score."),
         cell_typing_help(),
         unclassified_help_ui()),
       # The status line reports the eligible objects, the objects on the axis and each donor's share.
@@ -52,11 +50,11 @@ trajectory_ui <- function(id) {
         control_group("Measure",
           # Y-axis measure: the fraction a registered feature test is about, the cell-type ratio
           # log(1 + cells / intra endocrine cells), or the mean marker expression of the intra cells.
+          # No "Cell-type fraction" choice (owner, 2026-12-09); Cell-type ratio is the default.
           selectInput(ns("traj_y_mode"), "Y axis",
-                      choices = c("Cell-type fraction (%)" = "fraction",
-                                  "Cell-type ratio (log1p per intra endocrine cell)" = "ratio",
+                      choices = c("Cell-type ratio (log1p per intra endocrine cell)" = "ratio",
                                   "Marker expression" = "marker"),
-                      selected = "fraction"),
+                      selected = "ratio"),
           conditionalPanel(
             condition = "input.traj_y_mode == 'ratio'", ns = ns,
             selectInput(ns("traj_ratio_region"), "Count cells in",
@@ -64,14 +62,7 @@ trajectory_ui <- function(id) {
           )
         ),
         control_group("Feature",
-          # The tested fractions are part of the page, so the selector exists in every mode. Its region is
-          # the heading of each group of choices.
-          conditionalPanel(
-            condition = "input.traj_y_mode == 'fraction'", ns = ns,
-            selectInput(ns("traj_fraction_feature"), "Cell class",
-                        choices = balanced_feature_choices(ready),
-                        selected = balanced_feature_default(ready))
-          ),
+          # Owner, 2026-12-09: the cell-type fraction is no longer a Y-axis choice, so its selector is gone.
           # The cell-type selector of ratio mode or the marker selector of marker mode.
           uiOutput(ns("traj_feature_selector"))
         ),

@@ -105,11 +105,11 @@ test_that("the diameter figure follows its View options", {
   rows <- .figure_rows()
   sm <- .figure_summary(rows)
   hover <- .hover(rows)
-  # Log axes: a log2 x-axis with power-of-two ticks and a pseudo-log y-axis with its own ticks; the log y-axis is
+  # Log axes: a log x-axis with power-of-ten ticks (object areas) and a pseudo-log y-axis with its own ticks; the log y-axis is
   # never clipped, so nothing is pinned.
   b <- plotly::plotly_build(env$plot_diameter_figure(rows, sm, hover, .diameter_opts(log_x = TRUE, log_y = TRUE)))
   expect_equal(b$x$layout$xaxis$type, "log")
-  expect_equal(b$x$layout$xaxis$tickvals[1:3], c(1, 2, 4))
+  expect_equal(b$x$layout$xaxis$tickvals[1:3], c(10, 100, 1000))
   expect_true(length(b$x$layout$yaxis$tickvals) >= 2)
   expect_length(.keyed(b$x$data), 2)
   expect_false(grepl("off scale", b$x$layout$title$text))

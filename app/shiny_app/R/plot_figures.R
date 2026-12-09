@@ -236,7 +236,7 @@ plot_diameter_figure <- function(rows, sm, hover, o) {
     p <- plotly::add_trace(p, type = "scatter", mode = "markers", x = signif(sm$diam_mid[i], 5),
                            y = signif(sm_y[i], 5), name = s, legendgroup = group, showlegend = !donor_id,
                            hoverinfo = "text",
-                           text = paste0(s, "<br>Bin center: ", signif(sm$diam_mid[i], 4), " µm<br>",
+                           text = paste0(s, "<br>Bin center: ", signif(sm$diam_mid[i], 4), " µm²<br>",
                                          o$stat_label %||% "Summary", ": ", signif(sm$y[i], 4), " (",
                                          signif(sm$ymin[i], 4), " to ", signif(sm$ymax[i], 4), ")<br>Objects: ",
                                          sm$n[i]),
@@ -250,12 +250,16 @@ plot_diameter_figure <- function(rows, sm, hover, o) {
 
   xmax <- suppressWarnings(max(sm$diam_mid, na.rm = TRUE))
   if (!is.finite(xmax)) xmax <- 300
-  xaxis <- list(title = list(text = "Islet diameter (µm)"))
+  # The bins are object areas (owner, 2026-12-09: area, not diameter); a log axis has a tick per power of ten.
+  xaxis <- list(title = list(text = "Object area (µm²)"))
   if (log_x) {
-    pow <- 0:ceiling(log2(xmax))
-    xaxis <- c(xaxis, list(type = "log", tickvals = 2^pow, ticktext = format(2^pow, scientific = FALSE, trim = TRUE)))
+    xmin <- suppressWarnings(min(sm$diam_mid[sm$diam_mid > 0], na.rm = TRUE))
+    if (!is.finite(xmin)) xmin <- 1
+    pow <- floor(log10(xmin)):ceiling(log10(xmax))
+    xaxis <- c(xaxis, list(type = "log", tickvals = 10^pow, ticktext = format(10^pow, big.mark = ",",
+                                                                                scientific = FALSE, trim = TRUE)))
   } else {
-    xaxis <- c(xaxis, list(tick0 = 0, dtick = 50))
+    xaxis <- c(xaxis, list(rangemode = "tozero"))
   }
   yaxis <- list(title = list(text = o$ylab))
   if (log_y) yaxis <- c(yaxis, plot_pseudo_log_yaxis(axis_values))

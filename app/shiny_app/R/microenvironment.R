@@ -23,6 +23,7 @@ drilldown_measure_label <- function(columns) {
 
 MICROENVIRONMENT_REGIONS <- c(islet_core = "Intra", islet_band = "Peri (0–20 µm)",
                               islet_union = "Intra + peri (0–20 µm)")
+MICROENVIRONMENT_SERVED_REGIONS <- "islet_union"
 
 microenvironment_selection_choices <- function(pd) {
   sources <- sort(unique(as.character(stats::na.omit(pd$targets_all$class))))
@@ -32,5 +33,7 @@ microenvironment_selection_choices <- function(pd) {
     if (!length(sources)) return(character())
     stats::setNames(paste(sources, region, sep = "|"), labels)
   }
-  stats::setNames(lapply(names(MICROENVIRONMENT_REGIONS), choices), unname(MICROENVIRONMENT_REGIONS))
+  # Intra + peri only (owner, 2026-12-09: "For all density data in Microenvironment, only use peri+intra").
+  regions <- MICROENVIRONMENT_REGIONS[MICROENVIRONMENT_SERVED_REGIONS]
+  stats::setNames(lapply(names(regions), choices), unname(regions))
 }

@@ -641,6 +641,27 @@ class CallDonorTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "closed hole reaches the core"):
                 main(call_args(folder, folder / "object_call"))
 
+    def test_a_single_given_its_cells_outline_keeps_its_own_outline_unclosed(self):
+        # uid(1) holds one qualifying cell and other detections, so it takes that cell's outline: its own outline,
+        # holed here, is not kept and is not closed.
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            geometry = toy_geometry()
+            geometry.loc[uid(1), "core_wkb"] = shapely.box(300, 300, 400, 400).difference(
+                shapely.box(340, 340, 350, 350)).wkb
+            cells, objects = toy_donor()
+            objects.loc[uid(1), "core_area_um2"] = (10000 - 100) * PITCH**2
+            write_inputs(folder, geometry=geometry, objects=objects)
+            out = folder / "object_call"
+            main(call_args(folder, out))
+            calls = pd.read_parquet(out / "object_calls.parquet").set_index("object_id")
+            self.assertEqual(calls.at[uid(1), "outline"], "single_cell")
+            edits = pd.read_parquet(out / "core_geometry_edits.parquet")
+            self.assertNotIn(uid(1), set(edits.object_id))
+            audit = pd.read_parquet(out / "core_ring_audit.parquet").set_index("object_id")
+            self.assertEqual(audit.at[uid(1), "disposition"], "single_cell_outline")
+            self.assertEqual(json.loads((out / "object_calls.json").read_text())["core_closures"]["objects"], 0)
+
     def test_a_singles_cell_outline_with_a_hole_is_refused(self):
         # A Single's outline is its cell's segmentation, which the object call does not change.
         with tempfile.TemporaryDirectory() as tmp:

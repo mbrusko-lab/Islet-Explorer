@@ -75,6 +75,17 @@ def endocrine_labels(vocabulary):
     return labels
 
 
+def cell_outline_singles(cells, labels):
+    """Objects holding exactly one QC-passing endocrine cell and other detections besides: the Singles that take their
+    one qualifying cell's whole-cell outline (call_donor's reshape), under the current assignment."""
+    core = cells.loc[cells.assigned_core_uuid.notna()]
+    passed = core.qc_typing_eligible.astype("boolean").fillna(False).astype(bool)
+    qualifying = core.loc[passed & core.phenotype.isin(labels)].assigned_core_uuid.value_counts()
+    held = core.assigned_core_uuid.value_counts()
+    ones = qualifying.index[qualifying.eq(1)]
+    return set(ones[held.reindex(ones).gt(1).to_numpy()].astype(str))
+
+
 def call_donor(tag, cells, objects, retired, labels, rule, reaches=None, members=None, crosses=None, artifacts=(),
                absorbed=None):
     """Return one row per retained object of a donor with its counts, class, disposition, outline and core completeness.
@@ -470,7 +481,9 @@ def main(argv=None):
                     additions[uid] = candidate.difference(physical[uid])
             else:
                 all_additions, _ = ring_additions_by_object(physical, tissue)
-                additions = {uid: outline for uid, outline in all_additions.items() if uid in fillable_ids}
+                reshaping = cell_outline_singles(cells, labels)
+                additions = {uid: outline for uid, outline in all_additions.items()
+                             if uid in fillable_ids - reshaping}
             # Owner, 2026-12-08: "Objects should not have holes in them"; 2026-12-09: "There is no such thing as a
             # zero-area object ... Fill these holes." Every object that keeps an outline of its own gets one without
             # rings: a ring of zero area is removed, a hole is filled also where a Tissue hole or a neighbouring
@@ -479,8 +492,11 @@ def main(argv=None):
             # only), and an object absorbed by a merge has no outline of its own.
             absorbed_ids = set(absorbed) if reviewed else set()
             cell_tree = shapely.STRtree(shapely.from_wkb(cell_outlines.cell_wkb.to_numpy()))
+            # A Single whose outline holds other detections takes its one qualifying cell's outline (call_donor), so
+            # its own outline is not kept and is not closed.
+            takes_cell_outline = cell_outline_singles(cells, labels)
             closures = {}
-            for uid in sorted(fillable_ids - absorbed_ids):
+            for uid in sorted(fillable_ids - absorbed_ids - takes_cell_outline):
                 current = (candidates[uid] if reviewed else
                            physical[uid].union(additions[uid]) if uid in additions else physical[uid])
                 closed, rings, bay_px = close_core(current)
@@ -548,6 +564,7 @@ def main(argv=None):
                         protected = hole.difference(filled)
                         disposition = ("acquisition_edge_preserved" if uid in edge_cut_ids else
                                        "retired_or_staining_artifact" if uid in retired_ids | artifact_ids else
+                                       "single_cell_outline" if uid in takes_cell_outline else
                                        "partially_filled" if not filled.is_empty and not protected.is_empty else
                                        "filled" if not filled.is_empty else "protected")
                         ring_audits.append(dict(
@@ -586,6 +603,11 @@ def main(argv=None):
                                outline_crosses_inset_added=int((crosses & ~served_cross).sum()))
         frames.append(call_donor(tag, cells, objects, retired, labels, args.rule, reaches, members, crosses,
                                  artifacts=listed.index, absorbed=absorbed))
+        if args.rule == "qc-endocrine":
+            reshaped = set(frames[-1].loc[frames[-1].outline.eq("single_cell"), "object_id"])
+            closed_here = {row["object_id"] for row in core_closures if row["donor"] == tag}
+            if reshaped & closed_here:
+                raise ValueError(f"{tag}: a Single given its cell's outline had its own outline closed")
     calls = pd.concat(frames, ignore_index=True)
     if calls.object_id.duplicated().any():
         raise ValueError("Object UUID repeated across donors")

@@ -111,6 +111,43 @@ def fill_interior_rings(outline):
     return filled
 
 
+DISPLAY_GRID_PX = 0.01  # QuPath 0.7 stores every serialized GeometryROI on this grid (native_display_precision.groovy)
+
+
+def interior_rings(outline):
+    """Number of interior rings of a polygonal outline."""
+    return sum(len(part.interiors) for part in shapely.get_parts(outline) if part.geom_type == "Polygon")
+
+
+def close_core(outline):
+    """An object outline without holes (owner, 2026-12-08: "Objects should not have holes in them").
+
+    Every interior ring is filled, whatever its area: a ring of zero area is not a hole, and a hole is part of its
+    object. A bay whose mouth is narrower than QuPath's 0.01-pixel grid becomes a ring when the outline is stored there,
+    so it is a hole too and is filled the same way. Polygon parts are never joined. Returns the outline itself when it
+    has neither, else the closed outline, the number of rings removed and the area added by grid-closed bays (pixels²).
+    """
+    _validate_area(outline)
+    if not interior_rings(outline) and not interior_rings(shapely.set_precision(outline, DISPLAY_GRID_PX, mode="valid_output")):
+        return outline, 0, 0.0
+    rings = interior_rings(outline)
+    closed = fill_interior_rings(outline) if rings else outline
+    holes_area = closed.area - outline.area
+    for _ in range(10):
+        snapped = shapely.set_precision(closed, DISPLAY_GRID_PX, mode="valid_output")
+        bays = [Polygon(ring) for part in shapely.get_parts(snapped) for ring in part.interiors]
+        if not bays:
+            break
+        closed = fill_interior_rings(shapely.union_all([closed, *bays]))
+    else:
+        raise ValueError("An outline keeps rings on the display grid")
+    _validate_area(closed)
+    if (len(shapely.get_parts(closed)) != len(shapely.get_parts(outline)) or outline.difference(closed).area > 1e-8
+            or interior_rings(closed)):
+        raise ValueError("Closing an outline joined or removed parts")
+    return closed, rings, closed.area - outline.area - holes_area
+
+
 def ring_additions(outline, allowed):
     """Split interior ring area into fillable and protected portions without adding excluded area."""
     missing = fill_interior_rings(outline).difference(outline)

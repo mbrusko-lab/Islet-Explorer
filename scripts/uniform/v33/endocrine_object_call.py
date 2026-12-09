@@ -45,7 +45,8 @@ import shapely
 import image_edge
 from core_crosswalk import (ACQUISITION_EDGE_CUT, MERGED, NO_QC_ENDOCRINE_CELL, PREFIX, STAINING_ARTIFACT, classify_object,
                             rename_changed)
-from object_geometry import reassociate_added_area, ring_additions_by_object
+from object_geometry import (DISPLAY_GRID_PX, close_core, interior_rings, reassociate_added_area,
+                             ring_additions_by_object)
 from reviewed_geometry import ReviewedGeometry, reconcile_membership
 
 SINGLE = "EndocrineSingle"
@@ -387,7 +388,7 @@ def main(argv=None):
         if not set(artifacts.donor) <= set(tags) or artifacts.object_uuid.isin(roster.object_uuid).any():
             raise ValueError("The staining-artifact list names an unknown donor or a retired object")
     frames, inputs, limits, insets = [], {}, {}, {}
-    geometry_edits, ring_audits, assignment_changes = [], [], []
+    geometry_edits, ring_audits, assignment_changes, core_closures = [], [], [], []
     for tag in tags:
         cells = pd.read_parquet(args.inventory / f"{tag}.parquet", columns=CELL_COLUMNS)
         objects = pd.read_parquet(args.objects / f"{tag}.parquet")
@@ -470,8 +471,57 @@ def main(argv=None):
             else:
                 all_additions, _ = ring_additions_by_object(physical, tissue)
                 additions = {uid: outline for uid, outline in all_additions.items() if uid in fillable_ids}
+            # Owner, 2026-12-08: "Objects should not have holes in them"; 2026-12-09: "There is no such thing as a
+            # zero-area object ... Fill these holes." Every object that keeps an outline of its own gets one without
+            # rings: a ring of zero area is removed, a hole is filled also where a Tissue hole or a neighbouring
+            # exclusion left it, and a bay whose mouth QuPath's 0.01-pixel grid closes is filled as the hole it becomes
+            # there (object_geometry.close_core). An edge-cut object keeps its scientific outline (filled for display
+            # only), and an object absorbed by a merge has no outline of its own.
+            absorbed_ids = set(absorbed) if reviewed else set()
+            cell_tree = shapely.STRtree(shapely.from_wkb(cell_outlines.cell_wkb.to_numpy()))
+            closures = {}
+            for uid in sorted(fillable_ids - absorbed_ids):
+                current = (candidates[uid] if reviewed else
+                           physical[uid].union(additions[uid]) if uid in additions else physical[uid])
+                closed, rings, bay_px = close_core(current)
+                if closed is current:
+                    continue
+                if (image_edge.reaches_image_edge([closed], limits[tag])[0]
+                        != image_edge.reaches_image_edge([current], limits[tag])[0]):
+                    raise ValueError(f"{tag}/{uid}: closing the outline changes its image-edge reach")
+                closures[uid] = closed.difference(current)
+                candidates[uid] = closed
+                additions[uid] = closed.difference(physical[uid])
+                core_closures.append(dict(object_id=uid, donor=tag, rings_removed=rings, bay_area_um2=bay_px * dx * dy,
+                                          added_area_um2=closures[uid].area * dx * dy))
+            live_ids = sorted(set(candidates) - absorbed_ids - retired_ids)
+            live_shapes = [candidates[uid] for uid in live_ids]
+            live_tree = shapely.STRtree(live_shapes)
+            for uid, added in closures.items():
+                for i in live_tree.query(added, predicate="intersects"):
+                    if live_ids[i] != uid and added.intersection(live_shapes[i]).area > 1e-8:
+                        raise ValueError(f"{tag}/{uid}: a closed hole reaches the core of {live_ids[i]}")
+            if reviewed and closures:
+                # The reviewed memberships stand; a cell the closed area now holds at the pick share joins it.
+                assigned = cells.assigned_core_uuid.dropna().astype(str).to_dict()
+                moves, conflicts = reassociate_added_area(
+                    dict(zip(live_ids, live_shapes)), {u: a for u, a in closures.items() if not a.is_empty},
+                    cell_tree, cell_outlines.index.to_numpy(), assigned)
+                if conflicts:
+                    raise ValueError(f"{tag}: closed holes have ambiguous or previously assigned cell owners: "
+                                     f"{list(conflicts.items())[:5]}")
+                if moves:
+                    move_series = pd.Series(moves, dtype="string")
+                    cells.loc[move_series.index, "assigned_core_uuid"] = move_series
+                    recorded = {row["cell_uuid"]: row for row in assignment_changes if row["donor"] == tag}
+                    for cell, uid in sorted(moves.items()):
+                        if cell in recorded:
+                            recorded[cell]["final_core_uuid"] = uid
+                        else:
+                            assignment_changes.append(dict(donor=tag, cell_uuid=cell, previous_core_uuid=None,
+                                                           final_core_uuid=uid))
             for uid, added in additions.items():
-                candidate = candidates[uid] if reviewed else physical[uid].union(added)
+                candidate = candidates[uid] if reviewed or uid in closures else physical[uid].union(added)
                 if not reviewed and (not candidate.is_valid or candidate.is_empty or candidate.area <= 0
                         or not candidate.envelope.equals(physical[uid].envelope)
                         or physical[uid].difference(candidate).area > 1e-8
@@ -507,7 +557,6 @@ def main(argv=None):
                             filled_area_um2=filled.area * dx * dy, protected_area_um2=protected.area * dx * dy))
             if not reviewed:
                 assigned = cells.assigned_core_uuid.dropna().astype(str).to_dict()
-                cell_tree = shapely.STRtree(shapely.from_wkb(cell_outlines.cell_wkb.to_numpy()))
                 moves, conflicts = reassociate_added_area(
                     candidates, additions, cell_tree, cell_outlines.index.to_numpy(), assigned)
                 if conflicts:
@@ -546,6 +595,12 @@ def main(argv=None):
         # exported whole-cell outline must lie inside the stored inset too.
         if not shapely.covers(insets[tag], shapely.from_wkb(rows.core_wkb.to_numpy())).all():
             raise ValueError(f"{tag}: a Single's cell outline crosses the 5 µm inset")
+        # A Single's outline is its cell's segmentation, which is not changed: it must already have no hole.
+        outlines = shapely.from_wkb(rows.core_wkb.to_numpy())
+        holed = [uid for uid, outline in zip(rows.object_id, outlines) if interior_rings(outline) or interior_rings(
+            shapely.set_precision(outline, DISPLAY_GRID_PX, mode="valid_output"))]
+        if holed:
+            raise ValueError(f"{tag}: a Single's cell outline has a hole: {holed[:5]}")
     retained = set(calls.loc[calls.final_class.notna(), "object_id"])
     geometry_edits = [row for row in geometry_edits if row["object_id"] in retained]
     assignment_changes = [row for row in assignment_changes if row["final_core_uuid"] in retained
@@ -562,6 +617,11 @@ def main(argv=None):
         filled_area_um2=float(ring_audits.filled_area_um2.sum()),
         protected_area_um2=float(ring_audits.protected_area_um2.sum()),
         reassociated_cells=len(assignment_changes))
+    retained_closures = [row for row in core_closures if row["object_id"] in retained]
+    closure_summary = dict(
+        objects=len(retained_closures), rings_removed=int(sum(r["rings_removed"] for r in retained_closures)),
+        added_area_um2=float(sum(r["added_area_um2"] for r in retained_closures)),
+        bay_area_um2=float(sum(r["bay_area_um2"] for r in retained_closures)), by_object=retained_closures)
     calls.to_parquet(args.out / "object_calls.parquet", index=False, compression="zstd")
     cores.to_parquet(args.out / "single_cell_cores.parquet", index=False, compression="zstd")
     geometry_edits.to_parquet(args.out / "core_geometry_edits.parquet", index=False, compression="zstd")
@@ -580,7 +640,7 @@ def main(argv=None):
         staining_artifacts=artifacts[["donor", "object_uuid", "served_name"]].to_dict("records"),
         cell_outlines_sha256=sha256(args.cell_outlines / "cell_outlines.json") if args.cell_outlines else None,
         **({"reviewed_geometry_sha256": reviewed.sha256} if reviewed else {}),
-        inputs=inputs, totals=summarize(calls), core_ring_fills=ring_summary,
+        inputs=inputs, totals=summarize(calls), core_ring_fills=ring_summary, core_closures=closure_summary,
         by_donor={tag: summarize(group) for tag, group in calls.groupby("donor")},
         outputs={name: sha256(args.out / name)
                  for name in ["object_calls.parquet", "single_cell_cores.parquet", "core_geometry_edits.parquet",

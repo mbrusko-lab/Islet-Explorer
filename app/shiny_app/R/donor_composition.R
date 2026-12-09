@@ -7,8 +7,8 @@
 # diameter filters; zero and outlier exclusions are per measure and do not apply.
 
 DONOR_COMPOSITION_REGIONS <- c("Intra" = "core", "Peri (0–20 µm)" = "peri", "Intra + peri (0–20 µm)" = "both")
-DONOR_COMPOSITION_ORDERS <- c("Donor status, then beta-cell proportion" = "beta",
-                              "Donor status, then donor ID" = "id")
+DONOR_COMPOSITION_ORDERS <- c("Subject status, then beta-cell proportion" = "beta",
+                              "Subject status, then subject ID" = "id")
 
 # The Include selector preserves the established region defaults: the abundant endocrine types in the core
 # and Exocrine cells in the band start unchecked so the other populations remain visible.
@@ -100,7 +100,7 @@ donor_composition_order <- function(tab, order = c("beta", "id")) {
 
 #' Draw the same selected, normalized rows used by the CSV export.
 donor_composition_figure <- function(tab, order_ids, palette, status_cols, region_label) {
-  if (!nrow(tab)) return(plotly_islet_empty("No phenotypes selected or no donors match the filters"))
+  if (!nrow(tab)) return(plotly_islet_empty("No phenotypes selected or no subjects match the filters"))
   status <- tab$donor_status[match(order_ids, tab$case_id)]
   labels <- paste0(order_ids, "<br>", status)
   tab$x <- factor(labels[match(tab$case_id, order_ids)], levels = labels)
@@ -122,7 +122,7 @@ donor_composition_figure <- function(tab, order_ids, palette, status_cols, regio
     p <- plotly::add_trace(p, type = "bar", x = t$x, y = t$proportion, name = phenotype_text(ph),
                            legendgroup = g, legendgrouptitle = if (!(g %in% titled)) list(text = g),
                            marker = list(color = col), hoverinfo = "text",
-                           text = paste0("Donor ", t$case_id, " (", t$donor_status, ")<br>", phenotype_text(ph), ": ",
+                           text = paste0("Subject ", t$case_id, " (", t$donor_status, ")<br>", phenotype_text(ph), ": ",
                                          sprintf("%.1f", t$proportion), "% of the cells shown (",
                                          format(round(t$cells), big.mark = ","), " of ",
                                          format(round(t$shown_cells), big.mark = ","), ")<br>",
@@ -135,15 +135,15 @@ donor_composition_figure <- function(tab, order_ids, palette, status_cols, regio
   # A strip of donor-status squares above the bars.
   p <- plotly::add_trace(p, type = "scatter", mode = "markers", x = factor(labels, levels = labels),
                          y = rep(104, length(labels)), showlegend = FALSE, hoverinfo = "text",
-                         text = paste0("Donor ", order_ids, ": ", status),
+                         text = paste0("Subject ", order_ids, ": ", status),
                          marker = list(symbol = "square", size = 14, color = unname(status_cols[status])))
   fonts <- plotly_islet_fonts()
   p %>%
     plotly::layout(
       barmode = "stack", font = fonts$global, bargap = 0.15,
-      title = list(text = paste0("Cell make-up of each donor's objects (", region_label, ")"),
+      title = list(text = paste0("Cell make-up of each subject's objects (", region_label, ")"),
                    font = fonts$title, x = 0.02, xanchor = "left"),
-      xaxis = list(title = list(text = "Donor", font = fonts$axis_title), tickfont = list(size = ISLET_FONT_SIZES$dense_min),
+      xaxis = list(title = list(text = "Subject", font = fonts$axis_title), tickfont = list(size = ISLET_FONT_SIZES$dense_min),
                    automargin = TRUE),
       yaxis = list(title = list(text = "Proportion of selected phenotypes", font = fonts$axis_title), tickfont = fonts$axis_tick,
                    range = c(0, 108), tickvals = seq(0, 100, 25)),
@@ -156,10 +156,10 @@ donor_composition_figure <- function(tab, order_ids, palette, status_cols, regio
 donor_composition_card_ui <- function(ns) {
   div(class = "card", style = "margin-bottom: 20px; padding: 15px; overflow: visible;",
     div(style = "display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;",
-      card_title_help("Composition By Donor", style = "margin: 0; color: var(--islet-fg);", help = list(
-        tags$p("Each donor's cell make-up: the proportion of each phenotype among all the cells of the donor's",
+      card_title_help("Composition By Subject", style = "margin: 0; color: var(--islet-fg);", help = list(
+        tags$p("Each subject's cell make-up: the proportion of each phenotype among all the cells of the subject's",
                " selected endocrine objects, pooled over the objects (a large object counts for more cells), in the",
-               " chosen region. The squares above the bars give each donor's status."),
+               " chosen region. The squares above the bars give each subject's status."),
         tags$p("Each bar sums to 100% of the cells with selected identities. Hover shows each identity's",
                " percentage among the selected cells and among all cells in the region."),
         tags$p(tags$strong("Include."), " Open Include Phenotypes and check the populations to compare. Each bar",
@@ -167,7 +167,7 @@ donor_composition_card_ui <- function(ns) {
                " cells in the peri region start unchecked because they otherwise obscure the other populations. Changing",
                " the region restores its default. All selects every retained category; None clears the selection.",
                " Phenotype Colors controls the palette and stays synchronized with Spatial and the cell viewer."),
-        tags$p(tags$strong("Filters."), " The Data controls' endocrine objects, donor status, autoantibody, age, sex",
+        tags$p(tags$strong("Filters."), " The Data controls' endocrine objects, subject status, autoantibody, age, sex",
                " and diameter filters apply. The Data layer, the measure, zero and outlier exclusions do not: they",
                " concern one measure, and this card shows every phenotype."),
         tags$p("The CSV contains the plotted, included categories. cells and total_cells retain the original",
@@ -181,7 +181,7 @@ donor_composition_card_ui <- function(ns) {
         selectInput(ns("composition_region"), "Region", choices = DONOR_COMPOSITION_REGIONS,
                     selected = "core", width = "100%")),
       div(class = "plot-type-select", style = "flex: 2 1 360px; min-width: 0;",
-        selectInput(ns("composition_order"), "Order Donors By", choices = DONOR_COMPOSITION_ORDERS,
+        selectInput(ns("composition_order"), "Order Subjects By", choices = DONOR_COMPOSITION_ORDERS,
                     selected = "beta", width = "100%")),
       div(class = "plot-type-select", style = "flex: 1.2 1 280px; min-width: 0;",
         selectInput("composition_palette", "Phenotype Colors", choices = names(PHENOTYPE_PALETTES),

@@ -22,8 +22,8 @@ Shiny.addCustomMessageHandler('islet_update_viewer_src', function(msg){
       help = list(
         phenotype_rules_button("show_phenotype_rules_viewer"),
         tags$p(tags$strong("Images."),
-               " One whole-slide CODEX image per donor, shown in the Avivator viewer below at full resolution.",
-               " Choose a donor from Select Image; the file name gives donor status and case number."),
+               " One whole-slide CODEX image per subject, shown in the Avivator viewer below at full resolution.",
+               " Choose a subject from Select Image; the file name gives subject status and case number."),
         tags$p(tags$strong("Navigating."),
                " Click inside the viewer first to enable pan, zoom and mouse-wheel zoom. Avivator's own panel sets",
                " the channels, their colors and contrast.")),

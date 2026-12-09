@@ -261,7 +261,7 @@ plot_diameter_figure <- function(rows, sm, hover, o) {
   if (log_y) yaxis <- c(yaxis, plot_pseudo_log_yaxis(axis_values))
   if (!is.null(y_top)) yaxis <- c(yaxis, list(range = plot_axis_range(value, y_top), autorange = FALSE))
   plot_type_layout(p, o$title, plot_beyond_note(n_beyond), xaxis = xaxis, yaxis = yaxis,
-                   legend_title = if (donor_id) "Donor ID" else NULL, filename_root = "plot_scatter",
+                   legend_title = if (donor_id) "Subject ID" else NULL, filename_root = "plot_scatter",
                    margin = list(t = if (n_beyond > 0) 85 else 60, b = 90), legend = list(y = -0.2))
 }
 
@@ -343,9 +343,9 @@ plot_status_figure <- function(rows, hover, o) {
   if (log_y) yaxis <- c(yaxis, plot_pseudo_log_yaxis(value))
   if (is.finite(y_top)) yaxis <- c(yaxis, list(range = plot_axis_range(value, y_top), autorange = FALSE))
   plot_type_layout(p, o$title, plot_beyond_note(n_beyond),
-                   xaxis = list(title = list(text = "Donor Status"), tickvals = seq_along(levels), ticktext = levels,
+                   xaxis = list(title = list(text = "Subject Status"), tickvals = seq_along(levels), ticktext = levels,
                                 range = c(0.4, length(levels) + 0.6), showgrid = FALSE),
-                   yaxis = yaxis, legend_title = if (donor_id) "Donor ID" else NULL,
+                   yaxis = yaxis, legend_title = if (donor_id) "Subject ID" else NULL,
                    filename_root = "plot_distribution",
                    margin = list(t = if (n_beyond > 0) 85 else 60, b = 70),
                    legend = list(orientation = "v", x = 1.02, y = 1, xanchor = "left", yanchor = "top"),
@@ -405,7 +405,7 @@ trajectory_scatter_figure <- function(df, o) {
   x <- if (spread) traj_spread_ties(pt, o$pt_ext$jitter, keys, 42, o$pt_ext$dom) else pt
   y <- if (spread) traj_spread_ties(value, diff(vr) * 0.045, keys, 43) else value
   hover <- paste0(o$colour_label %||% "Group", ": ", group,
-                  "<br>Donor: ", df$case_id, "<br>Islet: ", df$islet_key,
+                  "<br>Subject: ", df$case_id, "<br>Islet: ", df$islet_key,
                   "<br>", o$x_hover %||% "Pseudotime", ": ", signif(pt, 7), "<br>Value: ", signif(value, 7),
                   "<br>Cells: ", df$total_cells)
   if (all(c("few_endocrine_cells", "outside_nd_size_range", "one_cell_shift") %in% names(df))) {

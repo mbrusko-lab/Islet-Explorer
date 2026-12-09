@@ -54,7 +54,7 @@ channel_names_vec <- load_channel_names()
 viewer_channel_names <- function(filename, image_root, fallback, require_verified = FALSE) {
   has_root <- !is.null(image_root) && length(image_root) == 1L && nzchar(image_root)
   if (!has_root || !file.exists(file.path(image_root, "channel_names.json"))) {
-    if (require_verified) stop("The verified channel map for this donor is unavailable.")
+    if (require_verified) stop("The verified channel map for this subject is unavailable.")
     return(fallback)
   }
   manifest <- file.path(image_root, "channel_names.json")

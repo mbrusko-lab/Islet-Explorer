@@ -34,7 +34,7 @@ ai_assistant_ui <- function(id) {
         ns("chat_message"),
         label = NULL,
         value = "",
-        placeholder = "Ask about donor trends, plots, or troubleshooting\u2026",
+        placeholder = "Ask about subject trends, plots, or troubleshooting\u2026",
         height = "110px"
       )
     ),

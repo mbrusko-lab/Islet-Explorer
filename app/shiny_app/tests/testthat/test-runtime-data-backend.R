@@ -316,7 +316,7 @@ test_that("production and development project unresolved summaries before cachin
   }
 })
 
-test_that("excluded donor IDs match in every spelling and other donors pass", {
+test_that("excluded subject IDs match in every spelling and other subjects pass", {
   env <- make_backend_env(tempfile("islet-excluded-"))
   expect_identical(env$ISLET_EXCLUDED_DONORS, "78")
   expect_identical(env$islet_canonical_donor_id(c("78", "0078", "HPAP-078", "HDL078", "78.0", "112", "6232")),
@@ -325,7 +325,7 @@ test_that("excluded donor IDs match in every spelling and other donors pass", {
   expect_length(env$islet_excluded_donors_in(c("112", "780", "1078", "6232")), 0)
 })
 
-test_that("a data root that still carries an excluded donor is refused, not filtered", {
+test_that("a data root that still carries an excluded subject is refused, not filtered", {
   root <- tempfile("islet-excluded-root-")
   dir.create(root)
   env <- make_backend_env(root)
@@ -337,7 +337,7 @@ test_that("a data root that still carries an excluded donor is refused, not filt
     list(comp = data.frame(`Case ID` = c("112", "78"), check.names = FALSE),
          targets_all = data.frame(`Case ID` = "112", check.names = FALSE))
   }
-  expect_error(env$load_shared_prepared_data(root), "excluded donor\\(s\\) 78")
+  expect_error(env$load_shared_prepared_data(root), "excluded subject\\(s\\) 78")
 
   env$.islet_backend <- new.env(parent = emptyenv())
   env$load_master_auto <- function(h5ad_path, excel_path) {
@@ -377,7 +377,7 @@ test_that("GeoPackage loading applies an indexed bounding-box filter", {
   expect_identical(as.character(sf::st_geometry_type(cropped[cropped$id == "near_multi", ])), "MULTIPOLYGON")
 })
 
-test_that("development segmentation reads compressed GeoJSON for padded donor IDs", {
+test_that("development segmentation reads compressed GeoJSON for padded subject IDs", {
   skip_if_not_installed("sf")
   root <- tempfile("islet-compressed-geometry-")
   dir.create(file.path(root, "gson"), recursive = TRUE)

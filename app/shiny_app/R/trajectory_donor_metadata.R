@@ -27,9 +27,9 @@ trajectory_donor_metadata <- function(path = data_path("donor_metadata.csv")) {
     text[!nzchar(text)] <- NA_character_
     d[[field]] <- text
   }
-  if (!"case_id" %in% names(d)) stop("Donor metadata has no case_id")
+  if (!"case_id" %in% names(d)) stop("Subject metadata has no case_id")
   d$case_id <- trajectory_case_id(d$case_id)
-  if (anyNA(d$case_id) || anyDuplicated(d$case_id)) stop("Invalid or duplicate donor case_id")
+  if (anyNA(d$case_id) || anyDuplicated(d$case_id)) stop("Invalid or duplicate subject case_id")
   if ("age_years_npod" %in% names(d)) d$age <- d$age_years_npod
   if ("sex" %in% names(d)) d$gender <- d$sex
   if ("donor_type" %in% names(d)) {
@@ -61,9 +61,9 @@ trajectory_donor_metadata <- function(path = data_path("donor_metadata.csv")) {
 }
 
 trajectory_join_donor_metadata <- function(df, metadata) {
-  if (!"case_id" %in% names(df) || !"case_id" %in% names(metadata)) stop("Missing donor case_id")
+  if (!"case_id" %in% names(df) || !"case_id" %in% names(metadata)) stop("Missing subject case_id")
   keys <- trajectory_case_id(metadata$case_id)
-  if (anyNA(keys) || anyDuplicated(keys)) stop("Invalid or duplicate donor case_id")
+  if (anyNA(keys) || anyDuplicated(keys)) stop("Invalid or duplicate subject case_id")
   which_donor <- match(trajectory_case_id(df$case_id), keys)
   allowed <- c("donor_status", TRAJ_DONOR_FIELDS, "C_peptide_censored")
   for (field in setdiff(intersect(allowed, names(metadata)), names(df))) {

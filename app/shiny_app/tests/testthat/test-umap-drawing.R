@@ -5,7 +5,8 @@
   for (expr in parse(.find_source("R/00_globals.R"))) {
     if (is.call(expr) && identical(expr[[1]], as.name("<-")) &&
         as.character(expr[[2]]) %in% c("ISLET_THEME_PALETTE", "islet_theme_mode", "ISLET_UMAP_MARKER",
-                                       "islet_umap_order", "islet_umap_plotly")) eval(expr, env)
+                                       "islet_umap_order", "islet_umap_plotly",
+                                       "umap_colour_is_skewed", "umap_log_ticks")) eval(expr, env)
   }
   env
 }
@@ -77,4 +78,21 @@ test_that("constant or unavailable feature values cannot produce a colour gradie
     expect_equal(traces[[2]]$name, format(value, digits = 5, trim = TRUE))
   }
   expect_equal(nrow(trajectory_umap_colour(data.frame(umap_1 = 1, umap_2 = 1, value = NA_real_))$data), 0L)
+})
+
+test_that("a skewed positive measure (object area) is coloured on a log10 scale labelled in its units", {
+  env <- .umap_env()
+  df <- .umap_df()
+  df$area <- c(rep(100, 25), 2e3, 5e3, 2e4, 1e5, 4e5)
+  expect_true(env$umap_colour_is_skewed(df$area))
+  expect_false(env$umap_colour_is_skewed(seq(0.1, 1, length.out = 30)))
+  expect_false(env$umap_colour_is_skewed(c(0, df$area[-1])))
+  p <- plotly::plotly_build(env$islet_umap_plotly(df, "x", "y", "area", text = "status", colorbar_title = "Area"))$x
+  m <- p$data[[1]]$marker
+  expect_equal(c(m$cmin, m$cmax), log10(c(100, 4e5)))
+  expect_identical(m$colorbar$title$text, "Area (log scale)")
+  expect_true(all(c("100", "1,000", "10,000", "100,000") %in% m$colorbar$ticktext))
+  # Fixed limits (fractions) keep the linear scale.
+  q <- plotly::plotly_build(env$islet_umap_plotly(df, "x", "y", "area", text = "status", limits = c(0, 4e5)))$x
+  expect_equal(c(q$data[[1]]$marker$cmin, q$data[[1]]$marker$cmax), c(0, 4e5))
 })

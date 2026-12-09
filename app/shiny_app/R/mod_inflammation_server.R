@@ -77,7 +77,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
     # One row per donor from the nPOD metadata joined into comp by prep_data().
     cohort <- reactive({
       pd <- prepared()
-      shiny::validate(shiny::need(!is.null(pd$comp) && nrow(pd$comp) > 0, "No donor data loaded."))
+      shiny::validate(shiny::need(!is.null(pd$comp) && nrow(pd$comp) > 0, "No subject data loaded."))
       cn <- colnames(pd$comp)
       want <- c("Case ID", "Donor Status", "age", "age_years_npod", "age_group",
                 "t1d_duration_years", "gender", "BMI", "HbA1c_percent",
@@ -110,7 +110,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       dur <- suppressWarnings(as.numeric(d$t1d_duration_years))
       dur <- dur[is.finite(dur)]
       dur_txt <- if (length(dur)) {
-        sprintf("All %d T1D donors are recent-onset (duration %s year%s).",
+        sprintf("All %d T1D subjects are recent-onset (duration %s year%s).",
                 length(dur),
                 if (diff(range(dur)) == 0) sprintf("%.2g", dur[1])
                 else sprintf("%.2g–%.2g", min(dur), max(dur)),
@@ -125,12 +125,12 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
         tags$p(style = "font-size: 12px; color: #555; margin: 0 0 8px 0; line-height: 1.5;",
           tags$strong("Scope. "), dur_txt,
           " This cohort therefore corresponds to the Steenbuck et al. “Onset” group; ",
-          "it contains no long-duration T1D donors. Disease duration has too little ",
+          "it contains no long-duration T1D subjects. Disease duration has too little ",
           "variance to serve as a covariate — it is reported here as a descriptor."),
         if (length(mism)) {
           tags$p(style = "font-size: 11px; color: #8a6d00; margin: 0 0 8px 0;",
             tags$strong("Note: "),
-            sprintf("donor %s has a different age in the H5AD (%s) than in the nPOD record (%s). ",
+            sprintf("subject %s has a different age in the H5AD (%s) than in the nPOD record (%s). ",
                     paste(mism, collapse = ", "),
                     paste(sprintf("%.2f", suppressWarnings(as.numeric(d$age))[d$`Case ID` %in% mism]), collapse = ", "),
                     paste(sprintf("%.2f", suppressWarnings(as.numeric(d$age_years_npod))[d$`Case ID` %in% mism]), collapse = ", ")),
@@ -183,10 +183,10 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
                                    format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
       content = function(file) {
         write_islet_csv(file, cohort(), islet_csv_header(
-          "Donor cohort — nPOD clinical metadata",
+          "Subject cohort — nPOD clinical metadata",
           "Source: scripts/build_donor_metadata.py -> data/donor_metadata.csv",
           "age = H5AD value (canonical for modeling); age_years_npod = nPOD record",
-          "t1d_duration_years is NA for non-diabetic donors (not applicable, not zero)"))
+          "t1d_duration_years is NA for non-diabetic subjects (not applicable, not zero)"))
       }
     )
 
@@ -221,7 +221,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       ab <- abundance()
       grp <- ab$group
       shiny::validate(shiny::need(nlevels(droplevels(grp)) >= 2,
-                    "Need at least 2 donor-status groups."))
+                    "Need at least 2 subject-status groups."))
 
       y <- edgeR::DGEList(counts = ab$counts, group = grp)
       keep <- edgeR::filterByExpr(y, group = grp)
@@ -240,11 +240,11 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
         t1d_aab = list(contrast = c(0, -1, 1), label = "T1D vs Aab+"))
       qlf <- if (!is.null(spec$contrast)) {
         shiny::validate(shiny::need(length(spec$contrast) == ncol(design),
-                      "Contrast does not match the design (a donor group may be missing)."))
+                      "Contrast does not match the design (a subject group may be missing)."))
         edgeR::glmQLFTest(fit, contrast = spec$contrast)
       } else {
         shiny::validate(shiny::need(spec$coef <= ncol(design),
-                      "Contrast unavailable — a donor group is missing from this subset."))
+                      "Contrast unavailable — a subject group is missing from this subset."))
         edgeR::glmQLFTest(fit, coef = spec$coef)
       }
       res <- edgeR::topTags(qlf, n = Inf, adjust.method = "BH")$table
@@ -264,7 +264,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       e <- edger_display()
       tags$p(style = "font-size: 12px; color: #666; margin: 4px 0 10px 0; line-height: 1.5;",
         tags$strong(e$label), " — ",
-        sprintf("%s cells from %d donors; %d cell type%s tested",
+        sprintf("%s cells from %d subjects; %d cell type%s tested",
                 formatC(e$n_cells, format = "d", big.mark = ","),
                 length(e$group), e$n_tested, if (e$n_tested == 1) "" else "s"),
         if (e$n_dropped > 0) sprintf(", %d dropped by filterByExpr%s",
@@ -566,7 +566,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       tagList(
         tags$p(style = "font-size: 11px; color: #666; margin: 8px 0 0 0; line-height: 1.5;",
           tags$strong("Testing. "),
-          "Kruskal-Wallis across the three stages on donor-level scores. FDR is Benjamini-Hochberg ",
+          "Kruskal-Wallis across the three stages on subject-level scores. FDR is Benjamini-Hochberg ",
           "within a ", tags$strong("pre-specified family of the ", length(INFLAM_FDR_FAMILY),
                                    " immune phenotypes"),
           " fixed in source \u2014 not across whatever is ticked, and not across all 21 phenotypes. ",
@@ -588,9 +588,9 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
                                   if (n_sig == 0) " background: #fff8e1; border-left: 3px solid #f0ad4e; color: #6a5200;"
                                   else " background: #eef6ee; border-left: 3px solid #2e7d32; color: #1b4620;"),
             tags$strong("What this test can detect. "),
-            sprintf("With %s donors per stage the best attainable Kruskal-Wallis p is %s \u2014 that is a ",
+            sprintf("With %s subjects per stage the best attainable Kruskal-Wallis p is %s \u2014 that is a ",
                     paste(pc$group_sizes, collapse = "/"), format_p_value(pc$best_kw)),
-            "PERFECT separation of every donor. After FDR across the ", pc$m_kw,
+            "PERFECT separation of every subject. After FDR across the ", pc$m_kw,
             "-phenotype family the best attainable q is ", tags$strong(format_p_value(pc$best_kw_q)),
             if (pc$kw_detectable) ", so a real effect can clear \u03b1 = 0.05, but only a very strong one. "
             else ", so NO result could clear \u03b1 = 0.05 whatever the biology. ",
@@ -608,7 +608,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
     infil_plot_obj <- reactive({
       s <- infil_selected()
       s$phenotype <- factor(s$phenotype, levels = sort(unique(s$phenotype)))
-      s$hover <- sprintf("%s<br>%s — donor %s<br>score: %.3g",
+      s$hover <- sprintf("%s<br>%s — subject %s<br>score: %.3g",
                          phenotype_text(s$phenotype), s$donor_status, s$case_id, s$infiltration_score)
       pal <- donor_colors()
       g <- ggplot(s, aes(x = phenotype, y = infiltration_score,
@@ -619,7 +619,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
                      linewidth = 0.4, show.legend = FALSE) +
         scale_colour_manual(values = pal, name = NULL, drop = FALSE) +
         scale_x_discrete(labels = phenotype_text) +
-        labs(x = NULL, y = "Infiltration score (per donor)") +
+        labs(x = NULL, y = "Infiltration score (per subject)") +
         theme_islet() +
         theme(legend.position = "bottom",
               axis.text.x = element_text(angle = 30, hjust = 1))
@@ -667,7 +667,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
                 paste(INFLAM_FDR_FAMILY, collapse = "; ")),
           "in_family = FALSE rows are reported UNCORRECTED (q_kw is NA) and are exploratory",
           "Hidden classes are omitted from these display tables; source cells, denominators and fitted tests are unchanged",
-          "pairwise Wilcoxon columns are UNCORRECTED by design: at 5 donors per stage the best",
+          "pairwise Wilcoxon columns are UNCORRECTED by design: at 5 subjects per stage the best",
           "  attainable pairwise p is 0.0079, so any BH correction floors above alpha = 0.05")
         # Two blocks in one file. Written through a single open connection:
         # write.csv/write.table with append = TRUE on a PATH re-opens the file and
@@ -677,13 +677,13 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
         on.exit(close(con), add = TRUE)
         writeLines(paste("#", public_region_text(hdr)), con)
         writeLines("", con)
-        writeLines("# Per-donor infiltration scores", con)
+        writeLines("# Per-subject infiltration scores", con)
         write_public_region_csv(s[, c("case_id", "donor_status", "phenotype",
                                "score", "n_cells", "infiltration_score")],
                          con, row.names = FALSE)
         if (!is.null(t)) {
           writeLines("", con)
-          writeLines("# Donor-level tests (BH within the pre-specified family)", con)
+          writeLines("# Subject-level tests (BH within the pre-specified family)", con)
           write_public_region_csv(t, con, row.names = FALSE)
         }
       }
@@ -701,17 +701,17 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
           tags$em("Imaging mass cytometry reveals early β-cell dysfunction and changes in ",
                   "immune signatures during type 1 diabetes progression in human pancreata"),
           ", bioRxiv 2025.03.05.641526 (Bodenmiller and Atkinson labs). Their cohort is ",
-          "88 nPOD donors across five stages with 75 imaging ROIs each; ours is 15 donors ",
+          "88 nPOD subjects across five stages with 75 imaging ROIs each; ours is 15 subjects ",
           "across three stages with whole-section CODEX images. Where that difference ",
           "forces an adaptation it is stated below."),
         tags$p(
           tags$strong("Differential abundance. "),
-          "Per-donor cell-type counts are modeled with edgeR: ",
+          "Per-subject cell-type counts are modeled with edgeR: ",
           tags$code("filterByExpr"), " → ", tags$code("calcNormFactors"), " → ",
           tags$code("estimateDisp"), " → ", tags$code("glmQLFit"), " → ",
           tags$code("glmQLFTest"), ", with Benjamini-Hochberg across cell types. ",
           "Quasi-likelihood F-tests are used because they hold their nominal error rate at ",
-          "small replicate numbers, which matters at n = 5 donors per stage. ",
+          "small replicate numbers, which matters at n = 5 subjects per stage. ",
           tags$strong("Counts rather than proportions is the substantive choice: "),
           "proportions must sum to 1, so the loss of β cells in T1D inflates every other ",
           "cell type's proportion whether or not its absolute abundance moved. The ",
@@ -719,11 +719,11 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
         tags$p(
           tags$strong("Infiltration score. "),
           "Each cell scores 1 if it lies inside an islet and 1/d otherwise, with d the ",
-          "distance in µm from the islet edge; per-donor sums are divided by that donor's ",
+          "distance in µm from the islet edge; per-subject sums are divided by that subject's ",
           "total cell count. The score rewards accumulation in the peri space and ",
           "penalizes accumulation in distal tissue, which a plain density cannot ",
           "distinguish. ", tags$strong("Adaptations: "),
-          "the paper normalizes per imaging ROI and we normalize per donor section (this ",
+          "the paper normalizes per imaging ROI and we normalize per subject section (this ",
           "cohort has no ROIs); and 1/d is floored at d = 1 µm so a cell one micron ",
           "outside the edge cannot outweigh a cell inside it."),
         tags$p(
@@ -736,9 +736,9 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
           "across contrasts \u2014 fix a contrast before reading an FDR column."),
         tags$p(
           tags$strong("Why the infiltration pairwise columns are uncorrected. "),
-          "At 5 donors per stage the rank tests have a hard floor: the best attainable ",
+          "At 5 subjects per stage the rank tests have a hard floor: the best attainable ",
           "Kruskal-Wallis p is 0.0019 and the best attainable pairwise Wilcoxon p is 0.0079, ",
-          "both requiring PERFECT separation of every donor. Benjamini-Hochberg multiplies ",
+          "both requiring PERFECT separation of every subject. Benjamini-Hochberg multiplies ",
           "that floor by the family size, so a corrected pairwise column would bottom out at ",
           "q = 0.17 \u2014 ", tags$strong("no biology whatsoever could produce a significant ",
           "value in it"), ". Printing one would be a guaranteed false negative dressed as a ",
@@ -770,9 +770,9 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
           "credit. The ambiguity is real but does not drive these results."),
         tags$p(
           tags$strong("Why the denominator is islet-proximal. "),
-          "Steenbuck et al. image 75 islet-centered ROIs per donor, so their per-image ",
+          "Steenbuck et al. image 75 islet-centered ROIs per subject, so their per-image ",
           "denominator is islet-local by construction. Our whole sections are not: the ratio ",
-          "of all cells to islet-proximal cells ranges 4.1x to 23.2x across our 15 donors. ",
+          "of all cells to islet-proximal cells ranges 4.1x to 23.2x across our 15 subjects. ",
           "That variation is technical, and it is not confounded with disease stage ",
           "(Kruskal-Wallis p = 0.53), so it does not bias direction \u2014 it inflates variance ",
           "and costs power. Measured: normalizing by the whole section instead of the ",

@@ -1,6 +1,12 @@
 workbook_test_env <- function() {
   env <- new.env(parent=globalenv())
   sys.source(.find_source("R/workbook_analysis.R"),env)
+  # The theme and font helpers the subject plots draw with.
+  for (expr in parse(.find_source("R/00_globals.R"))) {
+    if (is.call(expr) && identical(expr[[1]], as.name("<-")) &&
+        as.character(expr[[2]]) %in% c("ISLET_FONT_SIZES", "ISLET_THEME_PALETTE", "islet_theme_mode",
+                                       "islet_ink", "plotly_islet_fonts")) eval(expr, env)
+  }
   env$trajectory_link_key <- function(a,b) paste(a,b,sep="|")
   env
 }
@@ -334,7 +340,7 @@ test_that("the registered census must match the object table", {
   expect_workbook_error(env, set_ready("n_fitted", NULL),
     "The registered count of fitted objects differs from the object table.")
   expect_workbook_error(env, set_ready("n_donors", 20L),
-    "The registered count of donors differs from the fitted objects.")
+    "The registered count of subjects differs from the fitted objects.")
 
   by_state <- "The registered counts of fitted objects by disease state differ from the object table."
   expect_workbook_error(env, function(w) {
@@ -371,9 +377,9 @@ test_that("the registered census must match the object table", {
     "The cohort tables are drawn from different analyses.")
 })
 
-test_that("donor weights, the score and the percentile must follow the method", {
+test_that("subject weights, the score and the percentile must follow the method", {
   env <- workbook_test_env()
-  weights <- "The registered donor weights do not give each donor one value and the same total."
+  weights <- "The registered subject weights do not give each subject one value and the same total."
   # Donor 6003 counted twice: one value within the donor, an unequal donor total.
   expect_workbook_error(env, function(w) {
     rows <- which(w$tables$object_scores$case_id == "6003" & w$tables$object_scores$fitted == "True")
@@ -397,7 +403,7 @@ test_that("donor weights, the score and the percentile must follow the method", 
   expect_workbook_error(env, set_object(4L, "score_immune", 0.45), halves)
   expect_workbook_error(env, set_object(1L, "pseudotime_raw", -0.700001), halves)
 
-  percentile <- "The registered pseudotime is not the donor-weighted percentile of the score."
+  percentile <- "The registered pseudotime is not the subject-weighted percentile of the score."
   # The percentile that gives every object the same weight.
   expect_workbook_error(env, function(w) {
     fitted <- w$tables$object_scores$fitted == "True"
@@ -434,7 +440,7 @@ test_that("registered values are compared within 1e-9, and the retained share wi
   }
   expect_true(accepted(shift_weights(2.5e-10)))
   expect_workbook_error(env, shift_weights(1e-9),
-    "The registered donor weights do not give each donor one value and the same total.")
+    "The registered subject weights do not give each subject one value and the same total.")
 
   # Row 4 is the fitted object with the score -0.1; its neighbors in score are -0.2 and 0.
   expect_true(accepted(set_object(4L, "pseudotime_raw", -0.1 + 1e-9)))
@@ -443,33 +449,33 @@ test_that("registered values are compared within 1e-9, and the retained share wi
 
   expect_true(accepted(set_object(1L, "pseudotime_rank", 3 / 96 + 5e-10)))
   expect_workbook_error(env, set_object(1L, "pseudotime_rank", 3 / 96 + 2e-9),
-    "The registered pseudotime is not the donor-weighted percentile of the score.")
+    "The registered pseudotime is not the subject-weighted percentile of the score.")
 
   expect_true(accepted(set_donor("6100", "median_pseudotime", 20 / 96 + 5e-10)))
   expect_workbook_error(env, set_donor("6100", "median_pseudotime", 20 / 96 + 2e-9),
-    "A donor's median pseudotime differs from its fitted objects.")
+    "A subject's median pseudotime differs from its fitted objects.")
 
   expect_true(accepted(set_donor("6003", "retained_share", 2 / 3 + 1e-13)))
   expect_workbook_error(env, set_donor("6003", "retained_share", 2 / 3 + 1e-11),
-    "A donor's retained share is not its fitted objects divided by its eligible objects.")
+    "A subject's retained share is not its fitted objects divided by its eligible objects.")
 })
 
-test_that("the donor table must summarize the fitted objects of each donor", {
+test_that("the subject table must summarize the fitted objects of each subject", {
   env <- workbook_test_env()
   expect_workbook_error(env, set_donor("6100", "median_pseudotime", 0.25),
-    "A donor's median pseudotime differs from its fitted objects.")
+    "A subject's median pseudotime differs from its fitted objects.")
   expect_workbook_error(env, set_donor("6002", "median_pseudotime", NA),
-    "A donor's median pseudotime differs from its fitted objects.")
+    "A subject's median pseudotime differs from its fitted objects.")
   expect_workbook_error(env, set_donor("6003", "retained_share", 0.5),
-    "A donor's retained share is not its fitted objects divided by its eligible objects.")
+    "A subject's retained share is not its fitted objects divided by its eligible objects.")
   expect_workbook_error(env, set_donor("999", "n_objects", 4L),
-    "A donor's object count differs from its fitted objects.")
+    "A subject's object count differs from its fitted objects.")
   expect_workbook_error(env, set_donor("999", "n_composition_objects", 3L),
-    "A donor's count of eligible objects differs from the object table.")
+    "A subject's count of eligible objects differs from the object table.")
   expect_workbook_error(env, set_donor("6002", "donor_status", "T1D"),
-    "A donor's disease state differs between the donor table and its fitted objects.")
+    "A subject's disease state differs between the subject table and its fitted objects.")
 
-  roster <- "The donor table does not list each fitted donor once."
+  roster <- "The subject table does not list each fitted subject once."
   expect_workbook_error(env, function(w) {
     w$tables$donor_scores <- w$tables$donor_scores[-1L, ]
     w
@@ -559,11 +565,11 @@ test_that("only Plot and Trajectory have workbook cards", {
   env$workbook_analysis <- function() list(ready = list(n_donors = 7L))
   expect_null(env$workbook_view_ui("workbook", "spatial"))
   card <- gsub("&#39;", "'", as.character(env$workbook_view_ui("workbook", "trajectory")), fixed = TRUE)
-  expect_match(card, "<h4>Pseudotime by donor</h4>", fixed = TRUE)
+  expect_match(card, "<h4>Pseudotime by subject</h4>", fixed = TRUE)
   expect_match(card, paste(
-    "Each box is one donor's objects on the axis and the marker is the donor median.",
-    "Every donor is 1/7 of the axis.",
-    "The percentage under each donor is the share of that donor's eligible objects that contain a typed intra",
+    "Each box is one subject's objects on the axis and the marker is the subject median.",
+    "Every subject is 1/7 of the axis.",
+    "The percentage under each subject is the share of that subject's eligible objects that contain a typed intra",
     "β cell and are on the axis."
   ), fixed = TRUE)
   for (id in c("donors", "download_object_scores", "download_donor_scores")) {
@@ -571,7 +577,7 @@ test_that("only Plot and Trajectory have workbook cards", {
   }
   expect_false(grepl("diffusion|root|DPT", card, ignore.case = TRUE))
   panel <- as.character(env$workbook_view_ui("workbook", "plot"))
-  expect_match(panel, "Unclassified and CHGA⁺ hormone-negative cells by donor", fixed = TRUE)
+  expect_match(panel, "Unclassified and CHGA⁺ hormone-negative cells by subject", fixed = TRUE)
   for (id in c("donor_unclassified", "donor_chga_hormone_negative", "download_endpoints", "download_contrasts")) {
     expect_match(panel, paste0('id="workbook-', id, '"'), fixed = TRUE)
   }
@@ -581,7 +587,7 @@ test_that("only Plot and Trajectory have workbook cards", {
   expect_null(env$workbook_view_ui("workbook", "trajectory"))
 })
 
-test_that("the donor card has one box per donor over its registered pseudotime", {
+test_that("the subject card has one box per subject over its registered pseudotime", {
   env <- workbook_test_env()
   download_name <- NULL
   env$plotly_islet_config <- function(p, name, ...) {
@@ -605,8 +611,8 @@ test_that("the donor card has one box per donor over its registered pseudotime",
   expect_identical(p$layout$xaxis$type, "category")
   # Two-line labels stay horizontal at every width.
   expect_equal(p$layout$xaxis$tickangle, 0)
-  expect_identical(title(p$layout$xaxis), "Donor ID (% of the donor's eligible objects on the axis)")
-  expect_identical(title(p$layout$yaxis), "Pseudotime (donor-balanced percentile)")
+  expect_identical(title(p$layout$xaxis), "Subject ID (% of the subject's eligible objects on the axis)")
+  expect_identical(title(p$layout$yaxis), "Pseudotime (subject-balanced percentile)")
   expect_equal(p$layout$yaxis$range, c(0, 1))
   expect_identical(download_name, "shared_score_by_donor")
 
@@ -631,15 +637,15 @@ test_that("the donor card has one box per donor over its registered pseudotime",
   expect_equal(as.numeric(markers[[2L]]$y), 46 / 96)
   expect_equal(as.numeric(markers[[3L]]$y), 82 / 96)
   expect_identical(as.character(markers[[1L]]$text)[2L], paste0(
-    "Donor 6100 (ND)<br>On the axis: 4 of 5 eligible objects (80%)",
+    "Subject 6100 (ND)<br>On the axis: 4 of 5 eligible objects (80%)",
     "<br>Median pseudotime: 0.208<br>Median score: -0.150"
   ))
   expect_identical(as.character(markers[[2L]]$text), paste0(
-    "Donor 6002 (Aab+)<br>On the axis: 1,234 of 2,000 eligible objects (62%)",
+    "Subject 6002 (Aab+)<br>On the axis: 1,234 of 2,000 eligible objects (62%)",
     "<br>Median pseudotime: 0.479<br>Median score: 0.400"
   ))
   expect_identical(as.character(markers[[3L]]$text), paste0(
-    "Donor 6003 (T1D)<br>On the axis: 2 of 3 eligible objects (67%)",
+    "Subject 6003 (T1D)<br>On the axis: 2 of 3 eligible objects (67%)",
     "<br>Median pseudotime: 0.854<br>Median score: 1.050"
   ))
 
@@ -651,7 +657,7 @@ test_that("the donor card has one box per donor over its registered pseudotime",
   expect_identical(as.character(nd$layout$xaxis$categoryarray), c("999", "6100"))
 })
 
-test_that("the trajectory card draws the registered donors and serves the registered files", {
+test_that("the trajectory card draws the registered subjects and serves the registered files", {
   env <- workbook_test_env()
   env$plotly_islet_config <- function(p, ...) p
   fixture <- workbook_fixture()
@@ -688,7 +694,7 @@ test_that("the fitted rows of a registered table are copied only from a table wi
   expect_error(env$workbook_fitted_lines(path, c(TRUE, FALSE)), "not one line per object")
 })
 
-test_that("donor coloring generates a single legend entry per donor across filters", {
+test_that("subject coloring generates a single legend entry per subject across filters", {
   env <- workbook_test_env()
   ids <- as.character(6001:6020)
   env$workbook_analysis <- function() list(donor_scores=data.frame(case_id=ids))
@@ -697,7 +703,7 @@ test_that("donor coloring generates a single legend entry per donor across filte
   expect_identical(env$workbook_donor_palette(rep(rev(ids[1:4]),8)),pal[rev(ids[1:4])])
 })
 
-test_that("both donor plots retain counts, separate scales, matched donor positions and palette colors", {
+test_that("both subject plots retain counts, separate scales, matched subject positions and palette colors", {
   env <- workbook_test_env()
   env$plotly_islet_config <- function(p, ...) p
   d <- data.frame(case_id = rep(c("112", "6505", "6521", "6533"), 2),
@@ -709,9 +715,10 @@ test_that("both donor plots retain counts, separate scales, matched donor positi
   plots <- lapply(unique(d$endpoint), function(k) {
     plotly::plotly_build(env$workbook_donor_endpoint_plot(d, k, colors))$x
   })
+  points <- function(p) Filter(function(t) identical(t$mode, "markers"), p$data)
   coordinates <- function(p, axis) {
-    vals <- unlist(lapply(p$data, function(t) as.numeric(t[[axis]])), use.names = FALSE)
-    names(vals) <- unlist(lapply(p$data, function(t) as.character(t$key)), use.names = FALSE)
+    vals <- unlist(lapply(points(p), function(t) as.numeric(t[[axis]])), use.names = FALSE)
+    names(vals) <- unlist(lapply(points(p), function(t) as.character(t$key)), use.names = FALSE)
     vals
   }
   expect_identical(coordinates(plots[[1]], "x"), coordinates(plots[[2]], "x"))
@@ -721,11 +728,15 @@ test_that("both donor plots retain counts, separate scales, matched donor positi
   expect_equal(plots[[1]]$layout$yaxis$range, c(0, 8))
   expect_equal(plots[[2]]$layout$yaxis$range, c(0, 5))
   expect_match(plots[[1]]$data[[1]]$text, "0 / 100 cells", fixed = TRUE)
-  expect_identical(vapply(plots[[1]]$data, function(t) t$marker$color, character(1)), unname(colors))
+  expect_identical(vapply(points(plots[[1]]), function(t) t$marker$color, character(1)), unname(colors))
+  # One mean bar per disease group, at the mean of its subjects' values.
+  means <- Filter(function(t) identical(t$mode, "lines"), plots[[1]]$data)
+  expect_equal(vapply(means, function(t) as.numeric(t$y)[1], numeric(1)), c(0, 1.5, 8))
+  expect_match(means[[2]]$text, "Aab+ mean of 2 subjects: 1.5%", fixed = TRUE)
   for (p in plots) expect_identical(as.character(p$layout$xaxis$ticktext), c("ND", "Aab+", "T1D"))
 })
 
-test_that("empty and zero donor panels have finite positive percentage spans", {
+test_that("empty and zero subject panels have finite positive percentage spans", {
   env <- workbook_test_env()
   env$plotly_islet_config <- function(p, ...) p
   colors <- c(ND = "#123456", "Aab+" = "#654321", T1D = "#456789")
@@ -739,11 +750,11 @@ test_that("empty and zero donor panels have finite positive percentage spans", {
   for (empty in list(d, d[FALSE, ])) {
     p <- build(empty)
     expect_equal(p$layout$yaxis$range, c(0, 1))
-    expect_equal(p$layout$annotations[[1L]]$text, "No measured donor values")
+    expect_equal(p$layout$annotations[[1L]]$text, "No measured subject values")
   }
 })
 
-test_that("donor comparisons and their joint adjustment follow the displayed definitions", {
+test_that("subject comparisons and their joint adjustment follow the displayed definitions", {
   env <- workbook_test_env()
   d <- data.frame(endpoint = "unclassified", donor_status = rep(c("ND", "Aab+", "T1D"), each = 3),
                   percent = c(2, 6, 3, 10, 6, 9, 1, 3, 2))

@@ -193,9 +193,9 @@ summarize_outlier_filter <- function(df) {
   label <- if (!enabled) {
     "outlier filter OFF"
   } else if (method == "zscore") {
-    sprintf("|z| > %g per donor status", threshold)
+    sprintf("|z| > %g per subject status", threshold)
   } else {
-    sprintf("Tukey %g×IQR per donor status", threshold)
+    sprintf("Tukey %g×IQR per subject status", threshold)
   }
   list(n_total = n_total, n_excluded = as.integer(n_excluded),
        n_kept = n_total - as.integer(n_excluded),
@@ -216,9 +216,9 @@ outlier_title_suffix <- function(summary) {
 
 # Convenience: shared tooltip text for the global outlier control.
 GLOBAL_OUTLIER_TOOLTIP <- paste0(
-  "For each donor status (ND / Aab+ / T1D), islets whose robust |z| from the ",
+  "For each subject status (ND / Aab+ / T1D), islets whose robust |z| from the ",
   "group's median and MAD (modified z-score) exceeds the slider threshold are ",
-  "excluded from trend lines, donor-level means, and statistical tests. ",
+  "excluded from trend lines, subject-level means, and statistical tests. ",
   "Detection is two-sided — both high and low extremes are flagged. When MAD = 0 ",
   "(zero-inflated groups), the rule falls back to classical mean/SD. Excluded ",
   "points still appear on scatter and box plots as faint gray × markers; counts ",
@@ -431,7 +431,7 @@ lmer_test_donor <- function(rdf) {
 
   error_msg <- NULL
   if (is.na(p_val)) error_msg <- "Could not extract p-value from model ANOVA table"
-  if (lme4::isSingular(fit)) error_msg <- paste0(error_msg %||% "", "Model is singular (zero donor variance)")
+  if (lme4::isSingular(fit)) error_msg <- paste0(error_msg %||% "", "Model is singular (zero subject variance)")
 
   list(p_value = p_val, icc = icc, fit = fit, error_msg = error_msg)
 }
@@ -500,8 +500,8 @@ size_companion_models <- function(rdf, diam_col = "islet_diam_um") {
   # that cannot separate donor from status has no companion to offer.
   donor_status_1pd <- unique(d[, c("Case ID", "donor_status")])$donor_status
   if (!bin_coverage_ok(donor_status_1pd)) {
-    out$error_msg <- paste("too few donors per status group to fit a size companion",
-                           "(need >= 2 groups with >= 2 donors each)")
+    out$error_msg <- paste("too few subjects per status group to fit a size companion",
+                           "(need >= 2 groups with >= 2 subjects each)")
     return(out)
   }
   out$mean_diam <- mean(d$.diam)
@@ -601,7 +601,7 @@ size_companion_models <- function(rdf, diam_col = "islet_diam_um") {
   out$slope_model <- if (fell_back) "random intercept (fallback)" else "random slope"
   if (fell_back) {
     out$error_msg <- paste(c(out$error_msg,
-      paste("per-donor diameter slope not estimable (singular or non-convergent);",
+      paste("per-subject diameter slope not estimable (singular or non-convergent);",
             "fell back to a random intercept, so the diameter and interaction",
             "terms are tested against islet-level residual and their p-values",
             "are anticonservative")), collapse = "; ")
@@ -661,11 +661,11 @@ age_group_companion_model <- function(rdf, cut = 13) {
   out$n_old <- sum(donors$age_group == ">=13")
 
   if (dplyr::n_distinct(d$age_group) < 2) {
-    out$error_msg <- sprintf("all donors fall on one side of the %g-year cut", cut)
+    out$error_msg <- sprintf("all subjects fall on one side of the %g-year cut", cut)
     return(out)
   }
   if (dplyr::n_distinct(d$donor_status) < 2) {
-    out$error_msg <- "fewer than 2 donor-status groups"; return(out)
+    out$error_msg <- "fewer than 2 subject-status groups"; return(out)
   }
 
   fit <- tryCatch(

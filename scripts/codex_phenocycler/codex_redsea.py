@@ -34,17 +34,10 @@ import os
 import sys
 from pathlib import Path
 
-# Locate the Phenocycler_Analysis package: the vendored submodule at repo-root external/, overridable
-# with PHENOCYCLER_ROOT (e.g. point it at a working-tree checkout for upstream development).
-_PA = Path(os.environ.get(
-    "PHENOCYCLER_ROOT",
-    str(Path(__file__).resolve().parents[2] / "external" / "Phenocycler_Analysis"),
-))
-if not (_PA / "phenocycler").is_dir():
-    raise SystemExit(
-        f"[err] Phenocycler_Analysis not found at {_PA}. Set PHENOCYCLER_ROOT or pip install -e it."
-    )
-sys.path.insert(0, str(_PA))
+# phenocycler comes from the pip-installed package pinned in requirements-phenocycler.txt;
+# PHENOCYCLER_ROOT optionally points at a working-tree checkout for upstream development.
+if os.environ.get("PHENOCYCLER_ROOT"):
+    sys.path.insert(0, os.environ["PHENOCYCLER_ROOT"])
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # Import phenocycler BEFORE numpy: its __init__ pins the BLAS/OpenMP thread counts to avoid a

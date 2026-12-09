@@ -101,6 +101,9 @@ def qc_census(run: Path, tag: str) -> tuple[dict, dict]:
                                   'qc_spillover_context_eligible', 'qc_reasons', 'qc_flags'])
     record = json.loads((run / 'typing' / 'redsea' / f'{tag}.json').read_text())['geometry_qc']
     classified = set(CT.QC_EXCLUDES) | set(CT.QC_MEASURED)
+    excluding = set(CT.QC_EXCLUDES)
+    if record.get('config', {}).get('missing_geometry_policy', 'exclude') == 'exclude':
+        excluding.add('missing_nucleus_geometry')
     flag_tokens = rs['qc_flags'].str.split(';')                   # token lists: raster_empty is a substring of
     counts = {name: int(flag_tokens.map(lambda t: name in t).sum())   # nucleus_raster_empty, so never str.contains
               for name in record.get('reasons', {})}
@@ -108,7 +111,7 @@ def qc_census(run: Path, tag: str) -> tuple[dict, dict]:
     asserts = {
         'qc_summary_recount_mismatch': int(sum(record['reasons'][k] != counts[k] for k in counts)),
         'qc_reason_token_not_excluding': int(reason_tokens.map(
-            lambda ts: any(t and t not in CT.QC_EXCLUDES for t in ts)).sum()),
+            lambda ts: any(t and t not in excluding for t in ts)).sum()),
         'qc_analysis_vs_reasons_mismatch': int((rs['qc_analysis_eligible'] != (rs['qc_reasons'] == '')).sum()),
         'qc_estimation_outside_analysis': int((rs['qc_estimation_eligible']
                                                & ~rs['qc_analysis_eligible']).sum()),

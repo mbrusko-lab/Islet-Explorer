@@ -42,6 +42,7 @@ variant -- because CellCompartments.tsv supplies real per-compartment means. `me
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -50,9 +51,9 @@ from pathlib import Path
 # codex modules + phenocycler BEFORE numpy (BLAS pinning).
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
-_PA = Path(os.environ.get("PHENOCYCLER_ROOT",
-           str(Path(__file__).resolve().parents[2] / "external" / "Phenocycler_Analysis")))
-sys.path.insert(0, str(_PA))
+_PA = os.environ.get("PHENOCYCLER_ROOT")  # optional checkout; otherwise the pip-installed package
+if _PA:
+    sys.path.insert(0, _PA)
 import phenocycler  # noqa: E402,F401  BEFORE numpy
 from phenocycler import restore_validation as rv  # noqa: E402
 
@@ -85,10 +86,15 @@ WORKDIR = Path("/data/codex_phenocycler/restore_validation")
 
 
 def _upstream_sha() -> str | None:
+    """Commit of the installed phenocycler: git HEAD of a PHENOCYCLER_ROOT checkout, else pip's direct_url."""
     try:
-        out = subprocess.run(["git", "-C", str(_PA), "rev-parse", "--short", "HEAD"],
-                             capture_output=True, text=True, timeout=10)
-        return out.stdout.strip() if out.returncode == 0 else None
+        if _PA:
+            out = subprocess.run(["git", "-C", _PA, "rev-parse", "--short", "HEAD"],
+                                 capture_output=True, text=True, timeout=10)
+            return out.stdout.strip() if out.returncode == 0 else None
+        import importlib.metadata as md
+        txt = md.distribution("phenocycler-analysis").read_text("direct_url.json")
+        return json.loads(txt)["vcs_info"]["commit_id"] if txt else None
     except Exception:
         return None
 

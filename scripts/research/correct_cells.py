@@ -18,9 +18,9 @@ import time
 for name in ['OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_NUM_THREADS']:
     os.environ.setdefault(name,'1')
 REPO=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(REPO/'external/Phenocycler_Analysis'))
 sys.path.insert(0,str(REPO/'scripts/codex_phenocycler'))
 from phenocycler.config import PipelineConfig
+import phenocycler.redsea as _pc_redsea
 import numpy as np
 import pandas as pd
 import tifffile
@@ -80,7 +80,7 @@ def prepare(args):
             raw_universe_reason='native UUID detections retain objects omitted from earlier H5AD' if cid in DONORS else 'unchanged UUID universe'))
     write_json(root/'preprocessing/inputs.json',dict(donors=records,markers=MARKERS,
         archived_inputs_preserved=True,raw_ids='case_id:QuPath_UUID',
-        source_implementation_sha256=sha256(REPO/'external/Phenocycler_Analysis/phenocycler/redsea.py')))
+        source_implementation_sha256=sha256(Path(_pc_redsea.__file__))))
     pd.DataFrame([{k:v for k,v in r.items() if k not in ['native']} for r in records]).to_csv(root/'preprocessing/cell_universe.csv',index=False)
     print('Prepared',sum(r['canonical_rows'] for r in records),'native cells',flush=True)
 

@@ -140,12 +140,10 @@ def valid(g):
 
 def cell_states(ident: pd.DataFrame, rs: pd.DataFrame, lv: pd.DataFrame,
                 reg: RG.Registry, tag: str) -> tuple[pd.DataFrame, dict]:
-    """Preserve identity's binary state flags and verify their selected readings.
+    """Match states by eligible UUID and verify each call against its selected measurement.
 
-    The strict comparison and missing-value handling match identity.py. Levels
-    name the actual measurement; historical whole-cell Ki67 is not silently
-    described as nuclear Ki67. Alignment is by eligible object UUID, never row
-    position. The returned state columns retain identity's 0/1 values as int8.
+    Endpoint-aware generations retain unavailable states as null. Historical
+    generations retain their original binary calls and measurement provenance.
     """
     for name, frame in (('identity', ident), ('REDSEA', rs)):
         if frame['object_id'].isna().any() or frame['object_id'].duplicated().any():
@@ -161,17 +159,19 @@ def cell_states(ident: pd.DataFrame, rs: pd.DataFrame, lv: pd.DataFrame,
             raise ValueError(f'{tag}: no finite cell-state level for {marker}')
         measurement = str(lv.loc[marker, 'measurement'])
         column = reg.column(marker, measurement)
-        if flag not in ident or not pd.api.types.is_numeric_dtype(ident[flag]) or not ident[flag].isin([0, 1]).all():
+        if flag not in ident or not pd.api.types.is_numeric_dtype(ident[flag]) or not ident[flag].dropna().isin([0, 1]).all():
             raise ValueError(f'{tag}: missing or nonbinary identity cell state {flag}')
         if column not in readings:
             raise ValueError(f'{tag}: missing cell-state measurement {column}')
-        values = readings[column].to_numpy(float)
-        positive = np.log1p(np.clip(np.nan_to_num(values, nan=0.0), 0, None)) > float(lv.loc[marker, 'level_log'])
-        if not np.array_equal(positive, ident[flag].to_numpy(bool)):
+        expected = ID.state_call(readings, column, marker, float(lv.loc[marker, 'level_log']), reg)
+        if not np.array_equal(expected.to_numpy(float, na_value=np.nan),
+                              ident[flag].to_numpy(float, na_value=np.nan), equal_nan=True):
             raise ValueError(f'{tag}: {flag} differs from identity measurement/level')
-        result[flag] = ident[flag].to_numpy(np.int8)
+        result[flag] = expected.array
         provenance[flag] = {'marker': marker, 'measurement': measurement, 'redsea_column': column,
                             'level_log': float(lv.loc[marker, 'level_log'])}
+    if 'qc_nucleus_eligible' in readings:
+        result['qc_nucleus_eligible'] = readings.qc_nucleus_eligible.to_numpy(bool)
     return result, provenance
 
 
@@ -180,9 +180,14 @@ def cell_state_metadata(results: dict) -> dict:
     first = next(iter(results.values()))['cell_states']
     if any(set(result['cell_states']) != set(first) for result in results.values()):
         raise ValueError('Cell-state fields differ between cohort images')
-    return {'schema': 'uniform.cell_states/1',
+    versions = {result.get('endpoint_eligibility', False) for result in results.values()}
+    if len(versions) != 1:
+        raise ValueError('Mixed cell eligibility generations')
+    nullable = versions.pop()
+    return {'schema': 'uniform.cell_states/2' if nullable else 'uniform.cell_states/1',
+            **({'nucleus_eligibility': 'qc_nucleus_eligible'} if nullable else {}),
             'flags': {flag: {'marker': info['marker'], 'role': 'state', 'values': [0, 1],
-                             'comparison': STATE_COMPARISON,
+                             'comparison': ('Finite, callable measurement above level' if nullable else STATE_COMPARISON),
                              'by_image': {tag: result['cell_states'][flag] for tag, result in results.items()}}
                       for flag, info in first.items()},
             'assembly_exports': ['cell_types/*.parquet', 'cells/*.csv', 'donors/*.csv', 'cell_distance.csv'],
@@ -422,12 +427,14 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
                 else 'whole_cell') for m in MARKERS}
     state_markers = reg.markers('state')
     state_columns = [reg.column(m, str(lv.loc[m, 'measurement'])) for m in state_markers]
-    rs = pd.read_parquet(typ / 'redsea' / f'{tag}.parquet', columns=['object_id', 'qc_analysis_eligible']
-                         + sorted({reg.column(m, meas[m]) for m in MARKERS} | set(state_columns)))
-    rs = rs[rs['qc_analysis_eligible']].reset_index(drop=True)
+    rs = ID.eligible_measurements(typ / 'redsea' / f'{tag}.parquet',
+                                  sorted({reg.column(m, meas[m]) for m in MARKERS} | set(state_columns)))
     state_values, state_provenance = cell_states(ident, rs, lv, reg, tag)
-    state_fields = list(state_provenance)
+    state_fields = [s for s in state_values if s != 'object_id']
     cells = cells.merge(state_values, on='object_id', how='left', validate='one_to_one')
+    if 'qc_nucleus_eligible' in cells:
+        nuclear_morphology = [col for col in MORPHOLOGY.values() if col.startswith('Nucleus:')]
+        cells.loc[~cells.qc_nucleus_eligible, nuclear_morphology] = np.nan
     level_log = {m: float(lv.loc[m, 'level_log']) if m in lv.index else float(shown.loc[m, 'level_log'])
                  if m in shown.index else float(np.log1p(nulls[(tag, m)])) for m in MARKERS}
     missing = [m for m in MARKERS if not np.isfinite(level_log[m])]
@@ -706,7 +713,9 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     if unmeasured:
         raise ValueError(f'{tag}: {unmeasured} not measured, so not common to all donors; drop them from POS_MARKERS')
     for m in POS_MARKERS:
-        distance[m + '_pos'] = (E[:, MARKERS.index(m)] > 0).astype(np.int8)
+        reading = E[:, MARKERS.index(m)]
+        distance[m + '_pos'] = pd.array(reading > 0, dtype='Int8')
+        distance.loc[~np.isfinite(reading), m + '_pos'] = pd.NA
     kde = distance.loc[display_region != 'tissue', ['case_id', 'donor_status', 'cell_region', 'phenotype',
                                                     'signed_dist']].copy()
     kde['is_immune'] = kde['phenotype'].isin(IMMUNE)
@@ -735,7 +744,8 @@ def build_image(run: Path, out: Path, tag: str, case: str, donors: pd.DataFrame,
     census['display_only_levels'] = {m: float(levels.loc[m, 'level_raw']) for m in MARKERS if levels.loc[m, 'display_only']}
     print(f'{tag}: {len(obs)} of {len(objs)} objects, {len(cells):,} analysed cells, {census["seconds"]}s', flush=True)
     return dict(adata=a, comp=comp, targets=targets, markers=markers_rows, features=feats, lookup=lookup,
-                unpaired=unpaired, distance=distance, kde=kde, census=census, cell_states=state_provenance)
+                unpaired=unpaired, distance=distance, kde=kde, census=census, cell_states=state_provenance,
+                endpoint_eligibility='qc_nucleus_eligible' in rs)
 
 
 def groovy(adata, kind, rows, columns):
@@ -840,6 +850,9 @@ def main() -> int:
                 newly_excluded = ~base.label.eq('Excluded') & trial.label.eq('Excluded')
                 # A review conflict on a Single cell that single_class_changes.csv later named is no longer Excluded.
                 expected = set(issued.loc[issued.destination.eq(CONFLICT), 'object_id']) - single_ids
+                unresolved = set(issued.loc[issued.destination.eq(CT.UNRESOLVED_IDENTITY), 'object_id']) - single_ids
+                if set(trial.loc[trial.label.eq(CT.UNRESOLVED_IDENTITY), 'object_id']) != unresolved:
+                    raise ValueError(f'{tag}: unresolved identities differ from the recorded decisions')
                 if (set(trial.loc[newly_excluded, 'object_id']) != expected or
                         not trial.loc[newly_excluded, 'excluded_reason'].eq(REASON).all()):
                     raise ValueError(f'{tag}: new review exclusions differ from the cell decisions')

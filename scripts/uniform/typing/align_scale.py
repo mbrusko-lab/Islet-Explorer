@@ -117,7 +117,10 @@ def read_measured(out: Path, tags: list[str]) -> tuple[dict, list[str]]:
         # Cytoplasm compartment NaN; a cytoplasm-measured marker is then read over the whole cell (REDSEA's Cell).
         for m in cols.values():
             if CT.COMPARTMENT[m] == 'Cytoplasm' and f'Cell__{m}' in src.columns:
-                f[m] = f[m].where(f[m].notna(), src[f'Cell__{m}'])
+                fallback = f[m].isna()
+                if 'qc_nucleus_eligible' in src:
+                    fallback &= ~src.qc_flags.str.contains('missing_nucleus_geometry', regex=False)
+                f.loc[fallback, m] = src.loc[fallback, f'Cell__{m}']
         # codex_typing.UNCOMPENSATED_COPIES (E-cadherin, 2026-10-28): beside the REDSEA value, QuPath's own compartment
         # mean as a marker of its own, since REDSEA subtracts a junctional marker's own signal
         raw = {m: c for m, c in CT.UNCOMPENSATED_COPIES.items() if m in cols.values()}

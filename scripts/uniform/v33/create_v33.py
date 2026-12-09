@@ -14,6 +14,7 @@ from local_pdpn import classify_local
 from pdpn_extension import grow_tracks, ridge_evidence
 from sensitivity import grow
 from structure_edges import bright_cd31_tips, bright_edges
+from vascular_review import REVIEWED, review_vascular
 
 try:
     import native_structure_objects as native
@@ -284,6 +285,14 @@ def create(slide, inputs, method, out):
     shared &= ~priority_wins
     assert np.array_equal(shared, masks["cd31"] & masks["cd34"])
     masks["collagen"] = collagen
+    if inputs.name in REVIEWED:
+        review_vascular(inputs.name, slide, masks, tissue, pitch)
+        if REVIEWED[inputs.name] == "pdpn":
+            stages["before_dot_review"] = stages["final"]
+            masks["pdpn"], stages["final"] = fragments(masks["pdpn"], pdpn, pitch, level, True)
+        priority_wins &= masks["pdpn"]
+        priority_stats["final_lymphatic_on_CD34_candidate"] = int(priority_wins.sum())
+        shared = masks["cd31"] & masks["cd34"]
     save_mask(out / "priority_pdpn.tif", priority_wins)
     overlap = native.pairs(masks)
     assert all(overlap[k] == 0 for k in ("nerve_blood", "nerve_lymph", "blood_lymph"))

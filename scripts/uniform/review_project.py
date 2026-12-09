@@ -41,6 +41,7 @@ FIXED = {'Beta cell': 'Endocrine Beta', 'Alpha cell': 'Endocrine Alpha', 'Delta 
          'Immune': 'Immune', 'CD45+': 'CD45⁺', 'Hematopoietic CD45+': 'Hematopoietic CD45⁺', 'Hematopoietic CD45-': 'Hematopoietic CD45⁻', 'CD45+ (top marker)': 'CD45⁺ (top marker)',
          'Exocrine': 'Exocrine'}
 COLORS = {'Panel undetected': '#3A3A3A', 'Conflicting markers - excluded': '#B8860B',
+          CT.UNRESOLVED_IDENTITY: '#C58C39',
           'T Cell CD8a⁺': '#E41A1C', 'T Cell CD4⁺': '#FF7F00', 'T Cell': '#F781BF', 'B Cell': '#FFFF33',
           'Macrophage Gal3⁺': '#0085FF', 'Macrophage Gal3⁻': '#76A7D1',
           'Immune': '#1B9E77', 'CD45⁺': '#1B9E77', 'Hematopoietic CD45⁺': '#1B9E77',

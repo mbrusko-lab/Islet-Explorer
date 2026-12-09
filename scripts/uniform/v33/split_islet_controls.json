@@ -1,0 +1,90 @@
+{
+  "confirmed_islands": {
+    "Aab_6558": [
+      {
+        "object_name": "Islet_46",
+        "survivor": "8fae7cd4-14e4-4965-9422-d227701a41a2",
+        "members": [
+          "16f33eba-29f1-474c-901c-24ff8beea904",
+          "1e34defa-e0d2-4787-b882-c51c05de2245",
+          "2e833e01-9ba0-430a-9ea1-65007820aab4",
+          "3aa9573c-10e7-4272-991e-bf2e67777fd5",
+          "43842e5b-f57b-495a-962c-bf44bddaa157",
+          "68e240b6-effd-4689-9705-4f3d2b7a508b",
+          "6b026bd6-84ee-4000-bec3-1605991e8e84",
+          "6c017fc1-5122-4c34-9b70-38659b227aa6",
+          "6eae1530-306b-4971-9c6d-29688aaea140",
+          "86363977-e8dd-4ec3-8baf-1868a0a92dc6",
+          "8b7ccbd5-3545-4949-86e5-e4b34f21151d",
+          "8ddcb0c2-1444-47df-b5d3-292f5ba1581f",
+          "8fae7cd4-14e4-4965-9422-d227701a41a2",
+          "a277af43-0c4b-4e52-be0c-cc4e3659c035",
+          "a38bda09-5912-4c30-8577-37276fcbd733",
+          "a6026adc-77ec-40d6-a5f2-a6e39c58b602",
+          "b0054484-3607-47a3-9a74-653c5d437494",
+          "e62712c0-6dd7-4f21-9366-05b4763bd153",
+          "ef7a93b6-3aa8-4605-986b-f80ffc51ce08",
+          "fa707966-5fc7-455c-b89b-eb81c952f10f"
+        ]
+      },
+      {
+        "object_name": "Islet_39",
+        "survivor": "cf41daeb-02dc-47d1-9039-20f50cc9a369",
+        "members": [
+          "584aeb5c-4a06-458b-a922-77e55e017eed",
+          "86f56429-d54e-49da-b9ab-db95e2392c43",
+          "cf41daeb-02dc-47d1-9039-20f50cc9a369"
+        ]
+      },
+      {
+        "object_name": "Islet_20",
+        "survivor": "d83e649f-f445-49c0-ade9-5bfbff67baf7",
+        "members": [
+          "0f487ebf-a861-4c75-9e8a-f171aa8ad720",
+          "233b1c3c-165e-4c5a-b4b1-4be5bbf0dd73",
+          "481ff745-5085-4ee9-932a-bf0572d5eb59",
+          "5f89d52a-8079-4195-a950-e87bc7eaf4d1",
+          "72b3d6aa-c278-4333-8c14-c191eb5b36f2",
+          "d83e649f-f445-49c0-ade9-5bfbff67baf7",
+          "efc8ae76-edcd-4c2b-8d78-cd9e439051f8"
+        ]
+      },
+      {
+        "object_name": "Islet_44",
+        "survivor": "fc2e3357-4d42-46c6-9b0c-f39f6a292ce7",
+        "members": [
+          "8812c195-ec03-4a7f-bc58-0b0d3170db17",
+          "fc2e3357-4d42-46c6-9b0c-f39f6a292ce7"
+        ]
+      }
+    ],
+    "T1D_6563": [
+      {
+        "object_name": "Islet_12",
+        "survivor": "081e0a97-8e8f-4625-97ba-ef287b2b8b20",
+        "members": [
+          "081e0a97-8e8f-4625-97ba-ef287b2b8b20",
+          "2374811c-6d11-41e8-9bed-ecd3fbff8c48"
+        ]
+      }
+    ]
+  },
+  "distinct_islands": {
+    "Aab_6558": [
+      [
+        "fc2e3357-4d42-46c6-9b0c-f39f6a292ce7",
+        "8fae7cd4-14e4-4965-9422-d227701a41a2"
+      ],
+      [
+        "498a008e-81aa-4667-9bb2-70effa2603f2",
+        "fc2e3357-4d42-46c6-9b0c-f39f6a292ce7"
+      ]
+    ],
+    "Aab_6505": [
+      [
+        "0762e407-3ea2-4314-b18f-42092fe7e536",
+        "ea02d014-7e4a-443b-8ca7-82eafdc0278e"
+      ]
+    ]
+  }
+}

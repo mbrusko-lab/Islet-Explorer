@@ -45,9 +45,9 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
-_PA = Path(os.environ.get("PHENOCYCLER_ROOT",
-           str(Path(__file__).resolve().parents[2] / "external" / "Phenocycler_Analysis")))
-sys.path.insert(0, str(_PA))
+_PA = os.environ.get("PHENOCYCLER_ROOT")  # optional checkout; otherwise the pip-installed package
+if _PA:
+    sys.path.insert(0, _PA)
 import phenocycler  # noqa: E402,F401  BEFORE numpy
 from phenocycler import restore_pair_review as rpr  # noqa: E402
 from phenocycler import restore_validation as rv  # noqa: E402

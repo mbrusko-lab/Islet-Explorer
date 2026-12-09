@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 import review_project as review
-from resolve_tissue_calls import CONFLICT, REASON, TERMINAL, UNDETECTED
+from resolve_tissue_calls import CONFLICT, REASON, TERMINAL, UNDETECTED, UNRESOLVED
 
 
 def verify(prior, baseline, current, project, replay=None):
@@ -25,7 +25,8 @@ def verify(prior, baseline, current, project, replay=None):
             "pathClasses"
         ]
     }
-    if not {CONFLICT, UNDETECTED, "Tissue"} <= catalog or any(
+    unresolved = UNRESOLVED if UNRESOLVED in catalog else CONFLICT
+    if not {unresolved, UNDETECTED, "Tissue"} <= catalog or any(
         x.startswith("Tissue cell - ") for x in catalog
     ):
         raise ValueError("Invalid native class catalog")
@@ -71,7 +72,7 @@ def verify(prior, baseline, current, project, replay=None):
         old_status = old.loc[audited.index, "status"]
         for status, cls in (
             ("structure_marker_only", "Stromal"),
-            ("shared_marker_only", CONFLICT),
+            ("shared_marker_only", unresolved),
             ("no_marker_above_background", UNDETECTED),
         ):
             assert audited.loc[old_status.eq(status), "destination"].eq(cls).all()

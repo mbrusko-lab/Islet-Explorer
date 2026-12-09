@@ -91,6 +91,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry as RG  # noqa: E402
 import calibration_context as CC  # noqa: E402
 from endocrine_object_audit import audit as audit_endocrine_objects  # noqa: E402
+from identity import eligible_measurements  # noqa: E402
 
 EDGES = np.linspace(0.0, 14.0, 281)            # log1p units, 0.05 wide
 CEN = (EDGES[:-1] + EDGES[1:]) / 2
@@ -251,12 +252,16 @@ def empty_nulls(out: Path) -> dict:
 def load(out: Path, tag: str, reg: RG.Registry) -> pd.DataFrame:
     cols = sorted({reg.column(m, meas) for m in reg.measured_markers()
                    for meas in reg.candidates(m) + ([reg.differentiation(m)] if reg.differentiation(m) else [])})
-    rs = pd.read_parquet(out / 'typing' / 'redsea' / f'{tag}.parquet', columns=['object_id', 'qc_analysis_eligible'] + cols)
+    rs = eligible_measurements(out / 'typing' / 'redsea' / f'{tag}.parquet', cols)
+    if 'qc_nucleus_eligible' in rs:
+        nuclear_markers = {m for m in reg.measured_markers() if reg.measurement(m) == 'nucleus'}
+        nuclear = [c for c in cols if c.startswith('Nucleus__') or c.partition('__')[2] in nuclear_markers]
+        rs.loc[~rs.qc_nucleus_eligible, nuclear] = np.nan
     ctx = pd.read_parquet(CC.context_path(out, tag),
                           columns=['object_id', 'context', 'endocrine_object_class'] + list(OVERLAP.values()))
     xy = pd.read_parquet(out / 'cells' / f'{tag}.parquet', columns=['Object ID', 'Centroid X µm', 'Centroid Y µm'])
     xy.columns = ['object_id', 'x_um', 'y_um']
-    d = rs[rs['qc_analysis_eligible']].merge(ctx, on='object_id', how='left').merge(xy, on='object_id', how='left')
+    d = rs.merge(ctx, on='object_id', how='left').merge(xy, on='object_id', how='left')
     d['in_endocrine'] = d['endocrine_object_class'].notna()
     d['ordinary'] = d['context'].eq('tissue') & ~d['in_endocrine']
     return d.reset_index(drop=True)
@@ -292,8 +297,10 @@ def level_for(d: pd.DataFrame, reg: RG.Registry, m: str, meas: str, method: str,
         floor = np.log1p(null) if np.isfinite(null) else np.nan
         lvl = float(np.nanmax([own, floor])) if np.isfinite(own) or np.isfinite(floor) else np.nan
     pos = np.log1p(np.clip(np.nan_to_num(x, nan=0.0), 0, None)) > lvl if np.isfinite(lvl) else np.zeros(len(x), bool)
+    observed = np.isfinite(x) if 'qc_nucleus_eligible' in d else np.ones(len(x), dtype=bool)
     return {'center': c, 'width': w, 'level_log': lvl, 'level_raw': float(np.expm1(lvl)) if np.isfinite(lvl) else np.nan,
-            'positive_fraction': float(pos.mean()), 'zero_fraction': float(np.mean(x <= 0)), 'pos': pos}
+            'positive_fraction': float(pos[observed].mean()) if observed.any() else np.nan,
+            'zero_fraction': float(np.mean(x[observed] <= 0)) if observed.any() else np.nan, 'pos': pos}
 
 
 def rate(num: np.ndarray, den: np.ndarray, nmin: int) -> float:

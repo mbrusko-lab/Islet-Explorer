@@ -89,6 +89,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import registry as RG  # noqa: E402
@@ -255,16 +256,34 @@ def placed(P, C, F, detect, count, margin, min_depth, pixels, source_rows, stage
 
 
 # -- one image -------------------------------------------------------------------------------------------------------------
+def eligible_measurements(path: Path, columns: list[str]) -> pd.DataFrame:
+    """Read typing inputs; older generations admitted only cells with usable nuclei."""
+    optional = ['qc_nucleus_eligible'] if 'qc_nucleus_eligible' in pq.read_schema(path).names else []
+    frame = pd.read_parquet(path, columns=['object_id', 'qc_analysis_eligible', *optional, *columns])
+    return frame.loc[frame.qc_analysis_eligible].reset_index(drop=True)
+
+
+def state_call(frame, column, marker, level_log, reg=None):
+    values = frame[column].to_numpy(float)
+    positive = np.log1p(np.clip(values, 0, None)) > level_log
+    if 'qc_nucleus_eligible' not in frame:
+        return pd.Series(positive.astype(np.int8), index=frame.index)
+    callable_mask = np.isfinite(values)
+    if column.startswith('Nucleus__') or (reg or RG.load()).measurement(marker) == 'nucleus':
+        callable_mask &= frame.qc_nucleus_eligible.to_numpy(bool)
+    return pd.Series(positive, index=frame.index, dtype='Int8').where(callable_mask)
+
+
 def load_values(run: Path, tag: str, reg: RG.Registry, markers: list[str], lv: pd.DataFrame,
                 ld: pd.DataFrame | None = None) -> pd.DataFrame:
     cols = {m: reg.column(m, lv.loc[m, 'measurement']) for m in markers}
     diff_cols = {m: reg.column(m, ld.loc[m, 'measurement']) for m in markers if ld is not None and m in ld.index}
-    rs = pd.read_parquet(run / 'typing' / 'redsea' / f'{tag}.parquet',
-                         columns=['object_id', 'qc_analysis_eligible'] + sorted(set(cols.values()) | set(diff_cols.values())))
+    rs = eligible_measurements(run / 'typing' / 'redsea' / f'{tag}.parquet',
+                               sorted(set(cols.values()) | set(diff_cols.values())))
     ctx = pd.read_parquet(run / 'typing' / 'context' / f'{tag}.parquet',
                           columns=['object_id', 'x_um', 'y_um', 'context', 'endocrine_object_class']
                           + [c for cols in STRUCTURE_COLUMNS.values() for c in cols])
-    d = rs[rs['qc_analysis_eligible']].merge(ctx, on='object_id', how='left', validate='one_to_one')
+    d = rs.merge(ctx, on='object_id', how='left', validate='one_to_one')
     d.attrs['columns'] = cols
     d.attrs['diff_columns'] = diff_cols
     return d.reset_index(drop=True)
@@ -808,8 +827,7 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
         AC.INTERIOR_COUNT: interior_count,
         'n_canary': C.sum(axis=1).astype(np.int16)})
     for m in state:
-        x = np.log1p(np.clip(np.nan_to_num(d[d.attrs['columns'][m]].to_numpy(float), nan=0.0), 0, None))
-        out[f'{m}_pos'] = (x > lv.loc[m, 'level_log']).astype(np.int8)
+        out[f'{m}_pos'] = state_call(d, d.attrs['columns'][m], m, lv.loc[m, 'level_log'], reg).array
     # per-cell modifier permutation (owner 2026-11-06: use all markers for phenotyping or specifying state/process,
     # consider all permutations, "especially consider important modifying markers such as hla-dr, cd44, gap43, and
     # NaKATPase"): every state-role marker plus each typing marker the registry flags modifier=yes, in registry order
@@ -819,8 +837,10 @@ def classify_image(run: Path, tag: str, endocrine_from: str = ESTABLISHED, *,
     if mods:
         prof = None
         for m in mods:
-            flag = out[f'{m}_pos'].to_numpy(bool) if m in state else P[:, ix[m]]
+            flag = out[f'{m}_pos'].to_numpy(bool, na_value=False) if m in state else P[:, ix[m]]
             seg = np.where(flag, f'{m}+', f'{m}-').astype(object)
+            if m in state:
+                seg[out[f'{m}_pos'].isna().to_numpy()] = f'{m}?'
             prof = seg if prof is None else prof + seg
         out['modifier_profile'] = prof
     for j, m in enumerate(markers):

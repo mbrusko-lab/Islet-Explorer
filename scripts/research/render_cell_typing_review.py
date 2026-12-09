@@ -23,7 +23,6 @@ from shapely.geometry import shape
 import tifffile
 from common import MARKERS,sha256,write_json
 from audit_regenerated_boundaries import contour
-sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'external/Phenocycler_Analysis'))
 from phenocycler.spatial import read_ome_region
 
 MODULES={

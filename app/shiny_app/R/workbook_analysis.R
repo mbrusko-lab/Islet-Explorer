@@ -143,28 +143,33 @@ workbook_trajectory_scores <- function(objects, donors, ready, fitted, resolutio
     fail("The registered pseudotime is not the donor-weighted percentile of the score.")
   }
 
-  members <- split(seq_len(nrow(trajectory)), trajectory$case_id)
+  eligible_members <- split(seq_len(nrow(objects)), objects$case_id)
   donor_ids <- as.character(donors$case_id)
-  if (anyDuplicated(donor_ids) || !setequal(donor_ids, names(members))) {
-    fail("The donor table does not list each fitted donor once.")
+  if (anyDuplicated(donor_ids) || !setequal(donor_ids, names(eligible_members))) {
+    fail("The donor table does not list each donor with eligible objects once.")
   }
-  members <- members[donor_ids]
-  donor_states <- vapply(members, function(i) {
-    paste(unique(trajectory$donor_status[i]), collapse = ", ")
+  eligible_members <- eligible_members[donor_ids]
+  members <- split(seq_len(nrow(trajectory)), factor(trajectory$case_id, levels = donor_ids))
+  donor_states <- vapply(eligible_members, function(i) {
+    paste(unique(objects$donor_status[i]), collapse = ", ")
   }, character(1))
   if (!isTRUE(all(donors$donor_status == donor_states))) {
-    fail("A donor's disease state differs between the donor table and its fitted objects.")
+    fail("A donor's disease state differs between the donor table and its eligible objects.")
   }
   if (!isTRUE(all(donors$n_objects == lengths(members)))) {
     fail("A donor's object count differs from its fitted objects.")
   }
-  eligible <- vapply(donor_ids, function(id) sum(objects$case_id == id), integer(1))
-  if (!isTRUE(all(donors$n_composition_objects == eligible))) {
+  if (!isTRUE(all(donors$n_composition_objects == lengths(eligible_members)))) {
     fail("A donor's count of eligible objects differs from the object table.")
   }
-  medians <- vapply(members, function(i) stats::median(trajectory$pseudotime_rank[i]), numeric(1))
-  if (any(workbook_differs(donors$median_pseudotime, medians))) {
+  has_fit <- lengths(members) > 0L
+  medians <- vapply(members[has_fit], function(i) stats::median(trajectory$pseudotime_rank[i]), numeric(1))
+  if (any(workbook_differs(donors$median_pseudotime[has_fit], medians))) {
     fail("A donor's median pseudotime differs from its fitted objects.")
+  }
+  summary_fields <- c("median_score", "median_pseudotime", "q25_pseudotime", "q75_pseudotime")
+  if (any(!is.na(donors[!has_fit, summary_fields]))) {
+    fail("A donor without fitted objects has registered trajectory summaries.")
   }
   if (any(workbook_differs(donors$retained_share, donors$n_objects / donors$n_composition_objects, 1e-12))) {
     fail("A donor's retained share is not its fitted objects divided by its eligible objects.")
@@ -523,7 +528,7 @@ workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
   )
   p <- plotly::plot_ly()
   for (group in groups) {
-    rows <- which(donors$donor_status == group)
+    rows <- which(donors$donor_status == group & donors$n_objects > 0L)
     values <- objects[objects$case_id %in% donors$case_id[rows], , drop = FALSE]
     if (!nrow(values)) next
     color <- unname(colors[group])

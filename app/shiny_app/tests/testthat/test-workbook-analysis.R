@@ -467,9 +467,9 @@ test_that("the donor table must summarize the fitted objects of each donor", {
   expect_workbook_error(env, set_donor("999", "n_composition_objects", 3L),
     "A donor's count of eligible objects differs from the object table.")
   expect_workbook_error(env, set_donor("6002", "donor_status", "T1D"),
-    "A donor's disease state differs between the donor table and its fitted objects.")
+    "A donor's disease state differs between the donor table and its eligible objects.")
 
-  roster <- "The donor table does not list each fitted donor once."
+  roster <- "The donor table does not list each donor with eligible objects once."
   expect_workbook_error(env, function(w) {
     w$tables$donor_scores <- w$tables$donor_scores[-1L, ]
     w
@@ -479,6 +479,43 @@ test_that("the donor table must summarize the fitted objects of each donor", {
     w
   }, roster)
   expect_workbook_error(env, set_donor("6003", "case_id", "6004"), roster)
+})
+
+test_that("a donor with no fitted objects keeps its denominator but has no trajectory summaries", {
+  env <- workbook_test_env()
+  add_donor <- function(w) {
+    objects <- w$tables$object_scores
+    object <- objects[2L, ]
+    object$case_id <- "6004"
+    object$donor_status <- "T1D"
+    object$object_uuid <- "00000000-0000-4000-8000-000000000017"
+    w$tables$object_scores <- rbind(objects, object)
+    donors <- w$tables$donor_scores
+    donor <- donors[donors$case_id == "6003", ]
+    donor$case_id <- "6004"
+    donor$n_objects <- 0L
+    donor$n_composition_objects <- 1L
+    donor$retained_share <- 0
+    donor[c("median_score", "median_pseudotime", "q25_pseudotime", "q75_pseudotime")] <- NA_real_
+    w$tables$donor_scores <- rbind(donors, donor)
+    w$ready$n_composition_objects <- nrow(w$tables$object_scores)
+    w
+  }
+  dir <- workbook_fixture_write(add_donor(workbook_fixture()))
+  on.exit(unlink(dir, recursive = TRUE))
+  w <- env$workbook_analysis(dir)
+  expect_equal(nrow(w$trajectory_scores), 12L)
+  donor <- w$donor_scores[w$donor_scores$case_id == "6004", ]
+  expect_equal(donor$n_composition_objects, 1L)
+  expect_equal(donor$retained_share, 0)
+  expect_true(is.na(donor$median_pseudotime))
+  env$plotly_islet_config <- function(p, ...) p
+  colors <- c(ND = "#123456", "Aab+" = "#654321", T1D = "#456789")
+  p <- plotly::plotly_build(env$workbook_donor_pseudotime_plot(w$donor_scores, w$trajectory_scores, colors))$x
+  expect_true("6004<br>0%" %in% p$layout$xaxis$ticktext)
+  expect_false(any(vapply(p$data, function(trace) "6004" %in% trace$x, logical(1))))
+  expect_workbook_error(env, function(w) set_donor("6004", "median_pseudotime", 0)(add_donor(w)),
+    "A donor without fitted objects has registered trajectory summaries.")
 })
 
 test_that("published full graph is reused only at its registered settings", {

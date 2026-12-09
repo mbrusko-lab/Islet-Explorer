@@ -57,7 +57,8 @@ def verify():
     assert (beta.to_numpy() == objects.n_intra_beta.to_numpy()).all()
     assert (objects.fitted.to_numpy() == (beta.to_numpy() > 0)).all()
     fitted = objects[objects.fitted]
-    assert len(fitted) == len(cohort) == ready["n_fitted"] and fitted.case_id.nunique() == 20 == ready["n_donors"]
+    n_donors = fitted.case_id.nunique()
+    assert len(fitted) == len(cohort) == ready["n_fitted"] and n_donors == cohort.case_id.nunique() == ready["n_donors"]
     assert fitted.donor_status.value_counts().to_dict() == GROUPS == ready["fitted_by_status"]
     inputs = [entry["column"] for entry in ready["inputs"]]
     assert len(inputs) == 9
@@ -66,9 +67,9 @@ def verify():
 
     # Every donor has the same share of the axis; objects of one donor share one weight.
     donors = fitted.groupby("case_id").donor_weight
-    assert np.allclose(donors.sum(), 1 / 20, rtol=0, atol=1e-12)
+    assert np.allclose(donors.sum(), 1 / n_donors, rtol=0, atol=1e-12)
     assert (donors.nunique() == 1).all()
-    assert np.allclose(fitted.donor_weight, 1 / (20 * fitted.groupby("case_id").case_id.transform("size")), rtol=1e-12)
+    assert np.allclose(fitted.donor_weight, 1 / (n_donors * fitted.groupby("case_id").case_id.transform("size")), rtol=1e-12)
 
     # Pseudotime is the donor-weighted percentile of the score.
     rebuilt = weighted_percentile(fitted.pseudotime_raw.to_numpy(), fitted.donor_weight.to_numpy())
@@ -99,10 +100,16 @@ def verify():
     assert (fitted.few_endocrine_cells == (fitted.n_typed_intra_endocrine <= 2)).all()
 
     # Donor table and the five tables that do not change.
-    donor = table(OUT / "workbook_donor_scores.csv")
-    assert len(donor) == 20 and donor.n_objects.sum() == len(fitted) and donor.n_composition_objects.sum() == len(objects)
-    medians = fitted.groupby("case_id").pseudotime_rank.median()
-    assert np.allclose(donor.set_index("case_id").median_pseudotime, medians.loc[donor.case_id], rtol=0, atol=1e-15)
+    donor = table(OUT / "workbook_donor_scores.csv").set_index("case_id", verify_integrity=True)
+    composition = objects.groupby("case_id").size()
+    assert len(donor) == 20 and set(donor.index) == set(composition.index)
+    by_donor = fitted.groupby("case_id").pseudotime_rank
+    np.testing.assert_array_equal(donor.n_objects, by_donor.size().reindex(donor.index, fill_value=0))
+    np.testing.assert_array_equal(donor.n_composition_objects, composition.loc[donor.index])
+    assert np.allclose(donor.median_pseudotime, by_donor.median().reindex(donor.index), rtol=0, atol=1e-15, equal_nan=True)
+    summary_fields = ["median_score", "q25", "q75", "min_score", "max_score", "median_pseudotime",
+                      "q25_pseudotime", "q75_pseudotime", "median_score_endocrine", "median_score_immune"]
+    assert donor.loc[donor.n_objects.eq(0), summary_fields].isna().all().all()
     assert np.allclose(donor.retained_share, donor.n_objects / donor.n_composition_objects)
     for name in ready["predecessor"]["unchanged_tables"]:
         assert digest(OUT / name) == digest(OLD / name), name
@@ -116,7 +123,7 @@ def verify():
     yield_donor.to_csv(OUT / "yield_by_donor_class.csv", index=False)
     yield_group.to_csv(OUT / "yield_by_group_class.csv", index=False)
     receipt = dict(method=METHOD, n_anatomical=len(catalog), n_composition_objects=len(objects), n_fitted=len(fitted),
-                   n_donors=20, fitted_by_status=GROUPS, max_abs_percentile_error=percentile_error,
+                   n_donors=n_donors, fitted_by_status=GROUPS, max_abs_percentile_error=percentile_error,
                    max_abs_half_score_error=half_error, max_abs_reference_mean_error=centre_error,
                    nd_weighted_mean_score=float((nd_weight * fitted.pseudotime_raw).sum()),
                    distinct_scores=int(fitted.pseudotime_raw.nunique()),

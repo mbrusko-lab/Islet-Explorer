@@ -1032,13 +1032,16 @@ compare_donors <- function(log, rec, ctx) {
   donors <- ctx$donors
   composition <- ctx$features[ctx$features$eligible_pair_current, ,
                               drop = FALSE]
-  donor_id <- sort(unique(rec$case_id))
+  donor_id <- sort(unique(composition$case_id))
+  fitted_count <- function(d) sum(rec$case_id == d)
   per_donor <- function(values, summary) {
-    vapply(donor_id, function(d) summary(values[rec$case_id == d]),
-           numeric(1L))
+    vapply(donor_id, function(d) {
+      x <- values[rec$case_id == d]
+      if (length(x)) summary(x) else NA_real_
+    }, numeric(1L))
   }
   quartile <- function(p) function(x) unname(quantile(x, p, type = 7))
-  n_fitted <- per_donor(rec$score, length)
+  n_fitted <- vapply(donor_id, fitted_count, integer(1L))
   n_composition <- vapply(donor_id, function(d) {
     sum(composition$case_id == d)
   }, numeric(1L))
@@ -1060,10 +1063,10 @@ compare_donors <- function(log, rec, ctx) {
                "donor table")
   log$add(section, "donors", setequal(donors$case_id, donor_id) &&
             !anyDuplicated(donors$case_id),
-          sprintf("%d rows in the table, %d fitted donors", nrow(donors),
+          sprintf("%d rows in the table, %d donors with eligible objects", nrow(donors),
                   length(donor_id)))
   row <- match(donor_id, donors$case_id)
-  status <- rec$donor_status[match(donor_id, rec$case_id)]
+  status <- composition$donor_status[match(donor_id, composition$case_id)]
   log$identical(section, "donor_status (donor table)", status,
                 donors$donor_status[row], donor_id, label = "donor")
   for (column in names(values)) {
@@ -1190,13 +1193,15 @@ compare_model <- function(log, rec, ctx, donor_table) {
                         "p_value", "omitted_donor", "n_donors", "residual_df"),
                "model table")
   need_columns(donors, c("age_years", "sex"), "donor table")
-  sex <- donors$sex[donor_table$row]
+  used <- donor_table$n_objects > 0
+  rows <- donor_table$row[used]
+  sex <- donors$sex[rows]
   if (!all(sex %in% c("Female", "Male"))) {
     stop("donor table: sex is not Female or Male")
   }
-  mine <- donor_model(donor_table$median_score, donor_table$donor_status,
-                      as_number(donors$age_years[donor_table$row], "age_years"),
-                      sex == "Male", donor_table$case_id)
+  mine <- donor_model(donor_table$median_score[used], donor_table$donor_status[used],
+                      as_number(donors$age_years[rows], "age_years"),
+                      sex == "Male", donor_table$case_id[used])
   key <- function(table) paste(table$term_code, table$omitted_donor)
   log$add(section, "model rows", setequal(key(mine), key(model)) &&
             !anyDuplicated(key(model)),

@@ -140,18 +140,25 @@ def register():
                                   q75_pseudotime=lambda x: x.quantile(.75)).reset_index()
     halves = by[["score_endocrine", "score_immune"]].median().rename(
         columns={"score_endocrine": "median_score_endocrine", "score_immune": "median_score_immune"}).reset_index()
-    roster = objects.reset_index().groupby("case_id").size().rename("n_composition_objects").reset_index()
-    donor = donor.merge(rank, validate="one_to_one").merge(halves, validate="one_to_one").merge(roster, validate="one_to_one")
+    keys = ["case_id", "donor_status"]
+    roster = objects.groupby(keys).size().rename("n_composition_objects").reset_index()
+    summaries = donor.merge(rank, on=keys, validate="one_to_one").merge(halves, on=keys, validate="one_to_one")
+    donor = roster.merge(summaries, on=keys, how="left", validate="one_to_one")[
+        [*summaries.columns, "n_composition_objects"]]
+    donor["n_objects"] = donor.n_objects.fillna(0).astype(int)
     donor["retained_share"] = donor.n_objects / donor.n_composition_objects
     meta = table(SRC / "donor_metadata.csv")[["case_id", "age_years_npod", "sex"]].rename(
         columns={"age_years_npod": "age_years"})
     donor = donor.merge(meta, on="case_id", validate="one_to_one")
     assert len(donor) == 20 and donor.n_objects.sum() == len(fitted) and donor.n_composition_objects.sum() == len(prior)
-    produced = table(FIT / "balanced_donors.csv").set_index("case_id").loc[donor.case_id]
-    assert np.allclose(produced.median_pseudotime, donor.median_pseudotime, rtol=0, atol=1e-12)
-    assert (produced.n_eligible_objects.to_numpy() == donor.n_composition_objects.to_numpy()).all()
+    fitted_donors = donor.loc[donor.n_objects.gt(0)]
+    produced = table(FIT / "balanced_donors.csv").set_index("case_id", verify_integrity=True)
+    assert set(produced.index) == set(fitted_donors.case_id) and len(fitted_donors) == fit["n_donors"]
+    produced = produced.loc[fitted_donors.case_id]
+    assert np.allclose(produced.median_pseudotime, fitted_donors.median_pseudotime, rtol=0, atol=1e-12)
+    assert (produced.n_eligible_objects.to_numpy() == fitted_donors.n_composition_objects.to_numpy()).all()
 
-    model, completeness = workbook_donor_results.model_rows(donor)
+    model, completeness = workbook_donor_results.model_rows(fitted_donors)
 
     objects.reset_index().to_csv(OUT / "workbook_object_scores.csv", index=False)
     donor.to_csv(OUT / "workbook_donor_scores.csv", index=False)
@@ -169,13 +176,14 @@ def register():
     ready.update(
         method=METHOD,
         files={name: digest(OUT / name) for name in prev["files"]},
-        n_fitted=int(objects.fitted.sum()), n_donors=int(len(donor)),
+        n_fitted=int(objects.fitted.sum()), n_donors=int(len(fitted_donors)),
         guards_passed=True, guards=fit["guards"],
         inputs=fit["settings"]["inputs"], settings=fit["settings"],
         reference=dict(status=fit["settings"]["reference_status"], n_donors=fit["n_reference_donors"],
                        n_objects=fit["n_reference_objects"]),
         fitted_by_status=fit["fitted_by_status"], half_scales=fit["half_scales"],
-        donor_weight="Every donor carries the same total weight; an object's weight is 1 / (donors x objects of its donor).",
+        donor_weight="Every fitted donor carries the same total weight; a fitted object's weight is "
+                     "1 / (fitted donors x fitted objects of its donor).",
         retained_share_by_donor={str(r.case_id): dict(donor_status=r.donor_status, n_fitted=int(r.n_objects),
                                                       n_composition_objects=int(r.n_composition_objects),
                                                       retained_share=float(r.retained_share))

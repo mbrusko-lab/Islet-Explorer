@@ -189,27 +189,16 @@ def checked_reportability(tags,baseline):
     require_valid_composition(current)
     out=current.set_index(['donor','object_uuid'],verify_integrity=True)
     assert out.index.sort_values().equals(retained.index.sort_values())
-    src=retained.loc[out.index].copy()
-    # Names and classes are those of the served data except where the object call changed the class. A reshaped
-    # Single holds one endocrine cell: its counts are measured again, and a review of its former outline's
-    # macrophage fraction no longer applies, so it is a standard measured endpoint.
-    uids=out.index.get_level_values('object_uuid')
-    reshaped=uids.isin(calls.index[calls.outline.eq('single_cell')])
-    stable=~uids.isin(calls.index[calls.class_changed])&~reshaped
+    final_report=SCI/'features/macrophage_intra_reportability.csv'
+    assert digest(final_report)==read(SCI/'READY.json')['macrophage_intra_reportability_sha256']
+    src=pd.read_csv(final_report).set_index(['donor','object_uuid'],verify_integrity=True).loc[out.index].copy()
     for dest,column in [('qc_eligible_intra_cells','intra_cells'),('qc_measured_intra_macrophages','intra_macrophages'),
                         ('object_name','object_name'),('object_class','object_class')]:
-        np.testing.assert_array_equal(src[dest][stable],out[column][stable])
+        np.testing.assert_array_equal(src[dest],out[column])
     ratio=out.intra_macrophages.div(out.intra_cells.where(out.intra_cells>0))
-    np.testing.assert_allclose(src.qc_measured_intra_macrophage_ratio[~reshaped],ratio[~reshaped],equal_nan=True)
-    if not object_calls.served():
-        src['object_name']=out.object_name;src['object_class']=out.object_class
-        assert out.intra_cells[reshaped].le(1).all() and out.intra_macrophages[reshaped].eq(0).all()
-        for dest,column in [('qc_eligible_intra_cells','intra_cells'),('qc_measured_intra_macrophages','intra_macrophages')]:
-            src.loc[reshaped,dest]=out.loc[reshaped,column].to_numpy()
-        src.loc[reshaped,'biological_intra_macrophage_fraction']=ratio[reshaped].to_numpy()
-        src.loc[reshaped,'intra_macrophage_reportability']='Standard measured endpoint'
-        src.loc[reshaped,['intra_macrophage_review_status','intra_macrophage_review_reason']]=np.nan
-    src['qc_measured_intra_macrophage_ratio']=ratio
+    np.testing.assert_allclose(src.qc_measured_intra_macrophage_ratio,ratio,equal_nan=True)
+    available=~src.intra_macrophage_reportability.eq('Source-reviewed unreportable')
+    np.testing.assert_allclose(src.biological_intra_macrophage_fraction,ratio.where(available),equal_nan=True)
     frame=src.reset_index()[list(previous.columns)]
     target=STAGE/path.name
     producer.atomic_csv(frame,target)

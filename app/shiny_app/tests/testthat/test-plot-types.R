@@ -161,8 +161,22 @@ test_that("donor composition pools measured identities and retains each region's
   expect_equal(unique(d1$n_objects), 2)
   both <- env$donor_composition_table(comp, pairs, "both")
   b1 <- both[both$case_id == "1", ]
-  expect_equal(b1$total_cells, 140)
-  expect_equal(b1$cells[b1$phenotype == "Beta cell"], 21)
+  # The one peri beta cell is proximity, not a band cell type: out of the cells and the total (owner, 2026-12-08).
+  expect_equal(b1$total_cells, 139)
+  expect_equal(b1$cells[b1$phenotype == "Beta cell"], 20)
+  expect_equal(unique(b1$peri_endocrine_cells), 1)
+  peri <- env$donor_composition_table(comp, pairs, "peri")
+  expect_false("Beta cell" %in% peri$phenotype)
+  # Several objects and a stromal pair: the uncounted peri endocrine column must still be one value per object.
+  comp$prop_Stromal <- c(0.2, 0.1, 0.3)
+  comp$peri_prop_Stromal <- c(0.5, 0, NA)
+  pairs2 <- rbind(pairs, data.frame(label = "Stromal", core_col = "prop_Stromal", peri_col = "peri_prop_Stromal"))
+  peri2 <- env$donor_composition_table(comp, pairs2, "peri")
+  p1 <- peri2[peri2$case_id == "1", ]
+  expect_identical(p1$phenotype, "Stromal")
+  expect_equal(p1$cells, 50)
+  expect_equal(p1$total_cells, 99)
+  expect_equal(p1$peri_endocrine_cells, 1)
   expect_equal(sum(both$proportion[both$case_id == "2"]), 0)
   expect_equal(env$donor_composition_order(core, "beta"), c("1", "2"))
   env$root_has_v33_review <- function() TRUE
@@ -188,21 +202,44 @@ test_that("donor composition excludes hidden identities and counts displayed lea
   original <- comp
   tab <- env$donor_composition_table(comp, pairs, "both")
   expect_identical(tab$phenotype, labels[c(1, 3, 6, 7)])
-  expect_equal(tab$cells, c(50, 40, 30, 30))
-  expect_true(all(tab$total_cells == 300))
-  expect_equal(sum(tab$proportion), 50)
+  # The 20 peri beta cells leave the cells and the total (peri endocrine is proximity, not a cell type).
+  expect_equal(tab$cells, c(30, 40, 30, 30))
+  expect_true(all(tab$total_cells == 280))
+  expect_true(all(tab$peri_endocrine_cells == 20))
+  expect_equal(sum(tab$proportion), 100 * 130 / 280)
   shown <- env$donor_composition_shown(tab)
   expect_equal(sum(shown$proportion), 100)
-  expect_true(all(shown$shown_cells == 150))
+  expect_true(all(shown$shown_cells == 130))
   # Frozen releases may have no pair for labels with a sanitized slash.
   without_conflict_pair <- pairs[pairs$label != "Conflict B/T", , drop = FALSE]
   expect_equal(env$donor_composition_table(comp, without_conflict_pair, "both"), tab)
   core_tab <- env$donor_composition_table(comp, without_conflict_pair, "core")
   peri_tab <- env$donor_composition_table(comp, without_conflict_pair, "peri")
   expect_equal(sum(core_tab$cells), 70)
-  expect_equal(sum(peri_tab$cells), 80)
+  expect_equal(sum(peri_tab$cells), 60)
+  expect_true(all(core_tab$peri_endocrine_cells == 0))
   expect_equal(nrow(env$donor_composition_table(comp, pairs[pairs$label == "T cell", ], "core")), 0)
   expect_identical(comp, original)
+})
+
+test_that("peri endocrine cells leave the peri composition and are reported apart", {
+  env <- .plot_types_env()
+  comp <- data.frame(`Case ID` = "1", `Donor Status` = "ND", total_cells_core = 100, total_cells_peri = 200,
+                     `prop_Beta cell` = 0.6, `prop_Stromal` = 0.1, peri_prop_Beta_cell = 0.05,
+                     peri_prop_Stromal = 0.5, peri_prop_All_endocrine_cells = 0.1, check.names = FALSE)
+  pairs <- data.frame(label = c("Beta cell", "Stromal"), core_col = c("prop_Beta cell", "prop_Stromal"),
+                      peri_col = c("peri_prop_Beta_cell", "peri_prop_Stromal"), stringsAsFactors = FALSE)
+  peri <- env$donor_composition_table(comp, pairs, "peri")
+  # The aggregate (four types plus Endocrine) is the peri endocrine count: 20 of 200 cells.
+  expect_identical(peri$phenotype, "Stromal")
+  expect_equal(peri$total_cells, 180)
+  expect_equal(peri$cells, 100)
+  expect_equal(peri$peri_endocrine_cells, 20)
+  both <- env$donor_composition_table(comp, pairs, "both")
+  expect_equal(unique(both$total_cells), 280)
+  expect_equal(both$cells[both$phenotype == "Beta cell"], 60)
+  expect_equal(env$donor_composition_region_choices("peri", c("Beta cell", "Alpha cell", "Stromal")), "Stromal")
+  expect_identical(env$donor_composition_default_include("peri", c("Beta cell", "Exocrine", "Stromal")), "Stromal")
 })
 
 test_that("the fitted axis ends above the 99th percentile only when a few values stretch it", {
@@ -250,7 +287,8 @@ test_that("included phenotypes share one displayed denominator without changing 
 
   choices <- c(env$DONOR_COMPOSITION_ENDOCRINE, "Exocrine", included)
   expect_equal(env$donor_composition_default_include("core", choices), c("Exocrine", included))
-  expect_equal(env$donor_composition_default_include("peri", choices), c(env$DONOR_COMPOSITION_ENDOCRINE, included))
+  # Peri endocrine is proximity, not a band cell type (owner, 2026-12-08).
+  expect_equal(env$donor_composition_default_include("peri", choices), included)
   expect_equal(env$donor_composition_default_include("both", choices), included)
 })
 

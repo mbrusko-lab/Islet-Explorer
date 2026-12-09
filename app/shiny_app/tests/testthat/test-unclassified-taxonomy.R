@@ -27,8 +27,9 @@ test_that("all unsupported phenotype aliases project to a single hidden class", 
               "Panel undetected", "Panel undected", "No subtype", "Unresolved identity",
               "Unresolved — mixed signals", "Unclassified (all)", "Unclassified — Insufficient typing evidence",
               "Unresolved_identity", "Missing cell identity", "Other supported lineage",
-              "Multiple eligible intra cells", "No eligible intra cells", "Immune", "Endocrine", "Endocrine, subtype undetermined")
-  visible <- c("Beta cell", "CD4 Tcell", "Vascular")
+              "Multiple eligible intra cells", "No eligible intra cells", "Immune", "Endocrine", "Endocrine, subtype undetermined",
+              "Vascular", "Vascular, subtype undetermined")
+  visible <- c("Beta cell", "CD4 Tcell", "Stromal")
   e$root_has_v33_review <- function() TRUE
   labels <- c(hidden, visible, NA_character_)
   expect_identical(e$unclassified_collapse(labels), c(rep("Unclassified", length(hidden)), visible, NA_character_))

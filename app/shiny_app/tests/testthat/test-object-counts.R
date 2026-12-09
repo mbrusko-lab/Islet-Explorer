@@ -48,3 +48,18 @@ test_that("Singles are unavailable, never shown with QC-failed or untyped cells"
     for (m in env$SINGLE_MEASURES) expect_s3_class(env$object_counts_plot(d, m, NULL), "empty_plot")
   }
 })
+
+test_that("the per-status chart has no legend: its groups are on the x axis (owner, 2026-12-09)", {
+  env <- .object_counts_env()
+  env$ISLET_THEME_PALETTE <- list(light = list(paper = "#ffffff"))
+  env$islet_theme_mode <- function() "light"
+  env$islet_ink <- function() "#000000"
+  d <- rbind(.donor(), transform(.donor(), case_id = "112", donor_status = "ND", islets = 40))
+  d$donor_status <- factor(d$donor_status, levels = c("ND", "Aab+", "T1D"))
+  p <- plotly::plotly_build(env$object_counts_plot(d, "islets", c(ND = "#111111", "Aab+" = "#222222")))$x
+  expect_false(isTRUE(p$layout$showlegend))
+  expect_identical(as.character(p$layout$xaxis$ticktext), c("ND", "Aab+", "T1D"))
+  medians <- Filter(function(t) identical(t$name, "Subject median"), p$data)
+  expect_length(medians, 1L)
+  expect_match(medians[[1]]$text[1], "ND median of 1 subjects: 40", fixed = TRUE)
+})

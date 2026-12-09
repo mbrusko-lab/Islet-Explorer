@@ -92,7 +92,7 @@ apply_pt_scale <- function(df, pt_scale) {
 }
 
 traj_pt_axis_title <- function(pt_scale) {
-  if (identical(pt_scale, "score")) "Score (0 = ND mean)" else "Pseudotime (donor-balanced percentile)"
+  if (identical(pt_scale, "score")) "Score (0 = ND mean)" else "Pseudotime (subject-balanced percentile)"
 }
 
 # The name of the x value in hover text.
@@ -101,7 +101,7 @@ traj_pt_word <- function(pt_scale) if (identical(pt_scale, "score")) "Score" els
 # The provenance line that names the scale shown.
 traj_pt_scale_line <- function(pt_scale) {
   if (identical(pt_scale, "score")) "Scale shown: score (0 = ND mean)"
-  else "Scale shown: pseudotime (donor-balanced percentile of the score)"
+  else "Scale shown: pseudotime (subject-balanced percentile of the score)"
 }
 
 # The registered columns behind the object columns of a download, named by the download's column.
@@ -169,7 +169,7 @@ trajectory_registered_umap_export <- function(objects, scatter = NULL, metadata 
 # Both PAGA panels draw one registered layout, with independent display colorings.
 PAGA_COLOR_CHOICES <- c("Pseudotime" = "pseudotime", "Score" = "score",
                         "Endocrine half-score" = "score_endocrine", "Immune half-score" = "score_immune",
-                        "Donor Status" = "donor_status", "Leiden Cluster" = "leiden", "Donor" = "case_id",
+                        "Subject Status" = "donor_status", "Leiden Cluster" = "leiden", "Subject" = "case_id",
                         "Selected Feature" = "feature")
 
 # The PAGA download: one row per object with the positions as drawn (fa_1 / fa_2), the registered
@@ -219,7 +219,7 @@ paga_display_data <- function(d, colour_by, feature_data = NULL, clinical_fields
   }
   flags <- c("few_endocrine_cells", "outside_nd_size_range", "one_cell_shift")
   d$.hover <- paste0("Object: ", d$islet_id,
-                     "<br>Donor: ", d$case_id, " (", d$donor_status, ")",
+                     "<br>Subject: ", d$case_id, " (", d$donor_status, ")",
                      number("Pseudotime", "pseudotime"), number("Score", "score"),
                      number("Endocrine half-score", "score_endocrine"),
                      number("Immune half-score", "score_immune"),
@@ -769,7 +769,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       result_df <- result_df[valid_idx, , drop = FALSE]
       result_df$link_key <- trajectory_link_key(result_df$case_id, result_df$islet_key)
       if (anyNA(result_df$link_key) || anyDuplicated(result_df$link_key)) {
-        stop("Trajectory islets must have unique donor and islet identities")
+        stop("Trajectory islets must have unique subject and islet identities")
       }
 
       return(result_df)
@@ -813,7 +813,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
         title = paste(c(paste("Source:", basename(src)), trajectory_inputs_text(analysis$ready$inputs)),
                       collapse = "\n"),
-        sprintf("%s eligible objects | %s on the axis (at least one typed intra β cell) | %s donors, each 1/%s of the axis",
+        sprintf("%s eligible objects | %s on the axis (at least one typed intra β cell) | %s subjects, each 1/%s of the axis",
                 whole(eligible), whole(nfit), whole(donors), whole(donors)),
         if (absent > 0) sprintf(" | %s registered objects are not among the loaded objects", whole(absent))
       )
@@ -848,7 +848,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         colours <- if (length(lv) <= 12) {
           setNames(RColorBrewer::brewer.pal(min(12, max(3, length(lv))), "Paired")[seq_along(lv)], lv)
         } else setNames(grDevices::rainbow(length(lv), s = 0.8, v = 0.8), lv)
-        colour_label <- "Donor ID"
+        colour_label <- "Subject ID"
       } else if (startsWith(color_by, "leiden_")) {
         # Levels in numeric order, so the hover reads 0, 1, 2, ... rather than 0, 1, 10, 11.
         lvl_vals <- unique(stats::na.omit(df[[color_by]]))
@@ -861,7 +861,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       } else {
         color_by <- "donor_status"
         colours <- donor_colors_reactive()
-        colour_label <- "Donor Status"
+        colour_label <- "Subject Status"
       }
 
       # Labels: the y-axis names the quantity and its denominator or scale, not just the feature (a fraction, a
@@ -875,7 +875,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       fig <- trajectory_scatter_figure(df, list(
         color_by = color_by, colours = colours, colour_label = colour_label,
         spread_ties = spread_ties,
-        size_by = input$traj_point_size %||% "uniform", point_size = input$traj_point_size_slider %||% 3.0,
+        size_by = input$traj_point_size %||% "uniform", point_size = input$traj_point_size_slider %||% 3.7,
         alpha = 1 - (input$traj_alpha %||% 0.4), trend = input$traj_show_trend %||% "by_donor",
         # 95% CI bands on the LOESS trends (Bodenmiller 2025 Fig 2D/5E convention).
         show_ci = isTRUE(input$traj_trend_ci %||% TRUE), status_cols = donor_colors_reactive(), ink = islet_ink(),
@@ -1088,7 +1088,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       obj <- analysis$trajectory_scores
       obj$link_key <- trajectory_link_key(obj$case_id,obj$object_key)
       obj <- obj[obj$link_key %in% trajectory_link_key(visible$`Case ID`,visible$islet_key),,drop=FALSE]
-      display <- c("donor_status"="Disease group","donor"="Donor ID","leiden"="Final Leiden cluster",
+      display <- c("donor_status"="Disease group","donor"="Subject ID","leiden"="Final Leiden cluster",
         "area_um2"="Intra area (µm²)","frac_alpha"="α-cell fraction","frac_beta"="β-cell fraction",
         "frac_delta"="δ-cell fraction","frac_chga"="CHGA⁺ hormone-negative fraction")
       req(key %in% names(display),nrow(obj)>0L)
@@ -1096,7 +1096,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       obj$.colour <- obj[[field]]
       obj$umap_1 <- obj$umap1;obj$umap_2 <- obj$umap2
       label <- unname(display[key])
-      obj$workbook_hover <- paste0("Donor ",obj$case_id," (",obj$donor_status,")<br>",obj$object_key,
+      obj$workbook_hover <- paste0("Subject ",obj$case_id," (",obj$donor_status,")<br>",obj$object_key,
         "<br>",label,": ",if (is.numeric(obj$.colour)) signif(obj$.colour,4) else htmltools::htmlEscape(obj$.colour),
         "<br>Pseudotime: ",signif(obj$pseudotime_rank,4),"<br>Score: ",signif(obj$pseudotime_raw,4))
       palette <- switch(key,donor_status=donor_colors_reactive(),donor=workbook_donor_palette(unique(obj$case_id)),
@@ -1107,7 +1107,9 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         ggplot2::geom_point(size=1.2) + ggplot2::coord_equal() +
         ggplot2::labs(x="UMAP 1",y="UMAP 2",colour=label,title=label) + theme_islet()
       limits <- if (startsWith(key, "frac_")) c(0, 1)
-      plot <- plot + if (is.null(palette)) ggplot2::scale_colour_viridis_c(option="inferno",limits=limits) else ggplot2::scale_colour_manual(values=palette)
+      # Skewed positive measures (intra area) on a log10 scale, as in the screen UMAP (umap_colour_is_skewed()).
+      trans <- if (is.null(palette) && is.null(limits) && umap_colour_is_skewed(obj$.colour)) "log10" else "identity"
+      plot <- plot + if (is.null(palette)) ggplot2::scale_colour_viridis_c(option="inferno",limits=limits,trans=trans) else ggplot2::scale_colour_manual(values=palette)
       list(data=obj,palette=palette,label=label,plot=plot,limits=limits)
     }
     registered_left <- reactive(registered_umap(input$workbook_umap_left %||% "donor_status"))
@@ -1144,7 +1146,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         scale_x_continuous(expand = expansion(mult = 0.02)) +
         scale_y_continuous(expand = expansion(mult = 0.02)) +
         coord_fixed() +
-        labs(x = "UMAP 1", y = "UMAP 2", title = "UMAP: Donor Status") +
+        labs(x = "UMAP 1", y = "UMAP 2", title = "UMAP: Subject Status") +
         guides(color = guide_legend(override.aes = list(size = 3))) +
         theme_islet() +
         theme(axis.text = element_blank(), axis.ticks = element_blank(),
@@ -1162,7 +1164,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       if (!nrow(df)) {
         return(trajectory_link_plot(plotly_islet_empty("UMAP coordinates not available"), ns))
       }
-      df$link_hover <- if ("workbook_hover" %in% names(df)) df$workbook_hover else paste0("Donor: ", df$case_id, "<br>Object: ", df$islet_key,
+      df$link_hover <- if ("workbook_hover" %in% names(df)) df$workbook_hover else paste0("Subject: ", df$case_id, "<br>Object: ", df$islet_key,
         "<br>Status: ", df$donor_status, "<br>Pseudotime: ", signif(df$percentile, 3),
         "<br>Score: ", signif(df$score, 3),
         "<br>", selected_measure_label(), ": ", signif(df$value, 3))
@@ -1188,7 +1190,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         return(interactive_umap(v$plot,"traj_umap_donor",".colour",v$palette,v$label,df=v$data,limits=v$limits))
       }
       interactive_umap(traj_umap_donor_plot(), "traj_umap_donor", "donor_status", donor_colors_reactive(),
-                       "Donor status")
+                       "Subject status")
     })
     output$dl_umap_donor <- downloadHandler(
       filename = function() islet_png_filename("trajectory_umap_donor"),
@@ -1306,7 +1308,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       whole <- function(n) format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
       edge <- function(x) trimws(formatC(x, digits = 3, format = "g"))
       hm$hover <- sprintf(
-        "%s %s to %s<br>%s: %.1f%% of its donor weight, every donor counting equally<br>%s of %s %s objects",
+        "%s %s to %s<br>%s: %.1f%% of its subject weight, every subject counting equally<br>%s of %s %s objects",
         traj_pt_word(pt_scale()), edge(hm$lower), edge(hm$upper), hm$status, 100 * hm$share,
         whole(hm$n), whole(hm$status_total), hm$status)
       hm$status <- factor(hm$status, levels = rev(status_levels))
@@ -1487,7 +1489,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
           paste("Markers:", paste(mm$marker_order %||% "(none)", collapse = ", ")),
           paste("Pseudotime bins:", if (is.null(mm)) NA else mm$n_bins,
                 "equal-width bins over the range of the scale shown. pseudotime_mid is the bin centre on that scale."),
-          "bin_mean is the donor-weighted mean of the objects' marker means in the bin, sum(donor_weight * value) / sum(donor_weight), so every donor counts equally. n_islets_in_bin is the number of objects in the bin.",
+          "bin_mean is the subject-weighted mean of the objects' marker means in the bin, sum(donor_weight * value) / sum(donor_weight), so every subject counts equally. n_islets_in_bin is the number of objects in the bin.",
           "z_clamped = (bin_mean - mean of that marker's bin means) / sd, clamped to [-2.5, 2.5]. Z-scoring is ACROSS BINS within a marker, not across islets."
         ))
       }
@@ -1542,9 +1544,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     })
 
     observe({
-      fields <- TRAJ_DONOR_FIELDS[TRAJ_DONOR_FIELDS %in% names(donor_metadata())]
+      # No demographic or clinical colourings (owner, 2026-12-09: "All clinical options need to be removed").
       choices <- list("Trajectory" = PAGA_COLOR_CHOICES)
-      if (length(fields)) choices[["Donor demographics and clinical history"]] <- fields
       for (id in c("paga_color_by", "paga_color_right")) {
         current <- isolate(input[[id]])
         default <- if (id == "paga_color_by") "pseudotime" else "donor_status"
@@ -1583,7 +1584,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         tryCatch(traj_data_clean(), error = function(e) NULL) else NULL
       # The guide of the selected feature carries its public name.
       if (!is.null(feature_data)) feature_data$feature_name <- selected_measure_title()
-      display <- paga_display_data(d, colour_by, feature_data, TRAJ_DONOR_FIELDS)
+      display <- paga_display_data(d, colour_by, feature_data)
       d <- display$data
       if (identical(display$colour_by, "feature") && !any(is.finite(d$.colour)))
         return(plotly_islet_empty("No values for the selected feature among the objects of the layout"))

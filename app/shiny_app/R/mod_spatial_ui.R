@@ -15,8 +15,8 @@ spatial_ui <- function(id) {
     tab_controls(
       div(class = "spatial-donor-selection",
         style = "display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 8px;",
-        card_title_help("Tissue scatter donor", help = list(
-          tags$p("Select the donor shown in the tissue scatter. Cohort summaries use the disease groups selected below."))),
+        card_title_help("Tissue scatter subject", help = list(
+          tags$p("Select the subject shown in the tissue scatter. Cohort summaries use the disease groups selected below."))),
         div(style = "flex: 0 1 280px; min-width: 180px;", uiOutput(ns("donor_selector")))
       ),
       control_panel("Data controls",
@@ -33,7 +33,7 @@ spatial_ui <- function(id) {
           control_group("Objects",
             # Non-namespaced: synced with the Plot tab's copy (app.R).
             object_class_selector("spatial_object_classes"),
-            checkboxGroupInput(ns("groups"), "Donor status",
+            checkboxGroupInput(ns("groups"), "Subject status",
                                choices = c("ND", "Aab+", "T1D"),
                                selected = c("ND", "Aab+", "T1D"), inline = TRUE),
             uiOutput(ns("leiden_res_selector"))
@@ -62,7 +62,7 @@ spatial_ui <- function(id) {
                         choices = c("Original", "High Contrast", "Colorblind Safe", "Maximum Distinction"),
                         selected = "High Contrast"),
             # Non-namespaced: global donor palette, synced with Plot and Trajectory (app.R).
-            selectInput("spatial_donor_palette", "Donor status colors",
+            selectInput("spatial_donor_palette", "Subject status colors",
                         choices = names(DONOR_PALETTES), selected = "Bright")
           )
         )
@@ -102,13 +102,13 @@ spatial_ui <- function(id) {
         ),
           card_title_help("Leiden clusters", style = "margin: 0 0 8px;", help = list(
             tags$p(tags$strong("Composition"),
-                   " shows each Leiden cluster's mean intra phenotype proportions, for the checked donor statuses and",
+                   " shows each Leiden cluster's mean intra phenotype proportions, for the checked subject statuses and",
                    " phenotypes: what each cluster is. Its Endocrine Beta, Alpha, Delta and CHGA⁺ hormone-negative bars restate",
                    " the proportions the clusters are built from; the other bars do not."),
-            tags$p(tags$strong("Donor status"), " and ", tags$strong("Donor"),
-                   " show the proportion of each cluster's objects from each donor status or each donor: which",
-                   " composition states are disease-associated, and whether a cluster belongs to a few donors. The",
-                   " number above each bar is the cluster's donor count, and hover names its largest donor."),
+            tags$p(tags$strong("Subject status"), " and ", tags$strong("Subject"),
+                   " show the proportion of each cluster's objects from each subject status or each subject: which",
+                   " composition states are disease-associated, and whether a cluster belongs to a few subjects. The",
+                   " number above each bar is the cluster's subject count, and hover names its largest subject."),
             tags$p("The clusters are those of the Islet-Level UMAPs below, at the resolution chosen in the Data",
                    " controls."))),
           uiOutput(ns("leiden_not_available")),
@@ -118,7 +118,7 @@ spatial_ui <- function(id) {
           ),
           tags$div(style = "display: flex; flex: 1 1 0; min-height: 240px; flex-direction: column; margin-top: 8px;",
             radioButtons(ns("cluster_view"), "Membership By",
-                         c("Donor Status" = "status", "Donor" = "donor"),
+                         c("Subject Status" = "status", "Subject" = "donor"),
                          selected = "status", inline = TRUE),
             tags$div(style = "flex: 1 1 0; min-height: 0;",
               plotlyOutput(ns("cluster_membership"), height = "100%")
@@ -138,7 +138,7 @@ spatial_ui <- function(id) {
       div(class = "card", style = "padding: 15px; margin-bottom: 15px; overflow: visible;",
         card_title_help("Islet-Level UMAPs", style = "margin: 0 0 8px;", help = list(
           tags$p(textOutput(ns("embedding_method"), inline = TRUE)),
-          tags$p("Both plots use the same fitted coordinates. Color by disease group, donor ID, final Leiden cluster, intra area in µm², or one of the four fitted endocrine fractions. Each fraction is the number of intra α, β, δ or CHGA⁺ hormone-negative cells of that type divided by the sum of those four populations. Values range from 0 to 1."),
+          tags$p("Both plots use the same fitted coordinates. Color by disease group, subject ID, final Leiden cluster, intra area in µm², or one of the four fitted endocrine fractions. Each fraction is the number of intra α, β, δ or CHGA⁺ hormone-negative cells of that type divided by the sum of those four populations. Values range from 0 to 1."),
           tags$p(tags$strong("Linked points."),
                  " Hover over an object in either UMAP to ring it in both. Click it to select it and open its",
                  " segmentation map and single cells below; Clear selection (Data controls) releases it. An object",

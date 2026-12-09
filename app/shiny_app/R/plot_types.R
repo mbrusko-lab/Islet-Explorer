@@ -8,12 +8,12 @@
 
 PLOT_TYPE_CHOICES <- c(
   "Against diameter"              = "diameter",
-  "By donor status"               = "status",
-  "Donor medians"                 = "donor_medians",
+  "By subject status"               = "status",
+  "Subject medians"                 = "donor_medians",
   "Cumulative distribution"       = "ecdf",
-  "One curve per donor"           = "donor_curves",
+  "One curve per subject"           = "donor_curves",
   "Against another measure"       = "xy",
-  "Against a donor clinical value" = "clinical",
+  "Against a subject clinical value" = "clinical",
   "Density against diameter"      = "density"
 )
 
@@ -272,7 +272,7 @@ plot_donor_medians_figure <- function(rows, ylab, name, status_cols, color_by = 
   }
   med$colour <- if (identical(color_by, "donor_id") && !is.null(donor_pal)) unname(donor_pal[med$case_id]) else
     unname(status_cols[med$donor_status])
-  med$hover <- paste0("Donor ", plot_donor_label(med$case_id, med$donor_status), "<br>Objects: ", med$n_objects,
+  med$hover <- paste0("Subject ", plot_donor_label(med$case_id, med$donor_status), "<br>Objects: ", med$n_objects,
                       "<br>Median: ", signif(med$median, 3), "<br>Quartiles: ", signif(med$q1, 3), " \u2013 ",
                       signif(med$q3, 3))
   p <- plotly::plot_ly()
@@ -280,7 +280,7 @@ plot_donor_medians_figure <- function(rows, ylab, name, status_cols, color_by = 
     m <- stats::median(med$median[med$donor_status == s])
     p <- plotly::add_trace(p, type = "scatter", mode = "lines", x = match(s, levels) + c(-0.38, 0.38),
                            y = tf(c(m, m)), line = list(color = unname(status_cols[s]), width = 3),
-                           hoverinfo = "text", text = paste0(s, " median of donor medians: ", signif(m, 3)),
+                           hoverinfo = "text", text = paste0(s, " median of subject medians: ", signif(m, 3)),
                            showlegend = FALSE)
   }
   p <- plotly::add_trace(p, type = "scatter", mode = "markers", x = med$x, y = tf(med$median), text = med$hover,
@@ -292,12 +292,12 @@ plot_donor_medians_figure <- function(rows, ylab, name, status_cols, color_by = 
                                        width = 0.6)))
   kw <- if (length(levels) > 1) tryCatch(stats::kruskal.test(med$median, factor(med$donor_status))$p.value,
                                          error = function(e) NA_real_) else NA_real_
-  sub <- paste0(nrow(med), " donors; bars are each donor's quartiles",
-                if (is.finite(kw)) paste0("; Kruskal-Wallis on donor medians p = ", plot_format_p(kw)) else "")
-  yaxis <- list(title = list(text = paste0(ylab, ", donor median")))
+  sub <- paste0(nrow(med), " subjects; bars are each subject's quartiles",
+                if (is.finite(kw)) paste0("; Kruskal-Wallis on subject medians p = ", plot_format_p(kw)) else "")
+  yaxis <- list(title = list(text = paste0(ylab, ", subject median")))
   if (log_scale) yaxis <- c(yaxis, plot_pseudo_log_axis(c(med$q1, med$q3)))
-  plot_type_layout(p, paste0(name, ": donor medians"), sub,
-                   xaxis = list(title = list(text = "Donor status"), tickvals = seq_along(levels), ticktext = levels,
+  plot_type_layout(p, paste0(name, ": subject medians"), sub,
+                   xaxis = list(title = list(text = "Subject status"), tickvals = seq_along(levels), ticktext = levels,
                                 range = c(0.4, length(levels) + 0.6), showgrid = FALSE),
                    yaxis = yaxis, filename_root = "plot_donor_medians")
 }
@@ -346,7 +346,7 @@ plot_donor_curves_figure <- function(rows, ylab, name, status_cols, log_scale = 
     off <- n - k  # first donor (ND, lowest ID) at the top
     col <- unname(status_cols[cv$donor_status])
     labels[k] <- plot_donor_label(cv$case_id, cv$donor_status)
-    hover <- paste0("Donor ", labels[k], "<br>Objects: ", cv$n_objects, "<br>Median: ",
+    hover <- paste0("Subject ", labels[k], "<br>Objects: ", cv$n_objects, "<br>Median: ",
                     signif(if (log_scale) 2 * sinh(cv$median * log(10)) else cv$median, 3))
     if (!is.null(cv$curve)) {
       p <- plotly::add_trace(p, type = "scatter", mode = "lines", x = c(cv$curve$x, rev(cv$curve$x)),
@@ -365,8 +365,8 @@ plot_donor_curves_figure <- function(rows, ylab, name, status_cols, log_scale = 
   xaxis <- list(title = list(text = ylab))
   if (log_scale) xaxis <- c(xaxis, plot_pseudo_log_axis(2 * sinh(rows$value * log(10))))
   if (!is.null(upper)) xaxis$range <- plot_axis_range(rows$value, upper)
-  plot_type_layout(p, paste0(name, ": one curve per donor"),
-                   paste0(c("Each curve is scaled to its own peak; the dotted tick is the donor's median",
+  plot_type_layout(p, paste0(name, ": one curve per subject"),
+                   paste0(c("Each curve is scaled to its own peak; the dotted tick is the subject's median",
                             if (!is.null(upper)) sprintf("axis ends at %s; %d objects lie beyond it",
                                                          signif(upper, 3), sum(rows$value > upper, na.rm = TRUE))),
                           collapse = "; "),
@@ -386,7 +386,7 @@ plot_xy_figure <- function(rows, x, xlab, ylab, name, status_cols, color_by = "d
   rows <- rows[is.finite(rows$x) & is.finite(rows$value), , drop = FALSE]
   if (!nrow(rows)) return(plotly_islet_empty("No objects have both values"))
   tf <- if (log_scale) plot_pseudo_log else identity
-  rows$hover <- paste0("Donor ", plot_donor_label(rows$`Case ID`, rows$donor_status), "<br>", rows$islet_key,
+  rows$hover <- paste0("Subject ", plot_donor_label(rows$`Case ID`, rows$donor_status), "<br>", rows$islet_key,
                        "<br>", xlab, ": ", signif(rows$x, 3), "<br>", ylab, ": ", signif(rows$value, 3))
   x_upper <- if (clip) plot_axis_upper(rows$x) else NULL
   y_upper <- if (clip && !log_scale) plot_axis_upper(rows$value) else NULL
@@ -411,7 +411,7 @@ plot_xy_figure <- function(rows, x, xlab, ylab, name, status_cols, color_by = "d
   med_y <- donor_median_table(rows)
   med$y <- med_y$median[match(med$case_id, med_y$case_id)]
   p <- plotly::add_trace(p, type = "scatter", mode = "markers", x = med$median, y = tf(med$y), showlegend = FALSE,
-                         hoverinfo = "text", text = paste0("Donor ", plot_donor_label(med$case_id, med$donor_status),
+                         hoverinfo = "text", text = paste0("Subject ", plot_donor_label(med$case_id, med$donor_status),
                                                            " median<br>", xlab, ": ", signif(med$median, 3), "<br>",
                                                            ylab, ": ", signif(med$y, 3)),
                          marker = list(symbol = "diamond", size = 13, color = unname(status_cols[med$donor_status]),
@@ -421,15 +421,15 @@ plot_xy_figure <- function(rows, x, xlab, ylab, name, status_cols, color_by = "d
   r_don <- plot_spearman(med$median, med$y)
   sub <- paste0(c(if (!is.null(r_obj)) sprintf("Spearman \u03c1 %.2f over %s objects", r_obj$rho,
                                                format(r_obj$n, big.mark = ",")),
-                  if (!is.null(r_don)) sprintf("%.2f over %d donor medians (p = %s)", r_don$rho, r_don$n,
+                  if (!is.null(r_don)) sprintf("%.2f over %d subject medians (p = %s)", r_don$rho, r_don$n,
                                                plot_format_p(r_don$p))), collapse = "; ")
   yaxis <- list(title = list(text = ylab))
   if (log_scale) yaxis <- c(yaxis, plot_pseudo_log_axis(rows$value))
   if (!is.null(y_upper)) yaxis$range <- plot_axis_range(rows$value, y_upper * 1.02)
   xaxis <- list(title = list(text = xlab))
   if (!is.null(x_upper)) xaxis$range <- plot_axis_range(rows$x, x_upper * 1.02)
-  points_note <- if (isTRUE(show_points)) "diamonds are donor medians" else
-    "individual points hidden; diamonds are donor medians"
+  points_note <- if (isTRUE(show_points)) "diamonds are subject medians" else
+    "individual points hidden; diamonds are subject medians"
   sub <- paste0(c(if (nzchar(sub)) sub, points_note, plot_beyond_note(sum(beyond))), collapse = "; ")
   plot_type_layout(p, paste0(name, " against ", xlab), sub,
                    xaxis = xaxis, yaxis = yaxis, filename_root = "plot_against_measure")
@@ -446,7 +446,7 @@ plot_clinical_figure <- function(rows, clinical, clinical_label, ylab, name, sta
   missing <- sum(!is.finite(med$clinical))
   med <- med[is.finite(med$clinical), , drop = FALSE]
   rows <- rows[is.finite(rows$clinical), , drop = FALSE]
-  if (!nrow(med)) return(plotly_islet_empty(paste("No selected donor has a recorded", clinical_label)))
+  if (!nrow(med)) return(plotly_islet_empty(paste("No selected subject has a recorded", clinical_label)))
   tf <- if (log_scale) plot_pseudo_log else identity
   span <- diff(range(med$clinical))
   jitter <- if (span > 0) span * 0.012 else 0.05
@@ -458,7 +458,7 @@ plot_clinical_figure <- function(rows, clinical, clinical_label, ylab, name, sta
     set.seed(17)
     jx <- rows$clinical + stats::runif(nrow(rows), -jitter, jitter)
     colours <- plot_point_colours(rows, color_by, status_cols, donor_pal)
-    hover <- paste0("Donor ", plot_donor_label(rows$`Case ID`, rows$donor_status), "<br>",
+    hover <- paste0("Subject ", plot_donor_label(rows$`Case ID`, rows$donor_status), "<br>",
                     rows$islet_key, "<br>", ylab, ": ", signif(rows$value, 3))
     for (out in c(FALSE, TRUE)) {
       i <- which(beyond == out)
@@ -473,7 +473,7 @@ plot_clinical_figure <- function(rows, clinical, clinical_label, ylab, name, sta
   }
   p <- plotly::add_trace(p, type = "scatter", mode = "markers", x = med$clinical, y = tf(med$median),
                          showlegend = FALSE, hoverinfo = "text",
-                         text = paste0("Donor ", plot_donor_label(med$case_id, med$donor_status), "<br>",
+                         text = paste0("Subject ", plot_donor_label(med$case_id, med$donor_status), "<br>",
                                        clinical_label, ": ", signif(med$clinical, 3), "<br>Objects: ", med$n_objects,
                                        "<br>Median: ", signif(med$median, 3)),
                          error_y = list(type = "data", symmetric = FALSE, array = tf(med$q3) - tf(med$median),
@@ -483,14 +483,14 @@ plot_clinical_figure <- function(rows, clinical, clinical_label, ylab, name, sta
                                        line = list(color = "#000000", width = 1.2)))
   p <- plot_status_legend(p, status_cols, intersect(PLOT_STATUS_LEVELS, med$donor_status))
   r <- plot_spearman(med$clinical, med$median)
-  sub <- paste0(c(if (!is.null(r)) sprintf("Spearman \u03c1 %.2f over %d donors (p = %s)", r$rho, r$n,
-                                           plot_format_p(r$p)) else sprintf("%d donors", nrow(med)),
-                  if (missing > 0) sprintf("%d donor%s %s left out", missing,
+  sub <- paste0(c(if (!is.null(r)) sprintf("Spearman \u03c1 %.2f over %d subjects (p = %s)", r$rho, r$n,
+                                           plot_format_p(r$p)) else sprintf("%d subjects", nrow(med)),
+                  if (missing > 0) sprintf("%d subject%s %s left out", missing,
                                            if (missing == 1) "" else "s", missing_label)), collapse = "; ")
   yaxis <- list(title = list(text = ylab))
   if (log_scale) yaxis <- c(yaxis, plot_pseudo_log_axis(c(med$q1, med$q3, rows$value)))
   if (!is.null(y_upper)) yaxis$range <- plot_axis_range(rows$value, y_upper * 1.02)
-  sub <- paste0(c(sub, "diamonds are donor medians", plot_beyond_note(sum(beyond & isTRUE(show_points)))),
+  sub <- paste0(c(sub, "diamonds are subject medians", plot_beyond_note(sum(beyond & isTRUE(show_points)))),
                 collapse = "; ")
   plot_type_layout(p, paste0(name, " against ", clinical_label), sub,
                    xaxis = list(title = list(text = clinical_label)), yaxis = yaxis,
@@ -576,33 +576,33 @@ plot_types_help <- function() {
     shiny::tags$p("Choose what this card plots with its Plot type selector; both cards offer every type and plot the",
                   " measure chosen in the Data controls."),
     shiny::tags$p(shiny::tags$strong("Against diameter."),
-                  " Every object against its diameter, with each donor status's summary statistic per diameter bin",
+                  " Every object against its diameter, with each subject status's summary statistic per diameter bin",
                   " (View controls) and the bin width in the Data controls. The diameter is that of a circle with",
                   " the object's area."),
-    shiny::tags$p(shiny::tags$strong("By donor status."), " A violin or box per donor status (View controls)."),
-    shiny::tags$p(shiny::tags$strong("Donor medians."),
-                  " One point per donor, the median of its objects, with bars at its quartiles; the line is the",
-                  " median of each status's donors. The Kruskal-Wallis p compares the donor medians, so every donor",
+    shiny::tags$p(shiny::tags$strong("By subject status."), " A violin or box per subject status (View controls)."),
+    shiny::tags$p(shiny::tags$strong("Subject medians."),
+                  " One point per subject, the median of its objects, with bars at its quartiles; the line is the",
+                  " median of each status's subjects. The Kruskal-Wallis p compares the subject medians, so every subject",
                   " counts once however many objects it has."),
     shiny::tags$p(shiny::tags$strong("Cumulative distribution."),
-                  " For each donor status, the proportion of its objects at or below each value, which shows the",
+                  " For each subject status, the proportion of its objects at or below each value, which shows the",
                   " objects at zero that a violin smooths over."),
-    shiny::tags$p(shiny::tags$strong("One curve per donor."),
-                  " Each donor's distribution over its objects, scaled to the same height and stacked in donor-status",
-                  " order, with its median marked; a donor with fewer than three objects or one value shows points."),
+    shiny::tags$p(shiny::tags$strong("One curve per subject."),
+                  " Each subject's distribution over its objects, scaled to the same height and stacked in subject-status",
+                  " order, with its median marked; a subject with fewer than three objects or one value shows points."),
     shiny::tags$p(shiny::tags$strong("Against another measure."),
                   " Every object's measure against a second one chosen on the card (an object measure, or a",
-                  " phenotype's intra or peri proportion), with donor medians as diamonds and Spearman's",
-                  " \u03c1 over objects and over donor medians."),
-    shiny::tags$p(shiny::tags$strong("Against a donor clinical value."),
-                  " Each donor's median (diamond, bars its quartiles) at a donor value from nPOD (age, BMI, HbA1c,",
+                  " phenotype's intra or peri proportion), with subject medians as diamonds and Spearman's",
+                  " \u03c1 over objects and over subject medians."),
+    shiny::tags$p(shiny::tags$strong("Against a subject clinical value."),
+                  " Each subject's median (diamond, bars its quartiles) at a subject value from nPOD (age, BMI, HbA1c,",
                   " C-peptide, T1D duration, autoantibody count, height, weight, BMI percentile, admission and peak",
-                  " glucose), its objects behind it, and Spearman's \u03c1 over the donors. Donors",
-                  " without a value are left out: T1D duration applies only to T1D donors (nPOD records five of the six",
-                  " as diagnosed during their terminal admission, duration 0, and one at 7 months), and the two donors",
+                  " glucose), its objects behind it, and Spearman's \u03c1 over the subjects. Subjects",
+                  " without a value are left out: T1D duration applies only to T1D subjects (nPOD records five of the six",
+                  " as diagnosed during their terminal admission, duration 0, and one at 7 months), and the two subjects",
                   " whose HbA1c nPOD records as 0 were not measured."),
     shiny::tags$p(shiny::tags$strong("Density against diameter."),
-                  " For each donor status, a smoothed (Gaussian kernel) density of its objects in diameter and",
+                  " For each subject status, a smoothed (Gaussian kernel) density of its objects in diameter and",
                   " measure, drawn as the contours that enclose 25, 50, 75 and 90 % of that status's objects (thickest:",
                   " 25 %), so every status is scaled to its own objects. With Fit 99% of objects both axes end at the",
                   " 99 % fit; with log axes the density is estimated on the log scales."),
@@ -614,12 +614,12 @@ plot_types_help <- function() {
     shiny::tags$p(shiny::tags$strong("Exclusions."), " The card's Exclude zero values box (Data controls) applies to",
                   " every type."),
     shiny::tags$p(shiny::tags$strong("Linked points."),
-                  " In the types that draw objects (Against diameter, By donor status, Against another measure, Against",
-                  " a donor clinical value), hover over an object to ring it in both cards; click it to open its",
+                  " In the types that draw objects (Against diameter, By subject status, Against another measure, Against",
+                  " a subject clinical value), hover over an object to ring it in both cards; click it to open its",
                   " segmentation map and single cells below. Clear selection (Data controls) releases it. An object",
                   " selected on",
                   " another tab is ringed here too."),
     shiny::tags$p("The CSV button exports what the card shows: binned summaries, per-object values or one row per",
-                  " donor, as the type plots."),
+                  " subject, as the type plots."),
     unclassified_help_ui())
 }

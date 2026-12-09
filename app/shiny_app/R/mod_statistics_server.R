@@ -455,10 +455,10 @@ statistics_server <- function(id, raw_df, get_selection_description,
                 cv <- bin_coverage[bin_coverage$diam_mid == m, , drop = FALSE]
                 thin <- cv$donor_status[cv$n_donors < 2]
                 reason <- if (nrow(cv) < 2) {
-                  sprintf("only %d donor-status group%s present (need 2)",
+                  sprintf("only %d subject-status group%s present (need 2)",
                           nrow(cv), if (nrow(cv) == 1) "" else "s")
                 } else if (length(thin)) {
-                  sprintf("%s below 2 donors; the omnibus rule requires every group present in the bin to have >= 2",
+                  sprintf("%s below 2 subjects; the omnibus rule requires every group present in the bin to have >= 2",
                           paste(as.character(thin), collapse = " and "))
                 } else "coverage rule not met"
                 pairs_here <- if (m %in% pw_mids)
@@ -900,7 +900,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
                     st$feature_name),
           tags$span(style = "padding: 4px 10px;",
                     paste0(formatC(st$n_islets, format = "d", big.mark = ","),
-                           " islets, ", st$n_donors, " donors")),
+                           " islets, ", st$n_donors, " subjects")),
           tags$span(style = "color: #888; font-size: 12px;",
                     "Primary result is shown in Section 2 below."),
           zero_badge,
@@ -943,7 +943,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         } else NULL
         tagList(
           tags$div(style = "margin-top: 12px; font-size: 12px; color: #555;",
-            tags$strong("Group spread (donor means):"),
+            tags$strong("Group spread (subject means):"),
             tags$table(style = "width: 100%; margin-top: 4px; font-size: 12px; border-collapse: collapse;",
               tags$tr(style = "color: #888; text-align: right;",
                 tags$th(style = "text-align: left; font-weight: 600;", ""),
@@ -972,7 +972,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
                                   " border-left: 3px solid #d9534f; border-radius: 3px;",
                                   " font-size: 11px; color: #8a1c12; line-height: 1.4;"),
             tags$strong("The group difference depends on islet size. "),
-            "The feature-vs-diameter slope differs by donor status, so the single p above is a ",
+            "The feature-vs-diameter slope differs by subject status, so the single p above is a ",
             "marginal average over a size distribution that itself differs between groups. ",
             "Read the size-stratified analysis in Section 3 alongside it, not as an afterthought.")
         } else NULL
@@ -981,7 +981,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
             tags$strong("Islet-size companions:"), tags$br(),
             tags$span(style = "color: #888;", "diameter effect: "),
             format_p_value(sm$p_diam), tags$br(),
-            tags$span(style = "color: #888;", "donor status adjusted for diameter: "),
+            tags$span(style = "color: #888;", "subject status adjusted for diameter: "),
             format_p_value(sm$p_status_adj),
             tags$span(style = "color: #888;",
                       sprintf(" (vs %s unadjusted)", format_p_value(primary_p))), tags$br(),
@@ -1004,9 +1004,9 @@ statistics_server <- function(id, raw_df, get_selection_description,
                                     " border-left: 3px solid #f0ad4e; border-radius: 3px;",
                                     " font-size: 11px; color: #6a5200; line-height: 1.4;"),
               tags$strong("Size terms are anticonservative here. "),
-              "A per-donor diameter slope was not estimable on this subset, so these two ",
-              "models fell back to a donor random intercept and the diameter terms are ",
-              "tested against islet-level residual rather than the 15 donors. Treat the ",
+              "A per-subject diameter slope was not estimable on this subset, so these two ",
+              "models fell back to a subject random intercept and the diameter terms are ",
+              "tested against islet-level residual rather than the 15 subjects. Treat the ",
               "diameter and interaction p-values as upper bounds on the evidence.")
           } else NULL)
       } else if (!is.null(sm) && !is.null(sm$error_msg)) {
@@ -1024,9 +1024,9 @@ statistics_server <- function(id, raw_df, get_selection_description,
           tags$div(style = "margin-top: 12px; font-size: 12px; color: #555; line-height: 1.6;",
             tags$strong("Age-group companion:"),
             tags$span(style = "color: #888;",
-                      sprintf(" (<%g y: %d donors | \u2265%g y: %d donors)",
+                      sprintf(" (<%g y: %d subjects | \u2265%g y: %d subjects)",
                               am$cut, am$n_young, am$cut, am$n_old)), tags$br(),
-            tags$span(style = "color: #888;", "donor status adjusted for age group: "),
+            tags$span(style = "color: #888;", "subject status adjusted for age group: "),
             format_p_value(am$p_status_adj),
             tags$span(style = "color: #888;",
                       sprintf(" (vs %s unadjusted)", format_p_value(primary_p))), tags$br(),
@@ -1038,7 +1038,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
                                     " border-left: 3px solid #d9534f; border-radius: 3px;",
                                     " font-size: 11px; color: #8a1c12; line-height: 1.4;"),
               tags$strong("Age group independently predicts this feature. "),
-              "With 5 of 15 donors under 5 years old, read the adjusted p above as the ",
+              "With 5 of 15 subjects under 5 years old, read the adjusted p above as the ",
               "disease-stage result and treat the unadjusted headline with caution.")
           } else NULL)
       } else if (!is.null(am) && !is.null(am$error_msg)) {
@@ -1048,7 +1048,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
       tags$div(
         tags$div(style = "font-size: 13px; color: #555; margin-bottom: 8px; line-height: 1.4;",
-          "Linear mixed-effects model — donor status with a per-donor random intercept ",
+          "Linear mixed-effects model — subject status with a per-subject random intercept ",
           tags$em("(the pre-specified primary test).")),
         tags$div(style = paste0("display: inline-block; background: ", p_col,
                                 "; color: white; padding: 8px 16px; border-radius: 6px;",
@@ -1064,10 +1064,10 @@ statistics_server <- function(id, raw_df, get_selection_description,
         tags$div(style = "margin-top: 12px; font-size: 13px; color: #555;",
           tags$strong("ICC = "), icc_str,
           tags$span(style = "color: #888;",
-                    "  (fraction of variance from donor identity)")),
+                    "  (fraction of variance from subject identity)")),
         tags$div(style = "margin-top: 6px; font-size: 12px; color: #777; line-height: 1.4;",
           "Sensitivity test auto-selected from normality: ", tags$strong(st$donor_test),
-          " on donor means. Full secondary tests are in the ",
+          " on subject means. Full secondary tests are in the ",
           tags$em("Sensitivity check"), " panel below."),
 
         # ---- Per-group spread ----
@@ -1119,16 +1119,16 @@ statistics_server <- function(id, raw_df, get_selection_description,
       auto_parametric <- isTRUE(st$is_parametric)
       all_na <- all(is.na(nr$is_normal))
       reason <- if (auto_parametric) "all groups passed Shapiro-Wilk"
-                else if (all_na) "normality indeterminate (too few donors)"
+                else if (all_na) "normality indeterminate (too few subjects)"
                 else "at least one group is non-normal"
       suggestion <- tags$span(
         style = paste0("font-weight: 600; color: ", if (auto_parametric) "#2e7d32" else "#e65100", ";"),
         paste0("→ Sensitivity test auto-selected: ", st$donor_test,
-               " on donor means (", reason, ")."))
+               " on subject means (", reason, ")."))
 
       tags$div(
         style = "background: #f5f5f5; padding: 8px 12px; border-radius: 5px; font-size: 12px; line-height: 1.8;",
-        tags$strong("Shapiro-Wilk normality (donor means):"),
+        tags$strong("Shapiro-Wilk normality (subject means):"),
         tags$br(),
         tagList(items),
         tagList(tags$br(), suggestion),
@@ -1152,11 +1152,11 @@ statistics_server <- function(id, raw_df, get_selection_description,
         paste0("p = ", format_p_value(st$donor_p))
 
       icc_interp <- if (!is.na(st$icc) && st$icc > 0.3) {
-        " — substantial clustering: donor identity explains much of the variance."
+        " — substantial clustering: subject identity explains much of the variance."
       } else if (!is.na(st$icc) && st$icc > 0.1) {
         " — moderate clustering."
       } else if (!is.na(st$icc)) {
-        " — low clustering: most variation is between islets within donors."
+        " — low clustering: most variation is between islets within subjects."
       } else {
         "."
       }
@@ -1167,7 +1167,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         lmer_warn <- tags$div(
           style = "background: #fff3cd; padding: 8px 12px; border-radius: 4px; margin-bottom: 8px; font-size: 12px; color: #856404;",
           tags$strong("Mixed-effects model issue: "), st$lmer_error,
-          " — donor-level results below remain valid."
+          " — subject-level results below remain valid."
         )
       }
 
@@ -1176,14 +1176,14 @@ statistics_server <- function(id, raw_df, get_selection_description,
         tags$div(
           style = "background: #e8f4fd; padding: 10px 14px; border-radius: 5px; margin-bottom: 12px; font-size: 13px; line-height: 1.5;",
           tags$strong("Statistical approach: "),
-          paste0("The primary test is a mixed-effects model with donor as a random intercept. ",
-                 "This uses all islets while accounting for the fact that islets from the same donor are correlated. ",
+          paste0("The primary test is a mixed-effects model with subject as a random intercept. ",
+                 "This uses all islets while accounting for the fact that islets from the same subject are correlated. ",
                  "Islets of different sizes are biologically distinct and contribute meaningful signal."),
           tags$br(),
           paste0("ICC = ", icc_str, icc_interp, " "),
           tags$br(),
-          tags$strong("Donor-level sensitivity check: "),
-          paste0("As a conservative cross-check, islets are averaged within each donor to yield one value per donor (N=",
+          tags$strong("Subject-level sensitivity check: "),
+          paste0("As a conservative cross-check, islets are averaged within each subject to yield one value per subject (N=",
                  st$n_donors, "), then tested with ", st$donor_test, ": ", donor_str, ". ",
                  "If both approaches agree, the result is robust.")
         )
@@ -1222,7 +1222,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
       # PRIMARY: Mixed-effects global (islet-level, donor as random intercept)
       rows <- rbind(rows, blank_row(
-        "Overall (mixed-effects, donor random intercept)",
+        "Overall (mixed-effects, subject random intercept)",
         fmt_p(st$lmer_p), "-",
         if (!is.na(st$lmer_p) && st$lmer_p < st$alpha) "*" else ""))
 
@@ -1231,11 +1231,11 @@ statistics_server <- function(id, raw_df, get_selection_description,
       sm <- st$size_models
       if (!is.null(sm) && any(is.finite(c(sm$p_status_adj, sm$p_interaction)))) {
         rows <- rbind(rows, blank_row(
-          "  \u21b3 donor status adjusted for islet diameter",
+          "  \u21b3 subject status adjusted for islet diameter",
           fmt_p(sm$p_status_adj), "-",
           if (is.finite(sm$p_status_adj) && sm$p_status_adj < st$alpha) "*" else ""))
         rows <- rbind(rows, blank_row(
-          paste0("  ↳ donor status × islet diameter (is the effect size-dependent?)",
+          paste0("  ↳ subject status × islet diameter (is the effect size-dependent?)",
                  if (identical(sm$slope_model, "random intercept (fallback)"))
                    "  [random-intercept fallback — anticonservative]" else ""),
           fmt_p(sm$p_interaction), "-",
@@ -1245,7 +1245,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
       am <- st$age_models
       if (!is.null(am) && is.finite(am$p_status_adj)) {
         rows <- rbind(rows, blank_row(
-          "  \u21b3 donor status adjusted for age group (<13 / \u226513 y)",
+          "  \u21b3 subject status adjusted for age group (<13 / \u226513 y)",
           fmt_p(am$p_status_adj), "-",
           if (is.finite(am$p_status_adj) && am$p_status_adj < st$alpha) "*" else ""))
         rows <- rbind(rows, blank_row(
@@ -1270,7 +1270,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
       # SENSITIVITY: Donor-level means (collapses islets to one value per donor)
       rows <- rbind(rows, blank_row(
-        paste0("Donor-level means (", st$donor_test, ", N=", st$n_donors, " donors)"),
+        paste0("Subject-level means (", st$donor_test, ", N=", st$n_donors, " subjects)"),
         fmt_p(st$donor_p), "-",
         if (!is.na(st$donor_p) && st$donor_p < st$alpha) "*" else ""))
 
@@ -1282,7 +1282,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         # there the pooled-SD d is not on a meaningful common scale, and the raw
         # difference is the number to read.
         pw_rows <- data.frame(
-          Contrast = paste0(pw$contrast, " (donor-level ", test_label, ")",
+          Contrast = paste0(pw$contrast, " (subject-level ", test_label, ")",
                             # NB: isTRUE() collapses a vector to a single FALSE,
                             # so the marker never fired. Compare element-wise.
                             ifelse(pw$var_ratio_warn %in% TRUE, " \u2020", "")),
@@ -1337,7 +1337,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
       warn_suffix <- if (any(pw$var_ratio_warn %in% TRUE)) {
         " — † group SDs differ >4×"
       } else ""
-      forest_title <- paste0("Pairwise Differences (donor means)",
+      forest_title <- paste0("Pairwise Differences (subject means)",
                              outlier_title_suffix(st$outlier_summary),
                              zero_suffix, warn_suffix)
       g <- ggplot(pw, aes(x = raw_diff, y = contrast, color = sig_label, text = hover)) +
@@ -1440,8 +1440,8 @@ statistics_server <- function(id, raw_df, get_selection_description,
       cov_for <- function(mid, groups) {
         if (is.null(cov)) return("")
         sub <- cov[cov$diam_mid == mid & as.character(cov$donor_status) %in% groups, , drop = FALSE]
-        if (!nrow(sub)) return("no donors in this bin")
-        paste(sprintf("%s: %d donor%s, %d islet%s", as.character(sub$donor_status),
+        if (!nrow(sub)) return("no subjects in this bin")
+        paste(sprintf("%s: %d subject%s, %d islet%s", as.character(sub$donor_status),
                       sub$n_donors, ifelse(sub$n_donors == 1, "", "s"),
                       sub$n_islets, ifelse(sub$n_islets == 1, "", "s")),
               collapse = "<br>")
@@ -1541,7 +1541,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         })
         tags$details(style = "margin-top: 10px; font-size: 11px; color: #666;",
           tags$summary(style = "cursor: pointer; color: #4477AA; font-weight: 600;",
-                       "Donors / islets per bin"),
+                       "Subjects / islets per bin"),
           tags$ul(style = "margin: 4px 0 0 0; padding-left: 18px; line-height: 1.5;",
                   per_bin))
       } else NULL
@@ -1551,7 +1551,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           cov_strip,
           tags$p(style = "font-size: 11px; color: #888; margin: 6px 0 0 0;",
                  "Every diameter bin present in this subset met the coverage rule ",
-                 "(≥ 2 donor-status groups with ≥ 2 donors each).")))
+                 "(≥ 2 subject-status groups with ≥ 2 subjects each).")))
       }
       tagList(cov_strip,
       tags$div(style = paste0("margin-top: 8px; padding: 8px 10px; background: #fbfcfd;",
@@ -1643,7 +1643,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
       div(class = "card", style = "padding: 15px; margin-bottom: 15px; overflow: visible;",
         h5("Demographics Analysis"),
         div(style = "margin-bottom: 18px;",
-          h6("Donor Summary", style = "color: #555; margin-bottom: 10px;"),
+          h6("Subject Summary", style = "color: #555; margin-bottom: 10px;"),
           tableOutput(ns("demo_summary_table"))
         ),
         div(style = "margin-bottom: 18px;",
@@ -1694,7 +1694,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
       rdf_plot$donor_status <- factor(rdf_plot$donor_status, levels = c("ND", "Aab+", "T1D"))
 
-      corr_label <- sprintf("r = %.2f, p = %s (N=%d islets; correlated within donors)",
+      corr_label <- sprintf("r = %.2f, p = %s (N=%d islets; correlated within subjects)",
                             st$age_corr$cor,
                             format_p_value(st$age_corr$p_value),
                             st$age_corr$n)
@@ -1703,7 +1703,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         geom_point(alpha = 0.4, size = 1.5) +
         geom_smooth(method = "lm", se = FALSE, linewidth = 0.8, aes(group = 1), color = "#333") +
         scale_color_manual(values = donor_colors()) +
-        labs(x = "Donor Age (years)", y = st$feature_name, color = NULL,
+        labs(x = "Subject Age (years)", y = st$feature_name, color = NULL,
              title = "Age vs Feature (all islets)",
              subtitle = corr_label) +
         theme_islet() +
@@ -1770,7 +1770,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         facet_wrap(~ gender) +
         scale_fill_manual(values = donor_colors()) +
         labs(x = NULL, y = st$feature_name,
-             title = "Feature by Donor Status & Sex",
+             title = "Feature by Subject Status & Sex",
              subtitle = sub_label) +
         theme_islet() +
         theme(legend.position = "none")
@@ -1783,7 +1783,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         # annotation default.
         plotly_islet_strip_fonts() %>%
         layout(font = fonts$global,
-               title = list(text = plotly_title_with_sub("Feature by Donor Status & Sex",
+               title = list(text = plotly_title_with_sub("Feature by Subject Status & Sex",
                                                          sub_label),
                             font = fonts$title),
                margin = list(b = 60, t = 80),
@@ -1837,19 +1837,19 @@ statistics_server <- function(id, raw_df, get_selection_description,
       # the test was run at and how many donors sit behind each box.
       kw <- st$aab_kw
       p_label <- if (!is.null(kw) && is.finite(kw$p_value)) {
-        sprintf("Kruskal-Wallis on donor means: p = %s.", format_p_value(kw$p_value))
-      } else "Donor-level test not computable (fewer than 2 AAb-count groups)."
+        sprintf("Kruskal-Wallis on subject means: p = %s.", format_p_value(kw$p_value))
+      } else "Subject-level test not computable (fewer than 2 AAb-count groups)."
       donors_label <- if (!is.null(kw) && length(kw$donors_per_group)) {
-        paste0(" Donors per group: ",
+        paste0(" Subjects per group: ",
                paste(sprintf("%s=%d", names(kw$donors_per_group),
                              as.integer(kw$donors_per_group)), collapse = ", "), ".")
       } else ""
       power_label <- if (!is.null(kw) && isTRUE(kw$underpowered)) {
-        " At least one group is a single donor — treat as descriptive only."
+        " At least one group is a single subject — treat as descriptive only."
       } else ""
 
       aab_sub <- paste0("Boxes show ", nrow(aab_df), " islets from ",
-                        length(unique(aab_df$`Case ID`)), " Aab+ donors. ",
+                        length(unique(aab_df$`Case ID`)), " Aab+ subjects. ",
                         p_label, donors_label, power_label)
 
       g <- ggplot(aab_df, aes(x = aab_group, y = value, fill = aab_group)) +
@@ -1890,23 +1890,23 @@ statistics_server <- function(id, raw_df, get_selection_description,
       p_unadj <- st$donor_p
       had_effect <- !is.na(p_unadj) && p_unadj < st$alpha
       tags$div(style = "margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 5px;",
-        tags$strong("Covariate-Adjusted Model (donor-level)"),
+        tags$strong("Covariate-Adjusted Model (subject-level)"),
         tags$p(style = "margin: 5px 0 0 0;",
           paste0("lm(value ~ donor_status + age + sex, data = donor_means): donor_status p = ",
                  format_p_value(p_cov)),
           tags$br(),
           if (!had_effect) {
             tags$span(style = "color: #666;",
-                      paste0("No effect to adjust away — the unadjusted donor-level ",
+                      paste0("No effect to adjust away — the unadjusted subject-level ",
                              st$donor_test, " was already non-significant (p = ",
                              format_p_value(p_unadj), "). This model neither ",
                              "supports nor refutes a disease-stage effect."))
           } else if (survived) {
             tags$span(style = "color: #d62728; font-weight: 600;",
-                      "Donor status effect SURVIVES adjustment for age and sex.")
+                      "Subject status effect SURVIVES adjustment for age and sex.")
           } else {
             tags$span(style = "color: #666;",
-                      paste0("Donor status effect does NOT survive adjustment for age ",
+                      paste0("Subject status effect does NOT survive adjustment for age ",
                              "and sex (unadjusted p = ", format_p_value(p_unadj),
                              "), so age/sex may account for it."))
           }
@@ -1931,7 +1931,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         # No in-plot title: at 18 pt "Integrated Area by Donor Group" measured
         # 340 px inside this 401 px col-4 card and was clipped at both ends. The
         # card's h5 ("Area Under Curve by Donor Group") already names it.
-        labs(x = "Donor Status", y = "Area Under Curve (AUC)") +
+        labs(x = "Subject Status", y = "Area Under Curve (AUC)") +
         theme_islet() +
         theme(legend.position = "none")
 
@@ -1956,7 +1956,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
       auc_df <- st$auc_by_group
 
       result <- data.frame(
-        "Donor Group" = as.character(auc_df$donor_status),
+        "Subject Group" = as.character(auc_df$donor_status),
         "AUC" = sprintf("%.2f", auc_df$auc),
         "N Bins" = as.character(auc_df$n_bins),
         check.names = FALSE, stringsAsFactors = FALSE
@@ -1968,7 +1968,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
       if (length(nd_auc) > 0 && length(t1d_auc) > 0 && is.finite(nd_auc) && nd_auc != 0) {
         pct_change <- ((t1d_auc - nd_auc) / nd_auc) * 100
         result <- rbind(result, data.frame(
-          "Donor Group" = "T1D vs ND",
+          "Subject Group" = "T1D vs ND",
           "AUC" = sprintf("%.1f%%", pct_change),
           "N Bins" = "",
           check.names = FALSE, stringsAsFactors = FALSE
@@ -2011,7 +2011,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
       alpha_str <- as.character(st$alpha)
       test_desc <- if (st$is_parametric) {
-        paste0("Auto-selected parametric (all donor-mean groups passed Shapiro-Wilk): ",
+        paste0("Auto-selected parametric (all subject-mean groups passed Shapiro-Wilk): ",
                "one-way ANOVA (global), pairwise t-tests (BH-corrected).")
       } else {
         paste0("Auto-selected non-parametric (at least one group failed Shapiro-Wilk, ",
@@ -2028,7 +2028,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         if (is.null(os)) {
           tagList(
             tags$strong("Outlier handling: "),
-            sprintf("For each donor status (ND / Aab+ / T1D), islets whose robust |z| (median/MAD modified z-score) exceeds %g are excluded from all donor-level aggregation, mixed-effects modeling, and stratified tests. Detection is two-sided — both high and low extremes are flagged. When MAD = 0 (zero-inflated groups) the rule falls back to classical mean/SD. ", local_thr),
+            sprintf("For each subject status (ND / Aab+ / T1D), islets whose robust |z| (median/MAD modified z-score) exceeds %g are excluded from all subject-level aggregation, mixed-effects modeling, and stratified tests. Detection is two-sided — both high and low extremes are flagged. When MAD = 0 (zero-inflated groups) the rule falls back to classical mean/SD. ", local_thr),
             "The control is local to the Statistics tab (Section 1 ", tags$em("Exclude outliers"),
             " checkbox + threshold slider) and operates independently of the Plot / Trajectory / Spatial synced toggle. ",
             "On the Plot and Trajectory scatters, outliers still render as faint gray × markers when their own filter is on.",
@@ -2037,18 +2037,18 @@ statistics_server <- function(id, raw_df, get_selection_description,
         } else if (isTRUE(os$enabled)) {
           tagList(
             tags$strong("Outlier handling: "),
-            sprintf("This run excluded %d islet%s (%s, robust median/MAD; mean/SD fallback when MAD = 0) before donor-level aggregation, mixed-effects modeling, and stratified tests. ",
+            sprintf("This run excluded %d islet%s (%s, robust median/MAD; mean/SD fallback when MAD = 0) before subject-level aggregation, mixed-effects modeling, and stratified tests. ",
                     os$n_excluded, if (os$n_excluded == 1) "" else "s", os$label),
             "The control is local to the Statistics tab (Section 1 ", tags$em("Exclude outliers"),
             " checkbox + threshold slider); the Plot / Trajectory / Spatial tabs share their own synced controls. ",
-            "The Spatial peri enrichment plot uses Tukey 1.5×IQR per donor status, since enrichment z is already a standardized quantity.",
+            "The Spatial peri enrichment plot uses Tukey 1.5×IQR per subject status, since enrichment z is already a standardized quantity.",
             tags$br()
           )
         } else {
           tagList(
             tags$strong("Outlier handling: "),
             sprintf("Filter is OFF for this run — all islets contribute to the tests below, including extreme values. Re-enable the "),
-            tags$em("Exclude outliers"), sprintf(" checkbox in Section 1 to apply the |z| > %g (per donor status, median/MAD) rule.", local_thr),
+            tags$em("Exclude outliers"), sprintf(" checkbox in Section 1 to apply the |z| > %g (per subject status, median/MAD) rule.", local_thr),
             tags$br()
           )
         }
@@ -2057,7 +2057,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
       zero_para <- if (isTRUE(st$exclude_zero)) {
         tagList(
           tags$strong("Zero-value exclusion: "),
-          sprintf("This run dropped %s islet%s with value == 0 before donor-level aggregation, mixed-effects modeling, demographics, and per-bin tests. ",
+          sprintf("This run dropped %s islet%s with value == 0 before subject-level aggregation, mixed-effects modeling, demographics, and per-bin tests. ",
                   formatC(st$zero_dropped, format = "d", big.mark = ","),
                   if (st$zero_dropped == 1) "" else "s"),
           "Useful for zero-inflated features — rare phenotypes whose intra or peri proportion is exactly 0 in most islets. ",
@@ -2089,35 +2089,35 @@ statistics_server <- function(id, raw_df, get_selection_description,
         tags$p(zero_para),
         tags$p(
           tags$strong("Primary test (mixed-effects model): "),
-          paste0("A linear mixed-effects model tests whether donor status (ND / Aab+ / T1D) predicts the feature value across all ",
+          paste0("A linear mixed-effects model tests whether subject status (ND / Aab+ / T1D) predicts the feature value across all ",
                  formatC(st$n_islets, big.mark = ","),
-                 " islets, with donor included as a random intercept. ",
-                 "This accounts for the fact that islets from the same donor share biology, tissue processing, and imaging conditions, ",
+                 " islets, with subject included as a random intercept. ",
+                 "This accounts for the fact that islets from the same subject share biology, tissue processing, and imaging conditions, ",
                  "while still leveraging the full islet-level variation — important because islets of different sizes are ",
                  "structurally and functionally distinct. ",
                  "Pairwise group comparisons use estimated marginal means from the mixed model, ",
                  "with Satterthwaite degrees of freedom \u2014 the same approximation lmerTest uses for ",
                  "the omnibus p above. (emmeans defaults to asymptotic z-tests once the model exceeds ",
-                 "3,000 observations, which is anti-conservative for a 15-donor design; that limit is ",
+                 "3,000 observations, which is anti-conservative for a 15-subject design; that limit is ",
                  "raised explicitly so the method does not change with dataset size.) ",
                  "This run used: ", st$lmer_pairwise_df_method %||% "N/A", "."),
           tags$br(), tags$br(),
           tags$strong("ICC (intra-class correlation): "),
-          "Measures what fraction of total variation is explained by donor identity. ",
-          "Low ICC means most variation is between islets within the same donor, supporting islet-level analysis. ",
-          "High ICC means donor identity dominates the signal.",
+          "Measures what fraction of total variation is explained by subject identity. ",
+          "Low ICC means most variation is between islets within the same subject, supporting islet-level analysis. ",
+          "High ICC means subject identity dominates the signal.",
           tags$br(), tags$br(),
-          tags$strong("Donor-level sensitivity check: "), test_desc,
-          paste0(" As a cross-check, all islets within each donor are averaged to one value per donor (N = ", st$n_donors,
+          tags$strong("Subject-level sensitivity check: "), test_desc,
+          paste0(" As a cross-check, all islets within each subject are averaged to one value per subject (N = ", st$n_donors,
                  "), then tested directly. This is deliberately conservative — it collapses size-dependent variation ",
-                 "to a single mean per donor. If both the mixed-effects model and this donor-level test agree, ",
+                 "to a single mean per subject. If both the mixed-effects model and this subject-level test agree, ",
                  "the result is robust."),
           tags$br(),
           tags$strong("Significance threshold: "), paste0("\u03b1 = ", alpha_str, " (fixed)"),
           tags$br(),
           tags$strong("Effect sizes: "),
           "The forest plot reports the ", tags$strong("unstandardised difference"),
-          " between donor-level group means, in the feature's own units, with a Welch 95% CI ",
+          " between subject-level group means, in the feature's own units, with a Welch 95% CI ",
           "(no equal-variance assumption). Cohen's d and the Glass's \u0394 range are reported ",
           "alongside in the Sensitivity check table. d divides by a ", tags$em("pooled"),
           " SD, which is only a meaningful common scale when the groups have comparable ",
@@ -2130,24 +2130,24 @@ statistics_server <- function(id, raw_df, get_selection_description,
           tags$strong("Islet size (companion models): "),
           "The primary model conditions on neither islet diameter nor a group-varying size ",
           "slope, but both matter: diameter is a strong predictor of most features, and the ",
-          "diameter distribution itself differs between donor groups. Two companions are ",
+          "diameter distribution itself differs between subject groups. Two companions are ",
           "therefore fitted on the same data and reported next to the primary p \u2014 ",
-          tags$code("value ~ donor_status + diameter + (1 + diameter|donor)"), " (is the group difference ",
+          tags$code("value ~ donor_status + diameter + (1 + diameter|subject)"), " (is the group difference ",
           "still there at a common islet size?) and ",
-          tags$code("value ~ donor_status × diameter + (1 + diameter|donor)"),
+          tags$code("value ~ donor_status × diameter + (1 + diameter|subject)"),
           " (does the group difference depend on size?). Diameter is mean-centered, so the ",
-          "adjusted donor-status term is the difference at the mean islet diameter, and is ",
+          "adjusted subject-status term is the difference at the mean islet diameter, and is ",
           "modeled in units of 100 µm purely so the fits stay well conditioned (linear ",
           "rescaling cannot move a p-value). ",
-          tags$strong("Both companions carry a per-donor random diameter slope, not just a random intercept. "),
-          "A random intercept absorbs each donor's baseline but leaves nothing for donor-to-donor ",
+          tags$strong("Both companions carry a per-subject random diameter slope, not just a random intercept. "),
+          "A random intercept absorbs each subject's baseline but leaves nothing for subject-to-subject ",
           "variation in the size slope, so the diameter and interaction terms would be tested ",
           "against islet-level residual — thousands of denominator d.f. for a contrast that only ",
-          "15 donors inform. On Ins_any that inflated the interaction from p = 6.9e-05 (12.1 d.f.) ",
+          "15 subjects inform. On Ins_any that inflated the interaction from p = 6.9e-05 (12.1 d.f.) ",
           "to p < 2e-16 (5,358 d.f.). The denominator d.f. actually used is printed beside the ",
           "interaction p, and a fallback to a random intercept is flagged rather than silent. ",
           "The primary test needed no such change: a random intercept is the correct error term ",
-          "for a between-donor factor, and only these size terms are within-donor. ",
+          "for a between-subject factor, and only these size terms are within-subject. ",
           tags$strong("When the interaction is significant, the single omnibus p is a marginal ",
           "average over a size distribution that differs between groups"),
           " \u2014 the size-stratified analysis in Section 3 is then part of the primary reading, ",
@@ -2155,26 +2155,26 @@ statistics_server <- function(id, raw_df, get_selection_description,
           "they are reported to make its scope explicit.",
           tags$br(), tags$br(),
           tags$strong("Age (companion model): "),
-          "5 of the 15 donors are under 5 years old, so a companion model fits ",
-          tags$code("value ~ donor_status + age_group + (1|donor)"),
+          "5 of the 15 subjects are under 5 years old, so a companion model fits ",
+          tags$code("value ~ donor_status + age_group + (1|subject)"),
           " following Steenbuck et al. 2025, who used the same form to test whether ",
           "disease-stage differences survive adjustment for age-associated endotypes. ",
           "Their <13 / \u226513 year cut is data-supported on this cohort rather than ",
           "arbitrary: our ages are bimodal with a gap from 4.22 to 14.56 years, and 13 ",
           "falls inside it. Age comes from the H5AD, which is canonical for modeling ",
-          "(it disagrees with the nPOD record for one donor, both under the cut). ",
+          "(it disagrees with the nPOD record for one subject, both under the cut). ",
           tags$strong("HbA1c and C-peptide are deliberately NOT adjusted for: "),
           "both are downstream consequences of beta-cell loss rather than confounders ",
           "of it, so conditioning on them is mediator adjustment and would bias the ",
           "disease effect toward the null. They appear in the demographics table and ",
           "are useful as external-validity checks, not as covariates. Disease duration ",
-          "is likewise a cohort descriptor only \u2014 all T1D donors here are ",
+          "is likewise a cohort descriptor only \u2014 all T1D subjects here are ",
           "recent-onset (<1 year), which leaves it no variance to model.",
           tags$br(),
-          tags$strong("Normality: "), "Shapiro-Wilk test on donor-level means per group. ",
+          tags$strong("Normality: "), "Shapiro-Wilk test on subject-level means per group. ",
           "With n = 5, this test has limited power, so failure to reject normality does not guarantee it.",
           tags$br(),
-          tags$strong("Stratified analysis (exploratory): "), "ANOVA, pairwise tests, and Kendall \u03c4 on donor-level means within each fixed 50 \u00b5m diameter bin. ",
+          tags$strong("Stratified analysis (exploratory): "), "ANOVA, pairwise tests, and Kendall \u03c4 on subject-level means within each fixed 50 \u00b5m diameter bin. ",
           "Kendall \u03c4 correlates disease stage (ND=0, Aab+=1, T1D=2) with the feature value: ",
           "\u03c4 > 0 means the feature increases with disease progression, \u03c4 < 0 means it decreases. ",
           "The two omnibus rows (ANOVA, Kendall \u03c4) are BH-corrected across bins. The pairwise rows are ",
@@ -2184,19 +2184,19 @@ statistics_server <- function(id, raw_df, get_selection_description,
           "combined with the discreteness floor of a 5-vs-5 rank test (smallest attainable p = 0.0079) left the ",
           "pairwise row unable to reject under any data configuration, since a family of 15 requires ",
           "p \u2264 0.0033 at rank 1. Within a bin the threshold is 0.0167, which the floor clears. ",
-          "A bin is tested only if at least 2 donor-status groups ",
-          "each have \u2265 2 donors with finite values (same rule for the heatmap and the trend plot). ",
+          "A bin is tested only if at least 2 subject-status groups ",
+          "each have \u2265 2 subjects with finite values (same rule for the heatmap and the trend plot). ",
           "The same rule gates the per-bin ANOVA, Kendall \u03c4 AND the pairwise contrasts: a pairwise ",
           "post-hoc is never reported for a bin that has no omnibus test behind it. ",
           "Coverage is group-dependent \u2014 the large-diameter bins can rest on a handful of islets ",
-          "from two donors while the smallest bin carries thousands from all fifteen \u2014 so each ",
-          "bin's donor / islet count is on the axis label, the per-group coverage behind each ",
+          "from two subjects while the smallest bin carries thousands from all fifteen \u2014 so each ",
+          "bin's subject / islet count is on the axis label, the per-group coverage behind each ",
           "individual cell is in its hover, and bins that failed the rule are listed under the ",
           "plot with the reason rather than silently omitted.",
           tags$br(),
           tags$strong("Multiple comparisons: "),
           "Benjamini-Hochberg (FDR) correction is applied ", tags$em("within"),
-          " each test family — donor-level pairwise contrasts (3 pairs), per-bin ANOVA and Kendall ",
+          " each test family — subject-level pairwise contrasts (3 pairs), per-bin ANOVA and Kendall ",
           "(across bins), per-bin pairwise (3 contrasts within each protected bin), and sex-stratified ",
           "pairwise (6 contrasts). It is ",
           tags$strong("not"), " applied across families, nor across the many features you might test. ",
@@ -2208,17 +2208,17 @@ statistics_server <- function(id, raw_df, get_selection_description,
         if (!is.null(st$demo_summary)) {
           tags$p(style = "margin-top: 8px;",
             tags$strong("Demographic covariates: "),
-            "Age-feature scatter shows all islets (note: correlated within donors). ",
-            "Sex analysis uses box plots by donor status, faceted by sex. ",
+            "Age-feature scatter shows all islets (note: correlated within subjects). ",
+            "Sex analysis uses box plots by subject status, faceted by sex. ",
             "Sex-stratified pairwise tests are BH-corrected across all 6 contrasts (3 pairs × 2 sexes); ",
-            "the subtitle reports the minimum adjusted q per sex (low power with ~2-3 donors per sex per group). ",
+            "the subtitle reports the minimum adjusted q per sex (low power with ~2-3 subjects per sex per group). ",
             if (!is.null(st$age_model_p)) {
-              "A linear model on donor means adjusting for age and sex tests whether donor_status retains significance."
+              "A linear model on subject means adjusting for age and sex tests whether donor_status retains significance."
             } else {
               ""
             },
             if (!is.null(st$aab_summary)) {
-              paste0(" Autoantibody analysis shows the islet-level feature distribution by AAb count (number of positive AAbs) for Aab+ donors only; the accompanying Kruskal-Wallis p is computed on DONOR means, because AAb count is a donor attribute and testing it across islets is pseudoreplication.")
+              paste0(" Autoantibody analysis shows the islet-level feature distribution by AAb count (number of positive AAbs) for Aab+ subjects only; the accompanying Kruskal-Wallis p is computed on SUBJECT means, because AAb count is a subject attribute and testing it across islets is pseudoreplication.")
             } else {
               ""
             }
@@ -2226,7 +2226,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
         },
         tags$p(style = "font-size: 90%; color: #666; margin-top: 8px;",
           tags$strong("Interpretation: "),
-          "A significant result (p < \u03b1) suggests the feature differs between donor groups. ",
+          "A significant result (p < \u03b1) suggests the feature differs between subject groups. ",
           "With N = 5 per group, power is limited; non-significant results should not be over-interpreted. ",
           "Effect sizes (Cohen's d) provide magnitude information independent of sample size."
         )
@@ -2269,7 +2269,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           # raw column is what an analyst needs to reproduce the selection.
           lines <- c(lines, paste0("# Feature: ", st$feature_name),
                      paste0("# Source column: ", st$feature_col %||% "unknown"))
-          lines <- c(lines, paste0("# Primary: mixed-effects lmer (islet-level with donor random intercept)"))
+          lines <- c(lines, paste0("# Primary: mixed-effects lmer (islet-level with subject random intercept)"))
           lines <- c(lines, paste0("# Alpha (fixed): ", st$alpha))
           lines <- c(lines, paste0("# Sensitivity test (auto-selected from normality): ", st$donor_test,
                                    " (", if (st$is_parametric) "parametric" else "non-parametric", ")"))
@@ -2297,7 +2297,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
                                                " um (intersected with the Plot sidebar range above)")))
           lines <- c(lines, paste0("# Total islets: ",
                                    formatC(st$n_islets, big.mark = ","),
-                                   ", Donors: ", st$n_donors))
+                                   ", Subjects: ", st$n_donors))
           lines <- c(lines, paste0("# ICC (intra-class correlation): ",
                                    if (is.na(st$icc)) "N/A" else sprintf("%.4f", st$icc)))
           lines <- c(lines, paste0("# Mixed-effects p-value (primary): ",
@@ -2322,14 +2322,14 @@ statistics_server <- function(id, raw_df, get_selection_description,
             # per-donor random diameter slope; a fallback to a random intercept
             # tests them against islet-level residual instead of the 15 donors
             # and is anticonservative, so it must be recoverable from the export.
-            lines <- c(lines, paste0("# Size companion - donor error term: ",
+            lines <- c(lines, paste0("# Size companion - subject error term: ",
                                      sm$slope_model %||% "N/A",
                                      if (is.finite(sm$denom_df_interaction))
                                        sprintf("; interaction denominator d.f. = %.1f",
                                                sm$denom_df_interaction)
                                      else "",
                                      if (identical(sm$slope_model, "random intercept (fallback)"))
-                                       "  *** per-donor slope not estimable; size-term p-values are anticonservative ***"
+                                       "  *** per-subject slope not estimable; size-term p-values are anticonservative ***"
                                      else ""))
           }
           am <- st$age_models
@@ -2338,7 +2338,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
                                      format_p_value(am$p_status_adj)))
             lines <- c(lines, paste0("# Age companion - age_group (<", am$cut, " / >=", am$cut,
                                      " y) p: ", format_p_value(am$p_age_group),
-                                     "   donors: ", am$n_young, " young / ", am$n_old, " old"))
+                                     "   subjects: ", am$n_young, " young / ", am$n_old, " old"))
             lines <- c(lines, paste0("# Age companion - NOT adjusted for HbA1c or C-peptide:",
                                      " both are consequences of beta-cell loss, so adjusting",
                                      " for them is mediator adjustment and biases toward null."))
@@ -2349,7 +2349,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           lines <- c(lines, "")
 
           # Sensitivity test
-          lines <- c(lines, "# Sensitivity: Donor-Level Test (conservative)")
+          lines <- c(lines, "# Sensitivity: Subject-Level Test (conservative)")
           # `format_p_value()` is the single p-formatting rule (see the Jul 2026
           # correctness pass): fixed to 4 dp down to 1e-4, scientific below. A
           # bare formatC(format="e") here rendered p = 0.3476 as "3.48e-01".
@@ -2366,7 +2366,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
           # Normality tests
           if (!is.null(st$norm_result)) {
-            cat("# Shapiro-Wilk Normality Tests (donor-level)\n", file = file, append = TRUE)
+            cat("# Shapiro-Wilk Normality Tests (subject-level)\n", file = file, append = TRUE)
             write_public_region_table(st$norm_result, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
@@ -2382,7 +2382,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
           # Per-group descriptive summary — the spread needed to read the effect sizes
           if (!is.null(st$group_summary)) {
-            cat("\n# Group Summary (donor level; SD is across donor means)\n",
+            cat("\n# Group Summary (subject level; SD is across subject means)\n",
                 file = file, append = TRUE)
             write_public_region_table(st$group_summary, file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
@@ -2390,14 +2390,14 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
           # Per-bin coverage + the bins that failed the coverage rule
           if (!is.null(st$bin_coverage)) {
-            cat("\n# Per-Bin Coverage (donors and islets per group in each diameter bin)\n",
+            cat("\n# Per-Bin Coverage (subjects and islets per group in each diameter bin)\n",
                 file = file, append = TRUE)
             write_public_region_table(st$bin_coverage, file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
           if (!is.null(st$bin_dropped) && nrow(st$bin_dropped) > 0) {
-            cat(paste0("\n# Bins Not Tested (coverage rule: >= 2 donor-status groups present AND every\n",
-                       "#   group present in the bin having >= 2 donors). ANOVA, Kendall and pairwise all\n",
+            cat(paste0("\n# Bins Not Tested (coverage rule: >= 2 subject-status groups present AND every\n",
+                       "#   group present in the bin having >= 2 subjects). ANOVA, Kendall and pairwise all\n",
                        "#   gate on this rule, so these bins contribute nothing to the stratified analysis.\n"),
                 file = file, append = TRUE)
             write_public_region_table(st$bin_dropped, file, append = TRUE, sep = ",",
@@ -2406,7 +2406,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
           # Donor-level data
           if (!is.null(st$donor_df)) {
-            cat("\n# Donor-Level Means\n", file = file, append = TRUE)
+            cat("\n# Subject-Level Means\n", file = file, append = TRUE)
             write_public_region_table(as_sex(st$donor_df), file, append = TRUE, sep = ",",
                         row.names = FALSE, quote = TRUE)
           }
@@ -2432,7 +2432,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           }
 
           # Pairwise
-          cat("\n# Post-hoc: Pairwise Comparisons (donor-level, BH-corrected across 3 contrasts)\n",
+          cat("\n# Post-hoc: Pairwise Comparisons (subject-level, BH-corrected across 3 contrasts)\n",
               file = file, append = TRUE)
           pw <- st$pairwise_df
           if (!is.null(pw) && nrow(pw) > 0) {
@@ -2442,7 +2442,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           # Covariate-adjusted model (donor-level). Rendered on screen but never
           # exported.
           if (!is.null(st$age_model_p)) {
-            cat("\n# Covariate-Adjusted Model: lm(value ~ donor_status + age + sex), donor-level\n",
+            cat("\n# Covariate-Adjusted Model: lm(value ~ donor_status + age + sex), subject-level\n",
                 file = file, append = TRUE)
             write_public_region_table(
               data.frame(term = "donor_status",
@@ -2454,13 +2454,13 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
           # Per-bin ANOVA
           if (!is.null(st$bin_anova) && nrow(st$bin_anova) > 0) {
-            cat("\n# Per-Bin ANOVA (donor-level)\n", file = file, append = TRUE)
+            cat("\n# Per-Bin ANOVA (subject-level)\n", file = file, append = TRUE)
             write_public_region_table(st$bin_anova, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
           # Per-bin Kendall
           if (!is.null(st$bin_kendall) && nrow(st$bin_kendall) > 0) {
-            cat("\n# Per-Bin Kendall (donor-level)\n", file = file, append = TRUE)
+            cat("\n# Per-Bin Kendall (subject-level)\n", file = file, append = TRUE)
             write_public_region_table(st$bin_kendall, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
@@ -2470,7 +2470,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           # previously absent from the export — so three fifths of that figure
           # could not be reproduced from the CSV.
           if (!is.null(st$bin_pairwise) && nrow(st$bin_pairwise) > 0) {
-            cat(paste0("\n# Post-hoc: Per-Bin Pairwise (donor-level, protected post-hoc:\n",
+            cat(paste0("\n# Post-hoc: Per-Bin Pairwise (subject-level, protected post-hoc:\n",
                        "#   shown only for bins whose ANOVA cleared BH across bins, then\n",
                        "#   BH-corrected within each bin across its 3 contrasts)\n"),
                 file = file, append = TRUE)
@@ -2480,7 +2480,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
 
           # AUC
           if (!is.null(st$auc_by_group) && nrow(st$auc_by_group) > 0) {
-            cat("\n# AUC by Donor Group\n", file = file, append = TRUE)
+            cat("\n# AUC by Subject Group\n", file = file, append = TRUE)
             write_public_region_table(st$auc_by_group, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
@@ -2503,7 +2503,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           }
 
           if (!is.null(st$aab_donor_summary)) {
-            cat("\n# Autoantibody Profile (Aab+ donors)\n", file = file, append = TRUE)
+            cat("\n# Autoantibody Profile (Aab+ subjects)\n", file = file, append = TRUE)
             write_public_region_table(st$aab_donor_summary, file, append = TRUE, sep = ",", row.names = FALSE, quote = TRUE)
           }
 
@@ -2512,7 +2512,7 @@ statistics_server <- function(id, raw_df, get_selection_description,
           # not be reproduced from the CSV.
           kw <- st$aab_kw
           if (!is.null(kw)) {
-            cat("\n# AAb Count Test (Kruskal-Wallis on DONOR means; the box plot shows islets)\n",
+            cat("\n# AAb Count Test (Kruskal-Wallis on SUBJECT means; the box plot shows islets)\n",
                 file = file, append = TRUE)
             write_public_region_table(
               data.frame(p_value = kw$p_value, n_donors = kw$n_donors,

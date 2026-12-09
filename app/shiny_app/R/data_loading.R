@@ -328,7 +328,7 @@ prep_data <- function(master) {
     targets_all <- safe_left_join(targets_all, master$donor_demographics, by = "Case ID", context = "targets_all:demographics")
     markers_all <- safe_left_join(markers_all, master$donor_demographics, by = "Case ID", context = "markers_all:demographics")
     comp <- safe_left_join(comp, master$donor_demographics, by = "Case ID", context = "comp:demographics")
-    message("[prep-data] Merged donor demographics (age, gender)")
+    message("[prep-data] Merged subject demographics (age, gender)")
   }
 
   # ---- nPOD clinical metadata (disease duration, BMI, HbA1c, C-peptide, AAb) ----
@@ -387,8 +387,8 @@ prep_data <- function(master) {
         warning(sprintf("[prep-data] donor_metadata join changed row counts: %s -> %s",
                         paste(n_before, collapse = "/"), paste(n_after, collapse = "/")))
       }
-      message("[prep-data] Merged nPOD donor metadata (", nrow(donor_meta),
-              " donors, ", ncol(donor_meta) - 1, " columns)")
+      message("[prep-data] Merged nPOD subject metadata (", nrow(donor_meta),
+              " subjects, ", ncol(donor_meta) - 1, " columns)")
     }
   }
 
@@ -651,7 +651,7 @@ load_shared_prepared_data <- function(root = data_root) {
                           function(name) prepared[[name]][["Case ID"]]))
   excluded <- islet_excluded_donors_in(served)
   if (length(excluded)) {
-    stop("Data root ", root, " contains excluded donor(s) ", paste(excluded, collapse = ", "),
+    stop("Data root ", root, " contains excluded subject(s) ", paste(excluded, collapse = ", "),
          "; select a root built without them (see scripts/excluded_donors.csv).", call. = FALSE)
   }
 

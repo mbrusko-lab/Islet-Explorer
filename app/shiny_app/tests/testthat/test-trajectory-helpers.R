@@ -64,7 +64,7 @@ trajectory_page <- function(ready = list(n_donors = 20L)) {
   }
   env$plotlyOutput <- plotly::plotlyOutput
   env$workbook_analysis <- function(...) if (is.null(ready)) NULL else list(ready = ready)
-  env$BALANCED_PT_SCALES <- c("Donor-balanced percentile" = "percentile", "Score" = "score")
+  env$BALANCED_PT_SCALES <- c("Subject-balanced percentile" = "percentile", "Score" = "score")
   env$balanced_feature_choices <- function(ready) {
     if (is.null(ready)) return(list())
     list("Inputs of the score" = c("Endocrine Beta" = "Beta cell [input]", "T Cell CD8a⁺" = "CD8a Tcell [input]"),
@@ -238,7 +238,7 @@ test_that("the inputs line names the nine inputs of the score in their two halve
     expect_identical(env$trajectory_inputs_text(absent), "Score inputs: not registered for this data root")
 })
 
-test_that("trajectory identities preserve complete donor and islet names", {
+test_that("trajectory identities preserve complete subject and islet names", {
   keys <- trajectory_link_key(c("0078", "112", "78", "6356"),
     c("Islet_1234", "Islet_1", "Islet_Islet_1", "Islet_1"))
   expect_identical(keys, c("78|Islet_1234", "112|Islet_1", "78|Islet_1", "6356|Islet_1"))
@@ -304,11 +304,11 @@ test_that("the scale switch shows the registered percentile or the registered sc
   expect_identical(apply_pt_scale(df["score"], "percentile")$pt, rep(NA_real_, 4))
   expect_false(any(c("rank", "order", "sort", "ecdf", "quantile") %in% all.names(body(apply_pt_scale))))
 
-  expect_identical(traj_pt_axis_title("percentile"), "Pseudotime (donor-balanced percentile)")
+  expect_identical(traj_pt_axis_title("percentile"), "Pseudotime (subject-balanced percentile)")
   expect_identical(traj_pt_axis_title("score"), "Score (0 = ND mean)")
   expect_identical(traj_pt_word("percentile"), "Pseudotime")
   expect_identical(traj_pt_word("score"), "Score")
-  expect_identical(traj_pt_scale_line("percentile"), "Scale shown: pseudotime (donor-balanced percentile of the score)")
+  expect_identical(traj_pt_scale_line("percentile"), "Scale shown: pseudotime (subject-balanced percentile of the score)")
   expect_identical(traj_pt_scale_line("score"), "Scale shown: score (0 = ND mean)")
 })
 
@@ -406,12 +406,12 @@ test_that("the composition UMAP download keeps the registered rows and joins the
 
 test_that("the column definitions of a download are the registered ones under the download's column names", {
   ready <- list(column_definitions = list(
-    pseudotime_rank = "Donor-balanced percentile of the score among the fitted objects, 0-1.",
+    pseudotime_rank = "Subject-balanced percentile of the score among the fitted objects, 0-1.",
     pseudotime_raw = "The score: mean of the two half-scores; 0 is the ND mean.",
     score_endocrine = "Endocrine-composition half of the score.", donor_weight = "The object's share of the axis.",
     one_cell_shift = "", paga = "Positions of the display graph."))
   expect_identical(trajectory_column_definitions(ready), c(
-    "pseudotime: Donor-balanced percentile of the score among the fitted objects, 0-1.",
+    "pseudotime: Subject-balanced percentile of the score among the fitted objects, 0-1.",
     "score: The score: mean of the two half-scores; 0 is the ND mean.",
     "score_endocrine: Endocrine-composition half of the score.",
     "donor_weight: The object's share of the axis."))
@@ -425,8 +425,8 @@ test_that("PAGA colour choices draw one registered layout, keep its values and n
   env <- trajectory_module_env()
   expect_identical(env$PAGA_COLOR_CHOICES,
                    c("Pseudotime" = "pseudotime", "Score" = "score", "Endocrine half-score" = "score_endocrine",
-                     "Immune half-score" = "score_immune", "Donor Status" = "donor_status",
-                     "Leiden Cluster" = "leiden", "Donor" = "case_id", "Selected Feature" = "feature"))
+                     "Immune half-score" = "score_immune", "Subject Status" = "donor_status",
+                     "Leiden Cluster" = "leiden", "Subject" = "case_id", "Selected Feature" = "feature"))
   d <- data.frame(islet_id = c("0078_Islet_1", "112_Cluster_2", "6356_Islet_3"),
                   case_id = c("0078", "112", "6356"), donor_status = c("ND", "Aab+", "T1D"),
                   leiden = c("0", "1", "0"), fa_1 = c(1.125, -3.625, 7.75), fa_2 = c(-2.25, 0.5, 4.875),
@@ -455,7 +455,7 @@ test_that("PAGA colour choices draw one registered layout, keep its values and n
     # Hover gives the registered values and the object's flags, and names no root.
     hover <- actual$data$.hover
     expect_match(hover[2], fixed = TRUE, paste0(
-      "Object: 112_Cluster_2<br>Donor: 112 (Aab+)<br>Pseudotime: 0.25<br>Score: -0.25",
+      "Object: 112_Cluster_2<br>Subject: 112 (Aab+)<br>Pseudotime: 0.25<br>Score: -0.25",
       "<br>Endocrine half-score: 0.5<br>Immune half-score: -1<br>Leiden: 1"))
     expect_match(hover[2], "<br>flags TRUE FALSE 0.3125", fixed = TRUE)
     expect_match(hover[3], "<br>flags FALSE TRUE 0.0625", fixed = TRUE)
@@ -543,16 +543,20 @@ test_that("the Trajectory page offers the registered measures and scales and des
   expect_match(select("traj_fraction_feature"), fixed = TRUE,
                "<optgroup label=\"Peri (0–20 µm)\"><option value=\"Stromal [peri]\">Stromal</option></optgroup>")
   expect_match(select("pt_scale"), fixed = TRUE, paste0(
-    "<option value=\"percentile\" selected>Donor-balanced percentile</option>",
+    "<option value=\"percentile\" selected>Subject-balanced percentile</option>",
     "<option value=\"score\">Score</option>"))
   expect_match(select("paga_color_by"), fixed = TRUE, paste0(
     "<option value=\"pseudotime\" selected>Pseudotime</option><option value=\"score\">Score</option>",
     "<option value=\"score_endocrine\">Endocrine half-score</option>",
-    "<option value=\"score_immune\">Immune half-score</option><option value=\"donor_status\">Donor Status</option>",
-    "<option value=\"leiden\">Leiden Cluster</option><option value=\"case_id\">Donor</option>",
+    "<option value=\"score_immune\">Immune half-score</option><option value=\"donor_status\">Subject Status</option>",
+    "<option value=\"leiden\">Leiden Cluster</option><option value=\"case_id\">Subject</option>",
     "<option value=\"feature\">Selected Feature</option>"))
-  expect_match(select("paga_color_right"), "<option value=\"donor_status\" selected>Donor Status</option>",
+  expect_match(select("paga_color_right"), "<option value=\"donor_status\" selected>Subject Status</option>",
                fixed = TRUE)
+  # Owner, 2026-12-09: the 95% bands are on and points are 3.7 by default; the PAGA panels offer no clinical field.
+  expect_match(html, "<input id=\"traj-traj_trend_ci\" type=\"checkbox\"[^>]*checked=\"checked\"")
+  expect_match(html, "id=\"traj-traj_point_size_slider\"[^>]*data-from=\"3.7\"")
+  expect_false(grepl("clinical", select("paga_color_by"), ignore.case = TRUE))
   for (id in c("traj_status", "traj_scatter", "traj_heatmap", "traj_feature_stats", "dl_feature_tests_csv",
                "traj_feature_selector", "traj_umap_donor", "traj_umap_feature", "workbook_umap_left",
                "workbook_umap_right", "dl_umap_csv", "traj_multi_heatmap", "dl_multi_heatmap_csv", "paga_show_layout",
@@ -580,7 +584,7 @@ test_that("the Trajectory page offers the registered measures and scales and des
     "Endocrine CHGA⁺ hormone-negative shares (higher = higher pseudotime) of the typed intra endocrine cells. Immune half, ",
     "intra + peri (0–20 µm): T Cell CD8a⁺, T Cell CD4⁺, B Cell, Macrophage Gal3⁺ and Macrophage Gal3⁻ as ",
     "fractions of all cells (higher = higher pseudotime)."))
-  expect_match(text, "Every donor is 1/20 of the axis, whatever its number of objects.", fixed = TRUE)
+  expect_match(text, "Every subject is 1/20 of the axis, whatever its number of objects.", fixed = TRUE)
   expect_match(text, "The score is a cross-sectional ordering.", fixed = TRUE)
   expect_match(text, "and chronology is unknown. Endocrine Beta share is half of the score", fixed = TRUE)
   expect_match(text, "It does not order the objects and is not evidence for the score.", fixed = TRUE)
@@ -591,7 +595,7 @@ test_that("the Trajectory page offers the registered measures and scales and des
 
   # Without a registered analysis the page keeps its controls and states no donor count.
   bare <- gsub(">\\s+<", "><", as.character(trajectory_page(NULL)))
-  expect_match(gsub("\\s+", " ", gsub("<[^>]+>", " ", bare)), "Every donor has the same share of the axis,",
+  expect_match(gsub("\\s+", " ", gsub("<[^>]+>", " ", bare)), "Every subject has the same share of the axis,",
                fixed = TRUE)
   for (id in c("traj_y_mode", "traj_fraction_feature", "pt_scale", "traj_feature_stats", "dl_feature_tests_csv",
                "traj_umap_feature_title")) {

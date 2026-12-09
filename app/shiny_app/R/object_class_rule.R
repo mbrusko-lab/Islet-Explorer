@@ -76,7 +76,7 @@ check_object_classes <- function(ledger, census, manifest, outlines = NULL) {
   if (any(crowded)) fail(sum(crowded), " Singles hold more than one cell, e.g. ", ledger$object_uuid[which(crowded)[1]])
   prefix <- sub("_[0-9]+$", "", ledger$object_name)
   if (any(prefix != OBJECT_CLASS_PREFIX[ledger$object_class]) || anyDuplicated(paste(ledger$case_id, ledger$object_name))) {
-    fail("an object name does not match its class or repeats within a donor.")
+    fail("an object name does not match its class or repeats within a subject.")
   }
   owners <- ledger$object_class != "EndocrineSingle"
   entry <- manifest$object_call
@@ -85,7 +85,7 @@ check_object_classes <- function(ledger, census, manifest, outlines = NULL) {
     fail("the class table disagrees with the release's object totals.")
   }
   donors <- as.character(census$case_id)
-  if (!setequal(as.character(ledger$case_id), donors) || anyDuplicated(donors)) fail("donors differ from the census.")
+  if (!setequal(as.character(ledger$case_id), donors) || anyDuplicated(donors)) fail("subjects differ from the census.")
   tally <- function(keep) as.numeric(tabulate(match(as.character(ledger$case_id[keep]), donors), nbins = length(donors)))
   singles <- ledger$object_class == "EndocrineSingle"
   classes <- c(islets = "Islet", clusters = "EndocrineCluster", singles = "EndocrineSingle")
@@ -115,7 +115,7 @@ check_object_classes <- function(ledger, census, manifest, outlines = NULL) {
 }
 
 check_v33_band_geometry <- function(geom, donor, ledger = NULL) {
-  fail <- function(...) stop("Endocrine bands for donor ", donor, ": ", ..., call. = FALSE)
+  fail <- function(...) stop("Endocrine bands for subject ", donor, ": ", ..., call. = FALSE)
   fields <- c("classification", "object_class", "name", "qupath_object_id", "parent_core_uuid")
   if (!all(fields %in% names(geom))) fail("missing outline or band UUID fields.")
   raw <- as.character(geom$classification)
@@ -179,7 +179,7 @@ check_v33_published_bands <- function(root, ledger, check_area = FALSE) {
   donors <- sub("[.]gpkg$", "", basename(files))
   case_ids <- suppressWarnings(as.integer(donors))
   if (anyNA(case_ids) || anyDuplicated(case_ids) || !setequal(case_ids, as.integer(ledger$case_id))) {
-    stop("Published endocrine band geometry and class ledger hold different donors.", call. = FALSE)
+    stop("Published endocrine band geometry and class ledger hold different subjects.", call. = FALSE)
   }
   query <- paste("SELECT classification, object_class, name, qupath_object_id, parent_core_uuid",
                  "FROM segmentation")

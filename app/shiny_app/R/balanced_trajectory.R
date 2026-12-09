@@ -11,7 +11,7 @@
 BALANCED_METHOD <- "nd_reference_balanced_percentile"
 
 # The two scales of the pseudotime axis: the donor-balanced percentile of the score (0 to 1) and the score itself.
-BALANCED_PT_SCALES <- c("Donor-balanced percentile" = "percentile", "Score" = "score")
+BALANCED_PT_SCALES <- c("Subject-balanced percentile" = "percentile", "Score" = "score")
 
 # The immune inputs of the score. An applicable class is counted among the cells outside these five classes.
 BALANCED_IMMUNE_INPUTS <- c("CD8a Tcell", "CD4 Tcell", "B cell", "Macrophage_LGALS3+", "Macrophage_LGALS3-")
@@ -253,8 +253,8 @@ balanced_feature_statistics <- function(feature_id, ready) {
   r_text <- if (is.finite(r)) sprintf("= %.2f", round(r, 2) + 0) else "not available"
   paste0(lead,
          if (input) sprintf("Against the %s half-score only: ", other)
-         else "Within-donor partial correlation with the score, holding log cell count and log intra area: ",
-         sprintf("median r %s over %s donors (%s T1D); same sign in %s; Wilcoxon signed-rank p %s; Benjamini–Hochberg q %s.",
+         else "Within-subject partial correlation with the score, holding log cell count and log intra area: ",
+         sprintf("median r %s over %s subjects (%s T1D); same sign in %s; Wilcoxon signed-rank p %s; Benjamini–Hochberg q %s.",
                  r_text, whole("n_donors"), whole("n_t1d_donors"), whole("n_donors_same_sign"),
                  .balanced_p_text(.balanced_field(row, "p_value")), .balanced_p_text(.balanced_field(row, "q_value"))),
          present)
@@ -333,7 +333,7 @@ balanced_provenance <- function(ready) {
   n_donors <- count(ready$n_donors)
   if (!is.na(n_fitted) && !is.na(n_donors)) {
     listed <- !is.na(status_counts)
-    lines <- c(lines, sprintf("Objects: %s with at least one typed intra β cell from %s donors%s", n_fitted, n_donors,
+    lines <- c(lines, sprintf("Objects: %s with at least one typed intra β cell from %s subjects%s", n_fitted, n_donors,
                               if (any(listed)) sprintf(" (%s)", paste(statuses[listed], status_counts[listed],
                                                                       collapse = "; ")) else ""))
   }
@@ -344,7 +344,7 @@ balanced_provenance <- function(ready) {
   reference_objects <- count(reference$n_objects)
   if (!is.na(reference_donors) && !is.na(reference_objects)) {
     lines <- c(lines, sprintf(
-      "Reference: %s %s donors (%s objects), equal weight per donor; an %s object is compared with the other %s donors",
+      "Reference: %s %s subjects (%s objects), equal weight per subject; an %s object is compared with the other %s subjects",
       reference_donors, status, reference_objects, status, status))
   }
 
@@ -366,7 +366,7 @@ balanced_provenance <- function(ready) {
 
   if (!is.na(n_donors)) {
     lines <- c(lines, sprintf(
-      "Pseudotime: donor-balanced percentile of the score; every donor is 1/%s of the axis; score 0 is the %s mean",
+      "Pseudotime: subject-balanced percentile of the score; every subject is 1/%s of the axis; score 0 is the %s mean",
       n_donors, status))
   }
   c(lines, "No root object. Cross-sectional ordering; chronology is unknown.")

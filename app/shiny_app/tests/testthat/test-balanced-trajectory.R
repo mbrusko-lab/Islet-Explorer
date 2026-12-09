@@ -21,7 +21,7 @@
   env
 }
 
-.balanced_not_estimable <- "fewer than 10 donors with at least 15 objects and 5 objects where the class is present"
+.balanced_not_estimable <- "fewer than 10 subjects with at least 15 objects and 5 objects where the class is present"
 
 # One registered feature result, as jsonlite reads a row of workbook_ready.json: a JSON null is a NULL element.
 .balanced_feature <- function(feature, source_class, region, role, target, denominator, percent, n_donors, n_t1d,
@@ -84,7 +84,7 @@
   d
 }
 
-test_that("weighted shares give each donor the same influence and each group a row that sums to 1", {
+test_that("weighted shares give each subject the same influence and each group a row that sums to 1", {
   env <- .balanced_env()
   breaks <- seq(0, 1, length.out = 5)
   # ND: one donor has nine objects in the first bin, another has one object in the last bin. Each donor is half of
@@ -229,16 +229,16 @@ test_that("the statistics line gives the registered numbers of an applicable cla
   env <- .balanced_env()
   ready <- .balanced_ready()
   expect_identical(env$balanced_feature_statistics("Acinar cell [intra]", ready), paste0(
-    "Within-donor partial correlation with the score, holding log cell count and log intra area: ",
-    "median r = 0.03 over 17 donors (3 T1D); same sign in 9; Wilcoxon signed-rank p = 0.38; ",
+    "Within-subject partial correlation with the score, holding log cell count and log intra area: ",
+    "median r = 0.03 over 17 subjects (3 T1D); same sign in 9; Wilcoxon signed-rank p = 0.38; ",
     "Benjamini–Hochberg q = 0.73. Present in 29.7% of objects."))
   expect_identical(env$balanced_feature_statistics("Beta cell [input]", ready), paste0(
     "Input of the score (endocrine half). Its trend along pseudotime is built in. ",
-    "Against the immune half-score only: median r = 0.00 over 17 donors (3 T1D); same sign in 9; ",
+    "Against the immune half-score only: median r = 0.00 over 17 subjects (3 T1D); same sign in 9; ",
     "Wilcoxon signed-rank p = 1.0; Benjamini–Hochberg q = 1.0. Present in 100.0% of objects."))
   expect_identical(env$balanced_feature_statistics("CD8a Tcell [input]", ready), paste0(
     "Input of the score (immune half). Its trend along pseudotime is built in. ",
-    "Against the endocrine half-score only: median r = -0.01 over 17 donors (3 T1D); same sign in 9; ",
+    "Against the endocrine half-score only: median r = -0.01 over 17 subjects (3 T1D); same sign in 9; ",
     "Wilcoxon signed-rank p = 0.96; Benjamini–Hochberg q = 1.0. Present in 22.3% of objects."))
   expect_identical(env$balanced_feature_statistics("Endothelium Lymphatic [intra]", ready), paste0(
     "Not estimable: ", .balanced_not_estimable, ". Present in 0.5% of objects."))
@@ -249,7 +249,7 @@ test_that("the statistics line gives the registered numbers of an applicable cla
   # A correlation that rounds to zero carries no sign. A p value keeps two significant figures down to 0.001.
   expect_match(env$balanced_feature_statistics("Alpha cell [input]", ready), "median r = 0.00 over", fixed = TRUE)
   expect_match(env$balanced_feature_statistics("Acinar cell [intra+peri]", ready), fixed = TRUE, paste0(
-    "median r = -0.11 over 17 donors (3 T1D); same sign in 11; Wilcoxon signed-rank p = 0.023; ",
+    "median r = -0.11 over 17 subjects (3 T1D); same sign in 11; Wilcoxon signed-rank p = 0.023; ",
     "Benjamini–Hochberg q = 0.45. Present in 99.0% of objects."))
   small <- ready
   small$feature_results[[1]]$p_value <- 2e-5
@@ -327,16 +327,16 @@ test_that("flag lines list the largest one-cell shift and the two flags of each 
 test_that("provenance lines state the method, the objects, the reference, the inputs and the limits of the ordering", {
   env <- .balanced_env()
   expect_identical(env$BALANCED_METHOD, "nd_reference_balanced_percentile")
-  expect_identical(env$BALANCED_PT_SCALES, c("Donor-balanced percentile" = "percentile", "Score" = "score"))
+  expect_identical(env$BALANCED_PT_SCALES, c("Subject-balanced percentile" = "percentile", "Score" = "score"))
   lines <- env$balanced_provenance(.balanced_ready())
   expect_identical(lines, c(
     "Method: nd_reference_balanced_percentile",
-    "Objects: 2,039 with at least one typed intra β cell from 20 donors (ND 1,167; Aab+ 775; T1D 97)",
-    "Reference: 7 ND donors (1,167 objects), equal weight per donor; an ND object is compared with the other ND donors",
+    "Objects: 2,039 with at least one typed intra β cell from 20 subjects (ND 1,167; Aab+ 775; T1D 97)",
+    "Reference: 7 ND subjects (1,167 objects), equal weight per subject; an ND object is compared with the other ND subjects",
     paste0("Inputs: endocrine half, % of typed intra endocrine cells: Endocrine Beta (−1), Endocrine Alpha (+1); ",
            "immune half, % of all intra + peri (0–20 µm) cells: T Cell CD8a⁺ (+1), B Cell (+1); ",
            "at +1 a higher ND-referenced percentile raises the score, at −1 it lowers it"),
-    "Pseudotime: donor-balanced percentile of the score; every donor is 1/20 of the axis; score 0 is the ND mean",
+    "Pseudotime: subject-balanced percentile of the score; every subject is 1/20 of the axis; score 0 is the ND mean",
     "No root object. Cross-sectional ordering; chronology is unknown."))
   # A line whose counts are not registered is left out. The method and the limits are always stated.
   expect_identical(env$balanced_provenance(list()),

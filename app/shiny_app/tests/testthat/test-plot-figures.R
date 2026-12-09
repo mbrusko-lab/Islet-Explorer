@@ -125,7 +125,7 @@ test_that("the diameter figure follows its View options", {
   expect_true(all(unlist(normal$marker$color) %in% pal))
   legend <- Filter(function(t) isTRUE(t$showlegend), b$x$data)
   expect_equal(vapply(legend, `[[`, "", "name"), names(pal))
-  expect_equal(b$x$layout$legend$title$text, "Donor ID")
+  expect_equal(b$x$layout$legend$title$text, "Subject ID")
   # No points: only the summaries.
   b <- plotly::plotly_build(env$plot_diameter_figure(rows, sm, hover, .diameter_opts(show_points = FALSE)))
   expect_length(.keyed(b$x$data), 0)
@@ -199,7 +199,7 @@ test_that("the LOESS curve is the weighted loess fit with ggplot2's 95 % band", 
              stringsAsFactors = FALSE)
 }
 .traj_opts <- function(df, ...) utils::modifyList(
-  list(color_by = "donor_status", colours = .status_cols, colour_label = "Donor Status", size_by = "uniform",
+  list(color_by = "donor_status", colours = .status_cols, colour_label = "Subject Status", size_by = "uniform",
        point_size = 3, alpha = 0.6, trend = "by_donor", show_ci = TRUE, status_cols = .status_cols, ink = "#000000",
        x_label = "Pseudotime", y_label = "Value", pt_ext = list(dom = c(0, 1), jitter = 0.012, lim = c(-0.012, 1.012))),
   list(...))
@@ -323,7 +323,7 @@ test_that("the trajectory scatter sizes points by cell count on ggplot2's area s
              stringsAsFactors = FALSE)
 }
 
-test_that("the trajectory trend is the LOESS weighted by the donor weight, not by cell count", {
+test_that("the trajectory trend is the LOESS weighted by the subject weight, not by cell count", {
   skip_if_not_installed("plotly")
   env <- .plot_figures_env()
   df <- .traj_two_donor_df()
@@ -387,7 +387,7 @@ test_that("the trajectory scatter marks no root, keeps its draw order and ends e
   df$few_endocrine_cells <- seq_len(n) %in% 1:2
   df$outside_nd_size_range <- seq_len(n) %in% 2:3
   df$one_cell_shift <- c(0.2189, 0.031, NA, rep(0.1, n - 3L))
-  opts <- .traj_opts(df, trend = "none", spread_ties = TRUE, x_hover = "Donor-balanced percentile")
+  opts <- .traj_opts(df, trend = "none", spread_ties = TRUE, x_hover = "Subject-balanced percentile")
   keyed <- .keyed(plotly::plotly_build(env$trajectory_scatter_figure(df, opts))$x$data)
   expect_length(keyed, 1)
   points <- keyed[[1]]
@@ -400,8 +400,8 @@ test_that("the trajectory scatter marks no root, keeps its draw order and ends e
   expect_length(unique(as.numeric(points$x)[at[1:3]]), 3L)
   text <- unlist(points$text)[at]
   expect_false(any(grepl("DPT root|UUID", text)))
-  expect_true(startsWith(text[1], paste0("Donor Status: ", df$donor_status[1], "<br>Donor: ", df$case_id[1],
-                                         "<br>Islet: Islet_1<br>Donor-balanced percentile: 0<br>Value: 0<br>Cells: ",
+  expect_true(startsWith(text[1], paste0("Subject Status: ", df$donor_status[1], "<br>Subject: ", df$case_id[1],
+                                         "<br>Islet: Islet_1<br>Subject-balanced percentile: 0<br>Value: 0<br>Cells: ",
                                          df$total_cells[1])))
   cells <- paste0("<br>Cells: ", df$total_cells)
   expect_true(endsWith(text[1], paste0(cells[1], "<br>Largest one-cell shift: 0.22<br>1–2 intra endocrine cells")))

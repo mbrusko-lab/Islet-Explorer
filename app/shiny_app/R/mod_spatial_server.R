@@ -17,7 +17,7 @@ LEIDEN_PALETTE <- c(
 
 # These eight choices identify the four fitted fractions and the object/donor context.
 SPATIAL_UMAP_COLOR_CHOICES <- list(
-  "Group" = c("Disease group" = "donor_status", "Donor ID" = "donor", "Final Leiden cluster" = "leiden"),
+  "Group" = c("Disease group" = "donor_status", "Subject ID" = "donor", "Final Leiden cluster" = "leiden"),
   "Object" = c("Intra area (µm²)" = "area_um2"),
   "Typed intra endocrine cells" = c("α-cell fraction" = "frac_alpha", "β-cell fraction" = "frac_beta",
                                      "δ-cell fraction" = "frac_delta", "CHGA⁺ hormone-negative fraction" = "frac_chga")
@@ -137,16 +137,16 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
         return(paste(
           sprintf("UMAP and Leiden share a neighbor graph fitted to %s objects.",
                   format(as.integer(comp_method$objects), big.mark = ",")),
-          "The graph uses each object's proportions of typed intra endocrine cells, without donor adjustment.",
+          "The graph uses each object's proportions of typed intra endocrine cells, without subject adjustment.",
           composition_eligibility_text(comp_method$min_core_cells)
         ))
       }
       method <- prepared()$protein_embedding
       if (is.null(method)) return("")
       correction <- if (identical(as.character(method$donor_correction), "harmony")) {
-        " Donor-adjusted with Harmony; donor and biological effects may overlap."
+        " Subject-adjusted with Harmony; subject and biological effects may overlap."
       } else {
-        " No donor correction; clusters may reflect donor differences."
+        " No subject correction; clusters may reflect subject differences."
       }
       paste0("Built from each object's mean marker values: protein PCA, with UMAP and Leiden on the same marker",
              " graph.", correction)
@@ -201,11 +201,11 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       donors <- names(statuses)
       if (!length(donors)) {
         return(div(style = "color: var(--islet-fg-subtle); font-style: italic; padding-top: 8px;",
-                   "No per-donor tissue data available."))
+                   "No per-subject tissue data available."))
       }
       choices <- setNames(donors, paste0(donors, " (", statuses, ")"))
       current <- isolate(input$donor)
-      selectInput(ns("donor"), "Donor", choices = choices,
+      selectInput(ns("donor"), "Subject", choices = choices,
                   selected = if (length(current) && current %in% donors) current else donors[1], width = "100%")
     })
 
@@ -502,7 +502,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
 
       donor_id <- selected_donor()
       req(donor_id)
-      title <- paste0("Donor ", donor_id, " (", ds, ")")
+      title <- paste0("Subject ", donor_id, " (", ds, ")")
       counts <- paste0(nrow(fg), " foreground cells | ", nrow(bg), " background cells")
       p + ggplot2::labs(
           title = title, subtitle = counts, alt = paste(title, counts),
@@ -656,7 +656,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       plot_df <- data.frame(umap1 = comp$.umap1, umap2 = comp$.umap2, donor_status = status,
                             islet_key = as.character(comp$islet_key), .key = comp$.key, stringsAsFactors = FALSE)
       donor <- paste0(comp$`Case ID`, " (", status, ")")
-      object_line <- paste0("Donor ", donor, "<br>", plot_df$islet_key)
+      object_line <- paste0("Subject ", donor, "<br>", plot_df$islet_key)
       title_n <- function(t) paste0(t, " (", format(nrow(plot_df), big.mark = ","), " objects)")
       discrete <- function(values, levels, pal, legend_title, title = title_n(label)) {
         plot_df$colour <- factor(values, levels = levels)
@@ -693,12 +693,12 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
         },
         donor_status = {
           lv <- intersect(c("ND", "Aab+", "T1D"), status)
-          discrete(status, lv, donor_colors_reactive()[lv], "Donor status")
+          discrete(status, lv, donor_colors_reactive()[lv], "Subject status")
         },
         donor = {
           ids <- unique(data.frame(id = comp$`Case ID`, status = status, label = donor))
           ids <- ids[order(match(ids$status, c("ND", "Aab+", "T1D")), suppressWarnings(as.numeric(ids$id))), ]
-          discrete(donor, ids$label, setNames(workbook_donor_palette(ids$id), ids$label), "Donor ID")
+          discrete(donor, ids$label, setNames(workbook_donor_palette(ids$id), ids$label), "Subject ID")
         },
         continuous(comp[[key]], label, sub(" (", "<br>(", label, fixed = TRUE))
       )
@@ -898,7 +898,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       fonts <- plotly_islet_fonts()
       donors <- m$donors
       hover_cluster <- paste0("Cluster ", donors$cluster, ": ", donors$objects, " objects, ", donors$donors,
-                              " donors; largest donor ", donors$top_donor, " holds ",
+                              " subjects; largest subject ", donors$top_donor, " holds ",
                               sprintf("%.0f%%", 100 * donors$top_donor_share))
       p <- plot_ly()
       if (identical(by, "donor")) {
@@ -916,10 +916,10 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           p <- p %>% add_trace(x = s$cluster, y = s$share, type = "bar",
                                name = paste0(donor_ids[i], " (", status_of[donor_ids[i]], ")"),
                                marker = list(color = pal[i]),
-                               hovertemplate = paste0("Donor ", donor_ids[i], " (", status_of[donor_ids[i]], ")<br>",
+                               hovertemplate = paste0("Subject ", donor_ids[i], " (", status_of[donor_ids[i]], ")<br>",
                                                       "Cluster %{x}: %{y:.0%} of its objects<extra></extra>"))
         }
-        legend_title <- "Donor"
+        legend_title <- "Subject"
       } else {
         bs <- m$by_status
         dcols <- donor_colors_reactive()
@@ -939,7 +939,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                             showarrow = FALSE, yanchor = "bottom", font = list(size = ISLET_FONT_SIZES$dense_min)) %>%
         layout(
           font = fonts$global, barmode = "stack",
-          title = list(text = paste0("Cluster membership by ", if (identical(by, "donor")) "donor" else "donor status",
+          title = list(text = paste0("Cluster membership by ", if (identical(by, "donor")) "donor" else "subject status",
                                      " (Leiden ", sub("^leiden_", "", m$leiden_col), ")"),
                        font = fonts$title),
           margin = list(t = 70),
@@ -990,13 +990,13 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
 
         write_islet_csv(file, out, islet_csv_header(
           "Spatial neighborhood measurements for islets and clusters",
-          paste("Donor groups:", paste(input$groups %||% "(all)", collapse = ", ")),
+          paste("Subject groups:", paste(input$groups %||% "(all)", collapse = ", ")),
           paste("Endocrine objects:", paste(sort(unique(as.character(prepared()$comp$object_class %||% "Islet"))), collapse = ", ")),
           paste("Phenotypes:", if (is.null(sel_phenos) || length(sel_phenos) == 0)
                                  "(none selected — no per-phenotype columns)"
                                else paste(phenotype_text(sel_phenos), collapse = ", ")),
           paste("Rows:", if (is.null(out)) 0 else nrow(out), "islets"),
-          "Scope: all donors in the selected groups (the tissue scatter above shows one donor at a time)."
+          "Scope: all subjects in the selected groups (the tissue scatter above shows one subject at a time)."
         ))
       }
     )
@@ -1157,16 +1157,16 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
         write_islet_csv(file, out, islet_csv_header(
           "Spatial — phenotype composition & enrichment",
           paste("Measure:", enrich_measure_label()),
-          paste("Interval:", if (stat_mode == "Median") "lo/hi = 25th/75th percentile of donor means"
-                             else "lo/hi = mean -/+ SEM of donor means"),
-          paste("Donor groups:", paste(input$groups %||% "(all)", collapse = ", ")),
+          paste("Interval:", if (stat_mode == "Median") "lo/hi = 25th/75th percentile of subject means"
+                             else "lo/hi = mean -/+ SEM of subject means"),
+          paste("Subject groups:", paste(input$groups %||% "(all)", collapse = ", ")),
           paste("Endocrine objects:", paste(sort(unique(as.character(prepared()$comp$object_class %||% "Islet"))), collapse = ", ")),
           paste("Phenotypes shown:", paste(phenotype_text(intersect(phenotype_partition_labels(input$enrich_phenos),
                                                                   names(phenotype_options()))) %||% "(none)", collapse = ", ")),
           paste("Bar-chart axis range:", if (identical(input$enrich_axis_range %||% "bulk", "all"))
-                  "Fit every donor value" else "Fit 99% of donor values (display only)"),
-          "All finite object values are included in each donor mean, including extreme enrichment z scores.",
-          "Rows: level=donor is each donor's mean over its objects; the other level summarizes those donor means."
+                  "Fit every subject value" else "Fit 99% of subject values (display only)"),
+          "All finite object values are included in each subject mean, including extreme enrichment z scores.",
+          "Rows: level=subject is each subject's mean over its objects; the other level summarizes those subject means."
         ))
       }
     )
@@ -1230,21 +1230,21 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
             div(style = ctrl_row,
               card_title("Phenotype composition & enrichment",
                 tags$p("The selected phenotypes in the intra region or the peri region (0–20 µm). The left chart summarizes",
-                       " each donor status across its donors; the heatmap shows each donor, grouped by status, so the",
-                       " spread behind each bar is visible. Each donor's value is the mean over its objects."),
+                       " each subject status across its subjects; the heatmap shows each subject, grouped by status, so the",
+                       " spread behind each bar is visible. Each subject's value is the mean over its objects."),
                 tags$p(tags$strong("Enrichment z"),
                        " (peri mode) compares each phenotype's count in an object's peri region with the count expected",
                        " from a reference proportion: z = (observed \u2212 expected) / \u221aexpected. z > 0 = more than",
                        " expected. Baseline Cohort uses the phenotype's proportion of all analyzed cells in the cohort, so",
-                       " a donor with more of it everywhere scores high: it measures how many there are near islets.",
-                       " Own tissue uses the donor's own proportion outside every endocrine object and its peri region: it",
+                       " a subject with more of it everywhere scores high: it measures how many there are near islets.",
+                       " Own tissue uses the subject's own proportion outside every endocrine object and its peri region: it",
                        " measures whether they gather at islets. Proportion modes show the raw fraction (0\u20131)",
                        " of each compartment's cells."),
                 tags$p("The endocrine and exocrine classes are left out. All finite object values are included in",
-                       " each donor mean; the points on the bars show those donor means. Axis range changes only",
-                       " the bar chart's display: Fit 99% of donor values",
-                       " marks off-scale donor means with open triangles whose hover gives their actual values;",
-                       " Fit every donor value shows the full range. The heatmap and CSV retain the full values.",
+                       " each subject mean; the points on the bars show those subject means. Axis range changes only",
+                       " the bar chart's display: Fit 99% of subject values",
+                       " marks off-scale subject means with open triangles whose hover gives their actual values;",
+                       " Fit every subject value shows the full range. The heatmap and CSV retain the full values.",
                        " The phenotype checkboxes and Region / Summary choices apply to both plots.")),
               radioButtons(ns("enrich_region"), "Region",
                            c("Peri (0–20 µm), enrichment z" = "peri",
@@ -1259,7 +1259,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
               radioButtons(ns("enrich_stat"), "Summary", c("Median", "Mean"),
                            selected = "Median", inline = TRUE),
               radioButtons(ns("enrich_axis_range"), "Axis range",
-                           choices = c("Fit 99% of donor values" = "bulk", "Fit every donor value" = "all"),
+                           choices = c("Fit 99% of subject values" = "bulk", "Fit every subject value" = "all"),
                            selected = "bulk", inline = TRUE)
             ),
             uiOutput(ns("enrich_pheno_filter")),
@@ -1282,7 +1282,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                        " (per phenotype or all cells) or a phenotype composition (stacked bars, one facet per status,",
                        " zero-anchored at the islet border), spanning islet interior to bulk tissue. Negative = inside",
                        " islet, positive = outside; the dashed line marks the border. Pooled per cell (descriptive)",
-                       " \u2014 every cell counts once, so donors with more cells weigh more.",
+                       " \u2014 every cell counts once, so subjects with more cells weigh more.",
                        " Download CSV exports the plotted table (density or",
                        " composition) with its settings in a # header."),
                 tags$p(tags$strong("Group by"),
@@ -1495,7 +1495,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
             rep(axis$lower, length(i)) else d$value[i]
           symbol <- switch(part, within = "circle", above = "triangle-up-open", below = "triangle-down-open")
           color <- if (clipped) islet_ink() else "#FFFFFF"
-          text <- paste0(phenotype_text(d$cell_type[i]), "<br>Donor ", d$case_id[i], " (", s, ")<br>",
+          text <- paste0(phenotype_text(d$cell_type[i]), "<br>Subject ", d$case_id[i], " (", s, ")<br>",
                          y_label, " = ", signif(d$value[i], 6),
                          if (clipped) "<br>Outside the displayed axis range" else "")
           p <- p %>% add_trace(
@@ -1517,8 +1517,8 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       p %>% layout(
         font = fonts$global,
         barmode = "overlay",
-        title = list(text = paste0(title_prefix, "<br><sup>Donor-level means, ", error_label, " (N=donors)",
-                                  if (off_scale) paste0("; ", off_scale, " donor values off scale") else "", "</sup>"),
+        title = list(text = paste0(title_prefix, "<br><sup>Subject-level means, ", error_label, " (N=subjects)",
+                                  if (off_scale) paste0("; ", off_scale, " subject values off scale") else "", "</sup>"),
                      font = fonts$title),
         xaxis = list(title = list(text = "", font = fonts$axis_title), type = "linear", tickmode = "array",
                      tickvals = seq_along(cell_order) - 1, ticktext = phenotype_text(cell_order),
@@ -1569,13 +1569,13 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       fonts <- plotly_islet_fonts()
       plot_ly(x = phenotype_text(colnames(mat)), y = rownames(mat), z = mat, type = "heatmap", colorscale = colorscale,
               zmin = zmin, zmax = zmax,
-              hovertemplate = paste0("%{x}<br>Donor %{y}<br>", label, " = %{z:.4f}<extra></extra>"),
+              hovertemplate = paste0("%{x}<br>Subject %{y}<br>", label, " = %{z:.4f}<extra></extra>"),
               colorbar = list(title = list(text = paste0(if (region == "peri") "z" else "Proportion",
                                                          if (lim$clipped > 0) paste0("<br>(", lim$clipped,
                                                            " beyond ", if (region == "peri") "\u00b1" else "",
                                                            signif(lim$limit, 2), ")") else ""),
                                            font = fonts$colorbar_title), tickfont = fonts$axis_tick)) %>%
-        layout(font = fonts$global, title = list(text = paste0(label, " by donor"), font = fonts$title),
+        layout(font = fonts$global, title = list(text = paste0(label, " by subject"), font = fonts$title),
                shapes = shapes,
                xaxis = list(title = list(text = ""), tickfont = fonts$axis_tick, tickangle = -30, automargin = TRUE),
                yaxis = list(title = list(text = ""), tickfont = list(size = ISLET_FONT_SIZES$dense_min),
@@ -1661,7 +1661,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           paste("Disease status:", paste(d$statuses, collapse = ", ")),
           if (length(n_by)) paste("Cells per status:", paste(names(n_by), formatC(n_by, big.mark = ","),
                                                              sep = " = ", collapse = "; ")),
-          "Pooled per cell: every cell counts once, so donors with more cells weigh more.",
+          "Pooled per cell: every cell counts once, so subjects with more cells weigh more.",
           if (composition) "value = proportion of the cells at that distance (or the cell count when Raw count) per 5 µm bin; distance_um is the bin position."
           else paste0("value = plotted density per µm with Gaussian smoothing (bandwidth ", CD_DENSITY_BW_UM,
                       " µm). raw_density = unsmoothed density in the same units. cells = observed bin count.")

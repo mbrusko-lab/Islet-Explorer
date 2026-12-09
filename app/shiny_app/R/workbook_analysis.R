@@ -105,7 +105,7 @@ workbook_trajectory_scores <- function(objects, donors, ready, fitted, resolutio
     fail("The registered count of fitted objects differs from the object table.")
   }
   if (!identical(workbook_count(ready[["n_donors"]]), n_donors)) {
-    fail("The registered count of donors differs from the fitted objects.")
+    fail("The registered count of subjects differs from the fitted objects.")
   }
   by_status <- ready[["fitted_by_status"]]
   observed <- as.list(table(trajectory$donor_status))
@@ -131,7 +131,7 @@ workbook_trajectory_scores <- function(objects, donors, ready, fitted, resolutio
   weights <- split(trajectory$donor_weight, trajectory$case_id)
   if (any(vapply(weights, function(w) diff(range(w)) > 1e-12, logical(1))) ||
       any(workbook_differs(vapply(weights, sum, numeric(1)), 1 / n_donors))) {
-    fail("The registered donor weights do not give each donor one value and the same total.")
+    fail("The registered subject weights do not give each subject one value and the same total.")
   }
   halves <- (trajectory$score_endocrine + trajectory$score_immune) / 2
   if (any(workbook_differs(trajectory$pseudotime_raw, round(halves, 9)))) {
@@ -140,13 +140,13 @@ workbook_trajectory_scores <- function(objects, donors, ready, fitted, resolutio
   percentile <- workbook_weighted_percentile(trajectory$pseudotime_raw, trajectory$donor_weight)
   if (any(trajectory$pseudotime_rank < 0 | trajectory$pseudotime_rank > 1) ||
       any(workbook_differs(trajectory$pseudotime_rank, percentile))) {
-    fail("The registered pseudotime is not the donor-weighted percentile of the score.")
+    fail("The registered pseudotime is not the subject-weighted percentile of the score.")
   }
 
   eligible_members <- split(seq_len(nrow(objects)), objects$case_id)
   donor_ids <- as.character(donors$case_id)
   if (anyDuplicated(donor_ids) || !setequal(donor_ids, names(eligible_members))) {
-    fail("The donor table does not list each donor with eligible objects once.")
+    fail("The subject table does not list each subject with eligible objects once.")
   }
   eligible_members <- eligible_members[donor_ids]
   members <- split(seq_len(nrow(trajectory)), factor(trajectory$case_id, levels = donor_ids))
@@ -154,25 +154,25 @@ workbook_trajectory_scores <- function(objects, donors, ready, fitted, resolutio
     paste(unique(objects$donor_status[i]), collapse = ", ")
   }, character(1))
   if (!isTRUE(all(donors$donor_status == donor_states))) {
-    fail("A donor's disease state differs between the donor table and its eligible objects.")
+    fail("A subject's disease state differs between the subject table and its eligible objects.")
   }
   if (!isTRUE(all(donors$n_objects == lengths(members)))) {
-    fail("A donor's object count differs from its fitted objects.")
+    fail("A subject's object count differs from its fitted objects.")
   }
   if (!isTRUE(all(donors$n_composition_objects == lengths(eligible_members)))) {
-    fail("A donor's count of eligible objects differs from the object table.")
+    fail("A subject's count of eligible objects differs from the object table.")
   }
   has_fit <- lengths(members) > 0L
   medians <- vapply(members[has_fit], function(i) stats::median(trajectory$pseudotime_rank[i]), numeric(1))
   if (any(workbook_differs(donors$median_pseudotime[has_fit], medians))) {
-    fail("A donor's median pseudotime differs from its fitted objects.")
+    fail("A subject's median pseudotime differs from its fitted objects.")
   }
   summary_fields <- c("median_score", "median_pseudotime", "q25_pseudotime", "q75_pseudotime")
   if (any(!is.na(donors[!has_fit, summary_fields]))) {
-    fail("A donor without fitted objects has registered trajectory summaries.")
+    fail("A subject without fitted objects has registered trajectory summaries.")
   }
   if (any(workbook_differs(donors$retained_share, donors$n_objects / donors$n_composition_objects, 1e-12))) {
-    fail("A donor's retained share is not its fitted objects divided by its eligible objects.")
+    fail("A subject's retained share is not its fitted objects divided by its eligible objects.")
   }
   trajectory
 }
@@ -191,7 +191,7 @@ workbook_public_endpoints <- function(endpoints, cell_path) {
   i <- match(endpoints$case_id[rows], census$case_id)
   if (anyNA(i) || anyDuplicated(i) || length(i) != nrow(census) ||
       !all(endpoints$denominator[rows] == census$cells[i])) {
-    stop("The whole-tissue cell inventory and registered donor denominators disagree.")
+    stop("The whole-tissue cell inventory and registered subject denominators disagree.")
   }
   endpoints$numerator[rows] <- census$unclassified[i]
   endpoints$percent[rows] <- 100 * census$unclassified[i] / census$cells[i]
@@ -204,7 +204,7 @@ workbook_public_contrasts <- function(contrasts, endpoints) {
   for (i in which(contrasts$endpoint == "unclassified")) {
     a <- d$percent[d$donor_status == contrasts$group_a[i]]
     b <- d$percent[d$donor_status == contrasts$group_b[i]]
-    if (min(length(a), length(b)) < 2L) stop("A registered donor comparison has fewer than two values per group.")
+    if (min(length(a), length(b)) < 2L) stop("A registered subject comparison has fewer than two values per group.")
     estimate <- mean(a) - mean(b)
     if (stats::var(a) + stats::var(b) > 0) {
       test <- stats::t.test(a, b, var.equal = FALSE)
@@ -287,7 +287,7 @@ workbook_analysis <- function(root = data_path()) {
     uniform_path <- file.path(root, "uniform_release.json")
     if (file.exists(uniform_path) && uses_current_cell_vocabulary(jsonlite::read_json(uniform_path))) {
       if (!identical(registry$cell_distance$relative_path, "spatial/cell_distance.parquet")) {
-        stop("Missing registered whole-tissue cell inventory for the donor endpoints.")
+        stop("Missing registered whole-tissue cell inventory for the subject endpoints.")
       }
       tables$endpoints <- workbook_public_endpoints(tables$endpoints, file.path(root, registry$cell_distance$relative_path))
       tables$contrasts <- workbook_public_contrasts(tables$contrasts, tables$endpoints)
@@ -424,14 +424,14 @@ workbook_view_ui <- function(id, section) {
   if (section == "trajectory") {
     return(shiny::tagList(
       workbook_card(
-        "Pseudotime by donor",
+        "Pseudotime by subject",
         shiny::p(paste0(
-          "Each box is one donor's objects on the axis and the marker is the donor median. Every donor is 1/",
-          analysis$ready$n_donors, " of the axis. The percentage under each donor is the share of that donor's ",
+          "Each box is one subject's objects on the axis and the marker is the subject median. Every subject is 1/",
+          analysis$ready$n_donors, " of the axis. The percentage under each subject is the share of that subject's ",
           "eligible objects that contain a typed intra β cell and are on the axis."
         )),
         plotly::plotlyOutput(ns("donors"), height = "470px"),
-        workbook_download(ns, "object_scores", "Download fitted objects"), workbook_download(ns, "donor_scores", "Download donor summaries")
+        workbook_download(ns, "object_scores", "Download fitted objects"), workbook_download(ns, "donor_scores", "Download subject summaries")
       )
     ))
   }
@@ -449,17 +449,17 @@ workbook_view_ui <- function(id, section) {
       class = "card", style = "padding:15px; margin:15px 0; overflow:visible;",
       shiny::tags$header(
         style = "display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 16px;",
-        shiny::h4("Unclassified and CHGA⁺ hormone-negative cells by donor"),
+        shiny::h4("Unclassified and CHGA⁺ hormone-negative cells by subject"),
         shiny::div(style = "display:flex; gap:6px; flex-wrap:wrap;",
-          workbook_download(ns, "endpoints", "Download donor values"),
+          workbook_download(ns, "endpoints", "Download subject values"),
           workbook_download(ns, "contrasts", "Download contrasts")
         )
       ),
       shiny::div(style = paste("display:grid; gap:12px 20px;",
         "grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));"),
-        panel("unclassified", "Unclassified", "Percent of all physically eligible tissue cells in each donor. Includes panel-undetected and unresolved cells and cells assigned only to the Endocrine, Immune or Vascular lineage (subtype undetermined)."),
+        panel("unclassified", "Unclassified", "Percent of all physically eligible tissue cells in each subject. Includes panel-undetected and unresolved cells and cells assigned only to the Endocrine, Immune or Vascular lineage (subtype undetermined)."),
         panel("chga_hormone_negative", "CHGA⁺ hormone-negative",
-          "Percent of typed intra endocrine cells (α, β, δ and CHGA⁺ hormone-negative) in each donor’s islets and clusters.")
+          "Percent of typed intra endocrine cells (α, β, δ and CHGA⁺ hormone-negative) in each subject’s islets and clusters.")
       )
     )))
   }
@@ -477,38 +477,53 @@ workbook_plotly <- function(p, name) {
 
 workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
   groups <- c("ND", "Aab+", "T1D")
+  fonts <- plotly_islet_fonts()
+  paper <- ISLET_THEME_PALETTE[[islet_theme_mode()]]$paper
   measured <- endpoints$percent[endpoints$endpoint %in% endpoint & is.finite(endpoints$percent)]
   top <- max(c(0, measured))
   ticks <- pretty(c(0, if (top > 0) top else 1), n = 4)
   p <- plotly::plot_ly()
+  means <- rep(NA_real_, length(groups))
   for (i in seq_along(groups)) {
     group <- groups[i]
     donors <- endpoints[endpoints$donor_status == group, , drop = FALSE]
-    # Reuse donor positions on both panels, including donors with a zero numerator.
+    # Reuse subject positions on both panels, including subjects with a zero numerator.
     ids <- sort(unique(as.integer(donors$case_id)))
     d <- donors[donors$endpoint %in% endpoint & is.finite(donors$percent), , drop = FALSE]
     if (!nrow(d)) next
+    means[i] <- mean(d$percent)
     offsets <- if (length(ids) > 1L) seq(-0.32, 0.32, length.out = length(ids)) else 0
     x <- i + offsets[match(as.integer(d$case_id), ids)]
     p <- plotly::add_trace(p, type = "scatter", mode = "markers",
       x = x, y = d$percent, key = as.character(d$case_id), name = group, showlegend = FALSE,
-      text = paste0("Donor ", d$case_id, " (", group, ")<br>", d$numerator, " / ", d$denominator,
+      text = paste0("Subject ", d$case_id, " (", group, ")<br>", d$numerator, " / ", d$denominator,
         " cells<br>", signif(d$percent, 4), "%"),
       hoverinfo = "text", cliponaxis = FALSE,
-      marker = list(size = 10, color = unname(colors[group]), line = list(width = 0.6, color = "#333333")))
+      marker = list(size = 10, color = unname(colors[group]), line = list(width = 0.6, color = paper)))
+  }
+  # Mean of the subject values in each disease group: one bar across the group's points.
+  has <- is.finite(means)
+  if (any(has)) {
+    n <- vapply(groups, function(g) sum(endpoints$donor_status == g & endpoints$endpoint %in% endpoint &
+      is.finite(endpoints$percent)), integer(1))
+    for (i in which(has)) {
+      p <- plotly::add_trace(p, type = "scatter", mode = "lines", x = c(i - 0.4, i + 0.4), y = rep(means[i], 2),
+        showlegend = FALSE, line = list(color = islet_ink(), width = 3), hoverinfo = "text",
+        text = sprintf("%s mean of %d subjects: %s%%", groups[i], n[i], signif(means[i], 4)), inherit = FALSE)
+    }
   }
   if (!length(measured)) {
     p <- plotly::add_trace(p, x = numeric(), y = numeric(), type = "scatter", mode = "markers", showlegend = FALSE)
-    p <- plotly::layout(p, annotations = list(list(text = "No measured donor values", x = 0.5, y = 0.5,
+    p <- plotly::layout(p, annotations = list(list(text = "No measured subject values", x = 0.5, y = 0.5,
       xref = "paper", yref = "paper", showarrow = FALSE)))
   }
-  p <- plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55),
-    font = list(family = "Arial", color = "#000000"), paper_bgcolor = "white", plot_bgcolor = "white",
-    hoverlabel = list(bgcolor = "white", font = list(family = "Arial", color = "#000000")),
-    xaxis = list(title = "Disease group", range = c(0.5, 3.5), tickmode = "array",
-      tickvals = seq_along(groups), ticktext = groups, showgrid = FALSE, zeroline = FALSE),
-    yaxis = list(title = "Cells (%)", range = c(0, max(ticks)), tickmode = "array", tickvals = ticks[ticks >= 0]))
-  plotly_islet_config(p, paste0("donor_", endpoint), theme_mode = "light")
+  p <- plotly::layout(p, margin = list(l = 53, r = 15, t = 12, b = 55), font = fonts$global,
+    xaxis = list(title = list(text = "Disease group", font = fonts$axis_title), tickfont = fonts$axis_tick,
+      range = c(0.5, 3.5), tickmode = "array", tickvals = seq_along(groups), ticktext = groups,
+      showgrid = FALSE, zeroline = FALSE),
+    yaxis = list(title = list(text = "Cells (%)", font = fonts$axis_title), tickfont = fonts$axis_tick,
+      range = c(0, max(ticks)), tickmode = "array", tickvals = ticks[ticks >= 0]))
+  plotly_islet_config(p, paste0("subject_", endpoint))
 }
 
 # One box per donor over the pseudotime of its fitted objects, with a marker at the registered donor median.
@@ -520,7 +535,7 @@ workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
   share <- sprintf("%.0f%%", 100 * donors$retained_share)
   whole <- function(x) formatC(x, format = "d", big.mark = ",")
   hover <- paste0(
-    "Donor ", donors$case_id, " (", donors$donor_status, ")",
+    "Subject ", donors$case_id, " (", donors$donor_status, ")",
     "<br>On the axis: ", whole(donors$n_objects), " of ", whole(donors$n_composition_objects),
     " eligible objects (", share, ")",
     "<br>Median pseudotime: ", sprintf("%.3f", donors$median_pseudotime),
@@ -548,7 +563,7 @@ workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
   }
   p <- workbook_plotly(p, "shared_score_by_donor")
   xaxis <- list(
-    title = "Donor ID (% of the donor's eligible objects on the axis)", type = "category",
+    title = "Subject ID (% of the subject's eligible objects on the axis)", type = "category",
     categoryorder = "array", categoryarray = donors$case_id, tickmode = "array", tickvals = donors$case_id,
     ticktext = paste0(donors$case_id, "<br>", share), tickangle = 0, automargin = TRUE
   )
@@ -556,7 +571,7 @@ workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
   if (any(donors$n_objects == 0L)) xaxis$range <- c(-0.5, nrow(donors) - 0.5)
   plotly::layout(p,
     xaxis = xaxis,
-    yaxis = list(title = "Pseudotime (donor-balanced percentile)", range = c(0, 1), hoverformat = ".3f")
+    yaxis = list(title = "Pseudotime (subject-balanced percentile)", range = c(0, 1), hoverformat = ".3f")
   )
 }
 

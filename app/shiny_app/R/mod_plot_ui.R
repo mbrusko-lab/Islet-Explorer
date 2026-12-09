@@ -35,7 +35,7 @@ plot_main_ui <- function(id, extra_panel = NULL) {
           cell_typing_help(),
           unclassified_help_ui(),
           tags$p(tags$strong("Filters."),
-                 " Selecting an autoantibody includes donors with a recorded positive for any checked assay. IAA includes IAA and micro-IAA.",
+                 " Selecting an autoantibody includes subjects with a recorded positive for any checked assay. IAA includes IAA and micro-IAA.",
                  " The diameter range keeps objects within it. The bin width sets the diameter bins of the",
                  " Against diameter summary. Exclude zero values applies to the card it names.")),
         # Four titled groups in equal columns (owner, 2026-10-21: a more organized control center).
@@ -50,8 +50,8 @@ plot_main_ui <- function(id, extra_panel = NULL) {
             uiOutput(ns("metric_selector")),
             uiOutput(ns("macrophage_reportability_note"))
           ),
-          control_group("Donors",
-            checkboxGroupInput(ns("groups"), "Donor status",
+          control_group("Subjects",
+            checkboxGroupInput(ns("groups"), "Subject status",
                                choices = c("ND", "Aab+", "T1D"),
                                selected = c("ND", "Aab+", "T1D"),
                                inline = TRUE),
@@ -79,7 +79,7 @@ plot_main_ui <- function(id, extra_panel = NULL) {
       control_panel("View controls",
         help = list(
           tags$p("View controls change how the plots are drawn, not what they contain. The groups marked \"both",
-                 " plots\" apply to both cards, whatever they plot; the Against diameter and By donor status groups",
+                 " plots\" apply to both cards, whatever they plot; the Against diameter and By subject status groups",
                  " apply to those plot types (Log2 scale x-axis also to Density against diameter). Click the panel's",
                  " title to open or close it."),
           tags$p(tags$strong("Axis range."),
@@ -93,10 +93,10 @@ plot_main_ui <- function(id, extra_panel = NULL) {
         control_grid(
           control_group("Color (both plots)",
             selectInput(ns("plot_color_by"), "Color points by",
-                        choices = c("Donor Status" = "donor_status", "Donor ID" = "donor_id"),
+                        choices = c("Subject Status" = "donor_status", "Subject ID" = "donor_id"),
                         selected = "donor_status"),
             # Non-namespaced: global donor palette, synced with Trajectory and Spatial (app.R).
-            selectInput("sidebar_donor_palette", "Donor status colors",
+            selectInput("sidebar_donor_palette", "Subject status colors",
                         choices = names(DONOR_PALETTES), selected = "Bright")
           ),
           control_group("Points and axis (both plots)",
@@ -119,7 +119,7 @@ plot_main_ui <- function(id, extra_panel = NULL) {
                          selected = "None", inline = TRUE),
             checkboxInput(ns("log_scale_x"), "Log2 scale x-axis", value = FALSE)
           ),
-          control_group("By donor status",
+          control_group("By subject status",
             radioButtons(ns("dist_type"), "Plot type", choices = c("Violin", "Box"),
                          selected = "Violin", inline = TRUE)
           )

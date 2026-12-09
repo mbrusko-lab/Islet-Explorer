@@ -46,6 +46,20 @@ pending-decision language and service snapshots below are historical.
 
 Deep details for the modular Shiny app under `app/shiny_app/`. The top-level `CLAUDE.md` covers the entrypoint architecture, root-level outputs, shared reactive state, and data loading. This file documents per-tab features and conventions.
 
+## Owner display rules (2026-12-09)
+
+- **"Subject", never "donor", in anything a reviewer reads**: labels, titles, help text, hover text, legends,
+  messages and CSV provenance headers. Internal identifiers keep their names (`donor_status`, `TRAJ_DONOR_FIELDS`,
+  the data column `Donor Status`, file names). Text read from a release file goes through `subject_wording()`
+  (`00_globals.R`) when displayed; the file itself is not changed.
+- **No clinical or demographic colourings on the PAGA panels** (owner: "All clinical options need to be removed").
+- **Trajectory scatter defaults**: 95% CI bands on, point size 3.7.
+- **Plot tab**: the Unclassified / CHGA+ hormone-negative card follows the app theme and draws each disease group's
+  mean of the subject values; the per-status object-count chart has no legend (the groups are on the x axis).
+- **UMAP continuous colours**: a positive measure whose 99th percentile exceeds ten times its median (object area)
+  is coloured on a log10 scale with ticks in its own units (`umap_colour_is_skewed()`, `umap_log_ticks()`), so the
+  points are not nearly all black. Fractions keep their fixed 0-1 linear scale.
+
 ## Spatial Neighborhood Analysis
 
 See [`docs/spatial.md`](docs/spatial.md) for full details — peri-islet metrics, tab layout (Phase 9+13+15), neighborhood-card server architecture, KDE selector race fix, tissue scatter design.

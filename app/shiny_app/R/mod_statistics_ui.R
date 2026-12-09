@@ -50,12 +50,12 @@ statistics_ui <- function(id) {
          style = "margin: 0 0 6px 0; font-size: 16px; color: #2c4760;"),
       p(style = "margin: 0 0 6px 0; font-size: 13px; line-height: 1.5; color: #333;",
         tags$strong("What it does."), " Compares the selected feature across ",
-        tags$strong("ND, Aab+, and T1D"), " donors with a single, pre-specified ",
+        tags$strong("ND, Aab+, and T1D"), " subjects with a single, pre-specified ",
         "workflow that avoids pseudoreplication. The primary test is a ",
-        tags$strong("linear mixed-effects model"), " with donor as a random intercept. ",
-        "A conservative donor-level cross-check is reported as a sensitivity analysis, and its ",
+        tags$strong("linear mixed-effects model"), " with subject as a random intercept. ",
+        "A conservative subject-level cross-check is reported as a sensitivity analysis, and its ",
         "parametric vs. non-parametric form is ", tags$strong("chosen automatically"),
-        " from the normality of the donor means — not left as a knob to flip."),
+        " from the normality of the subject means — not left as a knob to flip."),
       p(style = "margin: 0 0 6px 0; font-size: 13px; line-height: 1.5; color: #333;",
         tags$strong("What you get."), " One headline result (mixed-effects p + ICC) and an ",
         "effect-size forest plot up front. Secondary tests, size-stratified per-bin patterns, ",
@@ -121,7 +121,7 @@ statistics_ui <- function(id) {
                 sliderInput(ns("stats_outlier_z"), "Outlier z-threshold",
                             min = 0.5, max = 10, value = 3, step = 0.5),
                 tags$small(style = "color: #888; display: block; margin-top: -6px; line-height: 1.3;",
-                  "Robust median/MAD |z| per donor status. Excluded points drop from every test."),
+                  "Robust median/MAD |z| per subject status. Excluded points drop from every test."),
                 uiOutput(ns("stats_outlier_count"))
               ),
               column(3,
@@ -160,10 +160,10 @@ statistics_ui <- function(id) {
 
     # ===== SECTION 2: Primary Result =====
     section_heading("2", "Primary Result",
-                    "One pre-specified test: a mixed-effects model with donor random intercept. Effect sizes are foregrounded over p-values.",
+                    "One pre-specified test: a mixed-effects model with subject random intercept. Effect sizes are foregrounded over p-values.",
                     tip = paste0("The headline is the mixed-effects omnibus p (fixed α = 0.05) with ICC. ",
                                  "The forest plot shows pairwise Cohen's d with 95% CI. Secondary and ",
-                                 "donor-level tests are collapsed under the Sensitivity check.")),
+                                 "subject-level tests are collapsed under the Sensitivity check.")),
 
     uiOutput(ns("pseudorep_banner")),
 
@@ -178,7 +178,7 @@ statistics_ui <- function(id) {
         div(class = "card", style = "padding: 15px; margin-bottom: 15px; height: 100%;",
           h5("Effect Size Forest Plot"),
           tags$small(style = "color: #888; display: block; margin-bottom: 8px;",
-            "Pairwise difference between donor means, in the feature's own units, with a ",
+            "Pairwise difference between subject means, in the feature's own units, with a ",
             "Welch 95% CI. Magnitude and its uncertainty carry more information than a ",
             "p-value alone, especially with N=5 per group. The unstandardised difference ",
             "leads because a pooled-SD effect size (Cohen's d) needs the groups to have ",
@@ -197,11 +197,11 @@ statistics_ui <- function(id) {
                          "padding: 8px 14px; background: #fbfcfd;"),
           tags$summary(
             style = "cursor: pointer; font-weight: 600; font-size: 13px; color: #4477AA;",
-            "Sensitivity check — secondary & donor-level tests ",
+            "Sensitivity check — secondary & subject-level tests ",
             tags$span(style = "font-weight: 400; color: #999; font-size: 12px;",
                       "— cross-checks for the primary result; interpret alongside, not instead of, it")),
           tags$p(style = "font-size: 12px; color: #888; margin: 8px 0 10px 0; line-height: 1.4;",
-            "These tests re-examine the same data from more conservative angles (donor means, ",
+            "These tests re-examine the same data from more conservative angles (subject means, ",
             "mixed-effects pairwise contrasts). They exist to confirm the primary result is ",
             "robust — not as an alternative menu to pick the smallest p-value from."),
           h5("Hypothesis Testing"),
@@ -214,7 +214,7 @@ statistics_ui <- function(id) {
     section_heading("3", "Exploratory & Size-Dependent Patterns",
                     "Descriptive, hypothesis-generating views: integrated AUC and per-size-bin tests. Not confirmatory.",
                     tip = paste0("AUC integrates the binned per-status means. Per-bin ANOVA and ",
-                                 "Kendall τ use donor means within fixed 50 µm diameter bins, ",
+                                 "Kendall τ use subject means within fixed 50 µm diameter bins, ",
                                  "BH-corrected across bins. These are exploratory and are NOT corrected ",
                                  "across features — treat as hypothesis-generating.")),
 
@@ -235,7 +235,7 @@ statistics_ui <- function(id) {
       fluidRow(style = "display: flex; flex-wrap: wrap;",
         column(4,
           div(class = "card", style = "padding: 15px; margin-bottom: 15px; height: 100%;",
-            h5("Area Under Curve By Donor Group"),
+            h5("Area Under Curve By Subject Group"),
             tags$small(style = "color: #888; display: block; margin-bottom: 8px;",
               "Trapezoidal integral of the binned mean feature value across islet diameters, ",
               "per group. Descriptive summary — no inferential test."),
@@ -249,9 +249,9 @@ statistics_ui <- function(id) {
           div(class = "card", style = "padding: 15px; margin-bottom: 15px; height: 100%;",
             h5("Stratified Tests By Islet Diameter"),
             tags$small(style = "color: #888; display: block; margin-bottom: 8px;",
-              "Donor-level means within each fixed 50 µm size bin, BH-corrected across bins. ",
+              "Subject-level means within each fixed 50 µm size bin, BH-corrected across bins. ",
               "Hover a cell for the per-group coverage behind that specific test. ",
-              "A bin needs \u2265 2 groups with \u2265 2 donors each; the same rule gates the ANOVA, ",
+              "A bin needs \u2265 2 groups with \u2265 2 subjects each; the same rule gates the ANOVA, ",
               "Kendall \u03c4 and the pairwise rows, so no pairwise contrast appears without an ",
               "omnibus behind it. Counts per bin, and any bins that failed the rule, are ",
               "listed below the plot."),
@@ -277,9 +277,9 @@ statistics_ui <- function(id) {
 
     # ===== SECTION 4: Confounders & Demographics =====
     section_heading("4", "Confounders & Demographics",
-                    "Do demographics explain the effect? Age, sex, autoantibody count, and a covariate-adjusted donor-level model.",
+                    "Do demographics explain the effect? Age, sex, autoantibody count, and a covariate-adjusted subject-level model.",
                     tip = paste0("Demographic confounders (age, sex, AAb count) and a covariate-adjusted ",
-                                 "donor-level linear model. Sex-stratified pairwise tests are BH-corrected ",
+                                 "subject-level linear model. Sex-stratified pairwise tests are BH-corrected ",
                                  "across the 6 contrasts (3 pairs x 2 sexes). Exploratory.")),
 
     fluidRow(

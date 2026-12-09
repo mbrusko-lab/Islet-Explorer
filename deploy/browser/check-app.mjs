@@ -440,7 +440,7 @@ try {
         const status = (document.querySelector('#traj-traj_status')?.textContent || '')
           .replace(/(\d),(?=\d{3})/g, '$1');
         const m = status.match(new RegExp('(\\d+) eligible objects \\| (\\d+) on the axis ' +
-          '\\(at least one typed intra β cell\\) \\| (\\d+) donors, each 1/(\\d+) of the axis'));
+          '\\(at least one typed intra β cell\\) \\| (\\d+) subjects, each 1/(\\d+) of the axis'));
         const [scatter, ...panels] = plots.map(id => (document.getElementById(id)?.data || [])
           .filter(t => t.meta?.trajectory_role === 'islet').flatMap(t => Array.from(t.key)));
         const drawn = new Set(scatter);
@@ -494,16 +494,16 @@ try {
       }, {}, title);
       const statisticsStart = start => page.waitForFunction(start =>
         (document.getElementById('traj-traj_feature_stats')?.textContent || '').trim().startsWith(start), {}, start);
-      await axisTitled('Pseudotime (donor-balanced percentile)');
+      await axisTitled('Pseudotime (subject-balanced percentile)');
       await statisticsStart('Input of the score (endocrine half)');
       const percentile = await axis();
       if (!(await choose('traj-pt_scale', 'score'))) return false;
       await axisTitled('Score (0 = ND mean)');
       const score = await axis();
       await choose('traj-pt_scale', 'percentile');
-      await axisTitled('Pseudotime (donor-balanced percentile)');
+      await axisTitled('Pseudotime (subject-balanced percentile)');
       if (!(await choose('traj-traj_fraction_feature', 'Acinar cell [peri]'))) return false;
-      await statisticsStart('Within-donor partial correlation with the score');
+      await statisticsStart('Within-subject partial correlation with the score');
       await choose('traj-traj_fraction_feature', 'Endothelium Lymphatic [intra]');
       await statisticsStart('Not estimable');
       await choose('traj-traj_y_mode', 'marker');

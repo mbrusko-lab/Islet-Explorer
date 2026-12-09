@@ -81,7 +81,7 @@ def plan(tag):
             assert pd.isna(previous.at[uid,"core_plus_peri_wkb"])
         else:
             assert hashlib.sha256(previous.at[uid,"core_plus_peri_wkb"]).hexdigest() == row.previous_intra_plus_peri_sha256
-        assert hashlib.sha256(previous.at[uid,"core_wkb"]).hexdigest() == row.intra_sha256
+        assert hashlib.sha256(expected.at[uid,"core_wkb"]).hexdigest() == row.intra_sha256
         assert hashlib.sha256(row.intra_plus_peri_wkb).hexdigest() == row.intra_plus_peri_sha256
         expected.at[uid,"core_plus_peri_wkb"] = row.intra_plus_peri_wkb
     # An object that is no longer an Islet or Cluster loses its peri layer.
@@ -113,9 +113,8 @@ def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, ce
 
     With copy_to, write the features of final in its order: its cores, then the peri layers of its Islets and
     Clusters. A renamed or reclassified object gets its final name, class and classification, and a gained peri
-    layer gets a feature in the producer's form. A reshaped Single (in cells, mapped to its assigned cell count) gets
-    its final intra outline and count. An object whose core completeness changed (in complete, mapped to its final
-    value) gets it on its intra feature."""
+    layer gets a feature in the producer's form. Edited cores get their final intra outline; changed cell counts and
+    completeness flags come from the final scientific tables."""
     cells = cells or {}
     complete = complete or {}
     core_geometry_changed = set(core_geometry_changed)
@@ -164,21 +163,18 @@ def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, ce
             if key in source:
                 contents = source[key]
                 if peri and uid in changes.index:
-                    new = shapely.from_wkb(changes.at[uid, "intra_plus_peri_wkb"]).union(shapely.from_wkb(geom.at[uid, "core_wkb"]))
+                    new = shapely.from_wkb(changes.at[uid, "intra_plus_peri_wkb"]).union(shapely.from_wkb(final.at[uid, "core_wkb"]))
                     parts = contents.split(b',"geometry":', 1)
                     assert len(parts) == 2
                     contents = parts[0] + b',"geometry":' + shapely.to_geojson(new).encode() + b'}'
                 updates = {}
-                if not peri and uid in cells:
-                    parts = contents.split(b',"geometry":', 1)
-                    assert len(parts) == 2
-                    contents = parts[0] + b',"geometry":' + shapely.to_geojson(shapely.from_wkb(final.at[uid, "core_wkb"])).encode() + b'}'
-                    updates["assigned_instanseg_cells"] = int(cells[uid])
-                elif not peri and uid in core_geometry_changed:
+                if not peri and uid in core_geometry_changed:
                     parts = contents.split(b',"geometry":', 1)
                     assert len(parts) == 2
                     contents = parts[0] + b',"geometry":' + shapely.to_geojson(
                         shapely.from_wkb(final.at[uid, "core_wkb"])).encode() + b'}'
+                if not peri and uid in cells:
+                    updates["assigned_instanseg_cells"] = int(cells[uid])
                 if not peri and uid in complete:
                     updates["core_complete"] = bool(complete[uid])
                 if (name, cls) != (geom.at[uid, "new_name"]+("_exp20um" if peri else ""), geom.at[uid, "new_class"]):
@@ -195,7 +191,7 @@ def check_gson(path, geom, copy_to=None, deaths=(), changes=None, final=None, ce
             else:
                 # A gained peri layer: the producer's peri feature for this object.
                 assert peri and uid in changes.index and pd.isna(geom.at[uid, "core_plus_peri_wkb"]), (path.name, key)
-                new = shapely.from_wkb(changes.at[uid, "intra_plus_peri_wkb"]).union(shapely.from_wkb(geom.at[uid, "core_wkb"]))
+                new = shapely.from_wkb(changes.at[uid, "intra_plus_peri_wkb"]).union(shapely.from_wkb(final.at[uid, "core_wkb"]))
                 values = {"name": name, "object_class": cls, "classification": {"name": "IsletExpanded"}, "parent_core_uuid": uid}
                 contents = compact(key) + b',"properties":' + compact(values) + b',"geometry":' + shapely.to_geojson(new).encode() + b'}'
             stream.write((b',' if kept else b'') + FEATURE + contents)
@@ -233,10 +229,12 @@ def component_counts(tag, previous, expected, dead, changes, src, dest, reshaped
                 hits = idx.query(poly,predicate="intersects")
                 return int(np.count_nonzero(shapely.area(shapely.intersection(shapes[hits],poly)) > 0))
             for uid in changes.index:
+                previous_intra = shapely.from_wkb(previous.at[uid,"core_wkb"])
                 intra = shapely.from_wkb(expected.at[uid,"core_wkb"])
-                before = None if uid in gained else shapely.from_wkb(previous.at[uid,"core_plus_peri_wkb"]).union(intra)
+                before = None if uid in gained else shapely.from_wkb(previous.at[uid,"core_plus_peri_wkb"]).union(previous_intra)
                 after = shapely.from_wkb(expected.at[uid,"core_plus_peri_wkb"]).union(intra)
-                for region, p, q in [("core",intra,intra), ("peri",None if before is None else before.difference(intra),after.difference(intra)), ("core_plus_peri",before,after)]:
+                before_peri = None if before is None else before.difference(previous_intra)
+                for region, p, q in [("core",previous_intra,intra), ("peri",before_peri,after.difference(intra)), ("core_plus_peri",before,after)]:
                     k=(uid,region,code)
                     old_count = None if p is None else recount(p)
                     assert p is None or old_count == old.at[k,"component_count"], (tag,k,old_count,old.at[k,"component_count"])
@@ -315,17 +313,15 @@ def build(tag):
     served_dead = dead.append(edge)
     served_changes = changes.drop(index=changes.index.intersection(edge))
     reshaped = object_calls.reshaped(tag)
-    ring_changed = sorted(set(object_calls.geometry_changed(tag)).intersection(served.index))
+    changed_cores = sorted(set(object_calls.geometry_changed(tag)).intersection(served.index))
     assert not set(reshaped) & set(edge)
-    objects = pd.read_parquet(SCI/"objects"/(tag+".parquet"), columns=["reviewed_core_cells_all"]) if reshaped else None
-    cells = {uid: int(objects.at[uid, "reviewed_core_cells_all"]) for uid in reshaped}
-    assert all(n == 1 for n in cells.values()), tag
-    # A served object whose completeness changed was left incomplete by its classifier component only: it is complete.
-    flipped = [uid for uid in object_calls.edge_changed(tag) if uid in served.index]
-    complete = object_calls.completeness(tag).loc[flipped].to_dict()
-    assert all(complete.values()), tag
-    rewritten = bool(len(dead)) or bool(object_calls.changed(tag)) or bool(reshaped) or bool(ring_changed) \
-        or bool(len(edge)) or bool(flipped)
+    count, flag = "reviewed_core_cells_all", "corrected_core_complete"
+    objects = pd.read_parquet(SCI/"objects"/(tag+".parquet"), columns=[count,flag]).loc[served.index]
+    original = pd.read_parquet(BASE/"scientific/objects"/(tag+".parquet"), columns=[count,flag]).loc[served.index]
+    assert objects.loc[reshaped,count].eq(1).all(), tag
+    cells = objects.loc[objects[count].ne(original[count]),count].to_dict()
+    complete = objects.loc[objects[flag].ne(original[flag]),flag].to_dict()
+    rewritten = bool(len(dead) or object_calls.changed(tag) or reshaped or changed_cores or len(edge) or cells or complete)
     if not rewritten:
         assert changes.empty
         share(src_gson, gson)
@@ -333,13 +329,13 @@ def build(tag):
     else:
         temp = gson.with_suffix(".writing.gz")
         native_tail, _ = check_gson(src_gson, previous, temp, served_dead, served_changes, served, cells, complete,
-                                    ring_changed)
+                                    set(changed_cores) | set(reshaped))
         assert temp.exists()
         check_tail, properties = check_gson(temp, served)
         assert native_tail == check_tail
         temp.replace(gson)
     patches = component_counts(tag, previous, served, served_dead, served_changes, src_parquet, counts, reshaped,
-                               ring_changed)
+                               changed_cores)
     count_frame = pd.read_parquet(counts)
     assert set(count_frame.object_id)==set(served.index)
     masks = check_masks(tag)
@@ -355,7 +351,7 @@ def build(tag):
     if not object_calls.served():
         decision.update(unclassed=object_calls.unclassed(tag), class_changes=object_calls.changed(tag),
                         acquisition_edge_cut=edge.tolist(), singles_given_their_cell_outline=reshaped,
-                        core_completeness_changes=flipped,
+                        core_completeness_changes=list(complete),
                         lost_peri=[uid for uid in served.index if served.at[uid,"new_class"] == SINGLE and previous.at[uid,"new_class"] != SINGLE],
                         gained_peri=[uid for uid in served_changes.index if pd.isna(previous.at[uid,"core_plus_peri_wkb"])])
     write_json(HERE/"receipts"/(tag+".json"),decision)

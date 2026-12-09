@@ -1186,7 +1186,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
       selected <- if (!is.null(prev)) remap_macrophage_selection(prev, labels) else labels
       # Grouped, with All | None per group and for the list (owner, 2026-10-27).
       tagList(
-        tags$label("Phenotypes shown", style = "font-weight: 600; font-size: 13px; margin: 0 0 2px;"),
+        div(class = "control-group-title", "Phenotypes shown"),
         phenotype_group_checkboxes(ns("enrich_phenos"), labels, selected = selected,
                                    marker_input_id = if (root_has_marker_profile_labels()) ns("mac_markers_enrich"),
                                    markers = isolate(macrophage_markers())))
@@ -1245,24 +1245,38 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                        " the bar chart's display: Fit 99% of subject values",
                        " marks off-scale subject means with open triangles whose hover gives their actual values;",
                        " Fit every subject value shows the full range. The heatmap and CSV retain the full values.",
-                       " The phenotype checkboxes and Region / Summary choices apply to both plots.")),
-              radioButtons(ns("enrich_region"), "Region",
-                           c("Peri (0–20 µm), enrichment z" = "peri",
-                             "Intra (proportion)" = "core",
-                             "Peri (0–20 µm), proportion" = "peri_prop"),
-                           selected = "peri", inline = TRUE),
-              conditionalPanel(
-                condition = paste0("input['", ns("enrich_region"), "'] == 'peri'"),
-                radioButtons(ns("enrich_baseline"), "Baseline",
-                             c("Cohort" = "cohort", "Own tissue" = "own"), selected = "cohort", inline = TRUE)
+                       " The phenotype checkboxes and Region / Summary choices apply to both plots."))),
+            # One block above the plots (owner, 2026-12-09: "reorganized to minimize wasted space"): the four
+            # choices in a compact grid at the left, the phenotype checkboxes beside them.
+            tags$style(HTML(paste0(
+              ".nbr-enrich-controls{display:grid;grid-template-columns:minmax(0,10fr) minmax(0,13fr);gap:6px 24px;",
+              "align-items:start;margin-bottom:6px;}",
+              ".nbr-enrich-controls .control-grid{margin:0;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.4fr);}",
+              ".nbr-enrich-phenos .pheno-groups{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 14px;}",
+              "@media (max-width:1100px){.nbr-enrich-controls{grid-template-columns:1fr;}}"))),
+            div(class = "nbr-enrich-controls",
+              control_grid(columns = 3,
+                control_group("Region",
+                  radioButtons(ns("enrich_region"), NULL,
+                               c("Peri (0–20 µm), enrichment z" = "peri",
+                                 "Intra (proportion)" = "core",
+                                 "Peri (0–20 µm), proportion" = "peri_prop"),
+                               selected = "peri")),
+                control_group("Summary",
+                  radioButtons(ns("enrich_stat"), NULL, c("Median", "Mean"),
+                               selected = "Median", inline = TRUE),
+                  conditionalPanel(
+                    condition = paste0("input['", ns("enrich_region"), "'] == 'peri'"),
+                    div(class = "control-group-title", style = "margin-top: 4px;", "Baseline"),
+                    radioButtons(ns("enrich_baseline"), NULL,
+                                 c("Cohort" = "cohort", "Own tissue" = "own"), selected = "cohort", inline = TRUE))),
+                control_group("Axis range",
+                  radioButtons(ns("enrich_axis_range"), NULL,
+                               choices = c("Fit 99% of subject values" = "bulk", "Fit every subject value" = "all"),
+                               selected = "bulk"))
               ),
-              radioButtons(ns("enrich_stat"), "Summary", c("Median", "Mean"),
-                           selected = "Median", inline = TRUE),
-              radioButtons(ns("enrich_axis_range"), "Axis range",
-                           choices = c("Fit 99% of subject values" = "bulk", "Fit every subject value" = "all"),
-                           selected = "bulk", inline = TRUE)
+              div(class = "nbr-enrich-phenos", uiOutput(ns("enrich_pheno_filter")))
             ),
-            uiOutput(ns("enrich_pheno_filter")),
             fluidRow(
               column(6, plotlyOutput(ns("enrichment_bars"), height = "500px")),
               column(6,
@@ -1312,20 +1326,20 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
             ),
             tagList(
               div(class = "distance-profile-controls",
-                control_grid(columns = 3,
+                control_grid(columns = 6,
                   control_group("Distance To",
                     # Older roots carry only distance to Islet or Cluster.
                     if (cell_distance_has_islet_distance())
                       radioButtons(ns("dist_to"), NULL,
                                    choices = c("Nearest Islet" = "signed_dist_islet",
                                                "Nearest Islet or Cluster" = "signed_dist"),
-                                   selected = "signed_dist_islet", inline = TRUE)
+                                   selected = "signed_dist_islet")
                   ),
                   control_group("Plot",
                     radioButtons(ns("dist_ptype"), NULL,
                                  choices = c("Density curves" = "density",
                                              "Composition bars" = "composition"),
-                                 selected = "density", inline = TRUE)
+                                 selected = "density")
                   ),
                   control_group("Disease Status",
                     checkboxGroupInput(ns("dist_status"), NULL,
@@ -1335,12 +1349,12 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
                   control_group("Group By",
                     radioButtons(ns("dist_mode"), NULL,
                                  choices = c("Phenotype" = "phenotype", "Marker+" = "marker"),
-                                 selected = "phenotype", inline = TRUE)
+                                 selected = "phenotype")
                   ),
                   control_group("Y-Axis",
                     radioButtons(ns("dist_norm"), NULL,
                                  choices = c("Proportion" = "prop", "Raw count" = "count"),
-                                 selected = "prop", inline = TRUE)
+                                 selected = "prop")
                   ),
                   conditionalPanel(
                     condition = "input.dist_ptype == 'density'", ns = ns,

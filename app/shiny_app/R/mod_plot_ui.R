@@ -16,36 +16,26 @@ plot_main_ui <- function(id, extra_panel = NULL) {
     singleton(tags$script(src = islet_asset("trajectory-links.js"))),
     # Frozen under the page header while the tab scrolls (tab_controls()); its parent row holds the whole tab.
     column(12, class = "tab-controls",
+      # Owner, 2026-12-09: shorter help; controls regrouped into five shorter columns so the panels take less height.
       control_panel("Data controls",
         help = list(
           phenotype_rules_button("show_phenotype_rules_plot"),
-          tags$p("Data controls choose what is plotted, in both plot cards. Click the panel's title to open or close it."),
           object_classes_help(),
-          tags$p(tags$strong("Data layer."),
-                 " Cell Populations shows the cell make-up of each endocrine object. Microenvironment shows the proportion",
-                 " of a region's area covered by the selected marker-defined structure, such as CD31, CD34, Podoplanin, βIII-tubulin or Collagen IV."),
-          tags$p(tags$strong("Regions."),
-                 " Intra counts cells centered inside the object's outline. Peri (0–20 µm) counts cells centered outside it, within tissue and outside other endocrine objects. The combined measure pools both regions."),
-          tags$p(tags$strong("Metrics."),
-                 " % is the phenotype's proportion of all analyzed cells in the region. Counts are cells of the phenotype per",
-                 " object. Density divides the count by the region's area: the intra area, the peri area (0–20 µm), or their sum."),
-          tags$p(tags$strong("Measures offered."),
-                 " A phenotype proportion that is above zero in fewer than 1% of the objects is not offered: plotted,",
-                 " it is a line of points at zero."),
-          cell_typing_help(),
-          unclassified_help_ui(),
-          tags$p(tags$strong("Filters."),
-                 " Selecting an autoantibody includes subjects with a recorded positive for any checked assay. IAA includes IAA and micro-IAA.",
-                 " The diameter range keeps objects within it. The bin width sets the diameter bins of the",
-                 " Against diameter summary. Exclude zero values applies to the card it names.")),
-        # Four titled groups in equal columns (owner, 2026-10-21: a more organized control center).
-        control_grid(
-          control_group("Objects and measure",
+          tags$p(tags$strong("Regions."), " Intra: cells centered inside the object. Peri: cells centered 0–20 µm",
+                 " outside it. Density divides a count by the region's area."),
+          tags$p(tags$strong("Microenvironment."), " The share of the intra + peri (0–20 µm) area covered by a",
+                 " marker-defined structure."),
+          tags$p(tags$strong("IAA"), " includes micro-IAA. Measures above zero in fewer than 1% of objects are not offered."),
+          unclassified_help_ui()),
+        control_grid(columns = 5,
+          control_group("Objects",
             # Non-namespaced: synced with the Spatial tab's copy (app.R).
             object_class_selector("object_classes"),
             selectInput(ns("mode"), "Data layer",
                         choices = c("Microenvironment", "Cell Populations"),
-                        selected = "Cell Populations"),
+                        selected = "Cell Populations")
+          ),
+          control_group("Measure",
             uiOutput(ns("dynamic_selector")),
             uiOutput(ns("metric_selector")),
             uiOutput(ns("macrophage_reportability_note"))
@@ -60,38 +50,26 @@ plot_main_ui <- function(id, extra_panel = NULL) {
             uiOutput(ns("gender_filter_ui")),
             uiOutput(ns("age_filter_ui"))
           ),
-          control_group("Object size",
-            uiOutput(ns("diameter_filter_ui")),
-            sliderInput(ns("binwidth"), "Diameter bin width (\u00b5m)",
-                        min = 1, max = 75, value = 50, step = 1),
-            # Owner, 2026-10-26: the Clear selection button lives in the Data controls.
-            tags$div(class = "control-group-title control-subtitle", "Selected object"),
-            clear_selection_button(ns)
+          control_group("Object area",
+            uiOutput(ns("area_filter_ui")),
+            sliderInput(ns("binwidth"), "Area bin width (\u00b5m\u00b2)",
+                        min = 100, max = 10000, value = PLOT_AREA_BIN_DEFAULT, step = 100, sep = ",")
           ),
-          # The outlier exclusion controls that followed these boxes are not rendered since 2026-10-26 (owner):
-          # every object is shown; the server keeps the filter off.
-          control_group("Exclusions",
+          # The outlier exclusion controls are not rendered since 2026-10-26 (owner): every object is shown.
+          control_group("Exclusions and selection",
             checkboxInput(ns("exclude_zero_top"), "Exclude zero values (left plot)", value = FALSE),
-            checkboxInput(ns("exclude_zero_dist"), "Exclude zero values (right plot)", value = FALSE)
+            checkboxInput(ns("exclude_zero_dist"), "Exclude zero values (right plot)", value = FALSE),
+            # Owner, 2026-10-26: the Clear selection button lives in the Data controls.
+            clear_selection_button(ns)
           )
         )
       ),
       control_panel("View controls",
         help = list(
-          tags$p("View controls change how the plots are drawn, not what they contain. The groups marked \"both",
-                 " plots\" apply to both cards, whatever they plot; the Against diameter and By subject status groups",
-                 " apply to those plot types (Log2 scale x-axis also to Density against diameter). Click the panel's",
-                 " title to open or close it."),
-          tags$p(tags$strong("Axis range."),
-                 " Fit 99% of objects (the default) ends an axis that a few extreme objects would stretch just above",
-                 " the 99th percentile and draws those objects as open triangles at its edge (true value in the",
-                 " hover); Fit every object shows the whole range. It applies to both cards; the log scale shows",
-                 " every object."),
-          tags$p("Use browser zoom (Ctrl +/\u2212) to resize cards.")),
-        # Point controls apply to both plots (owner, 2026-10-19: the View controls must apply to both,
-        # not only one card); the last two groups apply to the plot type they name.
-        control_grid(
-          control_group("Color (both plots)",
+          tags$p("Fit 99% of objects ends an axis just above the 99th percentile and draws the few objects beyond it",
+                 " as triangles at its edge (true value in the hover).")),
+        control_grid(columns = 5,
+          control_group("Color",
             selectInput(ns("plot_color_by"), "Color points by",
                         choices = c("Subject Status" = "donor_status", "Subject ID" = "donor_id"),
                         selected = "donor_status"),
@@ -99,25 +77,27 @@ plot_main_ui <- function(id, extra_panel = NULL) {
             selectInput("sidebar_donor_palette", "Subject status colors",
                         choices = names(DONOR_PALETTES), selected = "Bright")
           ),
-          control_group("Points and axis (both plots)",
+          control_group("Points",
             checkboxInput(ns("show_points"), "Show individual points", value = TRUE),
-            checkboxInput(ns("log_scale"), "Log scale y-axis", value = FALSE),
-            # Owner, 2026-10-21: a few extreme objects squeezed the rest of the data into the bottom of the plot.
-            radioButtons(ns("axis_range"), "Axis range",
-                         choices = c("Fit 99% of objects" = "bulk", "Fit every object" = "all"),
-                         selected = "bulk", inline = TRUE),
             sliderInput(ns("pt_size"), "Point size", min = 0.3, max = 4.0, value = 3.0, step = 0.1),
             sliderInput(ns("pt_alpha"), "Point transparency", min = 0, max = 0.95, value = 0.4, step = 0.05)
           ),
-          control_group("Against diameter",
+          control_group("Axes",
+            checkboxInput(ns("log_scale"), "Log scale y-axis", value = FALSE),
+            checkboxInput(ns("log_scale_x"), "Log scale x-axis (area plots)", value = FALSE),
+            # Owner, 2026-10-21: a few extreme objects squeezed the rest of the data into the bottom of the plot.
+            radioButtons(ns("axis_range"), "Axis range",
+                         choices = c("Fit 99% of objects" = "bulk", "Fit every object" = "all"),
+                         selected = "bulk", inline = TRUE)
+          ),
+          control_group("Against area",
             radioButtons(ns("stat"), "Summary statistic",
                          choices = c("Mean\u00b1SE" = "mean_se",
                                      "Mean\u00b1SD" = "mean_sd",
                                      "Median + IQR" = "median_iqr"),
                          selected = "mean_se", inline = TRUE),
             radioButtons(ns("add_smooth"), "Trend line", choices = c("None", "LOESS"),
-                         selected = "None", inline = TRUE),
-            checkboxInput(ns("log_scale_x"), "Log2 scale x-axis", value = FALSE)
+                         selected = "None", inline = TRUE)
           ),
           control_group("By subject status",
             radioButtons(ns("dist_type"), "Plot type", choices = c("Violin", "Box"),

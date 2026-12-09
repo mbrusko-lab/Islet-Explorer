@@ -534,14 +534,11 @@ test_that("the Trajectory page offers the registered measures and scales and des
   select <- function(id) {
     regmatches(html, regexpr(sprintf("(?s)<select[^>]*\\bid=\"traj-%s\"[^>]*>.*?</select>", id), html, perl = TRUE))
   }
+  # Owner, 2026-12-09: the cell-type fraction is no longer offered; the ratio is the default.
   expect_match(select("traj_y_mode"), fixed = TRUE, paste0(
-    "<option value=\"fraction\" selected>Cell-type fraction (%)</option>",
-    "<option value=\"ratio\">Cell-type ratio (log1p per intra endocrine cell)</option>",
+    "<option value=\"ratio\" selected>Cell-type ratio (log1p per intra endocrine cell)</option>",
     "<option value=\"marker\">Marker expression</option>"))
-  expect_match(select("traj_fraction_feature"), fixed = TRUE,
-               "<option value=\"Beta cell [input]\" selected>Endocrine Beta</option>")
-  expect_match(select("traj_fraction_feature"), fixed = TRUE,
-               "<optgroup label=\"Peri (0–20 µm)\"><option value=\"Stromal [peri]\">Stromal</option></optgroup>")
+  expect_false(grepl("id=\"traj-traj_fraction_feature\"", html, fixed = TRUE))
   expect_match(select("pt_scale"), fixed = TRUE, paste0(
     "<option value=\"percentile\" selected>Subject-balanced percentile</option>",
     "<option value=\"score\">Score</option>"))
@@ -570,7 +567,6 @@ test_that("the Trajectory page offers the registered measures and scales and des
     parents <- htmltools::tagQuery(page)$find(paste0("#traj-", id))$parents()$selectedTags()
     unlist(lapply(parents, function(tag) tag$attribs[["data-display-if"]]), use.names = FALSE)
   }
-  expect_identical(shown_if("traj_fraction_feature"), "input.traj_y_mode == 'fraction'")
   expect_identical(shown_if("traj_ratio_region"), "input.traj_y_mode == 'ratio'")
   expect_identical(shown_if("dl_paga_csv"), "input.paga_show_layout")
   for (id in c("traj_y_mode", "traj_feature_selector", "pt_scale", "traj_feature_stats", "dl_feature_tests_csv",
@@ -597,7 +593,7 @@ test_that("the Trajectory page offers the registered measures and scales and des
   bare <- gsub(">\\s+<", "><", as.character(trajectory_page(NULL)))
   expect_match(gsub("\\s+", " ", gsub("<[^>]+>", " ", bare)), "Every subject has the same share of the axis,",
                fixed = TRUE)
-  for (id in c("traj_y_mode", "traj_fraction_feature", "pt_scale", "traj_feature_stats", "dl_feature_tests_csv",
+  for (id in c("traj_y_mode", "pt_scale", "traj_feature_stats", "dl_feature_tests_csv",
                "traj_umap_feature_title")) {
     expect_match(bare, sprintf("id=\"traj-%s\"", id), fixed = TRUE)
   }

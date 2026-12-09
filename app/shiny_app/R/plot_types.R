@@ -7,15 +7,26 @@
 # (tests/testthat/test-plot-types.R).
 
 PLOT_TYPE_CHOICES <- c(
-  "Against diameter"              = "diameter",
+  "Against area"                  = "diameter",
   "By subject status"               = "status",
   "Subject medians"                 = "donor_medians",
   "Cumulative distribution"       = "ecdf",
   "One curve per subject"           = "donor_curves",
   "Against another measure"       = "xy",
   "Against a subject clinical value" = "clinical",
-  "Density against diameter"      = "density"
+  "Density against area"          = "density"
 )
+
+# Default width of the Against area bins (µm²): the first bin holds the Clusters (core area under 962 µm²).
+PLOT_AREA_BIN_DEFAULT <- 1000
+
+#' Object (intra) area in µm² from the stored diameter, which is that of a circle with the object's area
+#' (owner, 2026-12-09: the Plot tab plots and filters objects by area, not diameter). The type ids "diameter" and
+#' "density" are kept so saved inputs and the browser checks still resolve.
+object_area_um2 <- function(diam) {
+  d <- suppressWarnings(as.numeric(diam))
+  ifelse(is.finite(d) & d > 0, pi * (d / 2)^2, NA_real_)
+}
 
 PLOT_CLINICAL_CHOICES <- c(
   "Age (years)"                      = "age",
@@ -37,10 +48,10 @@ PLOT_STATUS_LEVELS <- c("ND", "Aab+", "T1D")
 #' The x measures of "Against another measure": object measures, then each retained phenotype's core, peri-islet
 #' and core+peri proportion (%). Combined values use the paired columns and their cell totals.
 plot_x_measure_choices <- function(comp_cols, pairs = NULL, comp = NULL) {
-  object <- c("Diameter (\u00b5m)" = "islet_diam_um", "Intra cells" = "total_cells_core",
+  object <- c("Area (\u00b5m\u00b2)" = "islet_area_um2", "Intra cells" = "total_cells_core",
               "Peri cells (0–20 µm)" = "total_cells_peri", "Intra immune proportion (%)" = "immune_frac_core",
               "Immune proportion (%), peri (0–20 µm)" = "immune_frac_peri")
-  object <- object[object %in% comp_cols]
+  object <- object[object %in% comp_cols | (object == "islet_area_um2" & "islet_diam_um" %in% comp_cols)]
   core <- peri <- combined <- character(0)
   if (!is.null(pairs) && nrow(pairs)) {
     pairs <- pairs[phenotype_is_kept(pairs$label), , drop = FALSE]
@@ -75,7 +86,7 @@ plot_x_measure_choices <- function(comp_cols, pairs = NULL, comp = NULL) {
 
 #' The x values of `col` for the rows of `rows`, looked up in `comp` by donor and object. Proportions are given in %.
 plot_x_values <- function(rows, comp, col, pairs = NULL) {
-  if (identical(col, "islet_diam_um") && "islet_diam_um" %in% names(rows)) return(as.numeric(rows$islet_diam_um))
+  if (identical(col, "islet_area_um2") && "islet_diam_um" %in% names(rows)) return(object_area_um2(rows$islet_diam_um))
   key <- paste(comp$`Case ID`, comp$islet_key)
   if (startsWith(col, "combined_prop_")) {
     pair <- if (is.null(pairs)) NULL else pairs[pairs$stem == sub("^combined_prop_", "", col), , drop = FALSE]
@@ -530,14 +541,15 @@ plot_kde2d_hdr <- function(x, y, gx, gy, levels = PLOT_DENSITY_LEVELS) {
 }
 
 plot_density_figure <- function(rows, ylab, name, status_cols, log_scale = FALSE, log_x = FALSE, clip = FALSE) {
-  rows <- rows[is.finite(rows$value) & is.finite(rows$islet_diam_um) & (!log_x | rows$islet_diam_um > 0), ,
+  if (!"islet_area_um2" %in% names(rows)) rows$islet_area_um2 <- object_area_um2(rows$islet_diam_um)
+  rows <- rows[is.finite(rows$value) & is.finite(rows$islet_area_um2) & (!log_x | rows$islet_area_um2 > 0), ,
                drop = FALSE]
   if (nrow(rows) < 10) return(plotly_islet_empty("Too few objects for a density"))
   tf <- if (log_scale) plot_pseudo_log else identity
   tx <- if (log_x) log10 else identity
   bx <- if (log_x) function(v) 10^v else identity
-  x_all <- tx(rows$islet_diam_um); y_all <- tf(rows$value)
-  x_up <- if (clip && !log_x) plot_axis_upper(rows$islet_diam_um) else NULL
+  x_all <- tx(rows$islet_area_um2); y_all <- tf(rows$value)
+  x_up <- if (clip && !log_x) plot_axis_upper(rows$islet_area_um2) else NULL
   y_up <- if (clip && !log_scale) plot_axis_upper(rows$value) else NULL
   xl <- c(min(x_all), if (is.null(x_up)) max(x_all) else tx(x_up))
   yl <- c(min(y_all), if (is.null(y_up)) max(y_all) else y_up)
@@ -563,63 +575,23 @@ plot_density_figure <- function(rows, ylab, name, status_cols, log_scale = FALSE
   }
   yaxis <- list(title = list(text = ylab), range = yl + c(-0.02, 0.02) * diff(yl))
   if (log_scale) yaxis <- c(yaxis, plot_pseudo_log_axis(rows$value))
-  xaxis <- list(title = list(text = "Islet diameter (\u00b5m)"), type = if (log_x) "log" else "linear",
+  xaxis <- list(title = list(text = "Object area (\u00b5m\u00b2)"), type = if (log_x) "log" else "linear",
                 range = xl + c(-0.02, 0.02) * diff(xl))
-  plot_type_layout(p, paste0(name, ": density against diameter"),
+  plot_type_layout(p, paste0(name, ": density against area"),
                    "Contours enclosing 25, 50, 75 and 90 % of each status's objects (thickest: 25 %)",
                    xaxis = xaxis, yaxis = yaxis, filename_root = "plot_density")
 }
 
-#' Help paragraphs for the plot cards: what each plot type shows.
+#' Help paragraphs for the plot cards: what each plot type shows (pared down, owner 2026-12-09).
 plot_types_help <- function() {
   shiny::tagList(
-    shiny::tags$p("Choose what this card plots with its Plot type selector; both cards offer every type and plot the",
-                  " measure chosen in the Data controls."),
-    shiny::tags$p(shiny::tags$strong("Against diameter."),
-                  " Every object against its diameter, with each subject status's summary statistic per diameter bin",
-                  " (View controls) and the bin width in the Data controls. The diameter is that of a circle with",
-                  " the object's area."),
-    shiny::tags$p(shiny::tags$strong("By subject status."), " A violin or box per subject status (View controls)."),
-    shiny::tags$p(shiny::tags$strong("Subject medians."),
-                  " One point per subject, the median of its objects, with bars at its quartiles; the line is the",
-                  " median of each status's subjects. The Kruskal-Wallis p compares the subject medians, so every subject",
-                  " counts once however many objects it has."),
-    shiny::tags$p(shiny::tags$strong("Cumulative distribution."),
-                  " For each subject status, the proportion of its objects at or below each value, which shows the",
-                  " objects at zero that a violin smooths over."),
-    shiny::tags$p(shiny::tags$strong("One curve per subject."),
-                  " Each subject's distribution over its objects, scaled to the same height and stacked in subject-status",
-                  " order, with its median marked; a subject with fewer than three objects or one value shows points."),
-    shiny::tags$p(shiny::tags$strong("Against another measure."),
-                  " Every object's measure against a second one chosen on the card (an object measure, or a",
-                  " phenotype's intra or peri proportion), with subject medians as diamonds and Spearman's",
-                  " \u03c1 over objects and over subject medians."),
-    shiny::tags$p(shiny::tags$strong("Against a subject clinical value."),
-                  " Each subject's median (diamond, bars its quartiles) at a subject value from nPOD (age, BMI, HbA1c,",
-                  " C-peptide, T1D duration, autoantibody count, height, weight, BMI percentile, admission and peak",
-                  " glucose), its objects behind it, and Spearman's \u03c1 over the subjects. Subjects",
-                  " without a value are left out: T1D duration applies only to T1D subjects (nPOD records five of the six",
-                  " as diagnosed during their terminal admission, duration 0, and one at 7 months), and the two subjects",
-                  " whose HbA1c nPOD records as 0 were not measured."),
-    shiny::tags$p(shiny::tags$strong("Density against diameter."),
-                  " For each subject status, a smoothed (Gaussian kernel) density of its objects in diameter and",
-                  " measure, drawn as the contours that enclose 25, 50, 75 and 90 % of that status's objects (thickest:",
-                  " 25 %), so every status is scaled to its own objects. With Fit 99% of objects both axes end at the",
-                  " 99 % fit; with log axes the density is estimated on the log scales."),
-    shiny::tags$p(shiny::tags$strong("Axis range."),
-                  " With Fit 99% of objects (View controls, the default), an axis that a few extreme objects would",
-                  " stretch ends just above the 99th percentile, and those objects are drawn as open triangles at its",
-                  " edge, with their true value in the hover; the count is in the subtitle. The violins, boxes, summary",
-                  " statistics and correlations still use every value. Fit every object shows the whole range."),
-    shiny::tags$p(shiny::tags$strong("Exclusions."), " The card's Exclude zero values box (Data controls) applies to",
-                  " every type."),
-    shiny::tags$p(shiny::tags$strong("Linked points."),
-                  " In the types that draw objects (Against diameter, By subject status, Against another measure, Against",
-                  " a subject clinical value), hover over an object to ring it in both cards; click it to open its",
-                  " segmentation map and single cells below. Clear selection (Data controls) releases it. An object",
-                  " selected on",
-                  " another tab is ringed here too."),
-    shiny::tags$p("The CSV button exports what the card shows: binned summaries, per-object values or one row per",
-                  " subject, as the type plots."),
-    unclassified_help_ui())
+    shiny::tags$p(shiny::tags$strong("Against area."), " Each object against its area, with each status's",
+                  " summary per area bin."),
+    shiny::tags$p(shiny::tags$strong("Subject medians."), " One point per subject; Kruskal-Wallis on subject medians."),
+    shiny::tags$p(shiny::tags$strong("Against a subject clinical value."), " Subject medians against an nPOD value;",
+                  " Spearman's \u03c1 over subjects."),
+    shiny::tags$p(shiny::tags$strong("Density against area."), " Contours enclosing 25, 50, 75 and 90 % of each",
+                  " status's objects."),
+    shiny::tags$p("Fit 99% of objects draws the few extreme objects as triangles at the axis edge. Click an object",
+                  " to open it below."))
 }

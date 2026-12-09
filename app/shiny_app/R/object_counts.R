@@ -149,17 +149,11 @@ object_counts_card_ui <- function(ns) {
       style = "margin-bottom: 20px; padding: 15px; border: 1px solid var(--islet-border-strong); border-radius: 8px;",
     div(style = "display: flex; align-items: center; justify-content: space-between; margin-top: 0;",
       card_title_help("Endocrine objects per subject", style = "margin: 0; color: var(--islet-fg);", help = list(
-        tags$p("Counts Islets, Clusters and Singles per subject or per mm² of section tissue. The subject status filter applies."),
-        tags$p("In the cell-type chart, each bar shows the percentage of a subject’s Singles with a named endocrine type belonging to each type.",
-          "A subject with no Singles with a named endocrine type has no bar.",
-          if (root_has_v33_review()) "A Single’s type is that of its one intra cell that passes cell QC and is Beta, Alpha, Delta or CHGA+ hormone-negative."
-          else "Cell types come from the historical single-cell census."),
+        tags$p("Islets, Clusters and Singles per subject or per mm² of tissue. The subject status filter applies."),
         if (root_has_v33_review()) tags$p(
-          "An object’s class counts only its intra whole cells that pass cell QC and are Beta, Alpha, Delta or CHGA+ hormone-negative,",
-          "before the edge inset: one makes a Single; two or more make an Islet if the core area is at least 962 µm², otherwise a Cluster.",
-          "Objects with no qualifying cells, staining artifacts and objects cut by the acquisition edge are not counted.",
-          "Eligible interior holes are filled before classification, without covering neighbouring cores or excluded tissue.",
-          "Counted Islets and Clusters have a 20 µm peri-object band; Singles do not."))),
+          "Class counts an object's intra QC-passing Beta, Alpha, Delta or CHGA+ hormone-negative cells: one is a",
+          "Single; two or more an Islet at 962 µm² core area or more, else a Cluster. Edge-cut, artifact and",
+          "unqualified objects are not counted."))),
       downloadButton(ns("dl_object_counts"), "CSV", class = "btn-sm btn-outline-secondary",
                      style = "font-size: 11px; padding: 2px 8px;")
     ),

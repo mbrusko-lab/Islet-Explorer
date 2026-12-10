@@ -1,40 +1,10 @@
 # Islet Explorer: file-by-file reference
 
-**Current additions, 2026-11-02:** [the workflow user guide](workflow_user_guide.md) covers
-the present source-to-app chain. `scripts/uniform/typing/calibration_context.py` pins reference
-context; `typing/structure_update.py` pins a structure revision's calibration and baseline;
-`scripts/uniform/audit_structure_update.py` verifies every component after identity generation.
-The [component comparison](v19_v20_component_comparison_20261102.md) and
-[cross-repository change notice](typing_change_notice_20261102.md) describe the selected sources,
-fixes, evidence and remaining work. The file count below belongs to its stated September revision.
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-The completed [component build](component_build_20261102.md) adds
-`scripts/hpg/build_component_candidate.py` and `stage_component_build.py` for
-fresh sealed HPG runs, `typing/component_selection.py` for explicit source and
-UUID selection, and `scripts/tests/check_uniform_cell_states.py` for full app
-state-export verification. `assemble_uniform.py` carries Ki67 and component
-provenance; the R release builder validates actual component evidence and
-rejects unresolved assignments. Generated per-run bindings remain ignored.
+Regenerated 2026-12-10 against Git `0acb6f7` (`main`, the code state of production). That commit holds **1,151 tracked entries**, counted with `git -C /home/smith6jt/panc_CODEX/Islet-Explorer ls-tree -r --name-only 0acb6f7 | wc -l`. This catalog lists the application, deploy, test, script and selected documentation files individually, and gives the 129 files under `scripts/uniform/v33/` one entry; it is not a complete inventory of every tracked file. It supplements [the maintainer walkthrough](maintainer_walkthrough.md) and [the workflow user guide](workflow_user_guide.md).
 
-Security additions are `deploy/verify-brotli.py` (actual installed decoder and
-library checks) and `deploy/tests/check-duckdb-brotli.R` (temporary real-Parquet
-compatibility checks). The active source has no unmerged DuckDB patch/helper;
-that work is preserved separately at `3a12daa`. See
-[the security record](container_security_20261102.md) and
-[deployment guide](../deploy/README.md) for the released fixes, offline artifacts
-and service masks. `deploy/duckdb-remediation-window.json`,
-`evaluate-brotli-report.py` and `verify-release-security.py` implement the owner's
-dated exception through 2026-11-10 UTC while preserving the failed raw decoder
-report and enforcing all other checks. Dev tests the separate DuckDB fix.
-
-Inspected 2026-09-10 at Git `000e970cac91220f71200b5240f4729a3d32d44e`. This catalog explicitly describes all **225 tracked entries** at that revision, including the submodule reference. It supplements [the maintainer walkthrough](maintainer_walkthrough.md).
-
-The subsequent offline expansion workflow and its separate data staging are
-documented in [the expansion status](cohort_expansion_status.md) and
-[processing README](../scripts/cohort_expansion/README.md). This catalog's file
-count and frozen-data examples retain their stated revision.
-
-The local searchable TSV inventory under `tmp/maintainer-training-20260910/` also includes ignored data, installed dependencies, temporary releases, and symlinks. It records metadata only. Git object-store internals and managed assistant directories are represented as boundaries rather than enumerated internally. Directory symlinks are recorded without following them.
+The offline expansion workflow and its separate data staging are documented in [the expansion status](cohort_expansion_status.md) and [processing README](../scripts/cohort_expansion/README.md). Data come from the v33 generation (`scripts/uniform/v33/generation/`); the frozen-data examples in some entries below describe earlier artifacts.
 
 Runtime inclusion is controlled by the Containerfile/build-context whitelist and the release-data builder, not simply by Git tracking. Some tests/docs are packaged under the app tree without being executed. A lifecycle label identifies purpose rather than certifying exact image contents.
 
@@ -68,9 +38,13 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/00_globals.R](../app/shiny_app/R/00_globals.R) | Package loading, production debug rejection, data/Python paths, palettes, scientific constants, feature flags, and common UI helpers. |
 | [app/shiny_app/R/01_runtime_data_backend.R](../app/shiny_app/R/01_runtime_data_backend.R) | Process-wide cache, embedded DuckDB queries, release schema/path/hash validation, and shared H5AD loading. |
 | [app/shiny_app/R/ai_helpers.R](../app/shiny_app/R/ai_helpers.R) | Retained optional AI credential/provider helpers; production disables AI and blocks credential discovery/request paths. |
+| [app/shiny_app/R/balanced_trajectory.R](../app/shiny_app/R/balanced_trajectory.R) | Trajectory: pure functions between the registered balanced score and the module (subject-weighted axis bins, cell-type fractions, labels, statistics text, provenance lines); fits nothing. |
 | [app/shiny_app/R/barlow_pseudotime.R](../app/shiny_app/R/barlow_pseudotime.R) | Composition feature table (`barlow_features()`) and cell-type ratio values; its diffusion fit is unreachable since 2026-12-04. |
 | [app/shiny_app/R/data_loading.R](../app/shiny_app/R/data_loading.R) | Development H5AD/Excel loading, scientific preparation, and production prepared-release loading/cache. |
+| [app/shiny_app/R/donor_composition.R](../app/shiny_app/R/donor_composition.R) | Plot: helpers for the composition-by-donor card (each donor's phenotype proportions among the cells of its selected objects, by region). |
 | [app/shiny_app/R/drilldown_helpers.R](../app/shiny_app/R/drilldown_helpers.R) | Per-islet cell CSV lookup, caching, and cell-level plotting/summaries. |
+| [app/shiny_app/R/macrophage_reportability.R](../app/shiny_app/R/macrophage_reportability.R) | Intra macrophage composition selectors and the separate, directly counted QC endpoint. |
+| [app/shiny_app/R/microenvironment.R](../app/shiny_app/R/microenvironment.R) | Presentation labels for the microenvironment structure sources (Capillary/CD31, CD34 sensitive/CD34, Lymphatic/Podoplanin, Nerve/βIII-tubulin) and their measurements. |
 | [app/shiny_app/R/mod_ai_assistant_server.R](../app/shiny_app/R/mod_ai_assistant_server.R) | AI Assistant (disabled): reactive logic for retained provider-backed assistant interface and request logic. |
 | [app/shiny_app/R/mod_ai_assistant_ui.R](../app/shiny_app/R/mod_ai_assistant_ui.R) | AI Assistant (disabled): UI controls, labels, and output locations. |
 | [app/shiny_app/R/mod_inflammation_server.R](../app/shiny_app/R/mod_inflammation_server.R) | Inflammation (disabled): reactive logic for retained cohort-level abundance/infiltration analyses. |
@@ -85,19 +59,30 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/mod_trajectory_ui.R](../app/shiny_app/R/mod_trajectory_ui.R) | Trajectory: UI controls, labels, and output locations. |
 | [app/shiny_app/R/mod_viewer_server.R](../app/shiny_app/R/mod_viewer_server.R) | Viewer: reactive logic for approved image selection and local Avivator embedding. |
 | [app/shiny_app/R/mod_viewer_ui.R](../app/shiny_app/R/mod_viewer_ui.R) | Viewer: UI controls, labels, and output locations. |
+| [app/shiny_app/R/object_class_rule.R](../app/shiny_app/R/object_class_rule.R) | Endocrine object class rule (owner, 2026-12-07): class from the QC-passing intra endocrine cells; none means no class and the object is not served, one is a Single, two or more are an Islet at a calibrated core area of at least 962 µm² and otherwise a Cluster. |
+| [app/shiny_app/R/object_counts.R](../app/shiny_app/R/object_counts.R) | Plot: endocrine objects per donor and class card, the only place Singles enter the app. |
 | [app/shiny_app/R/paga_layout.R](../app/shiny_app/R/paga_layout.R) | R reticulate bridge to the Python PAGA/layout module and cached results. |
+| [app/shiny_app/R/plot_figures.R](../app/shiny_app/R/plot_figures.R) | Direct plotly figure builders for the Plot cards and the Trajectory scatter, replacing ggplotly conversion. |
+| [app/shiny_app/R/plot_helpers.R](../app/shiny_app/R/plot_helpers.R) | Helpers shared by the Plot tab and its data-independent tests, including Cell Populations choices and the non-zero measure filter. |
+| [app/shiny_app/R/plot_types.R](../app/shiny_app/R/plot_types.R) | Plot tab plot types offered on either card ("Against area", "By subject status", and six more) with their pure table helpers. |
+| [app/shiny_app/R/public_cell_labels.R](../app/shiny_app/R/public_cell_labels.R) | Detects uniform roots on the v33 cell vocabulary and serves its public labels (with `app/shiny_app/config/v33_cell_labels.json`). |
+| [app/shiny_app/R/region_terminology.R](../app/shiny_app/R/region_terminology.R) | Translates legacy analytical region names at the presentation and download boundaries. |
 | [app/shiny_app/R/segmentation_helpers.R](../app/shiny_app/R/segmentation_helpers.R) | Segmentation lookup, production indexed GeoPackage access, geometry/coordinate handling, and plotting support. |
 | [app/shiny_app/R/spatial_helpers.R](../app/shiny_app/R/spatial_helpers.R) | Spatial distance, donor-tissue, and related queries; production Parquet/DuckDB paths and development alternatives. |
+| [app/shiny_app/R/spatial_islet_immune.R](../app/shiny_app/R/spatial_islet_immune.R) | Spatial: islet-level immune measures computed for the Spatial cards (owner review, 2026-10-20). |
+| [app/shiny_app/R/trajectory_donor_metadata.R](../app/shiny_app/R/trajectory_donor_metadata.R) | Curated donor fields already shown by the Spatial or Inflammation tab, offered to the Trajectory tab; the trajectory graph uses none of them. |
+| [app/shiny_app/R/trajectory_links.R](../app/shiny_app/R/trajectory_links.R) | Stable islet identity shared by linked plots (the Trajectory scatter, both UMAPs, and the Plot size and distribution plots). |
+| [app/shiny_app/R/unclassified_help.R](../app/shiny_app/R/unclassified_help.R) | Shared help note for phenotype controls and summaries. |
 | [app/shiny_app/R/utils_safe_join.R](../app/shiny_app/R/utils_safe_join.R) | Join helpers preserving the intended scientific identifiers and compatibility behavior. |
 | [app/shiny_app/R/utils_stats.R](../app/shiny_app/R/utils_stats.R) | Reusable statistical/summary helpers; individual helper use spans modules, including retained optional analyses. |
 | [app/shiny_app/R/viewer_helpers.R](../app/shiny_app/R/viewer_helpers.R) | Local image discovery, safe file/URL handling, and viewer configuration. |
+| [app/shiny_app/R/workbook_analysis.R](../app/shiny_app/R/workbook_analysis.R) | Registered cohort analyses for the object embedding and donor-level summaries: method id `nd_reference_balanced_percentile`, workbook column contracts and table readers. |
 | [app/shiny_app/README.md](../app/shiny_app/README.md) | Older app introduction with stale launch/data-path examples; use root README and deploy/README for current execution. |
 | [app/shiny_app/app.R](../app/shiny_app/app.R) | Live Shiny entrypoint: top-level UI, process-wide prepared data, per-session reactives, module wiring, and common drilldown/export handlers. |
 | [app/shiny_app/docs/spatial.md](../app/shiny_app/docs/spatial.md) | Scientific and UI explanation for Spatial analyses. |
 | [app/shiny_app/docs/statistics.md](../app/shiny_app/docs/statistics.md) | Scientific explanation for the retained, disabled Statistics module. |
 | [app/shiny_app/docs/trajectory.md](../app/shiny_app/docs/trajectory.md) | Trajectory methodology. Section 13 is the current registered ND-referenced balanced pseudotime (2026-12-04); earlier sections are historical. |
 | [app/shiny_app/python/paga_pseudotime.py](../app/shiny_app/python/paga_pseudotime.py) | Retired runtime Python fit (neighbours, Leiden/PAGA, diffusion pseudotime, layout); unreachable since 2026-12-04, when the app began reading the registered pseudotime and layout. |
-| [app/shiny_app/restart.txt](../app/shiny_app/restart.txt) | Legacy Shiny application restart marker; excluded from production image context and not the Quadlet lifecycle control. |
 
 **Application tests**
 
@@ -167,19 +152,28 @@ A separate review register records candidate assistant references and AI-feature
 | [deploy/container-entrypoint.sh](../deploy/container-entrypoint.sh) | Validates production feature/credential/UID/path contracts and writes approved worker environment profile before starting the server. |
 | [deploy/containerignore](../deploy/containerignore) | Build-context whitelist and exclusions for scientific assets, credentials, local history, and caches. |
 | [deploy/correct-syft-vim-cpe.py](../deploy/correct-syft-vim-cpe.py) | Narrow, recorded correction for the CRAN VIM/editor CPE collision; preserves unrelated components/findings. |
+| [deploy/duckdb-remediation-window.json](../deploy/duckdb-remediation-window.json) | Recorded owner exception for the DuckDB Brotli remediation; the window has expired and production has been strict since 2026-11-05. |
+| [deploy/evaluate-brotli-report.py](../deploy/evaluate-brotli-report.py) | Separates the measured DuckDB decoder result from the dated release decision; no general CVE suppression. |
 | [deploy/export-image.sh](../deploy/export-image.sh) | Exports the resolved immutable image as OCI with metadata and transfer checksums. |
 | [deploy/generate-release-manifest.sh](../deploy/generate-release-manifest.sh) | Assembles release.env and outer checksum/evidence metadata; rejects unsafe or inconsistent release content. |
 | [deploy/harden-base.sh](../deploy/harden-base.sh) | Builds the checksum-pinned server/runtime and executes upstream/native checks used by the Containerfile build stage. |
 | [deploy/install-ci-duckdb.R](../deploy/install-ci-duckdb.R) | Installs the verified DuckDB version in CI's R test environment. |
 | [deploy/install-production-r-deps.R](../deploy/install-production-r-deps.R) | Installs app R packages and enforces the pinned destiny/DuckDB production requirements with source integrity checks. |
+| [deploy/install-raster-fonts.py](../deploy/install-raster-fonts.py) | Registers the pinned Matplotlib fonts already present in the image. |
 | [deploy/islet-explorer.container.in](../deploy/islet-explorer.container.in) | Template for rootless user Quadlet: image/mounts/UID mapping, port, features, limits, healthcheck, and restart policy. |
 | [deploy/islet-explorer.def](../deploy/islet-explorer.def) | Historical Apptainer/Singularity recipe; explicitly unsupported for reviewer production. |
 | [deploy/lint-runtime-r.R](../deploy/lint-runtime-r.R) | Runtime R lint/correctness/security-pattern gate. |
 | [deploy/load-image.sh](../deploy/load-image.sh) | Verifies OCI archive/metadata checksums and imports/verifies local image identity. |
+| [deploy/patch-duckdb-brotli.py](../deploy/patch-duckdb-brotli.py) | Backports the reviewed Brotli fix into the exact CRAN DuckDB 1.5.2 source and emits a receipt. |
+| [deploy/prepare-local-data.py](../deploy/prepare-local-data.py) | Development: creates a data-keyed local cache once and reuses unchanged, verified copies. |
 | [deploy/r-worker.py](../deploy/r-worker.py) | Restores allowlisted configuration after Shiny Server resets the R environment; rejects invalid profile ownership/mode and disables user R startup files. |
+| [deploy/release-artifacts.py](../deploy/release-artifacts.py) | Seals, registers and resolves the independent app bundle, runtime image and data release artifacts (`seal-data`, `register-data`, `resolve`), binding them by a descriptor; emitted paths are validated data, never shell code. |
+| [deploy/release-layout.sh](../deploy/release-layout.sh) | Shared sourced adapter for independently verified app, runtime and data artifacts; metadata is parsed as values, never evaluated as shell code. |
 | [deploy/requirements-python.lock](../deploy/requirements-python.lock) | Exact Python package version set for the runtime trajectory environment. |
 | [deploy/rollback-release.sh](../deploy/rollback-release.sh) | Selects the recorded previous release and invokes the normal verified activation path. |
-| [deploy/run.sh](../deploy/run.sh) | Manual Podman smoke launcher, not persistent production supervision; a pre-existing working change adds runtime health configuration. |
+| [deploy/run-local-r.sh](../deploy/run-local-r.sh) | Development only: R wrapper for the retired `islet-explorer-local.service`; not the production path. |
+| [deploy/run.sh](../deploy/run.sh) | Manual Podman smoke launcher, not persistent production supervision. |
+| [deploy/runtime-inputs.py](../deploy/runtime-inputs.py) | Fingerprints the committed files consumed by the software-only runtime build (and, with `--base-image`, the base image), from Git objects or an isolated archive. |
 | [deploy/scan-browser-code.sh](../deploy/scan-browser-code.sh) | Extracts/checks authored and R-embedded browser code with the configured static-analysis toolchain. |
 | [deploy/scan-image.sh](../deploy/scan-image.sh) | Generates SBOM/dependency/security evidence for an exact image and enforces the project High/Critical gate. |
 | [deploy/shiny-server.conf](../deploy/shiny-server.conf) | Shiny prefix and explicit static TIFF routes, error sanitization, worker logs, timeouts, and disabled directory listings. |
@@ -190,7 +184,9 @@ A separate review register records candidate assistant references and AI-feature
 | [deploy/tests/test-viewer-boundary.mjs](../deploy/tests/test-viewer-boundary.mjs) | Checks URL containment, missing/external/traversal inputs, XML compatibility, CSP order, and vendor hashes. |
 | [deploy/tests/test_reviewer_access.py](../deploy/tests/test_reviewer_access.py) | Synthetic transport tests for external acceptance logic; not proof of the real UF proxy. |
 | [deploy/tests/test_sbom_correction.py](../deploy/tests/test_sbom_correction.py) | Regression tests bounding the single CRAN VIM/editor CPE correction. |
+| [deploy/verify-brotli.py](../deploy/verify-brotli.py) | Checks the image's Brotli copies, including Pillow libraries that Syft does not report. |
 | [deploy/verify-deployment.sh](../deploy/verify-deployment.sh) | Verifies local health, published-port boundary, UID/mounts, feature flags, dependencies, immutable image, and optional Range behavior. |
+| [deploy/verify-release-security.py](../deploy/verify-release-security.py) | Rechecks bounded security evidence on every full or quick release verification. |
 | [deploy/verify-release.sh](../deploy/verify-release.sh) | Verifies assembled release hashes, image count, metadata, and verification stamp; full and quick modes differ. |
 | [deploy/verify-reviewer-access.py](../deploy/verify-reviewer-access.py) | Checks actual external HTTPS/auth/WebSocket/sidecar/Range boundary with credential-file handling and sanitized evidence. |
 
@@ -225,7 +221,7 @@ A separate review register records candidate assistant references and AI-feature
 | [scripts/compile_donors.py](../scripts/compile_donors.py) | Compiles donor-level source metadata/tables for upstream preparation. |
 | [scripts/compute_neighborhood_metrics.py](../scripts/compute_neighborhood_metrics.py) | Computes peri-islet composition, enrichment, immune/spatial metrics, and distance tables from single-cell inputs. |
 | [scripts/compute_pseudotime.R](../scripts/compute_pseudotime.R) | Older workbook-based pseudotime analysis script; not the active runtime PAGA entrypoint. |
-| [scripts/compute_split_pseudotime.py](../scripts/compute_split_pseudotime.py) | Historical count-stratified pseudotime preparation that writes H5AD data; active UI now uses the documented composition/count-range model. |
+| [scripts/compute_split_pseudotime.py](../scripts/compute_split_pseudotime.py) | Historical count-stratified pseudotime preparation that writes H5AD data; the served trajectory is the registered balanced pseudotime (`scripts/uniform/balanced_pseudotime.py`). |
 | [scripts/convert_to_ometiff.sh](../scripts/convert_to_ometiff.sh) | Upstream TIFF-to-pyramidal-OME-TIFF conversion wrapper; optional Docker/JAR paths are preparation alternatives, not PubApps runtime choices. |
 | [scripts/convert_to_omezarr.sh](../scripts/convert_to_omezarr.sh) | Upstream OME-Zarr conversion helper; selected reviewer image format is OME-TIFF. |
 | [scripts/derive_gates.py](../scripts/derive_gates.py) | Derives/calibrates per-image marker gates and records scientific provenance. |
@@ -257,6 +253,7 @@ A separate review register records candidate assistant references and AI-feature
 | [scripts/tests/test_browser_extraction.R](../scripts/tests/test_browser_extraction.R) | Tests safe extraction of browser literals without executing arbitrary R. |
 | [scripts/tests/test_inventory_release_data.py](../scripts/tests/test_inventory_release_data.py) | Tests inventory behavior/minimization with controlled fixtures. |
 | [scripts/tests/test_release_parity.R](../scripts/tests/test_release_parity.R) | Tests data-conversion/parity edge cases, including blank strings and numeric missingness. |
+| [scripts/uniform/v33/](../scripts/uniform/v33/) | The v33 pipeline: QuPath structure methods, review and geometry scripts, and `generation/` (the served generation code, balanced pseudotime step and `AS_RUN.json`); 129 tracked files, one entry. See `v33/README.txt` and `v33/generation/README.md`. |
 | [scripts/verify_release_data.R](../scripts/verify_release_data.R) | Checks data manifest/schema/artifacts/hashes/row counts before release promotion; core/full modes serve different stages. |
 | [scripts/verify_release_parity.R](../scripts/verify_release_parity.R) | Compares real canonical source preparation and converted release for scientific parity with sanitized evidence. |
 | [scripts/verify_static_images.sh](../scripts/verify_static_images.sh) | Legacy local Shiny/static-route diagnostic; use deploy/verify-deployment and external acceptance for the current production contract. |
@@ -305,6 +302,7 @@ A separate review register records candidate assistant references and AI-feature
 
 | File | Role |
 |---|---|
+| [app/shiny_app/restart.txt](../app/shiny_app/restart.txt) | Retired shiny-server restart marker (historical); excluded from the production image context. Service lifecycle is the Quadlet unit. |
 | [archive/README.md](../archive/README.md) | Explains why archived code/notes are retained and which files remain active elsewhere. |
 | [archive/docs/HANDOFF_2026-07-25_shiny-correctness-pass.md](../archive/docs/HANDOFF_2026-07-25_shiny-correctness-pass.md) | Historical correctness-pass record, superseded by later handoffs. |
 | [archive/misc/FileReview.txt](../archive/misc/FileReview.txt) | Historical implementation summary. |
@@ -317,14 +315,6 @@ A separate review register records candidate assistant references and AI-feature
 
 | Family | Role and relationship to production |
 |---|---|
-| `data/cells/<case>_Islet_<number>.csv` | One small cell-level drilldown table per islet; selected release copies these. |
-| `data/donors/<case>.csv` | Donor tissue source table; release builder converts it to partitioned Parquet. |
-| `data/json/*.geojson`, `data/gson/*.geojson.gz` | Segmentation sources in plain/compressed representations; builder creates indexed GeoPackages. |
-| `data/gson/gson_cache/` | Local cached geometry/preprocessing; not a substitute for generated release geometry. |
-| `data/parquet/` | Local prepared/experimental Parquet layout; presence alone does not make a manifest-valid production release. |
-| `data/islet_explorer.h5ad`, `master_results.xlsx` | Development/canonical preparation inputs; the production summary loader uses the generated release. |
-| `data/adata_ins_root.h5ad` and selected lookup/feature/rule CSVs | Scientific runtime inputs copied by the release builder. |
-| `data/annotations.tsv`, neighborhood/distance CSVs | Source/intermediate scientific tables; builder selects/transforms the required subset. |
 | `*.ome.tiff` in `www/local_images/` | Full-resolution/pyramidal tissue image, one per donor in the selected cohort. |
 | `*.ome.xml` | Image/channel metadata sidecar; included in the authorized image disclosure and authenticated routes. |
 | `*.ome.tiff.offsets.json`, `*.offsets.json` | TIFF offset indexes and compatibility symlinks for browser random access. |
@@ -337,8 +327,6 @@ A separate review register records candidate assistant references and AI-feature
 | `scripts/Python/`, `scripts/R_files/`, `scripts/Shell_scripts/` | Ignored organizational copies and legacy experiments. Several have stale paths or mutable deployment behavior; individually review before reuse. |
 | External `notebooks/`, `scripts/groovy/`, `scripts/slurm/`, `scripts/R/`, `tests/` | Upstream research entrypoints, QuPath jobs, scheduled processing, diagnostics, and tests. Not Shiny production services. |
 | Nested `external/RESTORE/` | Removed 2026-10-15: deinitialized and excluded from recursive updates (`submodule.external/RESTORE.update none`). Nothing in this repository used it; the empty gitlink directory remains only because the pinned `8db37af` upstream still declares it. See [archive/README.md](../archive/README.md). |
-| `tmp/ufrc-release-20260908/artifacts/` | Multiple retained candidates, including rejected/historical data and the assembled selected release; identify by manifest, not directory size. |
-| `tmp/ufrc-release-20260908/evidence/` | Local restricted build/scan/parity/browser/request evidence. Durable retention must be arranged outside disposable local staging. |
 | `node_modules/`, `.venv/`, `__pycache__/` | Installed third-party dependencies and generated interpreter caches. Inventory by environment/manifest and path; these are not individually authored app modules. |
 | `literature/`, `*.pdf` | Local scientific references and outputs. |
 | `.vscode/`, local assistant settings | Workstation preferences/tooling; not reviewer configuration. |

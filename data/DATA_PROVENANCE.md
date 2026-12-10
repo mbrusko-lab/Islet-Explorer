@@ -45,7 +45,7 @@ See [the component comparison](../docs/v19_v20_component_comparison_20261102.md)
 [workflow guide](../docs/workflow_user_guide.md), and [handoff](../docs/handoff_20261102.md).
 Older lineage sections below are retained as historical records.
 
-> **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](../docs/owner_directive_20261015.md); `scripts/excluded_donors.csv`). Rows and counts below that include HPAP-078 describe historical staging. The [recovery record](../docs/owner_directive_20261015.md#original-15-donor-files) lists which files behind the original 15 donors were located. (historical)
+> **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](../docs/owner_directive_20261015.md); `scripts/excluded_donors.csv`). Rows and counts below that include HPAP-078 describe historical staging. The [recovery record](../docs/owner_directive_20261015.md#original-15-donor-files) lists which files behind the original 15 donors were located.
 
 The frozen app's lineage follows.
 
@@ -104,7 +104,7 @@ validation limits and local operation are in the
 
 ## Expanded cohort preparation history — 2026-09-16
 
-The new candidate targets the original 15 donor images plus six selected (historical)
+The candidate of 2026-09-16 targeted the original 15 subjects' images plus six selected
 additions from the separate QuPath acquisition sources. The 6090/6539 source
 mix-up has been reconciled against the raw channel folders:
 
@@ -204,7 +204,7 @@ as held metadata in the original selection record. The separately verified
 6090/6539 project uses `scripts/cohort_expansion/cohort_recovered.csv`; original
 cohort/checkpoint fingerprints are preserved. The reconciled inventory joins
 those two recovered cases with the four original unambiguous additions.
-The original command without `--cohort` retains its 15-donor defaults and schema. (historical)
+As of 2026-09-16 the original command without `--cohort` retained its 15-subject defaults and schema.
 
 Current source-preparation note (2026-09-08): the 5,214 H5AD observation count (historical)
 below is distinct from the embedded QuPath/prepared-table universe. Canonical
@@ -215,6 +215,8 @@ artifacts. They do not establish parity for a new reviewer release; see
 the October and November evidence in [docs/ufrc_readiness.md](../docs/ufrc_readiness.md).
 
 ## Canonical H5AD Lineage
+
+As built on 2026-02-23 (frozen app):
 
 ```
 CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad  (2.6M cells, CANONICAL single-cell)
@@ -391,17 +393,19 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 
 ## Data Sources
 
+The sources below are recorded as of the 2026-02 to 2026-07 builds of the frozen app.
+
 ### Single-cell (canonical)
 - **File**: `single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad`
 - **Provenance**: scVI batch correction with Age/Gender categorical covariates (see covariate validation above), phenotyped with Rules1
-- **Donors**: 15 nPOD donors (ND, Aab+, T1D) (historical; the served cohort is 20 subjects)
+- **Donors**: the 2026-02 build had 15 nPOD donors (ND, Aab+, T1D); the served cohort is 20 subjects
 - **Markers**: 31 protein markers
 
 ### QuPath exports (groovy)
 - **Location**: `panc_CODEX/results/groovy_exports/`
 - **Types**: islet_targets, islet_markers, islet_composition, LGALS3
-- **Per donor**: 15 donors × 4 types = 60 TSV files (historical)
-- **Master Excel**: `data/master_results.xlsx` (built by `scripts/build_master_excel.py`) (historical)
+- **Per donor**: the 2026-02 build had 15 donors × 4 types = 60 TSV files (historical)
+- **Master Excel**: the 2026-02 build wrote `data/master_results.xlsx` (built by `scripts/build_master_excel.py`) (historical)
 
 ### Donor metadata
 - **Source**: Derived from h5ad obs (imageid → donor_status, age, gender, AAb flags)
@@ -413,10 +417,10 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 - **Lookup**: `data/islet_spatial_lookup.csv` (centroid coordinates)
 
 ### Neighborhood metrics (Phase 7, updated Phase 11 / Apr 2026 systematic)
-- **File**: `data/neighborhood_metrics.csv` (5,214 rows, ~100 columns) (historical)
+- **File**: the 2026-02 build wrote `data/neighborhood_metrics.csv` (5,214 rows, ~100 columns) (historical)
 - **Provenance**: Computed from single-cell H5AD by `scripts/compute_neighborhood_metrics.py`
 - **Contents**: Peri-islet composition (21 phenotypes), immune infiltration (5 metrics), enrichment z-scores (20 types), distance metrics (per-phenotype `min_dist_*` + `min_dist_immune_mean`)
-- **Coverage**: All 5,214 islets have peri-islet data (100% with require_paired=True) (historical)
+- **Coverage**: in the 2026-02 build all 5,214 islets had peri-islet data (100% with require_paired=True) (historical)
 
 ### Signed-distance KDE (Spatial Card C, Jul 2026)
 - **File**: `data/signed_distance_kde.csv` (~349K rows: one per islet-associated cell)
@@ -431,7 +435,7 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 - **Consumed by**: Card C-right "Per-cell distance" view — symlog density + phenotype composition. Ported from Islet-Explorer-Senior; CODEX phenotypes only (no RESTORE marker positivity, no DuckDB)
 
 ### Per-islet cell data (Phase 8, updated Phase 11)
-- **Directory**: `data/cells/` (5,214 CSV files, ~203 MB) (historical)
+- **Directory**: the 2026-02 build wrote `data/cells/` (5,214 CSV files, ~203 MB) (historical)
 - **Provenance**: Extracted from single-cell H5AD by `scripts/extract_per_islet_cells.py`
 - **Contents**: 37 cols per cell: X/Y centroids (µm), phenotype, core/peri region, Cell/Nucleus Area, 31 markers
 - **Naming**: `{imageid}_Islet_{N}.csv` matches `combined_islet_id`
@@ -441,19 +445,19 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 - **Provenance**: Extracted from single-cell H5AD by `scripts/extract_per_donor_tissue.py`
 - **Contents**: 5 cols: X_centroid, Y_centroid, phenotype, cell_region (core/peri/tissue), islet_name
 - **Naming**: `{imageid}.csv` (e.g., `6505.csv`)
-- **Coverage**: All 15 donors with core/peri/tissue cells. (historical)
+- **Coverage**: in the 2026-02 build all 15 donors had core/peri/tissue cells. (historical)
 
 ### Leiden clustering (Phase 9)
 - **Source**: `islet_analysis/islets_core_clustered.h5ad`
 - **Provenance**: Leiden clustering on scVI embeddings at 4 resolutions
 - **Contents**: leiden_0.3, leiden_0.5, leiden_0.8, leiden_1.0 (categorical cluster assignments) + X_umap (2D UMAP coordinates)
-- **Merged into**: `islet_explorer.h5ad` .obs via `build_h5ad_for_app.py` step 4.7 (historical)
+- **Merged into**: in the 2026-02 build, `islet_explorer.h5ad` .obs via `build_h5ad_for_app.py` step 4.7 (historical)
 
 ## Deprecated Files
 
 | File | Status | Replacement |
 |------|--------|-------------|
-| `data/adata_ins_root.h5ad` (old) | Replaced | Rebuilt from fixed pipeline (historical) |
+| `data/adata_ins_root.h5ad` (old) | Replaced | Rebuilt from fixed pipeline, 2026-02-17 (historical) |
 | `islet_analysis/islets_codex_panc.h5ad` | Legacy | Use islets_core_fixed.h5ad |
 | `islet_analysis/islets_codex_panc_all_islet_scvi.h5ad` | Legacy | Use islets_core_fixed.h5ad |
 | `islet_analysis/islets_codex_panc_all_islet_scvi_anno.h5ad` | Legacy | Use islets_core_fixed.h5ad |
@@ -554,8 +558,8 @@ Root-cause: `single_cell_analysis/SCVI_CODEX_v2.ipynb` cell 16 trained scVI with
 **Source:** an nPOD "All-Download" export (`All-Download_From_nPOD_YYYY-MM-DD_HHMMSS.xlsx`, 741
 donors x 47 columns) kept in the repo root and **deliberately gitignored** (`*.xlsx`). It carries
 free-text admission courses, clinical histories, medication lists and HLA types for every nPOD
-donor; only 15 donors and ~12 numeric/categorical fields are relevant here, so only the derived CSV (historical)
-is committed. Re-run the script against a fresh export to refresh.
+donor; only 15 donors and ~12 numeric/categorical fields were relevant in the Jul 2026 build, so only the derived CSV (historical)
+was committed. Re-run the script against a fresh export to refresh.
 
 **Case-ID mapping:** donor `112` is filed upstream as **`HDL112`** (89 nPOD donors carry that
 prefix). All other 14 match on the bare numeric ID. The script fails loudly if any donor is unresolved.
@@ -574,4 +578,4 @@ prefix). All other 14 match on the bare numeric ID. The script fails loudly if a
    not shift; `age_years_npod` is carried alongside and the Inflammation tab's donor table surfaces
    the mismatch. Both values fall under the <13 age-group cut, so binning is unaffected.
 
-**Cross-check:** the H5AD and nPOD autoantibody flags agree for all 15 donors x 4 assays. (historical)
+**Cross-check:** the H5AD and nPOD autoantibody flags agreed for all 15 donors x 4 assays in the Jul 2026 build. (historical)

@@ -589,7 +589,7 @@ $PY scripts/uniform/assemble_uniform.py --run $OUT --donor-source data/developme
 ```
 
 Every Islet and Cluster (Islet_N, Cluster_N) is a row with `object_class`. Its core is the cells whose
-centroid it contains (v33 counts intra whole cells instead, and cells in filled rings are reassociated when at least half of their whole-cell area overlaps the filled core; [generation README](v33/generation/README.md)). Its peri band is the 20 um ring inside Tissue, minus every Islet and Cluster. Singles
+centroid it contains (the v33 membership rule differs; see the [generation README](v33/generation/README.md)). Its peri band is the 20 um ring inside Tissue, minus every Islet and Cluster. Singles
 (Single_N) are not rows (owner, 2026-10-18: "Singles should not be included in any islet-level analysis except
 for quantifying or showing how many there are"): they have no core or band, signed distances ignore them, and
 their typed cell is an ordinary tissue cell, so it counts in a neighbouring object's band when it lies there.
@@ -673,11 +673,11 @@ reads the registered ND-referenced balanced pseudotime of the objects with a typ
 2026-12-04 (historical); generation9 has 1,876 objects from 19 subjects
 (`scripts/uniform/balanced_pseudotime.py`; `app/shiny_app/docs/trajectory.md`, sections 13 and 14).
 
-### Production release (data schema 5), 2026-10-22 (historical)
+### Production release (data schema 5)
 
-A uniform root is packaged for PubApps by `scripts/build_release_data.R --schema 5` (`deploy/README.md` § 2):
+From 2026-10-22 a uniform root is packaged for PubApps by `scripts/build_release_data.R --schema 5` (`deploy/README.md` § 2):
 the five prepared tables as Parquet, the spatial tables as Parquet, the geometry as GeoPackage, `cells/`, the
-images with their XML and offsets sidecars resolved beside each linked TIFF, the passthrough files
+images with their XML and offsets sidecars resolved beside each linked TIFF, the passthrough files of the 2026-10-22 build
 (`adata_ins_root.h5ad` (historical), `barlow_islet_features.csv`, `islet_spatial_lookup.csv`, `donor_metadata.csv`,
 `uniform_release.json`, `endocrine_objects_by_donor.csv`, `protein_phenotype_rules.csv`) and the H5AD's
 `composition_embedding` / `protein_embedding` records as `summary/embedding_metadata.json`. `census.csv`,

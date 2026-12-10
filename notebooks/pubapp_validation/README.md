@@ -1,5 +1,7 @@
 # PubApp validation notebooks
 
+Current release and state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 Each notebook takes one group of PubApp outputs (tab, card or plot) and re-derives it from the files the app
 serves. It draws the intermediate plots along the way and compares every number with what the app itself returns.
 The notebooks do not import the app. The app's values come from small R exporters that run the app's own

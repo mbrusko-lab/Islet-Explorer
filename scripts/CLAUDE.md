@@ -93,10 +93,10 @@ shipped values match its θ=0.1 row exactly.
 Aab+ donor variance accepted as biology (Aab+ donors exhibit a heterogeneous range of islet
 types).
 
-**Verify rather than trust this paragraph** — read the file:
+Previous procedure (2026-04): the paragraph was verified by reading the frozen app's `data/adata_ins_root.h5ad` (historical) in `/data/panc_CODEX/Islet-Explorer`, where the file exists:
 
 ```bash
-python -c "import anndata as ad; a=ad.read_h5ad('data/adata_ins_root.h5ad'); print(a.uns['neighbors']['params'])"  # (historical) run in /data/panc_CODEX/Islet-Explorer; the file is not in this checkout
+python -c "import anndata as ad; a=ad.read_h5ad('<that file>'); print(a.uns['neighbors']['params'])"
 ```
 
 **Robust root selection** (replaces single-islet `argmax(INS)` over ND): root = medoid of top-50 ND islets by INS in scVI space. Anchored by the center-of-mass of "healthy ND, INS-high" islets and naturally draws from multiple donors. Current root: index 703, donor 6516, INS 0.663 (99.7th percentile).
@@ -213,10 +213,10 @@ python scripts/build_h5ad_for_app.py
 
 *Superseded for the app's pseudotime on 2026-12-04. These columns are root-based fits of the frozen original cohort and the app does not show them. The current axis is one score over all object sizes; see `app/shiny_app/docs/trajectory.md` section 13.*
 
-Recomputes DPT **within** each cell-count stratum (`total_cells <= 10` / `> 10`) and writes
+In August 2026 this script recomputed DPT **within** each cell-count stratum (`total_cells <= 10` / `> 10`) and wrote
 `dpt_pseudotime_small` / `dpt_pseudotime_large` / `cell_count_stratum` back into
-`data/adata_ins_root.h5ad` (historical) (`/data` only). Repeats `reaggregate_islets.py` Step 5 exactly, including re-deriving
-the root inside each stratum. Leaves the shipped `dpt_pseudotime` bit-identical.
+`data/adata_ins_root.h5ad` (historical) (`/data` only). It repeated `reaggregate_islets.py` Step 5 exactly, including re-deriving
+the root inside each stratum, and left the shipped `dpt_pseudotime` bit-identical.
 
 ```bash
 conda activate scvi-env

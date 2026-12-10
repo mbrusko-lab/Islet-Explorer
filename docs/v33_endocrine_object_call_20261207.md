@@ -22,7 +22,7 @@ The generation4 column is the generated tables below.
 | No QC endocrine cell | 623 | 623 |
 | Class changes | 796 | 827 |
 | Singles given cell outline | 798 | 754 |
-| Eligible pairs, embedding objects | 3,850 (historical) | 3,713 |
+| Eligible pairs, embedding objects | 3,850 (generation4) | 3,713 |
 
 The final classes are scientific-table totals (8,556 objects). They include the 279 edge-cut objects, which are not
 served. The served counted classes are 1,137 Islets, 2,577 Clusters and 4,563 Singles, 8,277 objects
@@ -262,7 +262,7 @@ QC-passing intra cells with these labels are not one of the four endocrine class
 
 ### Composition embedding and Leiden stability (`workbook_leiden_stability.csv`)
 
-Embedding objects: 4,635 → 3,850 (the eligible pairs) (historical) (generation4).
+Embedding objects: 4,635 → 3,850 (the eligible pairs) (generation4).
 
 | Resolution | Perturbation | Mean ARI, before | Mean ARI, after | Lowest ARI, before | Lowest ARI, after | Median clusters, before | Median clusters, after | Selected, before | Selected, after |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|

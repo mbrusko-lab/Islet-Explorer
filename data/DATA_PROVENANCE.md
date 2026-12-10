@@ -45,7 +45,7 @@ See [the component comparison](../docs/v19_v20_component_comparison_20261102.md)
 [workflow guide](../docs/workflow_user_guide.md), and [handoff](../docs/handoff_20261102.md).
 Older lineage sections below are retained as historical records.
 
-> **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](../docs/owner_directive_20261015.md); `scripts/excluded_donors.csv`). Rows and counts below that include HPAP-078 describe historical staging. The [recovery record](../docs/owner_directive_20261015.md#original-15-donor-files) lists which files behind the original 15 donors were located.
+> **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](../docs/owner_directive_20261015.md); `scripts/excluded_donors.csv`). Rows and counts below that include HPAP-078 describe historical staging. The [recovery record](../docs/owner_directive_20261015.md#original-15-donor-files) lists which files behind the original 15 donors were located. <!-- verbatim owner quote, 2026-10-15 (historical) -->
 
 The frozen app's lineage follows.
 

@@ -62,8 +62,11 @@ if ACTIVATION:
           f"{app_json['git_commit'][:7]} vs {ACTIVATION['app_commit'][:7]}", app_json['git_commit'] == ACTIVATION['app_commit'])
     check('identity', 'app MANIFEST.sha256 = the activated app manifest (sha256)',
           file_hash(APP_DIR / 'MANIFEST.sha256')[:12], file_hash(APP_DIR / 'MANIFEST.sha256') == ACTIVATION['app_manifest_sha256'])
-    check('identity', 'data root = the activated data id', f"{data_id()} vs {ACTIVATION['data_id']}",
-          ACTIVATION['data_id'].endswith(data_id()))
+    # The data id's trailing hash is the first 12 hex of the sha256 of the release's manifest.json
+    # (seal_local.py / build_runtime.py in the release root); recomputed here from the served file.
+    check('identity', 'activated data id = sha256 of the served manifest.json (first 12 hex)',
+          f"{file_hash(DATA / 'manifest.json')[:12]} vs {ACTIVATION['data_id']}",
+          ACTIVATION['data_id'].rsplit('-', 1)[-1] == file_hash(DATA / 'manifest.json')[:12])
     note('identity', 'rollback release', ACTIVATION.get('rollback_release'))
 else:
     note('identity', 'release root has no production_activated.json (not the served release)', RELEASE_ROOT.name)
@@ -335,10 +338,13 @@ for tab, f in (('plot_types', 'types_label_rules.csv'), ('spatial', 'sp_label_ru
     flag = r.unclassified if 'unclassified' in r else (r.collapsed == 'Unclassified')
     flag = flag.reindex(list(catch.phenotype))
     check('labels', f'app counts every catch-all label as unclassified ({f})', flag.to_dict(), bool(flag.fillna(False).all()))
-    est = r.reindex([l for l in labels.phenotype if l in ESTABLISHED_TYPES])
-    est_flag = est.unclassified if 'unclassified' in est else (est.collapsed == 'Unclassified')
+    want = [l for l in labels.phenotype if l in ESTABLISHED_TYPES]
+    missing = sorted(set(want) - set(r.index))       # a label absent from the rule file fails, as above
+    est = r.reindex(want)
+    est_flag = (est.unclassified if 'unclassified' in est else (est.collapsed == 'Unclassified')).fillna(False).astype(bool)
     check('labels', f'app keeps every established cell type as its own label ({f})',
-          int(est_flag.fillna(False).astype(bool).sum()), not est_flag.fillna(False).astype(bool).any())
+          {'counted as unclassified': sorted(est_flag[est_flag].index), 'missing from the rule file': missing},
+          not missing and not est_flag.any())
 note('labels', 'catch-all labels left out of cell-type displays: cells', catch.set_index('phenotype').n.to_dict())
 note('labels', 'cells with a catch-all label (% of all cells)',
      f"{int(catch.n.sum()):,} ({100 * catch.n.sum() / labels.n.sum():.1f} %)")

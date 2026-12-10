@@ -155,9 +155,11 @@ plt.tight_layout(); plt.show()
 # %% [markdown]
 # ## 3. Sample panels
 #
-# Six objects, two per status (the largest and a median-sized one), drawn as the panel draws them:
-# intra outline, 20 µm band, the four structure objects within 200 µm, cells of the established
-# types coloured by cell type (peri cells lighter), then the composition of the cells shown.
+# Six objects, two per status (the largest and a median-sized one): intra outline, 20 µm band, the
+# four structure objects within 200 µm, cells of the established types coloured by cell type (peri
+# cells lighter), then the composition of the cells shown. The app's drill-down draws the layers CD34
+# sensitive, Capillary, Lymphatic and Nerve; here Collagen IV is drawn in place of Nerve, under the
+# owner rule of 2026-12-10 (structure objects are CD34, CD31, PDPN and ColIV).
 
 # %%
 # the app's segmentation colours for CD34 / CD31 / PDPN; ColIV has none in the app's drill-down

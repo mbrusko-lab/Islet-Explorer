@@ -61,7 +61,8 @@ leidenalg and fa2-modified at the registered versions (`workbook_ready.json`, `d
 
 The notebooks follow the owner display rules: "subject", not "donor", in every displayed text (data columns keep
 their names); only the established cell types of `config/v33_cell_labels.json` in cell-type displays and
-comparisons (catch-all labels appear only as "Unclassified" in integrity tables); structure objects CD34, CD31, PDPN
+comparisons (catch-all labels appear only as "Unclassified" in integrity tables, and in notebook 22 §3, which checks
+the app's served unclassified % card); structure objects CD34, CD31, PDPN
 and ColIV only (layers "CD34 sensitive", "Capillary", "Lymphatic", "Collagen IV"), with densities for intra + peri
 only; object size as area (µm²); the Bright palette (ND #3366CC, Aab+ #FF6600, T1D #109618).
 
@@ -123,7 +124,7 @@ Measurements only. Each row names the notebook that shows it.
 | notebook | finding |
 |---|---|
 | 20, 32 | 51 Neural and 378 Stromal cells (429) have an undetermined subtype (`broad_lineage_only`). They count toward region totals and the cohort denominator, but toward no label's stored count. In object bands this affects 29 cells in 27 objects (4 Neural, 25 Stromal); notebook 20's per-label proportion check fails because of them (max difference 0.056, Stromal, peri). |
-| 00, 20, 23, 30, 31, 32, 33 | **Owner rules (2026-12-08, 2026-12-09): there is no Vascular class; only established cell types are shown.** Generation9 serves five catch-all labels, which the app treats as unclassified: Panel undetected 375,309, Unresolved identity 306,026, Immune 698, Endocrine 227 and Vascular 82 cells (682,342, 21.7 % of all cells; notebook 00). The notebooks leave them out of every cell-type display and comparison; they appear only as "Unclassified" in integrity tables and as a "not drawn" count. |
+| 00, 20, 23, 30, 31, 32, 33 | **Owner rules (2026-12-08, 2026-12-09): there is no Vascular class; only established cell types are shown.** Generation9 serves five catch-all labels, which the app treats as unclassified: Panel undetected 375,309, Unresolved identity 306,026, Immune 698, Endocrine 227 and Vascular 82 cells (682,342, 21.7 % of all cells; notebook 00). The notebooks leave them out of every cell-type display and comparison; they appear only as "Unclassified" in integrity tables, as a "not drawn" count, and in notebook 22 §3, which checks the app's served unclassified % card. |
 | 22, 50 | **Owner rule (2026-12-08): endocrine cells in the peri band are not a cell type; they measure proximity to other endocrine objects.** Generation9's Composition by subject card leaves them out of the peri and intra + peri cells and totals and reports them as `peri_endocrine_cells`; notebooks 22 and 50 recompute both and match the app. They are 0.08–1.18 % of each subject's peri cells (min / median / max 0.08 / 0.35 / 1.18). |
 | 20, 23 | **Owner rule (2026-12-10): structure objects are CD34, CD31, PDPN and ColIV.** The app still offers a fifth structure class, Nerve (βIII-tubulin), as a Microenvironment measure and a drill-down layer; the notebooks leave it out and note its count. |
 | 11 | The app's LOESS band, divided by the reference LOESS confidence band (`skmisc`), is 0.017–0.060 across the overall and per-status trends. |

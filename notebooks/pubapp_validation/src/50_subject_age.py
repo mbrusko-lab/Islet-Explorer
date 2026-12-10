@@ -201,7 +201,8 @@ ax.legend(); plt.tight_layout(); plt.show()
 # * pooled composition of the subject's Islets and Clusters, intra and peri (0–20 µm), established
 #   cell types only — the app's own *Composition by subject* table (notebook 22); peri shares are of the
 #   peri cells that are not endocrine, as in the app;
-# * subject endpoints (unclassified %, CHGA+ hormone-negative %) as the app serves them (notebook 22);
+# * the subject endpoint CHGA+ hormone-negative % as the app serves it (notebook 22); the served
+#   unclassified % is a catch-all category and is left out;
 # * workbook subject scores of the registered balanced pseudotime: the median of the fitted objects'
 #   trajectory score (`median_score`, the objects' `pseudotime_raw`) and the object count; the
 #   endocrine / immune half-score medians, median pseudotime and retained share where the served
@@ -259,8 +260,9 @@ for lab, sel in (('CD8a Tcell', ['CD8a Tcell']), ('CD4 Tcell', ['CD4 Tcell']), (
     X[f'peri {lab} (% of non-endocrine peri cells)'] = cp[cp.phenotype.isin(sel)].groupby('case_id').proportion.sum()
 X['peri endocrine cells (% of peri cells; proximity)'] = 100 * peri_endo.reindex(peri_all.index) / peri_all
 ep = pd.read_csv(TYP / 'types_workbook_endpoints.csv', dtype={'case_id': str})
-for e, lab in (('unclassified', 'unclassified cells (%)'), ('chga_hormone_negative', 'CHGA+ hormone-negative (%)')):
-    X[lab] = ep[ep.endpoint == e].set_index('case_id').percent
+X['CHGA+ hormone-negative (%)'] = ep[ep.endpoint == 'chga_hormone_negative'].set_index('case_id').percent
+note('per-subject table', 'served subject endpoints left out of these comparisons (catch-all categories)',
+     sorted(set(ep.endpoint) - {'chga_hormone_negative'}))
 w = wb.set_index('case_id')
 X['median trajectory score (workbook)'] = w.median_score
 X['objects (workbook)'] = w.n_objects
@@ -426,13 +428,14 @@ check('age groups', 'no subject between 4.22 and 14 years', int((dm.age_band == 
 check('age groups', 'the two groups = the stored age_group (<13 / >=13)', '',
       ((dm.age_band == BANDS[0]) == (dm.age_group == '<13')).all())
 print('subjects by age group × status'); display(pd.crosstab(dm.age_band, dm.donor_status)[list(STATUSES)].loc[BANDS])
-print(dm.sort_values('age_years_npod')[['donor_status', 'age_years_npod', 'age_band', 'sex']].to_string())
+print(subject_view(dm.sort_values('age_years_npod')[['donor_status', 'age_years_npod', 'age_band', 'sex']]).to_string())
 
 # %% [markdown]
 # ## 8. Subject descriptors by age group
 #
 # nPOD clinical and anthropometric values per group and status (median [min–max]). HbA1c ≤ 0 is "not
-# recorded". These are descriptors of the subjects in each group; height, weight and BMI follow age.
+# recorded". One row per age group × status (and all statuses): subjects, females, BMI, HbA1c, C-peptide,
+# autoantibodies, height, weight, pancreas weight and T1D duration of the subjects in that row.
 
 # %%
 desc_cols = {'BMI': 'BMI', 'HbA1c (%)': 'HbA1c_percent', 'C-peptide (ng/mL)': 'C_peptide_ng_mL',

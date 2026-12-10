@@ -219,7 +219,7 @@ tg4 = tg[tg['class'].isin(STRUCTURE_CLASSES)]
 wide = tg4.pivot_table(index=['Case ID', 'islet_key', 'class'], columns='type', values=['region_um2', 'area_um2'])
 for q in ('region_um2', 'area_um2'):
     dd = (wide[q]['islet_union'] - wide[q]['islet_core'] - wide[q]['islet_band']).abs()
-    check('microenvironment', f'intra + peri {q} = intra + peri band', f'{dd.max():.1e}', dd.max() < 1e-6)
+    check('microenvironment', f'intra + peri {q} = intra {q} + peri band {q}', f'{dd.max():.1e}', dd.max() < 1e-6)
 sel_cls = app_micro.selection.str.split('|').str[0]
 sel_reg = app_micro.selection.str.split('|').str[1]
 check('microenvironment', 'the app serves the intra + peri region only', sorted(sel_reg.unique()), set(sel_reg) == {DENSITY_REGION})

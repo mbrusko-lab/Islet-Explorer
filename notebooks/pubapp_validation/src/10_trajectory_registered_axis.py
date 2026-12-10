@@ -260,7 +260,7 @@ axes[1].scatter(-np.log10(est.q_value), y, marker='|', s=120, color=REF_COLOR, l
 axes[1].axvline(-np.log10(.05), color=MUTED, ls='--', lw=1)
 axes[1].set(xlabel='−log10 value', title='registered p and q (dashed: 0.05)'); axes[1].legend()
 plt.tight_layout(); plt.show()
-display(fres)
+display(fres.assign(reason_not_estimable=fres.reason_not_estimable.map(lambda v: subject_text(v) if isinstance(v, str) else v)))
 
 # %%
 summarize_checks('10 registered axis')

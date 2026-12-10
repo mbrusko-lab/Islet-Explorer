@@ -1,16 +1,34 @@
 # Data Provenance — Islet Explorer
 
-**Current selected-component v2 release:** production `pubapps-2026-11-components-v1`
-is live and verified as of 2026-11-03 02:42 UTC (November 2 local), with all
-15 authenticated-access and 49 browser checks passing. The separate strict-DuckDB
-[dev release](../docs/evidence/dev_duckdb_deployment_20261103.json) is also live and verified
-as of 2026-11-03 12:42 UTC, from source `378843e`, image `e704ac2a…`. Read [the current build](../docs/component_build_v2_20261102.md) and
-[resolution contract](../docs/component_resolution_20261102.md): exact named v19 endocrine membership,
-evidence-preserving Unclassified outcomes, the four-type denominator, and
-classifier-lineage proof with unchanged geometry. Scientific source is
-`67ee6c9`; the matching image/release source is `e5689f6`. The security session
-owns [actual deployment status](../docs/container_security_20261102.md). The earlier v1 build counts,
-pending-decision language and service snapshots below are historical.
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
+## Current lineage: v33 generation9 (served since 2026-12-09)
+
+Production `split-v33-prod-bd4db94dec53-9b9d8ebd` serves data `v33-data-20261209-bd4db94dec53` (generation9, candidate `955321d`) with runtime `split-runtime-20261207-v1`. The dev instance is stopped and masked; its last release was `split-v33-dev-be0395ca0987-a3c48fe1`. The current release root is `/data/panc_CODEX/Islet-Explorer/output/v33_generation9_release_20261209/release/`; its receipts are in `docs/evidence/`. Production loads the schema-5 release from the `ISLET_DATA_ROOT` manifest (`load_prepared_release`, `app/shiny_app/R/data_loading.R`; `01_runtime_data_backend.R`).
+
+Lineage, in order:
+
+1. **v33 handoff**, approved 2026-12-02 (structures; `scripts/uniform/v33/README.txt`).
+2. **Cell eligibility**, 2026-12-02 ([rule](../docs/cell_eligibility_and_type_resolution_20261202.md)): area at least 10 µm² (inclusive), a missing nucleus allowed, a 5 µm inset from the image edge.
+3. **v33 generation** (`scripts/uniform/v33/generation/run_generation.sh`, [README](../scripts/uniform/v33/generation/README.md)):
+   - object call: an object is classed by its QC-passing endocrine intra cells against 962 µm² (owner, 2026-12-07; `scripts/uniform/v33/endocrine_object_call.py`; [record](../docs/v33_endocrine_object_call_20261207.md));
+   - image edge handling;
+   - generation8 geometry and merge lineage (`dc94d4f`, `49eff87`, `dc49da0`; gen8 `4b8cdc5`);
+   - generation9 hole closure `close_core` (owner, 2026-12-09), commits `f78d30a` and `955321d`: 593 zero-area rings removed in 22 objects, 2,392 rings in 911 cores filled, 184 edge-cut rings preserved;
+   - the 2026-12-08 label rules, released app-side in generation9 (`012f4ac`).
+4. **Balanced pseudotime** (`scripts/uniform/balanced_pseudotime.py`; `scripts/uniform/v33/generation/pseudotime/run_pseudotime.sh`), refit on generation9 in `output/v33-generation9-balanced-955321d` (`analysis/fit/balanced_ready.json`).
+5. **Release data**: `scripts/build_release_data.R --schema 5`.
+
+Candidate output: `output/v33-generation9-candidate-955321d` (`object_call/object_calls.json`); runtime export `output/v33-generation9-runtime-export`. A generation10 candidate is in progress (`output/v33-generation10-*`).
+
+Counts. The scientific tables hold 8,556 objects (1,209 Islets / 2,688 Clusters / 4,659 Singles), including 279 edge-cut objects that are not served. The served counted classes are 1,137 Islets / 2,577 Clusters / 4,563 Singles, 8,277 objects (`totals.counted_classes` and `acquisition_edge_cut` in `object_calls.json`). There are 20 subjects and 3,525,894 cell outlines. The eligible pairs number 3,713, which is also the Leiden object count. The Trajectory axis covers 1,876 of the 3,713 objects from 19 subjects (ND 1,081 / Aab+ 718 / T1D 77).
+
+Subject metadata of the served cohort is `scripts/uniform/donor_metadata.csv` (20 rows); the cohort inventory is `scripts/uniform/cohort.csv`.
+
+## Historical lineage: frozen 15-subject app
+
+Everything from here to the end records the frozen 15-subject app (2026-02 to 2026-10), which production has not served since 2026-10-22. The data files named below are not in this checkout; they exist only in `/data/panc_CODEX/Islet-Explorer`. Counts and file names are retained as recorded history.
+
 
 **Historical first-component selection, 2026-11-02:** the owner selected frozen v19 endocrine calls,
 with v19/v20 compared by component. Both roots share 3,199,606 eligible UUIDs and
@@ -27,9 +45,9 @@ See [the component comparison](../docs/v19_v20_component_comparison_20261102.md)
 [workflow guide](../docs/workflow_user_guide.md), and [handoff](../docs/handoff_20261102.md).
 Older lineage sections below are retained as historical records.
 
-> **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](../docs/owner_directive_20261015.md); `scripts/excluded_donors.csv`). Rows and counts below that include HPAP-078 describe historical staging. The [recovery record](../docs/owner_directive_20261015.md#original-15-donor-files) lists which files behind the original 15 donors were located.
+> **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](../docs/owner_directive_20261015.md); `scripts/excluded_donors.csv`). Rows and counts below that include HPAP-078 describe historical staging. The [recovery record](../docs/owner_directive_20261015.md#original-15-donor-files) lists which files behind the original 15 donors were located. (historical)
 
-This document describes the canonical data lineage for the Islet Explorer app.
+The frozen app's lineage follows.
 
 ## Revised local candidate — 2026-09-17
 
@@ -86,7 +104,7 @@ validation limits and local operation are in the
 
 ## Expanded cohort preparation history — 2026-09-16
 
-The new candidate targets the original 15 donor images plus six selected
+The new candidate targets the original 15 donor images plus six selected (historical)
 additions from the separate QuPath acquisition sources. The 6090/6539 source
 mix-up has been reconciled against the raw channel folders:
 
@@ -186,15 +204,15 @@ as held metadata in the original selection record. The separately verified
 6090/6539 project uses `scripts/cohort_expansion/cohort_recovered.csv`; original
 cohort/checkpoint fingerprints are preserved. The reconciled inventory joins
 those two recovered cases with the four original unambiguous additions.
-The original command without `--cohort` retains its 15-donor defaults and schema.
+The original command without `--cohort` retains its 15-donor defaults and schema. (historical)
 
-Current source-preparation note (2026-09-08): the 5,214 H5AD observation count
+Current source-preparation note (2026-09-08): the 5,214 H5AD observation count (historical)
 below is distinct from the embedded QuPath/prepared-table universe. Canonical
 preparation currently returns `core_area` 5,382 rows, `comp` 5,382 rows,
 `targets_all` 48,438 rows, `markers_all` 64,584 rows, and `combined_pairs` 21
 definitions. Historical pipeline/check counts below describe their named
 artifacts. They do not establish parity for a new reviewer release; see
-[the current evidence index](../docs/ufrc_readiness.md).
+the October and November evidence in [docs/ufrc_readiness.md](../docs/ufrc_readiness.md).
 
 ## Canonical H5AD Lineage
 
@@ -211,7 +229,7 @@ CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad  (2.6M cells, CANONICAL single-cell)
   ↓ scripts/reaggregate_islets.py  (executed 2026-02-23)
   │   (region='separate', min_cells=0, require_paired=True → aggregate + trajectory + Leiden)
   │
-islets_core_fixed.h5ad  (5,214 islets, core only)
+islets_core_fixed.h5ad  (5,214 islets, core only) (historical)
   Location: islet_analysis/
   Contents: Aggregated islet-level data, proteins in .X, phenotype proportions in .obsm
   Key fields: .obsm['X_scVI_mean'], .obsm['phenotype_proportions'], .obs['donor_status']
@@ -219,7 +237,7 @@ islets_core_fixed.h5ad  (5,214 islets, core only)
   ↓ (trajectory computed within reaggregate_islets.py)
   │   (neighbors n=30 cosine on X_scVI_harmony_pt, PAGA → UMAP, DPT with INS root)
   │
-data/adata_ins_root.h5ad  (5,214 islets + pseudotime + UMAP)
+data/adata_ins_root.h5ad  (5,214 islets + pseudotime + UMAP) (historical)
   Location: data/
   Contents: Trajectory-annotated islet data
   Key fields: .obs['dpt_pseudotime'], .obsm['X_umap'], .obsm['X_diffmap']
@@ -231,7 +249,7 @@ data/adata_ins_root.h5ad  (5,214 islets + pseudotime + UMAP)
   ↓ scripts/build_h5ad_for_app.py  (executed 2026-02-23)
   │   (+ groovy TSV data + donor metadata + neighborhood + Leiden)
   │
-data/islet_explorer.h5ad  (5,214 observation rows plus larger embedded QuPath tables, ~70 MB)
+data/islet_explorer.h5ad  (5,214 observation rows plus larger embedded QuPath tables, ~70 MB) (historical)
   Location: data/
   Contents: Complete app data — trajectory + groovy + donor + neighborhood + Leiden clustering
   Groovy data stored in .uns as column arrays (groovy_targets_*, groovy_markers_*, etc.)
@@ -240,7 +258,7 @@ data/islet_explorer.h5ad  (5,214 observation rows plus larger embedded QuPath ta
   Donor metadata derived from h5ad obs (not external donor key)
   │
   ↓ Shiny app loads via app/shiny_app/R/data_loading.R
-  │   (load_master_auto: H5AD → Excel fallback)
+  │   (load_master_auto: H5AD → Excel fallback; frozen app only, production loads the schema-5 release manifest)
 ```
 
 ### Neighborhood Metrics Branch (Phase 7, 2026-02-19)
@@ -252,15 +270,15 @@ CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad  (2.6M cells)
   ↓ scripts/compute_neighborhood_metrics.py
   │   (Parent column parsing, peri-islet composition, immune metrics, enrichment z-scores, distances, per-cell signed-distance KDE table)
   │
-data/neighborhood_metrics.csv  (5,214 rows × ~100 columns)
+data/neighborhood_metrics.csv  (5,214 rows × ~100 columns) (historical)
 data/signed_distance_kde.csv   (~349K per-cell rows: signed_dist + case_id — Card C donor-averaged KDE)
 data/cell_distance.csv         (~2.65M ALL-cell rows: signed_dist + phenotype — Card C per-cell density/composition)
-  │   All 5,214 islets have peri-islet data (100% coverage with require_paired=True)
+  │   All 5,214 islets have peri-islet data (100% coverage with require_paired=True) (historical)
   │   Apr 2026: enrich_z_* and min_dist_* extended from 7-immune-subset to all
   │   20 phenotypes (drops "Unknown"). Aggregate immune ratios retained for
   │   compatibility but no longer surfaced in any UI selector.
   │
-  ↓ Merged into islet_explorer.h5ad .obs by build_h5ad_for_app.py (step 4.5)
+  ↓ Merged into islet_explorer.h5ad .obs by build_h5ad_for_app.py (step 4.5) (historical)
 ```
 
 ### Single-Cell Drill-Down Branch (Phase 8, 2026-02-19)
@@ -272,7 +290,7 @@ CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad  (2.6M cells)
   ↓ scripts/extract_per_islet_cells.py
   │   (core + peri cells, 37 columns: coords, phenotype, region, morphology, 31 markers)
   │
-data/cells/*.csv  (5,214 files, ~203 MB total, ~66 cells/file avg)
+data/cells/*.csv  (5,214 files, ~203 MB total, ~66 cells/file avg) (historical)
   │
   ↓ Loaded by app/shiny_app/R/drilldown_helpers.R → load_islet_cells()
 ```
@@ -293,7 +311,7 @@ data/donors/*.csv  (15 files, ~78 MB total, ~177K cells/donor avg)
 ### Leiden Clustering Branch (Phase 9, 2026-02-20)
 
 ```
-islets_core_fixed.h5ad  (5,214 islets)
+islets_core_fixed.h5ad  (5,214 islets) (historical)
   │
   ↓ Leiden clustering (4 resolutions: 0.3, 0.5, 0.8, 1.0) + UMAP
   │   (computed within scripts/reaggregate_islets.py)
@@ -301,7 +319,7 @@ islets_core_fixed.h5ad  (5,214 islets)
 islet_analysis/islets_core_clustered.h5ad
   │   Columns: leiden_0.3, leiden_0.5, leiden_0.8, leiden_1.0, X_umap (2D)
   │
-  ↓ Merged into islet_explorer.h5ad .obs by build_h5ad_for_app.py (step 4.7)
+  ↓ Merged into islet_explorer.h5ad .obs by build_h5ad_for_app.py (step 4.7) (historical)
 ```
 
 ## scVI Batch Correction — Covariate Selection (2026-02-23)
@@ -361,7 +379,7 @@ CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad  (2.6M cells)
   │   extract_per_islet_cells.py → extract_per_donor_tissue.py
   │   build_h5ad_for_app.py
   │
-data/islet_explorer.h5ad  (rebuilt, 60.1 MB)
+data/islet_explorer.h5ad  (rebuilt, 60.1 MB) (historical)
 ```
 
 Also fixed `phenotype_rules.csv` header marker names:
@@ -376,14 +394,14 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 ### Single-cell (canonical)
 - **File**: `single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad`
 - **Provenance**: scVI batch correction with Age/Gender categorical covariates (see covariate validation above), phenotyped with Rules1
-- **Donors**: 15 nPOD donors (ND, Aab+, T1D)
+- **Donors**: 15 nPOD donors (ND, Aab+, T1D) (historical; the served cohort is 20 subjects)
 - **Markers**: 31 protein markers
 
 ### QuPath exports (groovy)
 - **Location**: `panc_CODEX/results/groovy_exports/`
 - **Types**: islet_targets, islet_markers, islet_composition, LGALS3
-- **Per donor**: 15 donors × 4 types = 60 TSV files
-- **Master Excel**: `data/master_results.xlsx` (built by `scripts/build_master_excel.py`)
+- **Per donor**: 15 donors × 4 types = 60 TSV files (historical)
+- **Master Excel**: `data/master_results.xlsx` (built by `scripts/build_master_excel.py`) (historical)
 
 ### Donor metadata
 - **Source**: Derived from h5ad obs (imageid → donor_status, age, gender, AAb flags)
@@ -395,10 +413,10 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 - **Lookup**: `data/islet_spatial_lookup.csv` (centroid coordinates)
 
 ### Neighborhood metrics (Phase 7, updated Phase 11 / Apr 2026 systematic)
-- **File**: `data/neighborhood_metrics.csv` (5,214 rows, ~100 columns)
+- **File**: `data/neighborhood_metrics.csv` (5,214 rows, ~100 columns) (historical)
 - **Provenance**: Computed from single-cell H5AD by `scripts/compute_neighborhood_metrics.py`
 - **Contents**: Peri-islet composition (21 phenotypes), immune infiltration (5 metrics), enrichment z-scores (20 types), distance metrics (per-phenotype `min_dist_*` + `min_dist_immune_mean`)
-- **Coverage**: All 5,214 islets have peri-islet data (100% with require_paired=True)
+- **Coverage**: All 5,214 islets have peri-islet data (100% with require_paired=True) (historical)
 
 ### Signed-distance KDE (Spatial Card C, Jul 2026)
 - **File**: `data/signed_distance_kde.csv` (~349K rows: one per islet-associated cell)
@@ -413,7 +431,7 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 - **Consumed by**: Card C-right "Per-cell distance" view — symlog density + phenotype composition. Ported from Islet-Explorer-Senior; CODEX phenotypes only (no RESTORE marker positivity, no DuckDB)
 
 ### Per-islet cell data (Phase 8, updated Phase 11)
-- **Directory**: `data/cells/` (5,214 CSV files, ~203 MB)
+- **Directory**: `data/cells/` (5,214 CSV files, ~203 MB) (historical)
 - **Provenance**: Extracted from single-cell H5AD by `scripts/extract_per_islet_cells.py`
 - **Contents**: 37 cols per cell: X/Y centroids (µm), phenotype, core/peri region, Cell/Nucleus Area, 31 markers
 - **Naming**: `{imageid}_Islet_{N}.csv` matches `combined_islet_id`
@@ -423,26 +441,26 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 - **Provenance**: Extracted from single-cell H5AD by `scripts/extract_per_donor_tissue.py`
 - **Contents**: 5 cols: X_centroid, Y_centroid, phenotype, cell_region (core/peri/tissue), islet_name
 - **Naming**: `{imageid}.csv` (e.g., `6505.csv`)
-- **Coverage**: All 15 donors with core/peri/tissue cells.
+- **Coverage**: All 15 donors with core/peri/tissue cells. (historical)
 
 ### Leiden clustering (Phase 9)
 - **Source**: `islet_analysis/islets_core_clustered.h5ad`
 - **Provenance**: Leiden clustering on scVI embeddings at 4 resolutions
 - **Contents**: leiden_0.3, leiden_0.5, leiden_0.8, leiden_1.0 (categorical cluster assignments) + X_umap (2D UMAP coordinates)
-- **Merged into**: `islet_explorer.h5ad` .obs via `build_h5ad_for_app.py` step 4.7
+- **Merged into**: `islet_explorer.h5ad` .obs via `build_h5ad_for_app.py` step 4.7 (historical)
 
 ## Deprecated Files
 
 | File | Status | Replacement |
 |------|--------|-------------|
-| `data/adata_ins_root.h5ad` (old) | Replaced | Rebuilt from fixed pipeline |
+| `data/adata_ins_root.h5ad` (old) | Replaced | Rebuilt from fixed pipeline (historical) |
 | `islet_analysis/islets_codex_panc.h5ad` | Legacy | Use islets_core_fixed.h5ad |
 | `islet_analysis/islets_codex_panc_all_islet_scvi.h5ad` | Legacy | Use islets_core_fixed.h5ad |
 | `islet_analysis/islets_codex_panc_all_islet_scvi_anno.h5ad` | Legacy | Use islets_core_fixed.h5ad |
 
 ## Known Issues
 
-### Old adata_ins_root.h5ad (pre-Phase 3, replaced 2026-02-17)
+### Old adata_ins_root.h5ad (pre-Phase 3, replaced 2026-02-17) (historical)
 - Mixed morphology + protein features in .X (47 vars instead of 31)
 - Used n_neighbors=5 (non-standard)
 - Missing X_scVI_mean (no batch correction in embeddings)
@@ -482,7 +500,7 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 - [PASS] Output: 1,015 rows × 62 columns
 - [PASS] 949 islets (93.5%) have peri-islet data (total_cells_peri > 0)
 - [PASS] Biological signal: T1D immune_frac_peri (0.155) > Aab+ (0.106) > ND (0.069)
-- [PASS] H5AD rebuild: 60 new .obs columns added, islet_explorer.h5ad = 47.6 MB
+- [PASS] H5AD rebuild: 60 new .obs columns added, islet_explorer.h5ad = 47.6 MB (historical)
 - [PASS] All R files parse cleanly, app loads without errors
 
 ### Single-Cell Drill-Down QC (`scripts/extract_per_islet_cells.py`) — executed 2026-02-19 (949 islets, superseded)
@@ -494,7 +512,7 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 ### Phase 11: Full Pipeline Rebuild (min_cells=0) — executed 2026-02-23
 
 #### Reaggregation (`scripts/reaggregate_islets.py`)
-- [PASS] Aggregation: 5,214 paired islets (from 5,126 core, 5,054 peri, 5,214 paired)
+- [PASS] Aggregation: 5,214 paired islets (from 5,126 core, 5,054 peri, 5,214 paired) (historical)
 - [PASS] Trajectory: INS r=-0.591 (threshold: r < -0.3)
 - [PASS] GCG correlation: r=0.308 (threshold: r > 0.2)
 - [PASS] Donor ordering: ND=0.488, Aab+=0.506, T1D=0.571
@@ -502,15 +520,15 @@ Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 - [PASS] Leiden clustering: 6/8/14/14 clusters at resolutions 0.3/0.5/0.8/1.0
 
 #### Neighborhood metrics
-- [PASS] Output: 5,214 rows × 62 columns
+- [PASS] Output: 5,214 rows × 62 columns (historical)
 - [PASS] 100% peri-islet coverage (require_paired=True eliminates NaN)
 
 #### Per-islet cell CSVs
-- [PASS] Output: 5,214 files, 329,413 total cells, 203 MB
+- [PASS] Output: 5,214 files, 329,413 total cells, 203 MB (historical)
 - [PASS] Avg 66 cells/islet (down from 190 due to inclusion of small islets)
 
 #### App H5AD
-- [PASS] islet_explorer.h5ad: 5,214 islets, 70 MB
+- [PASS] islet_explorer.h5ad: 5,214 islets, 70 MB (historical)
 - [PASS] All neighborhood, Leiden, and groovy data merged successfully
 
 ### Phase 17: Donor Batch Correction & Systematic Phenotype UI — executed 2026-04-25
@@ -525,7 +543,7 @@ Root-cause: `single_cell_analysis/SCVI_CODEX_v2.ipynb` cell 16 trained scVI with
 
 #### Systematic neighborhood metrics (`scripts/compute_neighborhood_metrics.py`)
 - [PASS] `enrich_z_*` and `min_dist_*` now computed for all 20 phenotypes (drops "Unknown") — was 7-immune subset.
-- [PASS] Output: 5,214 rows × ~100 columns. `IMMUNE_TYPES` constant retained for aggregate metrics only (immune_frac_*, immune_ratio, etc.).
+- [PASS] Output: 5,214 rows × ~100 columns. `IMMUNE_TYPES` constant retained for aggregate metrics only (immune_frac_*, immune_ratio, etc.). (historical)
 - [PASS] Spatial tab Cards A/B/C selectors populate dynamically from `phenotype_options()` reactive — no more hand-curated immune subset.
 - [PASS] Plot tab Composition selector: "Immune Metrics" option group removed.
 
@@ -536,7 +554,7 @@ Root-cause: `single_cell_analysis/SCVI_CODEX_v2.ipynb` cell 16 trained scVI with
 **Source:** an nPOD "All-Download" export (`All-Download_From_nPOD_YYYY-MM-DD_HHMMSS.xlsx`, 741
 donors x 47 columns) kept in the repo root and **deliberately gitignored** (`*.xlsx`). It carries
 free-text admission courses, clinical histories, medication lists and HLA types for every nPOD
-donor; only 15 donors and ~12 numeric/categorical fields are relevant here, so only the derived CSV
+donor; only 15 donors and ~12 numeric/categorical fields are relevant here, so only the derived CSV (historical)
 is committed. Re-run the script against a fresh export to refresh.
 
 **Case-ID mapping:** donor `112` is filed upstream as **`HDL112`** (89 nPOD donors carry that
@@ -556,4 +574,4 @@ prefix). All other 14 match on the bare numeric ID. The script fails loudly if a
    not shift; `age_years_npod` is carried alongside and the Inflammation tab's donor table surfaces
    the mismatch. Both values fall under the <13 age-group cut, so binning is unaffected.
 
-**Cross-check:** the H5AD and nPOD autoantibody flags agree for all 15 donors x 4 assays.
+**Cross-check:** the H5AD and nPOD autoantibody flags agree for all 15 donors x 4 assays. (historical)

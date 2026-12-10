@@ -1,8 +1,42 @@
 # Endocrine object classes from QC-passing endocrine cells (v33, 2026-12-07)
 
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 This record covers the owner's object class rule of 2026-12-07, how the v33 generation applies it, and what it changes
-in the served data. The tables come from the generation's files (see "Sources of these tables"); none are typed by
-hand. No result is interpreted here.
+in the served data. The generated tables near the end come from the generation's files (see "Sources of these
+tables"); none are typed by hand. **Those tables are from generation4, which was not released.** Production serves
+generation9; its released values are in "Released generation9 values" below. No result is interpreted here.
+
+## Released generation9 values
+
+Source: generation9 `object_calls.json` and `READY.json` (`output/v33-generation9-candidate-955321d/object_call/`).
+The generation4 column is the generated tables below.
+
+| quantity | generation4 | released generation9 |
+|---|---:|---:|
+| Islets (final) | 1,132 | 1,209 |
+| Clusters (final) | 2,719 | 2,688 |
+| Singles (final) | 4,971 | 4,659 |
+| Counted (served) | not recorded | 1,137 / 2,577 / 4,563 |
+| Edge-cut | 304 | 279 |
+| No QC endocrine cell | 623 | 623 |
+| Class changes | 796 | 827 |
+| Singles given cell outline | 798 | 754 |
+| Eligible pairs, embedding objects | 3,850 (historical) | 3,713 |
+
+The final classes are scientific-table totals (8,556 objects). They include the 279 edge-cut objects, which are not
+served. The served counted classes are 1,137 Islets, 2,577 Clusters and 4,563 Singles, 8,277 objects
+(`totals.counted_classes` and `acquisition_edge_cut` in `object_calls.json`). The 3,713 eligible pairs are also the
+Leiden object count.
+
+Rules recorded after 2026-12-07, both released in generation9:
+
+- **2026-12-08, bands and holes.** In QuPath every Islet and Cluster shows exactly one 20 µm band; Singles, unclassed
+  and edge-cut objects have none. The no-hole rule is `close_core`, below.
+- **2026-12-09, `close_core`.** It removes zero-area rings, fills every interior ring including Tissue holes, and
+  fills grid-closed bays. It refuses closures that join parts, reach another core or change edge reach. The served
+  geometry and the QuPath apply and verify steps refuse any ring (`f78d30a`, `955321d`). Generation9 recorded 593
+  zero-area rings removed in 22 objects, 2,392 rings in 911 cores filled and 184 edge-cut rings preserved.
 
 ## Owner rules
 
@@ -30,6 +64,9 @@ hand. No result is interpreted here.
   release.
 
 ## Geometry decisions for the next candidate
+
+(Recorded for the candidate of 2026-12-07. They were applied in generation8, commits `dc94d4f`, `49eff87` and
+`dc49da0`, and generation9 added the hole closure above; the merge counts are not confirmed in this record.)
 
 The calibrated core-to-core threshold is 5 µm, inclusive, on each image. Merge transitive groups of counted
 objects by unioning their existing footprints, keeping valid multipart outlines instead of bridging gaps.
@@ -130,6 +167,8 @@ to, else the tissue. The scientific tables keep the band. Excluded and changed o
 December 4 class and name (`served_class_20261204`, `served_name_20261204`), and every object records
 `qc_endocrine_core_cells`. A Single that took its cell's outline records `outline_cell_uuid`.
 
+Everything between the next marker and its end is generation4 (not released); see "Released generation9 values" above.
+
 <!-- GENERATED TABLES: begin (written from the generation's tables; see "Sources of these tables") -->
 
 ### Classes before and after
@@ -180,7 +219,7 @@ Islets, Clusters and Singles before → after; the Singles of the new census by 
 | ND | 1,604 → 1,401 | 448 → 447 | 1,156 → 954 |
 | Aab+ | 1,477 → 1,259 | 462 → 461 | 1,015 → 798 |
 | T1D | 1,554 → 1,190 | 226 → 224 | 1,328 → 966 |
-| **All** | **4,635 → 3,850** | **1,136 → 1,132** | **3,499 → 2,718** |
+| **All** | **4,635 → 3,850 (historical)** | **1,136 → 1,132** | **3,499 → 2,718** |
 
 Of the 4,635 eligible pairs of December 4, 790 are no longer analysis objects (790 now Single); 5 objects became eligible.
 
@@ -223,7 +262,7 @@ QC-passing intra cells with these labels are not one of the four endocrine class
 
 ### Composition embedding and Leiden stability (`workbook_leiden_stability.csv`)
 
-Embedding objects: 4,635 → 3,850 (the eligible pairs).
+Embedding objects: 4,635 → 3,850 (the eligible pairs) (historical) (generation4).
 
 | Resolution | Perturbation | Mean ARI, before | Mean ARI, after | Lowest ARI, before | Lowest ARI, after | Median clusters, before | Median clusters, after | Selected, before | Selected, after |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -258,7 +297,7 @@ Mean donor percentage of group a minus group b, percentage points, with the Welc
 
 ### Sources of these tables
 
-Paths are relative to `output/`.
+Paths are relative to `output/` in the data checkout (`/data/panc_CODEX/Islet-Explorer`); these generation4 and December 4 folders are not in this repository checkout.
 
 | Table | File | sha256 |
 |---|---|---|

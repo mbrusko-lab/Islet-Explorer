@@ -1,30 +1,25 @@
 # CLAUDE.md - Pipeline Scripts
 
-**Current selected-component v2 release:** production `pubapps-2026-11-components-v1`
-is live and verified as of 2026-11-03 02:42 UTC (November 2 local), with all
-15 authenticated-access and 49 browser checks passing. The separate strict-DuckDB
-dev release is also live, verified at 12:42 UTC from source `378843e`, image
-`e704ac2a…`; see [its deployment receipt](../docs/dev_duckdb_deployment_20261103.md). Read [the current build](../docs/component_build_v2_20261102.md) and
-[resolution contract](../docs/component_resolution_20261102.md): exact named v19 endocrine membership,
-evidence-preserving Unclassified outcomes, the four-type denominator, and
-classifier-lineage proof with unchanged geometry. Scientific source is
-`67ee6c9`; the matching image/release source is `e5689f6`. The security session
-owns [actual deployment status](../docs/container_security_20261102.md). The earlier v1 build counts,
-pending-decision language and service snapshots below are historical.
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
+**Served pipeline.** Production `split-v33-prod-bd4db94dec53-9b9d8ebd` serves the v33 generation9 data (code `955321d`; runtime `split-runtime-20261207-v1`, image `sha256:919eafe3…`, export `output/v33-generation9-runtime-export`). The dev instance is stopped and masked (2026-12-09); its last release was `split-v33-dev-be0395ca0987-a3c48fe1`. The served data come from, in order: `scripts/uniform/v33/generation/run_generation.sh`, then `scripts/uniform/v33/generation/pseudotime/run_pseudotime.sh`, then `scripts/build_release_data.R --schema 5` ([generation README](uniform/v33/generation/README.md), [uniform README](uniform/README.md)). The balanced pseudotime producer is described at the end of this file. Everything else in this file builds the frozen 15-subject app, which has not been served since 2026-10-22 and is kept as a record.
+
+The November component-v2 notes below (builds, counts, service snapshots) are historical (see the dated blockquotes).
+
 
 > **2026-12-04 pseudotime:** the Trajectory tab shows the registered ND-referenced balanced score, method id `nd_reference_balanced_percentile`, built by `scripts/uniform/balanced_pseudotime.py` and checked by `scripts/uniform/reconstruct_balanced_pseudotime.R`. Both are described at the end of this file. The root-based diffusion fits described under "Donor Batch Correction & Pseudotime Modes", "compute_split_pseudotime.py" and "build_barlow_features.py" are superseded for the app's axis and stay as records.
 
-> **Historical 2026-11-02 v1 workflow and build:** read [the workflow guide](../docs/workflow_user_guide.md), [component build record](../docs/component_build_20261102.md), and [component comparison](../docs/v19_v20_component_comparison_20261102.md). HPG job `49141854`, source `b15f0fc`, assembled the selected component app: all 110,721 named v19 endocrine cells are preserved; the controlled DG update changes 351 Lymphatic-related labels and passes the unrelated-component invariance checks. All-20 Ki67 export QA passes. The build retains 8,629 unresolved endocrine cells and 2,472 boundary conflicts; the corrected-cell object audit fails on 953 populated objects (915 singles, 38 clusters, no islets), plus three single-membership anomalies. The complete 20-image QuPath project is `data/development/qupath-review-20261102-components-v1/project.qpproj`. Image `41e62a97…` matches `b15f0fc`. Production is authorized once actual data/release/runtime checks pass; the known DuckDB finding has a dated nonblocking window through 2026-11-10 UTC, not a permanent deployment hold. No service restart occurred. For future Lymphatic-only revisions, bind frozen calibration/context and run the automatic full-component audit; do not recalibrate all markers on changed structure context. Historical script descriptions below do not override these rules.
+> **Historical 2026-11-02 v1 workflow and build (historical):** read [the workflow guide](../docs/workflow_user_guide.md), [component build record](../docs/component_build_20261102.md), and [component comparison](../docs/v19_v20_component_comparison_20261102.md). HPG job `49141854`, source `b15f0fc`, assembled the selected component app: all 110,721 named v19 endocrine cells are preserved; the controlled DG update changes 351 Lymphatic-related labels and passes the unrelated-component invariance checks. All-20 Ki67 export QA passes. The build retains 8,629 unresolved endocrine cells and 2,472 boundary conflicts; the corrected-cell object audit fails on 953 populated objects (915 singles, 38 clusters, no islets), plus three single-membership anomalies. The complete 20-image QuPath project is `data/development/qupath-review-20261102-components-v1/project.qpproj`. Image `41e62a97…` matches `b15f0fc`. Production is authorized once actual data/release/runtime checks pass; the known DuckDB finding has a dated nonblocking window through 2026-11-10 UTC, not a permanent deployment hold. No service restart occurred. For future Lymphatic-only revisions, bind frozen calibration/context and run the automatic full-component audit; do not recalibrate all markers on changed structure context. Historical script descriptions below do not override these rules.
 
-> **2026-10-15 owner directives:** donor 78 (HDL078 / HPAP-078) is removed from all analysis. `excluded_donors.csv` is the record and `excluded_donors.py` the guard: cohort loaders (`research/common.py`, `cohort_expansion/prepare_analysis.py`, `build_donor_metadata.py`) and the protein pipeline reject it, so the historical 21-donor `research/cohort-v1.csv` no longer loads. The current protein cohort is `protein_expansion_cohort.csv` (20 donors). All 20 donors are to be reprocessed through one scripted workflow; see [the reprocessing plan](../docs/uniform_reprocessing_plan_20261015.md).
+> **2026-10-15 owner directives:** donor 78 (HDL078 / HPAP-078) is removed from all analysis. `excluded_donors.csv` is the record and `excluded_donors.py` the guard: cohort loaders (`research/common.py`, `cohort_expansion/prepare_analysis.py`, `build_donor_metadata.py`) and the protein pipeline reject it, so the historical 21-donor `research/cohort-v1.csv` no longer loads. The served cohort is the v33 20-subject inventory `scripts/uniform/cohort.csv` (the `donor_receipts` in `READY.json`). All 20 donors are to be reprocessed through one scripted workflow; see [the reprocessing plan](../docs/uniform_reprocessing_plan_20261015.md).
 
 > **2026-10-03 owner decision:** the accepted reconstruction rules and all six donor boundaries are approved. Use Harmony on protein PCA, retain the uncorrected comparison, and preserve original source records. Exact historical typing/encoder recovery and scVI retraining are no longer prerequisites. See the [current implementation record](../docs/protein_expansion_20261003.md); earlier directions below are historical.
 
-Pipeline scripts that build the data files consumed by the Shiny app.
+Pipeline scripts. The served data are built by the generation chain named in the header; the scripts below that chain build the frozen 15-subject app (not served since 2026-10-22).
 
 ## Restoration checkpoint — 2026-09-23
 
-The original 15-donor builders and trajectory entry points have been restored
+The original 15-subject builders and trajectory entry points have been restored
 from `000e970`. Their restored defaults are for the frozen original lineage;
 do not run them in place or apply them to candidate inputs. The research
 pipeline below remains isolated and untrusted pending revision and evaluation.
@@ -87,7 +82,7 @@ their old parameters and entry-point arguments are not current defaults.
 
 ### Step 5: Trajectory pseudotime (Harmony θ=0.1 core, robust medoid root)
 
-**The shipped `data/adata_ins_root.h5ad` was built with light Harmony (θ=0.1), not raw scVI.**
+**The frozen app's `data/adata_ins_root.h5ad` (historical) (the file exists only in `/data/panc_CODEX/Islet-Explorer`, not in this checkout) was built with light Harmony (θ=0.1), not raw scVI.**
 Measured from the file itself: `uns['neighbors']['params']` = `{use_rep: 'X_scVI_harmony_pt',
 n_neighbors: 30, metric: 'cosine'}`. An earlier revision of this section claimed "raw
 `X_scVI_mean` (no Harmony)" and `n_neighbors=15`; both were stale — never updated after θ=0.1
@@ -101,7 +96,7 @@ types).
 **Verify rather than trust this paragraph** — read the file:
 
 ```bash
-python -c "import anndata as ad; a=ad.read_h5ad('data/adata_ins_root.h5ad'); print(a.uns['neighbors']['params'])"
+python -c "import anndata as ad; a=ad.read_h5ad('data/adata_ins_root.h5ad'); print(a.uns['neighbors']['params'])"  # (historical) run in /data/panc_CODEX/Islet-Explorer; the file is not in this checkout
 ```
 
 **Robust root selection** (replaces single-islet `argmax(INS)` over ND): root = medoid of top-50 ND islets by INS in scVI space. Anchored by the center-of-mass of "healthy ND, INS-high" islets and naturally draws from multiple donors. Current root: index 703, donor 6516, INS 0.663 (99.7th percentile).
@@ -168,15 +163,15 @@ not write "the covariates do nothing".
 ## Pipeline Scripts & Notebooks
 
 - `scripts/fix_tcell_subtypes.py` - Reclassifies CD4/CD8 T cells by marker gating (CD8a/CD4 >= 0.5); `--dry-run` flag for preview
-- `scripts/reaggregate_islets.py` - **Primary pipeline**: aggregation (min_cells=0) + trajectory + Leiden in one script
-- `scripts/compute_neighborhood_metrics.py` - Computes per-islet peri-islet metrics from single-cell H5AD. Emits **three** files: `data/neighborhood_metrics.csv` (per-islet); `data/signed_distance_kde.csv` (per islet-associated cell: `signed_dist` + `case_id` + `is_immune`, feeds the donor-averaged Card C KDE); `data/cell_distance.csv` (ALL ~2.65M cells: `case_id, donor_status, cell_region, phenotype, signed_dist` + `{marker}_pos` int columns for ~16 lineage markers via `build_marker_positivity()` = scimap-rescaled X>0.5, the phenotyping gate; tissue-wide, feeds the Card C per-cell density + composition views incl. their phenotype/marker toggle)
+- `scripts/reaggregate_islets.py` - Legacy entry point (frozen 15-subject app only; not the served pipeline): aggregation (min_cells=0) + trajectory + Leiden in one script
+- `scripts/compute_neighborhood_metrics.py` - Computes per-islet peri-islet metrics from single-cell H5AD. Legacy outputs, present only in `/data/panc_CODEX/Islet-Explorer` (the served equivalents come from the v33 generation). Emits **three** files: `data/neighborhood_metrics.csv` (per-islet); `data/signed_distance_kde.csv` (per islet-associated cell: `signed_dist` + `case_id` + `is_immune`, feeds the donor-averaged Card C KDE); `data/cell_distance.csv` (ALL ~2.65M cells: `case_id, donor_status, cell_region, phenotype, signed_dist` + `{marker}_pos` int columns for ~16 lineage markers via `build_marker_positivity()` = scimap-rescaled X>0.5, the phenotyping gate; tissue-wide, feeds the Card C per-cell density + composition views incl. their phenotype/marker toggle)
 - `scripts/extract_per_islet_cells.py` - Extracts per-islet cell CSVs for drill-down viewer
 - `scripts/extract_per_donor_tissue.py` - Extracts per-donor tissue CSVs (ALL cells: core+peri+tissue) for Spatial tab scatter
 - `scripts/build_h5ad_for_app.py` - Builds enriched H5AD (trajectory + groovy + neighborhood + Leiden)
-- `scripts/build_master_excel.py` - Builds master_results.xlsx from groovy TSV exports
+- `scripts/build_master_excel.py` - Legacy: builds the frozen app's master workbook from groovy TSV exports (the workbook is `/data` only)
 - `notebooks/scvi_qc_validation.ipynb` - Validates scVI batch correction (silhouette, LISI, UMAP)
 - `notebooks/rebuild_trajectory.ipynb` - Regenerates trajectory from fixed pipeline (superseded by reaggregate_islets.py)
-- `islet_analysis/fixed_islet_aggregation.py` - Core aggregation module (islet-level from single-cell, default min_cells=0)
+- `islet_analysis/fixed_islet_aggregation.py` - Legacy (module missing from this checkout; it exists only in `/data/panc_CODEX/Islet-Explorer/islet_analysis/`): core aggregation module (islet-level from single-cell, default min_cells=0)
 - `scripts/uniform/balanced_pseudotime.py` - Current pseudotime producer (2026-12-04): the ND-referenced balanced score, its rebuild guards, the feature tests and the display graph. See "balanced_pseudotime.py (2026-12-04)" below
 - `scripts/uniform/reconstruct_balanced_pseudotime.R` - Independent reconstruction of that score in base R, compared with the registered tables. See "reconstruct_balanced_pseudotime.R (2026-12-04)" below
 
@@ -220,7 +215,7 @@ python scripts/build_h5ad_for_app.py
 
 Recomputes DPT **within** each cell-count stratum (`total_cells <= 10` / `> 10`) and writes
 `dpt_pseudotime_small` / `dpt_pseudotime_large` / `cell_count_stratum` back into
-`data/adata_ins_root.h5ad`. Repeats `reaggregate_islets.py` Step 5 exactly, including re-deriving
+`data/adata_ins_root.h5ad` (historical) (`/data` only). Repeats `reaggregate_islets.py` Step 5 exactly, including re-deriving
 the root inside each stratum. Leaves the shipped `dpt_pseudotime` bit-identical.
 
 ```bash
@@ -245,7 +240,7 @@ conda activate scvi-env
 python scripts/build_barlow_features.py
 ```
 
-Reads `islet_analysis/islets_core_fixed.h5ad` + `islets_peri_fixed.h5ad` (joined on `islet_id` —
+Reads `islet_analysis/islets_core_fixed.h5ad` + `islets_peri_fixed.h5ad` (present only in `/data/panc_CODEX/Islet-Explorer`; joined on `islet_id` —
 they are **not** in the same row order). The cell-count range is deliberately NOT baked in: the app
 recomputes the diffusion map for the current lower and upper bounds. Barlow et al.'s >=10-cell
 criterion motivates the default lower bound. See `app/shiny_app/docs/trajectory.md` §11.
@@ -279,8 +274,8 @@ python scripts/uniform/balanced_pseudotime.py \
 | `--simulations` | 1000 | no-effect datasets |
 | `--workers` | the CPU count minus 2, at least 1 and at most 16 | processes for the relabelling test and the simulation |
 
-The registered fit ran in a pinned image without network, with `--graph` and 14 workers, and took
-3 min 44 s (`analysis/fit/run.log` in the work directory). The wrappers of that run, the
+The current registered fit is the generation9 refit (`output/v33-generation9-balanced-955321d`, `analysis/fit/balanced_ready.json`): 1,876 objects from 19 subjects (subject 6563 has none). The 2026-12-04 fit ran in a pinned image without network, with `--graph` and 14 workers, and took
+3 min 44 s (historical; `analysis/fit/run.log` in the work directory). The wrappers of that run, the
 registration and the verification are work-directory scripts. `app/shiny_app/docs/trajectory.md`
 section 13, "How to rebuild", lists them.
 

@@ -11,13 +11,15 @@ The notebooks report measurements, checks and statistics. They draw no biologica
 
 The default target is what the **production PubApp** serves (`runtime/deployments/active.state` on the VM,
 checked 2026-12-09). The development PubApp was stopped and masked on 2026-12-09; the notebooks work only
-with production. The release name's "dev" is historical.
+with production. The 2026-12-06 to 2026-12-09 target (`split-v33-dev-844c1d31205a-f873ea09`) is historical.
 
 | | |
 |---|---|
-| release | `split-v33-dev-844c1d31205a-f873ea09` |
-| app source | commit `f873ea0` (= `main`), a clean worktree at `/data/panc_CODEX/Islet-Explorer/output/production_app_f873ea0/app/shiny_app`; its 126 app files match the VM's app manifest |
-| data | `v33-source-20261204-844c1d31205a` (`/data/panc_CODEX/Islet-Explorer/output/v33_peri_cosine_dev_20261204/release/split/releases/v33-source-20261204-844c1d31205a/data`); MANIFEST.sha256 and release.env match the VM |
+| release | `split-v33-prod-bd4db94dec53-9b9d8ebd` (rollback `split-v33-prod-bd4db94dec53-f144c8f4`) |
+| app source | commit `9b9d8eb` (`main` is a later commit, `0acb6f7`); a clean worktree of it is needed, and its app files must match the VM's app manifest |
+| data | `v33-data-20261209-bd4db94dec53` (generation9), from the release root `/data/panc_CODEX/Islet-Explorer/output/v33_generation9_release_20261209/release/`; MANIFEST.sha256 and release.env must match the VM |
+
+The defaults in `pubapp_common.py` and the other values of this README still name the 2026-12-06 target (`f873ea0`, `844c1d31205a`) until the notebooks are rerun against the release above; set the three variables below to use the current one.
 
 Notebook 00 confirms the release identity and the file hashes before the others rely on them.
 
@@ -27,7 +29,7 @@ Environment variables (read by `pubapp_common.py` when the kernel starts):
 |---|---|---|
 | `PUBAPP_DATA_ROOT` | the production data root above | the `data/` directory to check |
 | `PUBAPP_APP_SOURCE` | the production app source above | the `shiny_app` directory whose code the exporters run |
-| `PUBAPP_RELEASE` | `split-v33-dev-844c1d31205a-f873ea09` | the release name notebook 00 expects |
+| `PUBAPP_RELEASE` | `split-v33-dev-844c1d31205a-f873ea09` (historical default; set it to `split-v33-prod-bd4db94dec53-9b9d8ebd`) | the release name notebook 00 expects |
 
 ## Notebooks
 
@@ -48,12 +50,12 @@ Environment variables (read by `pubapp_common.py` when the kernel starts):
 | `33_spatial_distance_profile` | Spatial tab: distance profile, density and composition views | 40 |
 | `50_donor_age` | Donor age: its sources, the age slider, age vs every per-donor quantity, donors ≤ 4.22 y vs ≥ 14 y (Mann–Whitney, Kruskal–Wallis with Dunn's pairs, per-phenotype composition panels). p values are per endpoint and unadjusted, with effect sizes; BH over 12 distinct quantities is a sensitivity column only | 20 |
 
-\* As of the 2026-12-08 run against the former dev release. On 2026-12-09 against production: 00 passes 30 and fails
-the 2 Vascular checks; 20 fails its 1 known check; 22 fails the peri-endocrine check (production does not carry the
-owner-rule fix); 21, 23, 30–33 and 50 pass. **Notebooks 10–13 do not run against production**: they were written
-for the balanced pseudotime workbook (`method`, `donor_weight`, endocrine/immune half-scores), and production serves
-the peri-only cosine trajectory, whose workbook has none of these. They are being rewritten. There is no Viewer
-(image) notebook.
+\* Check counts and failures are those of the 2026-12-08 run against the former dev release and the 2026-12-09
+run against `split-v33-dev-844c1d31205a-f873ea09` (historical). They have not been recorded against the current
+production release: rerun every notebook, including 10-13, which were written for the balanced pseudotime workbook
+(`method`, `donor_weight`, endocrine/immune half-scores). Production serves the balanced pseudotime since 2026-12-09
+(from `aad816e7` at 20:42 UTC, then `bd4db94dec53`), and generation9 carries the 2026-12-08 label rules. There is no
+Viewer (image) notebook.
 
 Compositions are drawn as one panel per category, each on its own y-scale, not as the app's stacked
 bars, so categories with a small share stay readable (notebooks 12, 22, 31, 33 and 50; helpers
@@ -97,7 +99,7 @@ cd notebooks/pubapp_validation/app_reference
 ```
 
 ```bash
-for t in trajectory plot plot_types spatial; do Rscript export_$t.R "$PUBAPP_APP_SOURCE" "$PUBAPP_DATA_ROOT" out/844c1d31205a/$t; done
+for t in trajectory plot plot_types spatial; do Rscript export_$t.R "$PUBAPP_APP_SOURCE" "$PUBAPP_DATA_ROOT" out/bd4db94dec53/$t; done
 ```
 
 The exporters run in production mode (schema 5) with `ISLET_VERIFY_RELEASE_HASHES=none`. Notebook 00 verifies
@@ -111,14 +113,14 @@ Measurements only. Each row names the notebook that shows it.
 | notebook | finding |
 |---|---|
 | 20, 32 | 52 Neural and 378 Stromal cells have an undetermined subtype (`broad_lineage_only`). They count toward region totals and the cohort denominator, but toward no label's stored count. In object bands this affects 36 cells in 34 objects; notebook 20's per-label proportion check fails because of them (max difference 0.25 in a small object). The 82 Vascular cells are also `broad_lineage_only` but are counted. |
-| 00, 22, 30, 32, 33, 50 | **Owner rule (2026-12-08): there is no Vascular class.** The `Vascular` label holds only 82 cells whose subtype is undetermined (the same fallback as `Endocrine` and `Immune`); they are unclassified. The served app lists Vascular as a phenotype (`types_label_rules.csv` unclassified = FALSE; `sp_label_rules.csv` collapsed = Vascular): notebook 00 fails two checks. The notebooks' figures and summaries count these cells as unclassified; the served unclassified % rises by at most 0.0099 percentage points per donor. **Fixed in source, not released:** branch `owner-label-rules-production` (the fix cherry-picked onto `main` = production `f873ea0`; held for owner approval) adds Vascular to the unclassified labels. Its exports give Vascular as unclassified in both label tables, add 82 cells to the unclassified endpoint (same denominators; at most +0.0099 pp per donor) and remove Vascular from every Spatial list. |
-| 22, 33, 50 | **Owner rule (2026-12-08): endocrine cells in the peri band are not a cell type; they measure proximity to other endocrine objects.** The Composition by donor card's default peri Include set keeps the four endocrine types (notebook 22 fails a check). The notebooks' peri compositions leave every endocrine label out of numerator and denominator and show the peri endocrine share separately (0.07–1.57 % of each donor's peri cells). **Fixed in source, not released:** on the same branch, the card's peri and both regions drop peri endocrine cells from cells and totals (1,252 cells over 20 donors) and report them as `peri_endocrine_cells` (hover and CSV). The peri region offers no endocrine categories; other categories' cell counts are unchanged, and the both region's endocrine cells equal the intra counts. |
+| 00, 22, 30, 32, 33, 50 | **Owner rule (2026-12-08): there is no Vascular class.** The `Vascular` label holds only 82 cells whose subtype is undetermined (the same fallback as `Endocrine` and `Immune`); they are unclassified. On `split-v33-dev-844c1d31205a-f873ea09` (historical) the served app listed Vascular as a phenotype (`types_label_rules.csv` unclassified = FALSE; `sp_label_rules.csv` collapsed = Vascular) and notebook 00 failed two checks; the rule is released in generation9, so re-verify. The notebooks' figures and summaries count these cells as unclassified; the served unclassified % rises by at most 0.0099 percentage points per donor. **Released with generation9** (`012f4ac`; recorded before release as branch `owner-label-rules-production`): adds Vascular to the unclassified labels. Its exports give Vascular as unclassified in both label tables, add 82 cells to the unclassified endpoint (same denominators; at most +0.0099 pp per donor) and remove Vascular from every Spatial list. |
+| 22, 33, 50 | **Owner rule (2026-12-08): endocrine cells in the peri band are not a cell type; they measure proximity to other endocrine objects.** On the former release the Composition by donor card's default peri Include set kept the four endocrine types (notebook 22 failed a check); re-verify against generation9. The notebooks' peri compositions leave every endocrine label out of numerator and denominator and show the peri endocrine share separately (0.07–1.57 % of each donor's peri cells). **Released with generation9** (`012f4ac`): the card's peri and both regions drop peri endocrine cells from cells and totals (1,252 cells over 20 donors) and report them as `peri_endocrine_cells` (hover and CSV). The peri region offers no endocrine categories; other categories' cell counts are unchanged, and the both region's endocrine cells equal the intra counts. |
 | 11 | The app's LOESS band, divided by the reference LOESS confidence band (`skmisc`), is 0.016–0.061 across the overall and per-status trends. |
 | 13 | In 13 of the heatmap cells clamped at ±2.5, one object supplies more than half of the bin's sum. |
 | 22 | The served unclassified % per donor is 5.6–15.7 percentage points above the registered workbook values. |
 | 23 | The stored areas imply per-donor pixel sizes of 0.37743–0.37747 µm (constant 0.3774). |
 | 30 | The tissue scatter never shows Endocrine, Immune, Panel undetected or Unresolved identity cells (12.1–33.2 % of each donor's cells). `PHENO_HIDE_DEFAULT` matches no served label, so it hides nothing. |
-| 30, 31 | 376 served objects are outside the workbook and embedding (exactly those with `eligible_pair_current` False); they have no Leiden cluster. |
+| 30, 31 | On the former release, 376 served objects were outside the workbook and embedding (exactly those with `eligible_pair_current` False); they had no Leiden cluster. Generation9 has 3,713 eligible pairs; re-measure. |
 | 32 | The cohort baseline of `enrich_z_*` is each label's share of **all** analysed cells (objects and bands included). The own-tissue baseline is the donor's share among its tissue cells only. For the endocrine labels the two shares differ by 10–44×. |
 | 32, 33 | `NON_IMMUNE_LABELS` contains "Exocrine", which matches no label. Acinar and Ductal cells therefore appear on the enrichment card and in the distance profile, which are documented as leaving exocrine classes out. |
 | 32 | The heatmap colour limit for *Peri proportion* is not symmetric (`region == "peri"` is false for `peri_prop`). |

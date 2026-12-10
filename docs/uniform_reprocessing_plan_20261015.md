@@ -3,7 +3,7 @@
 # Uniform reprocessing plan — all 20 subjects — 2026-10-15
 
 **Why.** The owner requires every dataset to come from a reproducible
-workflow. The [file search](owner_directive_20261015.md#original-15-donor-files)
+workflow. The [file search](owner_directive_20261015.md#original-15-subject-files)
 found that the phenotype rule file behind the original 15 subjects' saved labels
 and the trained scVI model behind their latent are lost. The original
 islet-boundary recipe also cannot be rerun as it was. As directed, the original

@@ -2,7 +2,7 @@
 
 Current release and state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
 
-> **Earlier 2026-11-02 status snapshot:** dev last served v20 (`c974946`); dev and production are now stopped and masked under the owner's [security direction](../../docs/container_security_20261102.md). The in-house app remains stopped. The owner selected v19 endocrine and a component-wise comparison, not a whole-v19 rollback. Shared calibration leakage from the DG Lymphatic update is corrected in pipeline code and tested separately; no corrected mixed app root has been assembled. Release checks still reject unnamed endocrine definitions/aggregate mismatch. See [the current comparison](../../docs/v19_v20_component_comparison_20261102.md) and [workflow user guide](../../docs/workflow_user_guide.md). The older roots below are historical.
+> **Earlier 2026-11-02 status snapshot:** dev last served v20 (`c974946`); dev and production were then stopped and masked under the owner's [security direction](../../docs/container_security_20261102.md). The in-house app remains stopped. The owner selected v19 endocrine and a component-wise comparison, not a whole-v19 rollback. Shared calibration leakage from the DG Lymphatic update is corrected in pipeline code and tested separately; no corrected mixed app root has been assembled. Release checks still reject unnamed endocrine definitions/aggregate mismatch. See [the current comparison](../../docs/v19_v20_component_comparison_20261102.md) and [workflow user guide](../../docs/workflow_user_guide.md). The older roots below are historical.
 
 > **2026-10-15:** donor 78 (HDL078 / HPAP-078) is removed from the app. `ISLET_EXCLUDED_DONORS` in `00_globals.R` (kept in step with `scripts/excluded_donors.csv` by a pipeline test) makes `load_shared_prepared_data()` refuse a data root that contains it, and the Viewer never lists its image. The local app is offline at the owner's direction until the reprocessed root is accepted; the last served root was `data/development/protein-expanded-20261015-v3/`.
 
@@ -226,9 +226,9 @@ same weights:
 - Multi-feature heatmap. Bin means are `balanced_weighted_bin_means()`:
   `sum(weight * value) / sum(weight)` per bin, NA for a bin without weight. Rows are then
   z-scored and clamped to [-2.5, 2.5], blue-white-red, with dynamic height.
-- "Pseudotime by subject" (drawn in `R/workbook_analysis.R`). One box per donor over that donor's
-  objects on the axis, with the donor median marked. The percentage under each donor is
-  `retained_share`: the share of the donor's eligible objects that are on the axis.
+- "Pseudotime by subject" (drawn in `R/workbook_analysis.R`). One box per subject over that subject's
+  objects on the axis, with the subject median marked. The percentage under each subject is
+  `retained_share`: the share of the subject's eligible objects that are on the axis.
 
 **Points.** `traj_point_size` sizes the points by cell count (the default), by islet diameter or
 uniformly. The hover shows the cell count. `traj_spread_ties` moves tied positions apart for

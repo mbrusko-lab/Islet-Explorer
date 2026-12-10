@@ -30,7 +30,7 @@ The dated 2026-11-02 production direction (a DuckDB patch window for production,
 | Access during peer review | **Public Restricted**, with whole-site shared Basic Auth |
 | UF data classification during peer review | **Sensitive** |
 | Expected audience | 1–8 editors/reviewers total, up to 5 concurrent sessions, plus 2 named UF maintainers |
-| Reviewer-visible features | Plot, Trajectory, Viewer, Spatial in the planned reviewer profile; the current production release is live; UFRC and PI acceptance remain open |
+| Reviewer-visible features | Plot, Trajectory, Spatial, Viewer in the planned reviewer profile; the current production release is live; UFRC and PI acceptance remain open |
 | Disabled features | AI, Statistics, and Inflammation |
 | Production URL request | `https://islet-explorer.rc.ufl.edu/islet-explorer/` |
 | Production backend | Shiny listens on container `0.0.0.0:3838`; rootless Podman publishes it on the VM's private address `10.13.41.21:3838` since 2026-10-22 (the proxy host cannot reach the VM loopback; UFRC's network filters the port, measured that day); proxied by UFRC's vhosts since 2026-10-23, which serve the image aliases themselves from the DocumentRoot symlinks (`deploy/README.md` § 4) |

@@ -51,14 +51,14 @@ OME-TIFF imagery. Reviewers can download generated CSV and PNG files, but cannot
 data or alter the versioned scientific release.
 
 The publication-review configuration is intentionally narrower than the development
-tree: it exposes Plot, Trajectory, Viewer, and Spatial; AI, Statistics, and Inflammation
+tree: it exposes Plot, Trajectory, Spatial, and Viewer; AI, Statistics, and Inflammation
 are disabled. Production loads a manifest-validated release, keeps small summaries in
 process-wide memory, queries immutable Parquet with embedded DuckDB, and retains images
 and direct-lookup drill-down files in file formats suited to their access patterns.
 
 ### Key Capabilities
 
-- **4 reviewer-facing tabs**: Plot, Trajectory, Viewer, and Spatial
+- **4 reviewer-facing tabs**: Plot, Trajectory, Spatial, and Viewer
 - **Single-cell drill-down**: Click any islet to view segmentation boundaries and cell composition
 - **Trajectory**: the registered ND-referenced, subject-balanced pseudotime of the 1,876 of 3,713 eligible objects from 19 subjects, with a PAGA/ForceAtlas2 display of its two half-scores; nothing is fitted in the app
 - **Spatial neighborhood analysis**: Phenotype composition and enrichment, distance-to-islet profile
@@ -79,7 +79,7 @@ and direct-lookup drill-down files in file formats suited to their access patter
 
 > **Hosted production is live** at the URL above. The older
 > `islet-explorer-local.service` and the temporary local review preview are stopped.
-> Local development needs `ISLET_DATA_ROOT` pointing at a sealed release root, and
+> Local development needs `ISLET_RUNTIME_MODE=production`, `ISLET_DATA_SCHEMA=5` and `ISLET_DATA_ROOT` pointing at a sealed release root, and
 > users see code only through a new split release; use the deployment runbook for
 > release operations.
 
@@ -87,13 +87,14 @@ and direct-lookup drill-down files in file formats suited to their access patter
 # Install R dependencies, including the local diffusion-pseudotime fallback
 INSTALL_BIOC=1 Rscript scripts/install_shiny_deps.R
 
-# Run the application against a release root
-ISLET_DATA_ROOT=/path/to/release-root R -q -e "shiny::runApp('app/shiny_app', launch.browser=TRUE)"
+# Run the application against a sealed release root
+cd app/shiny_app
+ISLET_RUNTIME_MODE=production ISLET_DATA_SCHEMA=5 ISLET_DATA_ROOT=<sealed release root> Rscript -e 'shiny::runApp(".", port = 7777)'
 ```
 
-The H5AD and Excel development loaders are not in this checkout. The release
+The development loaders for the H5AD and Excel inputs remain in the code, but their input files are not in this checkout. The release
 procedure is in [deploy/README.md](deploy/README.md) (§ "Independent app, runtime,
-and data releases"); [the UFRC handoff](PUBAPPS_UFRC_HANDOFF.md) is a 2026-11-04 record.
+and data releases"); [the UFRC handoff](PUBAPPS_UFRC_HANDOFF.md) has a historical body; current status is at its top.
 
 ## Installation
 
@@ -111,7 +112,7 @@ and data releases"); [the UFRC handoff](PUBAPPS_UFRC_HANDOFF.md) is a 2026-11-04
 | `scales` | Axis formatting |
 | `sf` | GeoJSON/GeoPackage segmentation access |
 | `DBI`, `duckdb` | Embedded read-only Parquet queries and release loading |
-| `anndata`, `reticulate` | Retired trajectory engine and the data producer only; the app fits nothing |
+| `anndata`, `reticulate` | Read the release's trajectory H5AD (production and development); the app fits nothing |
 | `destiny` | Required by `barlow_features()` to read the composition feature table; its diffusion fit is no longer reachable |
 | `httr2` | Dormant AI module only; not used in reviewer production |
 | `vitessceR` | Embedded OME-TIFF viewer (optional) |
@@ -325,7 +326,8 @@ Islet-Explorer/
 
 ```bash
 # From command line
-ISLET_DATA_ROOT=/path/to/release-root R -q -e "shiny::runApp('app/shiny_app', launch.browser=FALSE)"
+cd app/shiny_app
+ISLET_RUNTIME_MODE=production ISLET_DATA_SCHEMA=5 ISLET_DATA_ROOT=<sealed release root> Rscript -e 'shiny::runApp(".", port = 7777)'
 
 # Or use the VS Code task: "Run Shiny app (dev, port 7777)"
 ```
@@ -416,7 +418,7 @@ Rscript scripts/install_shiny_deps.R
 ```
 
 **Development: the app cannot find its data:**
-- Set `ISLET_DATA_ROOT` to a sealed release root (see [Data Pipeline](#data-pipeline))
+- Set `ISLET_RUNTIME_MODE=production`, `ISLET_DATA_SCHEMA=5` and `ISLET_DATA_ROOT` to a sealed release root (see [Data Pipeline](#data-pipeline)); without the first two the app takes the development loader
 
 **Production: "release manifest is missing/incomplete" or checksum mismatch:**
 - Do not enable the development fallback.

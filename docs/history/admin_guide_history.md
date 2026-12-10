@@ -1,4 +1,4 @@
-Historical admin procedures moved from docs/admin_guide.md on 2026-12-10. Not current; see [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+> **Historical record (2026-12-10).** Historical admin procedures moved from docs/admin_guide.md; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
 
 For a **Lymphatic-only update**:
 
@@ -17,8 +17,8 @@ For a **Lymphatic-only update**:
    establishes consistency, not scientific acceptance.
 
 Use the workflow guide for commands and prerequisites. The earlier diagnostic in
-[the component comparison](v19_v20_component_comparison_20261102.md) used initial-v20
-calibration to test isolation. The later [component build](component_build_20261102.md)
+[the component comparison](../v19_v20_component_comparison_20261102.md) used initial-v20
+calibration to test isolation. The later [component build](../component_build_20261102.md)
 preserves the selected v19 endocrine contract and tests the DG change against its matched
 control. Do not rerun the historical all-marker v20 driver for a structure-only revision.
 
@@ -34,7 +34,7 @@ The 2026-09-08 source preparation distinguishes the 5,214-observation trajectory
 H5AD from prepared app tables: `core_area` and `comp` each have 5,382 rows,
 `targets_all` has 48,438, `markers_all` has 64,584, and `combined_pairs` has 21.
 The counts in the historical pipeline below refer to their named artifacts,
-not to every runtime summary. Use [the evidence index](ufrc_readiness.md) and
+not to every runtime summary. Use [the evidence index](../ufrc_readiness.md) and
 the generated release manifest for current release validation.
 
 #### Rebuilding the historical app data

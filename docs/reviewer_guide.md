@@ -130,6 +130,8 @@ Vascular class; the 82 broad-vascular cells whose subtype is undetermined are Un
 Endocrine cells in the peri region are a measure of proximity to other endocrine objects, not a
 cell type.
 
+### Viewer
+
 Inspect the subject's OME-TIFF image with the bundled Avivator viewer and configurable marker
 channels. The browser requests only needed byte ranges from the large image. First access
 to an image may be slower than later navigation. Clicking an islet in Plot or Trajectory

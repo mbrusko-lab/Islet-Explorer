@@ -15,7 +15,7 @@ This guide covers app features. The data pipeline is described in
 > **Publication profile:** The visible tabs are Plot, Trajectory, Spatial and Viewer,
 > in that order. Statistics and Inflammation are hidden in the current release, and AI is off.
 > The concise access and feature instructions are in [reviewer_guide.md](reviewer_guide.md). The detailed
-> measurements and limitations behind the current composition DPT/PAGA method are recorded in
+> measurements and limitations behind the registered ND-referenced balanced pseudotime (trajectory.md section 13; served values in section 15) are recorded in
 > [the trajectory accuracy reference](../app/shiny_app/docs/trajectory.md).
 
 ---
@@ -500,5 +500,5 @@ Rebuilding the app data, the full data lineage, deployment/operations, and troub
 
 Quick pointers:
 - **Rebuild app data**: follow [the generation README](../scripts/uniform/v33/generation/README.md) and [the v33 endocrine object call](v33_endocrine_object_call_20261207.md). Deployment follows [deploy/README.md](../deploy/README.md).
-- **Local development**: `cd app/shiny_app && Rscript -e 'shiny::runApp(".", port = 7777)'`.
+- **Local development**: `cd app/shiny_app && ISLET_RUNTIME_MODE=production ISLET_DATA_SCHEMA=5 ISLET_DATA_ROOT=<sealed release root> Rscript -e 'shiny::runApp(".", port = 7777)'`.
 - **App won't load, missing filters, blank panels, or browser-specific issues**: see the admin guide's [Troubleshooting](admin_guide.md#troubleshooting) section.

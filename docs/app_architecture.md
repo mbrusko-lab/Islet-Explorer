@@ -67,9 +67,13 @@ Production validates the release manifest and loads prepared summary Parquet thr
 `01_runtime_data_backend.R`; large spatial tables are queried read-only with embedded
 DuckDB. It fails closed and never substitutes a development dataset. The release's data
 schema must equal `ISLET_DATA_SCHEMA` (`ISLET_RELEASE_SCHEMAS`: "1" the earlier frozen release, "5"
-uniform 20-subject, which also carries `summary/embedding_metadata.json` into `prepared()`). Local development
-points `ISLET_DATA_ROOT` at a sealed release root; the `load_master_auto()` H5AD and Excel fallback is legacy and its data files are absent from this checkout.
-`prep_data()` consumes the same `list(markers, targets, comp, lgals3, phenotypes, donor_demographics, neighborhood)` structure from the release tables.
+uniform 20-subject, which also carries `summary/embedding_metadata.json` into `prepared()`). `ISLET_RUNTIME_MODE`
+defaults to "development" and `ISLET_DATA_SCHEMA` to "1" (`01_runtime_data_backend.R`). In production mode
+`load_shared_prepared_data()` calls `load_prepared_release()`, which reads the serialized output of `prep_data()` from the
+release's Parquet summaries and never calls `prep_data()`. In development mode it reads the legacy master inputs under
+`ISLET_DATA_ROOT` through `load_master_auto()` (H5AD first, then Excel) and calls `prep_data()` on them, whether or not a
+manifest is present; those inputs are absent from this checkout. To load a sealed release root as production does, set
+`ISLET_RUNTIME_MODE=production`, `ISLET_DATA_SCHEMA=5` and `ISLET_DATA_ROOT=<sealed release root>`.
 
 ### Shared Reactive State (wired in app.R server)
 

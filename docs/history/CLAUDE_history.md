@@ -211,3 +211,21 @@ H5AD pseudotimes, and the current composition-derived reviewer trajectory.
 - **Case ID zero-padding**: GeoJSON files use `0112.geojson` (4-digit padded), data uses `112` (unpadded). `load_case_geojson()` and click handlers use `sprintf("%04d", ...)` fallback
 - **`targets_all` carries per-islet cell counts** (Jul 2026; the Plot and Spatial "Min cells/islet" controls were removed 2026-10-17 — the endocrine-object classes select the objects — and the history below now applies only to the hidden Statistics tab): `prep_data()` joins `total_cells_core` / `total_cells_peri` from `comp` onto `targets_all`. Without them the "Min cells/islet" filter — guarded on those column names in both `mod_plot_server.R::raw_df_base()` and `mod_statistics_server.R::stats_run()` — *silently did nothing* in Microenvironment mode instead of erroring, while the exported CSV still reported the value the user set. Any new filter guarded on a column's presence must surface the skip (see `min_cells_applied`), never swallow it.
 - **Single-cell Parent column**: `Islet_N` = core cells, `Islet_N_exp20um` = peri-islet cells
+
+### app/shiny_app/CLAUDE.md owner wording retired 2026-12-10
+
+Verbatim from `app/shiny_app/CLAUDE.md` at `baa1a05`:
+
+- **Spatial UMAP colourings (owner, 2026-10-21)**: each Spatial UMAP has its own Color by (`umap_color_left`, default
+  Leiden; `umap_color_right`, default band immune proportion), from `SPATIAL_UMAP_COLOR_CHOICES`
+  (`mod_spatial_server.R`): Leiden cluster; disease state (donor status, number of autoantibodies); the donor and their
+  age, age group, sex, BMI, HbA1c, C-peptide and T1D duration; the object's core or band immune proportion, diameter,
+  core cell count (log10). From v10 (2026-10-22) also the nPOD donor fields (race/ethnicity, height, weight, BMI
+  percentile, admission and peak glucose), which the Plot tab's "Against a donor clinical value" offers too when numeric.
+  `spatial_umap_colour_choices()` drops columns a root lacks. Values without a value are gray: T1D duration is NA
+  outside T1D (hover "no T1D"), and HbA1c is missing for 6090 and 6232 (nPOD records 0.0). The output
+  ids stay `leiden_umap` / `spatial_umap_immune` (the browser checks name them).
+
+- **Owner wording and filters (2026-10-26)**: the Spatial card "Immune cells and beta-cell content" names its two
+  groups "Insulin-deficient Islets" and "Insulin-containing Islets" (`immune_by_beta_content()` levels; the card's
+  CSV and tests use the same strings).

@@ -1,21 +1,6 @@
 # CLAUDE.md - Shiny App (Islet Explorer)
 
-**Local card/control successor:** read the [November 3 card update](../../docs/card_controls_update_20261103.md)
-for Composition Include controls, paired PAGA, responsive tissue rendering and shared macrophage controls.
-The [local runtime record](../../docs/local_duckdb_review_20261103.md) identifies the actual running source
-and image. Public release identities below are separate; local UI code is not implicitly deployed.
-
-**Current selected-component v2 release:** production `pubapps-2026-11-components-v1`
-is live and verified as of 2026-11-03 02:42 UTC (November 2 local), with all
-15 authenticated-access and 49 browser checks passing. The separate strict-DuckDB
-[dev release](../../docs/evidence/dev_duckdb_deployment_20261103.json) is also live and verified
-as of 2026-11-03 12:42 UTC, from source `378843e`, image `e704ac2a…`. Read [the current build](../../docs/component_build_v2_20261102.md) and
-[resolution contract](../../docs/component_resolution_20261102.md): exact named v19 endocrine membership,
-evidence-preserving Unclassified outcomes, the four-type denominator, and
-classifier-lineage proof with unchanged geometry. Scientific source is
-`67ee6c9`; the matching image/release source is `e5689f6`. The security session
-owns [actual deployment status](../../docs/container_security_20261102.md). The earlier v1 build counts,
-pending-decision language and service snapshots below are historical.
+Current release and state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
 
 > **Earlier 2026-11-02 status snapshot:** dev last served v20 (`c974946`); dev and production are now stopped and masked under the owner's [security direction](../../docs/container_security_20261102.md). The in-house app remains stopped. The owner selected v19 endocrine and a component-wise comparison, not a whole-v19 rollback. Shared calibration leakage from the DG Lymphatic update is corrected in pipeline code and tested separately; no corrected mixed app root has been assembled. Release checks still reject unnamed endocrine definitions/aggregate mismatch. See [the current comparison](../../docs/v19_v20_component_comparison_20261102.md) and [workflow user guide](../../docs/workflow_user_guide.md). The older roots below are historical.
 
@@ -80,7 +65,7 @@ See [`docs/spatial.md`](docs/spatial.md) for full details — peri-islet metrics
 ### Per-Islet Cell Data
 
 `extract_per_islet_cells.py` reads single-cell H5AD -> outputs `data/cells/{imageid}_Islet_{N}.csv`:
-- 5,214 files, ~203 MB total
+- one file per object of the extracted cohort, in the release `cells/` (counts: see the release manifest)
 - 37 columns: `X_centroid`, `Y_centroid`, `phenotype`, `cell_region` (core/peri), `Cell Area`, `Nucleus Area`, + 31 protein markers
 - File naming matches `combined_islet_id` from `islet_spatial_lookup.csv`
 
@@ -99,7 +84,7 @@ Cell centroids (`X_centroid`, `Y_centroid`) are in micrometers. GeoJSON polygons
 
 ### drilldown_helpers.R
 
-- `PHENOTYPE_COLORS` -- palette coverage for all 21 source labels; reviewer selectors pass through `phenotype_keep()` and expose 12
+- `PHENOTYPE_COLORS` -- palette coverage for all 21 source labels of the frozen 15-subject data; reviewer selectors pass through `phenotype_keep()` and exposed 12 there (the v33 count was not determined)
 - `drilldown_available()` -- checks if `data/cells/` exists with CSVs
 - `load_islet_cells(imageid, islet_key)` -- CSV loader with `new.env()` caching
 - `render_islet_drilldown_plot(info, cells, color_by, show_peri)` -- cells over `build_segmentation_base_plot()`. Uses `fill` aesthetic (shape 21) for phenotype/marker coloring, `alpha` for core/peri (0.9/0.4). `colour` aesthetic reserved for structure boundaries.
@@ -132,8 +117,8 @@ Cell centroids (`X_centroid`, `Y_centroid`) are in micrometers. GeoJSON polygons
 > **Hidden in the live app since Aug 2026**, at the user's request. Gated on `SHOW_STATISTICS_TAB`
 > (`00_globals.R`), default `0`; both the `tabPanel` and the `statistics_server()` call in `app.R`
 > check it, so nothing is wired up while it is off. The module, its data and this documentation are
-> unchanged. To bring it back, set `SHOW_STATISTICS_TAB=1` in `app/shiny_app/.Renviron` and
-> `touch restart.txt` — no code edit. Since 2026-10-17 there is no Plot sidebar: the controls the
+> unchanged. To bring it back, set the environment variable `SHOW_STATISTICS_TAB=1` and
+> restart R (development only; the production entrypoint exits 78 on a non-zero flag, `deploy/container-entrypoint.sh`) — no code edit. Since 2026-10-17 there is no Plot sidebar: the controls the
 > Statistics tab reads (donor status, autoantibodies, age, sex) live in the Plot tab's Data controls
 > panel, so a re-enabled Statistics tab would need its own copy of them on screen. (`show_phenotype_rules_stats` is likewise left registered — an `observeEvent` on an
 > input that never exists never fires.) Same pattern as the Inflammation tab.
@@ -142,9 +127,9 @@ See [`docs/statistics.md`](docs/statistics.md) for full details — the Jul 2026
 
 ## Trajectory Tab Features
 
-> **Accuracy reference: [`docs/trajectory.md`](docs/trajectory.md).** Its section 13, "ND-referenced
-> balanced pseudotime (current)", holds the method, the registered measurements, the rebuild guards
-> and the limits of the axis. The sections before it record the retired root-based fits and the
+> **Accuracy reference: [`docs/trajectory.md`](docs/trajectory.md).** Its section 13 ("ND-referenced
+> balanced pseudotime: method and December 4 registration") holds the method, the registered measurements, the rebuild guards
+> and the limits of the axis; the served values are in its generation9 section. The sections before it record the retired root-based fits and the
 > audit of the legacy H5AD pseudotime columns. Read section 13 before changing how the tab handles
 > pseudotime.
 
@@ -174,7 +159,7 @@ Columns of the table of `workbook_default_graph()`, with the registered column i
 |---|---|
 | `islet_id` | `case_id`, "_", `object_key` |
 | `object_uuid`, `case_id`, `donor_status` | identity; `case_id` is character |
-| `pseudotime` | donor-balanced percentile of the score, 0 to 1 (`pseudotime_rank`) |
+| `pseudotime` | subject-balanced percentile of the score, 0 to 1 (`pseudotime_rank`) |
 | `score` | mean of the two half-scores; 0 is the ND mean (`pseudotime_raw`) |
 | `score_endocrine`, `score_immune` | the two half-scores |
 | `donor_weight` | the object's share of the axis; the weights of one donor total 1 / (number of donors) |
@@ -187,58 +172,35 @@ and `registered_graph` (TRUE); with `layout = TRUE` also `n_clusters`, `layout_k
 `max_cells`. There is no root attribute and no `is_dpt_root` column.
 
 The axis has no root object and no cell-count minimum. An eligible object is on the axis when it
-has at least one typed intra β cell. Counts on the data registered on 2026-12-07 (`workbook_ready.json`;
-December 4: 4,635 and 2,039; `docs/trajectory.md` section 14):
+has at least one typed intra β cell. Counts on the served generation9 registration, 2026-12-09 (`workbook_ready.json`;
+`docs/trajectory.md` generation9 section):
 
 | Quantity | Value | Key |
 |---|---:|---|
-| Eligible objects | 3,850 | `n_composition_objects` |
-| Objects on the axis | 1,897 | `n_fitted` |
-| Donors | 20 | `n_donors` |
+| Eligible objects | 3,713 | `n_composition_objects` |
+| Objects on the axis | 1,876 | `n_fitted` |
+| Subjects | 19 | `n_donors` |
 
 **Status line** (`output$traj_status`). Pattern:
-`<N> eligible objects | <M> on the axis (at least one typed intra β cell) | <D> donors, each 1/<D> of the axis`,
+`<N> eligible objects | <M> on the axis (at least one typed intra β cell) | <D> subjects, each 1/<D> of the axis`,
 with the three counts above.
 
-**X axis** (`pt_scale`, choices `BALANCED_PT_SCALES`). "Donor-balanced percentile" (`percentile`,
+**X axis** (`pt_scale`, choices `BALANCED_PT_SCALES`). "Subject-balanced percentile" (`percentile`,
 the default) is the registered pseudotime. "Score" (`score`) is the registered score.
 
-**Y axis** (`traj_y_mode`).
+**Y axis** (`traj_y_mode`; owner, 2026-12-09: no cell-type fraction choice).
 
 | Choice | Value | Plotted |
 |---|---|---|
-| "Cell-type fraction (%)" | `fraction` (default) | the feature chosen in `traj_fraction_feature` |
-| "Cell-type ratio (log1p per intra endocrine cell)" | `ratio` | `log1p(count / intra endocrine cells)` of a cell class |
+| "Cell-type ratio (log1p per intra endocrine cell)" | `ratio` (default) | `log1p(count / intra endocrine cells)` of a cell class |
 | "Marker expression" | `marker` | the object's marker mean |
 
-`traj_fraction_feature` offers the 30 registered features through `balanced_feature_choices(ready)`,
-in the groups "Inputs of the score", "Intra", "Peri (0–20 µm)" and "Intra + peri (0–20 µm)". Names
-are `phenotype_text(source_class)`. A feature that is not estimable stays listed. The default is
-`balanced_feature_default(ready)`, "Beta cell [input]". `balanced_feature_values(feature_id, ready,
-features)` computes `100 * numerator / denominator` from the served feature table
-(`barlow_features()`). The definitions must equal the producer's:
+The fraction mode, the `traj_fraction_feature` selector and its feature-definition table were removed
+(`9b9d8eb`); `balanced_feature_choices()` and `balanced_feature_statistics()` remain in
+`R/balanced_trajectory.R` without a Y-axis caller.
 
-| Feature | Numerator | Denominator |
-|---|---|---|
-| Input, endocrine half | `n_core_<class>` | `n_endocrine_core` |
-| Input, immune half | `n_core_<class> + n_peri_<class>` | `total_cells_core + total_cells_peri` |
-| Applicable class in intra, peri (0–20 µm) or both | the class count over the region's columns | the region's cells minus the region's cells of the five immune input classes |
-
-`balanced_feature_axis_label()` writes the axis title, for example "Exocrine Acinar (% of peri
-(0–20 µm) cells outside the five immune input classes)".
-
-**Feature statistics line** (`output$traj_feature_stats`, under the scatter). In fraction mode it
-is `balanced_feature_statistics(feature_id, ready)`: the registered row of `ready$feature_results`
-in words, numbers only. The app computes no test.
-
-- Applicable and estimable. On the registered data the line for Exocrine Acinar in intra
-  (`Acinar cell [intra]`) reads: "Within-donor partial correlation with the score, holding log cell
-  count and log intra area: median r = 0.03 over 17 donors (3 T1D); same sign in 9; Wilcoxon
-  signed-rank p = 0.38; Benjamini–Hochberg q = 0.73. Present in 29.7% of objects."
-- Input. The line starts "Input of the score (endocrine half). Its trend along pseudotime is built
-  in. Against the immune half-score only:" and continues with the same numbers.
-- Not estimable. "Not estimable: " followed by the registered reason and the presence sentence.
-- Ratio and marker modes. "Marker means and cell-type ratios are not tested against the score."
+**Feature statistics line** (`output$traj_feature_stats`, under the scatter). Fixed text: "Marker means
+and cell-type ratios are not tested against the score." The app computes no test.
 
 `dl_feature_tests_csv` downloads `balanced_feature_table(ready)`, every registered feature result,
 under the lines of `balanced_provenance(ready)`. Those lines give the method id, the object and
@@ -250,8 +212,8 @@ the value is finite, "1–2 intra endocrine cells" when `few_endocrine_cells` is
 ND size range" when `outside_nd_size_range` is set. The pseudotime line of the hover is labelled by
 `o$x_hover`.
 
-**Donor weights in the figures.** Every donor is 1/20 of the axis, whatever its number of objects
-(5 to 454 on the registered data; `workbook_donor_scores.csv`, `n_objects`). The figures use the
+**Subject weights in the figures.** Every subject is 1/19 of the axis, whatever its number of objects
+(6 to 419 on the registered data, 6563 at 0; `workbook_donor_scores.csv`, `n_objects`). The figures use the
 same weights:
 
 - Trend lines. `trajectory_scatter_figure(df, o)` in `R/plot_figures.R` fits LOESS with weight
@@ -264,7 +226,7 @@ same weights:
 - Multi-feature heatmap. Bin means are `balanced_weighted_bin_means()`:
   `sum(weight * value) / sum(weight)` per bin, NA for a bin without weight. Rows are then
   z-scored and clamped to [-2.5, 2.5], blue-white-red, with dynamic height.
-- "Pseudotime by donor" (drawn in `R/workbook_analysis.R`). One box per donor over that donor's
+- "Pseudotime by subject" (drawn in `R/workbook_analysis.R`). One box per donor over that donor's
   objects on the axis, with the donor median marked. The percentage under each donor is
   `retained_share`: the share of the donor's eligible objects that are on the axis.
 
@@ -302,18 +264,18 @@ of the unused engine functions and of `traj_ratio_zero_fraction()`, which has no
 ### Plot types and Composition by donor (owner, 2026-10-21)
 
 Each plot card has a **Plot type** selector offering every type in `PLOT_TYPE_CHOICES` (`R/plot_types.R`): Against
-diameter (the left card's default) and By donor status (the right's) are `diameter_figure()` / `status_figure()` in
-`mod_plot_server.R`; Donor medians (Kruskal-Wallis on donor medians), Cumulative distribution, One curve per donor,
-Against another measure (x chosen on the card: object measures or a phenotype's core / peri-islet %), Against a donor
-clinical value (age, BMI, HbA1c, C-peptide, T1D duration, autoantibody count; Spearman over donors) and Density against
-diameter are pure builders in `plot_types.R` (tables tested in `tests/testthat/test-plot-types.R`). The left card
+area (the left card's default) and By subject status (the right's) are `diameter_figure()` / `status_figure()` in
+`mod_plot_server.R`; Subject medians (Kruskal-Wallis on subject medians), Cumulative distribution, One curve per subject,
+Against another measure (x chosen on the card: object measures or a phenotype's core / peri-islet %), Against a subject
+clinical value (age, BMI, HbA1c, C-peptide, T1D duration, autoantibody count; Spearman over subjects) and Density against
+area are pure builders in `plot_types.R` (tables tested in `tests/testthat/test-plot-types.R`). The left card
 reads `plot_df()` and the right `dist_data()`, so each keeps its own "Exclude zero values" box (relabelled left / right
 plot); the added types leave out flagged outliers while the filter is on. Output ids stay `plt` / `dist` (linked-click
 sources) and the CSVs `dl_summary` / `dl_distribution_csv`, each exporting its card's current type (`card_export()`).
-Object types (Against diameter, By donor status, Against another measure, Against a donor clinical value) stay linked
+Object types (Against area, By subject status, Against another measure, Against a subject clinical value) stay linked
 plots. The card title combines the selected data layer and plot type; both in-plot titles identify the selected measure and metric.
 
-**Direct plotly figures (Plan A Level 2, 2026-10-26).** Against diameter, By donor status and the Trajectory
+**Direct plotly figures (Plan A Level 2, 2026-10-26).** Against area, By subject status and the Trajectory
 scatter are built with `plot_ly()` by the pure builders in `R/plot_figures.R` (`plot_diameter_figure()`,
 `plot_status_figure()`, `trajectory_scatter_figure()`; `tests/testthat/test-plot-figures.R`), no longer through
 `ggplot()` + `ggplotly()`, whose conversion was 36 % of a Plot change's server time (performance baseline,
@@ -359,10 +321,10 @@ value; JavaScript selects only the input's child phenotype values and leaves mar
 parent/subclass double counting. `card_heading_text()` capitalizes heading words while preserving acronym casing.
 
 ### Phenotype Composition Explorer
-Plot tab Cell Populations mode exposes 21 cell-type proportions (`prop_*` from H5AD `.obs`) + 21 peri-islet proportions (`peri_prop_*`) + 21 core+peri combined proportions (`combined_prop_*`, computed on the fly in `raw_df_base()`) alongside 3 hormone fractions. Grouped `selectInput` with up to 4 option groups (Hormone Positivity, Core, Peri-Islet, Core+Peri). The Combined group's choices are the intersection of `prop_*` and `peri_prop_*` stems — one entry per phenotype that has both region values.
+Plot tab Cell Populations mode exposes cell-type proportions in three groups: intra, peri and intra+peri (the last computed on the fly in `raw_df_base()`); there is no hormone-positivity group. Grouped `selectInput` with up to 3 option groups (Intra, Peri, Intra+Peri). The Combined group's choices are the intersection of `prop_*` and `peri_prop_*` stems — one entry per phenotype that has both region values.
 
 ### Age & Sex Demographic Filters
-Age slider and sex checkboxes in Plot sidebar (H5AD only). `renderUI` returns `NULL` when absent.
+Age slider and sex checkboxes in the Plot tab's "Subjects" Data-controls group. `renderUI` returns `NULL` when absent.
 
 ### Segmentation + Drill-Down Pattern
 Click a point -> `selected_islet()` updates -> embedded panel renders inline with Boundaries/Single Cells toggle. Close button sets `selected_islet(NULL)`.
@@ -370,11 +332,11 @@ Click a point -> `selected_islet()` updates -> embedded panel renders inline wit
 ### Metric Label Vocabulary (May 2026)
 Sidebar radio labels and axis titles are unit-explicit — never use the bare word "density" without naming the denominator. Canonical phrasing:
 - **Hormone positivity** → each QuPath threshold result is shown as its positivity fraction only. It has no second Percentage / Counts / Density selector; `validated_metric()` forces `Percentage` even if a stale radio value remains in the session.
-- **Cell Populations Counts** → `"Cells per islet (core)"` / `"Cells per islet (peri)"` / `"Cells per islet (core+peri)"`.
-- **Cell Populations Density** → selector `"Cells per mm² of core area"` / `"… peri area"` / `"… core+peri area"`; y-axis `"Cells per mm² (core area)"` / `"(peri area)"` / `"(core+peri area)"`. Denominator is the QuPath-measured annotation area (`core_region_um2`, `peri_region_um2`, or their sum), joined into `comp` by `prep_data()` from `targets_all` rows. Peri-islet area comes from the `_exp20um` annotation in `annotations.tsv`.
-- **Microenvironment** → metric radio hidden (only one option). Y-axis names both the class and the region: `"Nerve area (% of core area)"` / `"Capillary area (% of peri-islet area)"` / `"Lymphatic area (% of core+peri area)"`. **Value computed from `100 * area_um2 / region_um2`** (% of the selected region's QuPath annotation area occupied by the structure). Counts are not exposed — these targets (Nerve / Capillary / Lymphatic) are area-valued (a single nerve may segment into several pieces), so object counts depend on segmentation morphology, not biology.
+- **Cell Populations Counts** → `"% of intra cells"` for the intra metric; peri and intra+peri use `"% of cells in …"` and `"Cells per object, …"` (`mod_plot_server.R`).
+- **Cell Populations Density** → selector `"Cells per mm² of intra area"` / `"Cells per mm², peri area"` / `"Cells per mm², intra+peri area"`; y-axis `"Cells per mm² (core area)"` / `"(peri area)"` / `"(core+peri area)"`. Denominator is the QuPath-measured annotation area (`core_region_um2`, `peri_region_um2`, or their sum), joined into `comp` by `prep_data()` from `targets_all` rows. Peri-islet area comes from the `_exp20um` annotation in `annotations.tsv`.
+- **Microenvironment** → metric radio hidden (only one option); offered for intra + peri only (`MICROENVIRONMENT_SERVED_REGIONS`). The Y-axis names the class and the region in the form `"<class> area (% of region area), <region>"` (built in `R/00_globals.R:1645`). **Value computed from `100 * area_um2 / region_um2`** (% of the selected region's QuPath annotation area occupied by the structure). Counts are not exposed — these targets (Nerve / Capillary / Lymphatic) are area-valued (a single nerve may segment into several pieces), so object counts depend on segmentation morphology, not biology.
 - **Core+Peri combined proportions** → computed on the fly: `value = (prop_X · total_cells_core + peri_prop_X · total_cells_peri)` divided by either `(total_cells_core + total_cells_peri)` (Percentage) or `(core_region_um2 + peri_region_um2)` (Density). NA totals/areas are treated as 0 so islets with only one zone still contribute.
-- **Spatial Card C distance KDE** is **donor-aware** — it averages per-donor signed-distance densities with equal donor weight (a `shape`/`abundance` radio toggle), reading the signed-distance release artifact (Parquet in production, CSV in development). Y-axis is `"Per-donor mean density (area = 1)"` (shape, default) or `"Median cells per µm per donor"` (abundance), never a per-area density. This replaced the earlier pooled `density × N`, which pseudoreplicated large donors (ND 6356 = 71% of ND's APC cells). Card C-right also has a `dist_view` toggle exposing a Senior-ported **"Per-cell distance"** view over ~2.65M tissue-wide cells: a symlog-axis density or a zero-anchored composition view. `dist_mode` switches Phenotype vs Marker+ and `dist_norm` switches class proportion vs raw count. Production queries immutable Parquet through embedded DuckDB; CSV is development-only. The picker observer depends on both `dist_view` and `dist_mode`, preventing stale choices when users switch views.
+- **Spatial Card C distance KDE** is **donor-aware** — it averages per-donor signed-distance densities with equal donor weight (a `shape`/`abundance` radio toggle), reading the signed-distance release artifact (Parquet in production, CSV in development). Y-axis is `"Per-donor mean density (area = 1)"` (shape, default) or `"Median cells per µm per donor"` (abundance), never a per-area density. This replaced the earlier pooled `density × N`, which pseudoreplicated large donors (ND 6356 = 71% of ND's APC cells). The `dist_view` toggle no longer exists: only the per-cell view remains, a Senior-ported **"Per-cell distance"** view over the tissue-wide cells (a symlog-axis density or a zero-anchored composition view). `dist_mode` switches Phenotype vs Marker+ and `dist_norm` switches class proportion vs raw count. Production queries immutable Parquet through embedded DuckDB; CSV is development-only.
 
 The closed-by-default Plot help menu explains core / peri regions and the active metric denominators. Keep that explanation current when adding metrics; do not put explanatory `helpText` blocks in the Plot sidebar. The y-axis class name is parsed from `input$which` (encoded as `className|region`).
 
@@ -384,7 +346,7 @@ The closed-by-default Plot help menu explains core / peri regions and the active
 > `SHOW_INFLAMMATION_TAB` (`00_globals.R`), which defaults to `0`; both the `tabPanel` and the
 > `inflammation_server()` call in `app.R` check it, so nothing is wired up while it is off. The
 > module, its data and this documentation are unchanged. To bring it back, set
-> `SHOW_INFLAMMATION_TAB=1` in `app/shiny_app/.Renviron` and `touch restart.txt` — no code edit.
+> the environment variable `SHOW_INFLAMMATION_TAB=1` and restart R (development only; the production entrypoint exits 78 on a non-zero flag, `deploy/container-entrypoint.sh`) — no code edit.
 > (The `show_phenotype_rules_inflam` observer in `app.R` is deliberately left registered; an
 > `observeEvent` on an input that never exists never fires.)
 
@@ -419,7 +381,7 @@ consequences, all of which suppress real signal, all measured:
 
 **1. The denominator was the dominant defect.** Their per-image denominator is islet-local by
 construction. Ours was every cell on the section — and the ratio of all cells to islet-proximal
-cells ranges **4.1× to 23.2×** across our 15 donors. That variation is technical and is *not*
+cells ranges **4.1× to 23.2×** across the 15 original donors of the frozen cohort (Jul 2026 measurement). That variation is technical and is *not*
 confounded with disease stage (Kruskal-Wallis p = 0.53 on the dilution factor), so it does not bias
 direction — it inflates variance and costs power. Measured effect of switching the denominator from
 whole-section to islet+peri:
@@ -487,8 +449,8 @@ islet infiltration in a way a single-islet ROI makes impossible. Tested: islet c
 centroid nearest-neighbor distance) and islet count do not differ by stage (Kruskal-Wallis p = 0.83
 and 0.53), and the score correlates weakly with islet geometry (|rho| ≤ 0.35 vs islet count, ≤ 0.26
 vs crowding). What correlation exists is *negative* — more islets means a bigger denominator, not
-accidental credit. Caveat: `islet_spatial_lookup.csv` holds 10,736 records for the 5,214 analyzed
-islets (roughly two entries per islet), so the crowding figure is valid for between-donor comparison
+accidental credit. Caveat: `islet_spatial_lookup.csv` holds 10,736 records for the analyzed islets of that frozen cohort
+(roughly two entries per islet), so the crowding figure is valid for between-donor comparison
 but not as an absolute distance.
 
 Still unaddressed: 16–20% of our cells sit >200 µm from any islet (44% for donor 6548). Under the
@@ -514,7 +476,7 @@ mismatch quantified in point 4.
 
 ### Architecture
 
-The AI chat panel (`mod_ai_assistant_ui/server.R`) uses the University of Florida Navigator AI Toolkit via an OpenAI-compatible API. Wired as `ai_assistant_server("ai_chat")` in `app.R`.
+The AI chat panel (`mod_ai_assistant_ui/server.R`) uses the University of Florida Navigator AI Toolkit via an OpenAI-compatible API. Wired as `ai_assistant_server("ai")` in `app.R`, and it runs only when `AI_ENABLED` (`ISLET_ENABLE_AI`) is true; the default is FALSE. Production rejects `KEY` and `OPENAI_API_KEY` (`deploy/container-entrypoint.sh`); the `.Renviron` key setup below is development-only.
 
 **Key files:**
 - `ai_helpers.R` -- Credential loading, API calls (streaming + non-streaming), model selection, error handling
@@ -620,29 +582,19 @@ vscode's current theme"); a "Light theme" button at the top right switches back,
 - **Leiden cluster mapping for cells**: Islet-level Leiden assignments map to single cells via `islet_name` column lookup. Tissue background cells without an islet get `cluster = "tissue"` (gray), and so do the cells of an object outside the embedding (under ten core cells on a composition root).
 - **Composition embedding (owner, 2026-10-19)**: on a uniform root from v6, `leiden_*`, `leiden_umap_1/2` and the trajectory H5AD's `X_umap` are the endocrine composition of the objects with ten or more core cells (the Beta, Alpha, Delta and CHGA+ hormone-negative shares of each core's endocrine cells; `scripts/uniform/composition_embedding.py`), NA for smaller objects. `prepared()$composition_embedding` (H5AD `uns`) drives the Spatial method text; the Leiden clusters card (composition and membership) drops NA clusters; the Trajectory tab's UMAPs show the tab's objects that have saved UMAP coordinates (with a registered workbook, the objects on the axis; the four-or-more-cell trajectory cohort of that release is retired; see "Trajectory Tab Features"). The Harmony protein embedding stays in the H5AD as `X_umap_protein` / `protein_leiden_<r>` but is not shown. Why: `scripts/uniform/README.md` (App root). From v7 the layout uses min_dist 3, spread 3 (fitted on one thread), so points no longer pile up and the all-beta / all-alpha objects are the ends of the cloud rather than detached islands.
 - **UMAP drawing (2026-10-19)**: the Spatial UMAPs and the Trajectory screen UMAPs are drawn by `islet_umap_plotly()` (`00_globals.R`): one marker trace in a fixed interleaved order (`islet_umap_order()`), outlined in the background color, with an empty trace per group for the legend (legend clicks off). Coloring by group in `plot_ly()` / `ggplotly()` made one trace per group drawn in turn, so T1D was painted over ND and Aab+ wherever they met. The Trajectory ggplot reactives stay as the PNG downloads, with the same row order; the white-background plotly export swaps the outline to white (`www/islet-theme.js`).
-- **Spatial UMAP colourings (owner, 2026-10-21)**: each Spatial UMAP has its own Color by (`umap_color_left`, default
-  Leiden; `umap_color_right`, default band immune proportion), from `SPATIAL_UMAP_COLOR_CHOICES`
-  (`mod_spatial_server.R`): Leiden cluster; disease state (donor status, number of autoantibodies); the donor and their
-  age, age group, sex, BMI, HbA1c, C-peptide and T1D duration; the object's core or band immune proportion, diameter,
-  core cell count (log10). From v10 (2026-10-22) also the nPOD donor fields (race/ethnicity, height, weight, BMI
-  percentile, admission and peak glucose), which the Plot tab's "Against a donor clinical value" offers too when numeric.
-  `spatial_umap_colour_choices()` drops columns a root lacks. Values without a value are gray: T1D duration is NA
-  outside T1D (hover "no T1D"), and HbA1c is missing for 6090 and 6232 (nPOD records 0.0). The output
-  ids stay `leiden_umap` / `spatial_umap_immune` (the browser checks name them).
-- **Per-donor tissue CSVs**: `data/donors/{imageid}.csv` with 5 columns (X_centroid, Y_centroid, phenotype, cell_region, islet_name). `cell_region` = core/peri/tissue.
+- **Spatial UMAP colourings**: the owner's 2026-10-21 wording moved to `docs/history/CLAUDE_history.md` (retired 2026-12-10). The choices are Disease group, Subject ID, Final Leiden cluster, Intra area and the α/β/δ/CHGA⁺ fractions; the defaults are `leiden` and `donor_status` (`mod_spatial_server.R`, `mod_spatial_ui.R`). The output ids stay `leiden_umap` / `spatial_umap_immune` (the browser checks name them).
+- **Per-donor tissue CSVs (development only; frozen data)**: `data/donors/{imageid}.csv` with 5 columns (X_centroid, Y_centroid, phenotype, cell_region, islet_name). `cell_region` = core/peri/tissue.
 - **Leiden in H5AD**: 4 resolution columns (`leiden_0.3/0.5/0.8/1.0`) + 2 UMAP coords (`leiden_umap_1/2`). Extracted via `^leiden_` regex in `data_loading.R`.
-- **Leiden UMAP uses visualization coords**: `islets_core_clustered.h5ad` X_umap is copied from trajectory's raw marker PCA UMAP, NOT computed separately from scVI (which produces a blob). Leiden clustering itself still uses scVI neighbors.
+- **Leiden UMAP uses visualization coords**: (frozen data) `islets_core_clustered.h5ad` X_umap is copied from trajectory's raw marker PCA UMAP, NOT computed separately from scVI (which produces a blob). Leiden clustering itself still uses scVI neighbors.
 - **Donor palette syncing**: 3 non-namespaced `selectInput`s (`sidebar_donor_palette`, `traj_donor_palette`, `spatial_donor_palette`) synced bidirectionally via `observeEvent` + `updateSelectInput` in `app.R`. All feed `donor_palette_name()` -> `active_donor_colors()`. Default selection: **Bright** (`DONOR_COLORS_BRIGHT` = `#3366CC` / `#FF6600` / `#109618`); the legacy "Paul Tol" palette remains available as a choice. The fallback `get_donor_color_palette()` default arg in `00_globals.R` is also `"Bright"` so headless/test contexts match.
 - **Trajectory legend uses reactive colors**: `donor_colors_reactive()` NOT hardcoded hex. Changes when palette selector updates.
 - **Spatial background cell coloring**: `color_background` checkbox. When checked + phenotype mode, background cells get phenotype colors at alpha=0.25.
 - **Reticulate bridge crossing**: `ad$uns[[key]]` costs ~221ms per call. ALWAYS cache `uns <- ad$uns` as an R list first, then index. `reconstruct_groovy_df_from_list()` uses cached list; legacy `reconstruct_groovy_df()` is a thin wrapper.
 - **Deferred heavy file loading**: `annotations.tsv` (72 MB) lazy-loaded via `.seg_lazy` environment in `segmentation_helpers.R`.
-- **Synthetic union rows need density**: `prep_data()` synthesizes `islet_union` rows by summing core+band. Must compute `area_um2`, `region_um2`, and `area_density = area_um2/region_um2` — setting these to `NA` causes Microenvironment Core+Peri to drop 12/15 donors (default metric is Density, NA filtered by `!is.na(value)`).
+- **Synthetic union rows need density**: `prep_data()` synthesizes `islet_union` rows by summing core+band. Must compute `area_um2`, `region_um2`, and `area_density = area_um2/region_um2` — setting these to `NA` causes Microenvironment Core+Peri to drop most donors of the frozen cohort (default metric is Density, NA filtered by `!is.na(value)`).
 - **`updateSelectInput` after `renderUI`**: Server-side updates targeting an input that lives inside a `renderUI`-mounted block must share a reactive dependency with the renderUI, or fire only after the UI has mounted on the client. Putting the update inside its own naked `observe({})` can race the UI mount and silently leave the dropdown empty. Pattern: nest the `updateSelectInput` inside the same observer that builds the choices reactive.
 - **`reactiveVal` to stabilize a `renderUI` boolean**: a `reactive()` boolean re-fires its dependents whenever its INPUTS change, even if the value is unchanged — so a `renderUI` keyed on it rebuilds (destroying child DOM, including iframes/WebGL canvases). Mirror the boolean into a `reactiveVal` via an `observe`; `reactiveVal` dedups, so the `renderUI` only re-renders when the boolean truly flips. See § "Viewer Tab (Avivator) — iframe Persistence".
-- **Owner wording and filters (2026-10-26)**: the Spatial card "Immune cells and beta-cell content" names its two
-  groups "Insulin-deficient Islets" and "Insulin-containing Islets" (`immune_by_beta_content()` levels; the card's
-  CSV and tests use the same strings). The Plot tab's autoantibody filter offers one IAA box: it stands for the IAA
+- **Owner wording and filters (2026-10-26)**: the card wording moved to `docs/history/CLAUDE_history.md` (retired 2026-12-10); the card "Immune cells and beta-cell content" was removed on 2026-12-04 (`b0378d1`) and `immune_by_beta_content()` has no app caller. The Plot tab's autoantibody filter offers one IAA box: it stands for the IAA
   and micro-IAA (mIAA) columns together (`apply_plot_filters()` adds `AAb_mIAA` to the flags when `AAb_IAA` is
   ticked; the uniform root's nPOD table carries only `AAb_mIAA`, and its `n_aab` already counts the assay once; the
   hidden Statistics tab counts IAA or mIAA as one). Dark-theme hover labels are a dark box with white text
@@ -753,9 +705,8 @@ root's own label set (`root_phenotype_labels()`), not the palette, which still c
 **Control center (owner, 2026-10-21):** "Both the data controls and visual controls are unevenly spaced; create a more
 organized control center for each that limits wasted space." Inside each panel, `control_grid(columns = 4)` lays out
 equal columns of `control_group(title, ...)` (an uppercase group title over related controls; `span = 2` takes two
-columns), every input as wide as its column, and no tick grid under sliders. The Plot tab's Data controls are Objects
-and measure | Donors | Object size | Exclusions and its View controls Color (both plots) | Points and axis (both
-plots) | Against diameter | By donor status (the plot types they style); Trajectory and Spatial use three and four groups. The
+columns), every input as wide as its column, and no tick grid under sliders. The Plot tab's Data controls are Objects | Measure | Subjects | Object area | Exclusions and selection (a 5-column grid) and its View controls Color (both plots) | Points and axis (both
+plots) | Against area | By subject status (the plot types they style); Trajectory and Spatial use three and four groups. The
 whole block is wrapped in `tab_controls()` and frozen under the header while the tab scrolls; the excluded-outlier
 table sits below it, not inside. Clicking a panel's title still collapses it to its title bar. Since 2026-10-26 the
 Clear selection button (`clear_selection_button()`) sits inside each tab's Data controls (under a "Selected object"
@@ -799,7 +750,7 @@ Single source of truth in `R/00_globals.R`:
 
 ## CSV Downloads (Jul 2026)
 
-Ten CSV exports: Plot `dl_summary` + `dl_distribution_csv`; Spatial `download_spatial` + `dl_infiltration_csv` + `dl_enrichment_csv` + `dl_distance_csv` + `dl_distance_profile_csv`; Trajectory `dl_multi_heatmap_csv` + `dl_umap_csv`; Statistics `download_stats`. Added 2026-12-04: Trajectory `dl_feature_tests_csv`, the registered feature tests (`balanced_feature_table(ready)`) under the lines of `balanced_provenance(ready)`. Two rules, both learned from bugs:
+Current CSV exports: Plot `dl_summary`, `dl_distribution_csv`, `dl_composition_csv`, `dl_object_counts`; Spatial `download_spatial`, `dl_enrichment_csv`, `dl_distance_profile_csv`; Trajectory `dl_multi_heatmap_csv`, `dl_umap_csv`, `dl_paga_csv`, `dl_feature_tests_csv` (the registered feature tests, `balanced_feature_table(ready)`, under the lines of `balanced_provenance(ready)`). Two rules, both learned from bugs:
 
 **1. A CSV must export the plot's own reactive, never a re-derivation.** `download_spatial` used to build its own subset from `prepared()$comp` instead of the shared `nbr_comp()` every card consumes — so it ignored `nbr_min_cells` and `pheno_filter`, applied a `total_cells_peri > 0` filter the cards do *not*, and carried no outlier flags. The result corresponded to **no plot on the page**. When a card's data is computed inline in `renderPlotly`, extract it into a reactive first and have the renderer consume it (`infiltration_data()`, `distance_data()`, `dist_data()`, `traj_multi_heatmap_matrix()` were all extracted for exactly this). Then the export cannot drift.
 

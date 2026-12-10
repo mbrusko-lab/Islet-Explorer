@@ -1,3 +1,5 @@
+> **Historical record (2026-10-26).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # INS measurement review and endpoint amendment
 
 The owner states that the CODEX images were not acquired for quantitative comparison of INS signal. That acquisition statement governs this dataset. This review concerns endpoint validity and plan changes; it does not interpret the hypothesis-test results.

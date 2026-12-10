@@ -1,3 +1,5 @@
+> **Historical record (2026-11-03).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # PubApps UI refresh build — 2026-11-03
 
 ## Final Production Release — 2026-11-04

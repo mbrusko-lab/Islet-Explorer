@@ -1,3 +1,5 @@
+> **Historical record (2026-10-14).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Frozen 15-donor non-trajectory processing
 
 > **Scope (2026-10-14):** this traces the frozen 15-donor root under `data/`. Since 2026-10-03 the local app serves the protein-expanded root, whose Spatial UMAP and Leiden use Harmony on protein PCA instead of the scVI latent; see [the protein expansion record](protein_expansion_20261003.md).

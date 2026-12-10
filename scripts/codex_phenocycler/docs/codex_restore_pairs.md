@@ -1,3 +1,5 @@
+> **Historical record (2026-07-23).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
+
 # CODEX first-pass RESTORE pairs — empirical checks
 
 Measured on `results/old_data_plots/all_data.tsv` (2,676,466 cells, all 15 donors, raw QuPath

@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # DuckDB remediation window and production/dev split — 2026-11-02
 
 The owner clarified that DuckDB should not block deployment because the notice

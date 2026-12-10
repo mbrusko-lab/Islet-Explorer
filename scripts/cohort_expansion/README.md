@@ -1,3 +1,5 @@
+> **Historical record (2026-10-16).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 # Expanded-cohort image processing
 
 **2026-10-15:** donor 78 (HDL078 / HPAP-078) was removed from all analysis. It is marked `excluded` in `cohort.csv` (the importer refuses non-selected cases), and the runner case maps no longer offer `0078`. Its mentions below are historical.

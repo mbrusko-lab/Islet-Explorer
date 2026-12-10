@@ -1,3 +1,5 @@
+> **Historical record (2026-10-26).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 # All-donor candidate and offline research
 
 **2026-10-15:** donor 78 (HDL078 / HPAP-078) was removed from all analysis. `common.read_cohort()` now rejects any manifest naming it, so `cohort-v1.csv` and the tools built on it are retained as historical records only.

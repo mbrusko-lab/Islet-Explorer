@@ -1,3 +1,5 @@
+> **Historical record (2026-11-30).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # V27 reviewed cell typing
 
 The approved 20-donor review covers 3,525,977 detections. Of these, 735,973 fall outside cell QC and 106,500 are excluded for conflicting markers. The analysis includes 2,683,504 cells. Structural-marker-only cells enter Stromal. The 369,979 cells with no qualifying typing marker are recorded as `Panel undetected` and contribute to tissue totals. Trajectory fitting omits this panel result.

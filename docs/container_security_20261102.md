@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # PubApps container security remediation — 2026-11-02
 
 **Current production status, 2026-11-04:** production runs

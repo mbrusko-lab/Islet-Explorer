@@ -1,3 +1,5 @@
+> **Historical record (2026-09-20).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Fresh marker positivity and historical divisor audit
 
 Recorded 2026-09-20. This concerns marker-positive heatmap numerators and direct

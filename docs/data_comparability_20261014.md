@@ -1,3 +1,5 @@
+> **Historical record (2026-10-14).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Expanded-cohort grouping and comparability audit — 2026-10-14
 
 > **Updated 2026-10-15:** donor 78 (HDL078 / HPAP-078) was removed from the app

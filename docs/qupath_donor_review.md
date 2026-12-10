@@ -1,3 +1,5 @@
+> **Historical record (2026-09-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Review the six newly processed donors in QuPath
 
 The current [six-donor QuPath project](../data/reviews/qupath-endocrine-rollout-20260918/project.qpproj)

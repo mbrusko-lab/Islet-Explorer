@@ -1,3 +1,5 @@
+> **Historical record (2026-10-31).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Typing processing on HiPerGator (owner decisions of 2026-10-31)
 
 **Subsequent selected-component build, November 2:** the completed v2 app and

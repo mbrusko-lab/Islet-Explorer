@@ -1,3 +1,5 @@
+> **Historical record (2026-07-23).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
+
 # CODEX Phenocycler port — handoff (2026-07-23)
 
 Branch `claude/spatial-cardc-per-cell-distance`, 8 commits ahead of `7571b6d`.

@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # V19 versus v20: component comparison — 2026-11-02
 
 Owner: “I meant use v19 for the endocrine cells since they were done properly. compare v19 with v20 to see which has the better of each component.”

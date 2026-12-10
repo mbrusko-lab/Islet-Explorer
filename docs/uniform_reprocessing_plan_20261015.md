@@ -1,3 +1,5 @@
+> **Historical record (2026-10-15).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Uniform reprocessing plan — all 20 donors — 2026-10-15
 
 **Why.** The owner requires every dataset to come from a reproducible

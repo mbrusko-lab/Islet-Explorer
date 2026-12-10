@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Selected-component v2 build — 2026-11-02
 
 The owner delegated the remaining selection and production activation. The

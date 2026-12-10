@@ -1,3 +1,5 @@
+> **Historical record (2026-10-30).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Typing handoff — 2026-10-30
 
 **Superseded by `docs/typing_handoff_20261031.md`.** Items 1 and 2 below were implemented in `2075d31`. The

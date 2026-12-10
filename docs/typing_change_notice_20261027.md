@@ -1,3 +1,5 @@
+> **Historical record (2026-10-27).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Typing change notice, 2026-10-27 (for agents using the uniform typing)
 
 **Superseded coordination status, 2026-11-02:** read

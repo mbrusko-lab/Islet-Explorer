@@ -1,3 +1,5 @@
+> **Historical record (2026-10-22).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Ten linked hypotheses for early type 1 diabetes in Islet Explorer
 
 Research proposal dated 22 October 2026. These are candidate hypotheses and analysis specifications, not findings from completed hypothesis tests.

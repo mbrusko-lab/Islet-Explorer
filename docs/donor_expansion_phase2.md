@@ -1,3 +1,5 @@
+> **Historical record (2026-09-23).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Donor expansion, phase 2 — 2026-09-23, revised 2026-09-29
 
 > **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](owner_directive_20261015.md); `scripts/excluded_donors.csv`). Its mentions below are historical. The original 15 donors' generating files could not all be located; see the [reprocessing plan](uniform_reprocessing_plan_20261015.md).

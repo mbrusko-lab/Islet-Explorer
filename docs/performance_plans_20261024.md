@@ -1,3 +1,5 @@
+> **Historical record (2026-10-24).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Making the reviewer app as fast as possible on PubApps: two plans (2026-10-24)
 
 Companion to the [responsiveness baseline](performance_baseline_20261024.md), which

@@ -1,3 +1,5 @@
+> **Historical record (2026-09-01).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Islet Explorer — Competitive Landscape & Feature Analysis
 
 > **Historical product snapshot.** Feature counts, tab visibility, and deployment details

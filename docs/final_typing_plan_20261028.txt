@@ -1,3 +1,5 @@
+> **Historical record (2026-10-28).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 FINAL CELL TYPING RUN - PLAN (2026-10-28)
 
 SCOPE

@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # v20 accuracy audit — 2026-11-02
 
 **Subsequent selected-component build, November 2:** the completed v2 app and

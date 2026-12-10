@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Endocrine classifier / typing discrepancy — 2026-11-02
 
 **Current resolution:** the [selected-component v2 build](component_build_v2_20261102.md)

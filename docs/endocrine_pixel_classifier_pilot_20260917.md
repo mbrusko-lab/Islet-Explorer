@@ -1,3 +1,5 @@
+> **Historical record (2026-09-17).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Endocrine pixel-classifier pilot, 2026-09-17
 
 The owner reports many HPAP-078 segmentation errors, not an isolated bad SAM

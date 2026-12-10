@@ -1,3 +1,5 @@
+> **Historical record (2026-11-03).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Dev DuckDB fix — live 2026-11-03
 
 The [dev PubApp](https://devislet-explorer.rc.ufl.edu/islet-explorer/) is live with

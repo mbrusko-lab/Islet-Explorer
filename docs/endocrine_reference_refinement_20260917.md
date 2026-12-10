@@ -1,3 +1,5 @@
+> **Historical record (2026-09-17).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Endocrine pixel refinement from the original 15 donors
 
 The active boundary construction now follows the owner's

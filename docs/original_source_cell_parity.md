@@ -1,3 +1,5 @@
+> **Historical record (2026-10-14).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Original single-cell parity gate
 
 `scripts/research/audit_original_source_cells.py` compares a future 21-donor

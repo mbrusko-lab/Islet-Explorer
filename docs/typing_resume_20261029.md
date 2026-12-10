@@ -1,3 +1,5 @@
+> **Historical record (2026-10-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Cell typing continuation — October 29, 2026
 
 The owner approved implementing the recovered continuation plan. Source Claude session:

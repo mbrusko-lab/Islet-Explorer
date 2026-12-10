@@ -1,3 +1,5 @@
+> **Historical record (2026-09-17).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 # Historical trajectory implementations
 
 These files preserve the earlier ND/INS-root, composition and size-split

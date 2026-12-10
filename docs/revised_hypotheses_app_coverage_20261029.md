@@ -1,3 +1,5 @@
+> **Historical record (2026-10-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Revised hypotheses using the full Islet Explorer dataset
 
 29 October 2026. Current conceptual revision of the [27 October proposal](revised_hypotheses_beyond_barlow_20261027.md). R1–R6 retain their subjects; R7–R11 add exocrine tissue, lymphoid organization, Ki67 positivity, integration across app representations, and clinical relevance. This revision specifies questions and measurements; it does not report results or start analysis on the data being repaired elsewhere.

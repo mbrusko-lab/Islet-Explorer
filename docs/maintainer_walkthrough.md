@@ -1,3 +1,5 @@
+> **Historical record (2026-12-09).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Islet Explorer: maintainer walkthrough and UFRC deployment briefing
 
 Prepared 2026-09-10 for a maintainer experienced with R, Python, Linux, and Git, with a refresher on containers. This is a teaching companion to [the production runbook](../deploy/README.md), not a replacement release procedure. The [file-by-file guide](repository_file_guide.md) provides the repository reference.

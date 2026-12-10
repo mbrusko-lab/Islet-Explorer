@@ -1,3 +1,5 @@
+> **Historical record (2026-10-15).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Panc Floyd UFRC launch preparation
 
 Status: **administrative preparation in progress; no production release or UFRC go-live acceptance**

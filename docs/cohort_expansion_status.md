@@ -1,3 +1,5 @@
+> **Historical record (2026-10-26).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Expanded cohort preparation status
 
 Updated 2026-09-16. All six additions have completed offline segmentation,

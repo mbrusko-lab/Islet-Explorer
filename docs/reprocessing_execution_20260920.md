@@ -1,3 +1,5 @@
+> **Historical record (2026-09-20).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Typed-cell reprocessing and app revision
 
 **2026-09-23 status:** the local default app has been restored at `6b7884b`.

@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Dev DuckDB fix — validated 2026-11-02
 
 **Update, 2026-11-03 12:42 UTC:** the current-app dev build is now live and

@@ -1,3 +1,5 @@
+> **Historical record (2026-07-25).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 ● Here's a summary of everything implemented for Phase 2:
 
   Files Created                                                                                                                                  

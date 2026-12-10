@@ -1,3 +1,5 @@
+> **Historical record (2026-12-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Approved v33 input for the PubApp release
 
 The owner approved the 20-donor v33 QuPath project on December 2, 2026. The approved structure and marker methods are in commit `6c1626cdded0a5f8683513ab9914396c9523ae88`. The release session can begin the cohort rebuild from the pinned copy in the shared workspace.

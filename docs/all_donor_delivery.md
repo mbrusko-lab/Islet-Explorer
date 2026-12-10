@@ -1,3 +1,5 @@
+> **Historical record (2026-09-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # All-donor local delivery
 
 ## Phase-2 contract — 2026-09-23

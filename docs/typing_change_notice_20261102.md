@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # CODEX fixes for the Senior, monorepo, HPG and MultiPlex5000 agents
 
 **Current selected-component v2 release:** production `pubapps-2026-11-components-v1`

@@ -1,3 +1,5 @@
+> **Historical record (2026-09-23).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 # Quarantined schema-4 app code
 
 These candidate-only files were removed from Shiny's auto-loaded directories

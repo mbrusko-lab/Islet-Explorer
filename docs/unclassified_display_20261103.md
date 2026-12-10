@@ -1,3 +1,5 @@
+> **Historical record (2026-11-03).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Unclassified display hierarchy — 2026-11-03
 
 At the owner's request, the application groups Tissue, literal Unclassified,

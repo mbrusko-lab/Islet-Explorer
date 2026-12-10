@@ -1,3 +1,5 @@
+> **Historical record (2026-11-03).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # App display corrections — 2026-11-03
 
 **Deployment update, 2026-11-04:** these requested display changes are included

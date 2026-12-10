@@ -1,3 +1,5 @@
+> **Historical record (2026-09-18).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Reviewed HPAP boundaries in the combined app candidate
 
 The independent candidate is `data/development/all-donor-20260918/`. It replaces

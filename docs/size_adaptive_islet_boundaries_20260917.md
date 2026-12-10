@@ -1,3 +1,5 @@
+> **Historical record (2026-09-17).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Size-adaptive endocrine boundaries
 
 **18 September update:** the owner approved the 1,431 HPAP-078 conservative

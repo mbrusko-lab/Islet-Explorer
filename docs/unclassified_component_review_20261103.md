@@ -1,3 +1,5 @@
+> **Historical record (2026-11-03).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Final component candidate: Unclassified review, 2026-11-03 UTC
 
 The final v2 candidate's **7,398 Unclassified cells** (0.2312% of 3,199,606 eligible cells) pass an independent replay of the existing rules. None replaces a named non-endocrine phenotype in the immediately preceding app-v1. All **110,721 selected v19 endocrine UUID/subtype calls**, every eligible cell's Ki67 flag and all **716,451 Tissue calls** remain unchanged against app-v1.

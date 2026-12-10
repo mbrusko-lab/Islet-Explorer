@@ -1,3 +1,5 @@
+> **Historical record (2026-09-17).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Commit preparation — 2026-09-17
 
 Status: commit plan prepared; no commit or push performed. The real Git index

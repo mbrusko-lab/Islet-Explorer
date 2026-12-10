@@ -1,3 +1,5 @@
+> **Historical record (2026-09-18).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Owner-approved HPAP boundaries and five-donor rollout
 
 On 18 September 2026 the owner confirmed the `Endocrine pixel candidate`

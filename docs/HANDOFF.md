@@ -1,3 +1,5 @@
+> **Historical record (2026-07-27).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Handoff — Statistics correctness, nPOD metadata, Inflammation tab (2026-07-27/28)
 
 > **Historical development record.** Analysis-audit findings remain useful, but the

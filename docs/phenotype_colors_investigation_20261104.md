@@ -1,3 +1,5 @@
+> **Historical record (2026-11-04).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Composition-by-donor phenotype colors — 2026-11-04
 
 The production PubApps container inspected on November 4 was image

@@ -1,3 +1,5 @@
+> **Historical record (2026-10-27).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Hypotheses that extend Barlow: conceptual revision
 
 **29 October update:** The [current revision with full data and app-analysis coverage](revised_hypotheses_app_coverage_20261029.md) retains and sharpens R1–R6, adds R7–R11, and incorporates the subsequent marker, typing and structure decisions. The text below preserves the 27 October proposal and physiological discussion; its measurement details are historical where the current revision supersedes them.

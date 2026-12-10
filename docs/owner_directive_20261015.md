@@ -1,3 +1,5 @@
+> **Historical record (2026-10-15).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Owner directives — 2026-10-15
 
 > Donor HDL078 needs to be removed completely from the app and all analysis.

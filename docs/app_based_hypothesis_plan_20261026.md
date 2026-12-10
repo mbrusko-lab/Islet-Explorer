@@ -1,3 +1,5 @@
+> **Historical record (2026-10-26).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # App-based hypothesis and figure plan
 
 26 October 2026. This is an analysis and presentation plan, not an interpretation of results. It uses the current app's processed representations together with the corrected cell counts, acquisition-edge eligibility and existing hypothesis measurements. It does not rebuild the app data pipeline. The [original H1–H10 proposal](T1D_research_hypotheses_20261022.md) remains the historical specification; approved method changes and the present endpoint amendments must be identified alongside it.

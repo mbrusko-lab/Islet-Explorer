@@ -1,3 +1,5 @@
+> **Historical record (2026-09-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 # Withdrawn SAM R5 boundary candidate
 
 These files record the September 17 endocrine-seeded SAM candidate. R5 was

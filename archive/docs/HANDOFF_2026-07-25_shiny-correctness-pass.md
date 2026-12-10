@@ -1,3 +1,5 @@
+> **Historical record (2026-07-25).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 # Handoff — Shiny app correctness pass (2026-07-24/25)
 
 Scope: `app/shiny_app/` only. The CODEX Phenocycler port is a separate, in-flight

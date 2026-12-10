@@ -1,3 +1,5 @@
+> **Historical record (2026-09-17).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Endocrine-seeded islet boundary review, 2026-09-17
 
 The owner confirmed repeated HPAP-078 errors and proposed endocrine-marker pixel

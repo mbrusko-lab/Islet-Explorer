@@ -1,3 +1,5 @@
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Selected-component resolution — owner-directed live build
 
 The owner delegated the remaining decision: **“Resolve the decision and get the

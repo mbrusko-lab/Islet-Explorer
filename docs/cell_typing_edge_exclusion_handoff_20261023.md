@@ -1,3 +1,5 @@
+> **Historical record (2026-10-23).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Cell typing and image edge exclusion implementation handoff
 
 Owner directive recorded 23 October 2026. **Hypothesis testing is paused.** The next session should implement and validate the typing, state-calling, counting and exclusion requirements below before any H1–H10 analysis resumes. This file is a ready-to-use new-session prompt and implementation plan. No typing or exclusion changes have been applied by writing this handoff.

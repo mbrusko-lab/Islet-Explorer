@@ -1,3 +1,5 @@
+> **Historical record (2026-09-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Original typing and scVI method recovery — 2026-09-29
 
 > **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](owner_directive_20261015.md); `scripts/excluded_donors.csv`). The 2026-10-15 search, which recovered the scVI training and import code and confirmed the rule file and model weights are lost, is in [the directive record](owner_directive_20261015.md#original-15-donor-files).

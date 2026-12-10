@@ -1,3 +1,5 @@
+> **Historical record (2026-09-17).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 # Trajectory and islet review revision — 2026-09-17
 
 The revised local app is **http://127.0.0.1:3839/islet-explorer/**, backed by

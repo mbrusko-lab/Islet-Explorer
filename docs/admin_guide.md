@@ -36,14 +36,14 @@ historical compatibility processing, not the current workflow. Subject 78 must r
 absent.
 
 The earlier v19/v20 Lymphatic-only update procedure and the selected-component v2
-counts are history; see [the history](history/CLAUDE_history.md). Full hashes and
+counts are history; see [the admin history](history/admin_guide_history.md). Full hashes and
 source/release parity establish packaging fidelity, not biological accuracy.
 
 ### Earlier pipeline — compatibility only
 
 The earlier `scripts/reaggregate_islets.py` pipeline (H5AD rebuild, neighborhood metrics,
 per-islet cell CSVs, per-subject tissue CSVs) belonged to the first frozen release. Its
-commands, counts and lineage are described in [the history](history/CLAUDE_history.md);
+commands, counts and lineage are described in [the admin history](history/admin_guide_history.md);
 it does not repair a current root. Use [the evidence index](ufrc_readiness.md) and the
 generated release manifest for current release validation.
 

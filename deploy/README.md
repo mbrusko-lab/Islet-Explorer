@@ -926,7 +926,7 @@ UFRC reachability, and service recovery after a VM reboot still need their
 separate operational confirmation. A metadata receipt and read-only container
 mounts do not themselves make host-owned files immutable.
 
-### First migration: build and stage
+### First migration: build and stage (2026-11-05 dev record)
 
 On the workstation, commit only the intended deployment/app changes, leaving
 unrelated local work untouched. Choose the full committed revision containing the
@@ -1011,7 +1011,7 @@ rewriting both data and receipts. Changed data requires a fresh ID and full
 registration. Preserve the existing hard-link staging procedure for new data
 releases, including its complete image-tree equivalence check.
 
-### Candidate checks and descriptor assembly
+### Candidate checks and descriptor assembly (2026-11-05 dev record)
 
 Run these checks against the exact candidate artifacts before assembly. The
 manual launcher also works on a workstation project containing the registered
@@ -1193,7 +1193,7 @@ local cache under `/local/maigan/releases/datasets/DATA_ID` is copied and checke
 once; later app deployments reuse it. Missing or mutated published caches fail
 instead of being repaired under a running service.
 
-### Next app-only release and rollback
+### Next app-only release and rollback (2026-11-05 dev record)
 
 Select another committed app revision and fresh `APP`/`RELEASE` IDs. Keep `DATA`
 and `RUNTIME` from the active descriptor. Package and transfer just the new app:

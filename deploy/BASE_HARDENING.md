@@ -201,7 +201,8 @@ finding is in the Shiny Server runtime:
 
 - Node 24.22.2 (`/opt/shiny-server/ext/node/bin/node`): seven High CVEs
   (CVE-2026-126051, -123874, -123865, -123863, -123866, -123872, -123864), fixed in
-  the November 2026 security release 24.22.3;
+  the November security release 24.22.3
+  (2026-11-10) (historical);
 - websocket-driver 0.7.5 (`/opt/shiny-server/node_modules/websocket-driver`, under
   faye-websocket 0.11.4): GHSA-v36f-rjg3-3v46 (Critical) and GHSA-c4gv-fww2-jp3r,
   GHSA-9g4r-f5gq-qjrr (High), fixed in 0.8.0; GHSA-v674-7268-hvqh and

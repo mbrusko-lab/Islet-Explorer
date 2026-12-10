@@ -1,0 +1,12 @@
+{
+  "release": "split-v33-prod-bd4db94dec53-9b9d8ebd",
+  "descriptor_sha256": "4ce2f7f51c220d74245f82609b5f602e9710d2fba8af968d98a95aeed8ce2a74",
+  "production_state_sha256": "53168016112eb7b20c5297e0517a8051ac955257091a7f4ac66073bdd1383ff2",
+  "app_commit": "9b9d8ebd55a4f77af71a12d3611c41d5a9a9a7af",
+  "app_manifest_sha256": "d35d12d53266da8dca2f50ed6c9b07878045437ffec70faff151809e1adb844c",
+  "image_ref": "sha256:919eafe3b32e7b127f265c32cb5a3fc16f258044895acce2b9050bd421875926",
+  "data_id": "v33-data-20261209-bd4db94dec53",
+  "activated_at": "2026-12-09T23:24:45Z",
+  "rollback_release": "split-v33-prod-bd4db94dec53-f144c8f4",
+  "rollback_record": "/pubapps/maigan/islet-explorer/incoming/split-v33-prod-bd4db94dec53-9b9d8ebd-evidence/production-rollback"
+}

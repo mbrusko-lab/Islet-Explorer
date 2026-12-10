@@ -1,0 +1,95 @@
+{
+ "source_commit": "85e77fb7a87247730f2ddded9c77033acbf433c2",
+ "prior_commit": "67ee6c9d0b28f467eee589fea24829a6546e3d74",
+ "delivered_commits": [
+  "9590b60 Revise typing rules per the 2026-11-05/06 owner rulings",
+  "31e0312 Exclude degenerate-nucleus and under-floor cells in geometry QC",
+  "85e77fb Record the 2026-11-05/06 revision and geometry-QC rulings"
+ ],
+ "remote_root": "/blue/maigan/smith6jt/islet-explorer-hpg/root",
+ "method": "Explicit committed-file rsync --inplace (owner-approved pinned-inode supersession, docs/typing_revision_20261105.md 2026-11-06; Phase C authorized 2026-11-12) plus 38 gitignored scientific drivers and evidence files; incremental Git objects via bundle, compare-and-swap ref update and read-tree; no checkout/reset/stash or whole-tree sync",
+ "verified_file_count": 182,
+ "verified_extra_count": 38,
+ "claude_md_note": "CLAUDE.md was delivered at its exact 85e77fb blob; the workstation copy additionally carries other sessions' uncommitted analysis headers, which stay workstation-only",
+ "protected_modules_revised": [
+  "scripts/uniform/typing/redsea_cells.py",
+  "scripts/uniform/typing/codex_typing.py",
+  "scripts/uniform/typing/refresh_ready_cells.py"
+ ],
+ "protected_modules_unchanged": [
+  "scripts/uniform/typing/refresh_filtered_cells.py"
+ ],
+ "protected_modules_after": {
+  "scripts/uniform/typing/redsea_cells.py": {
+   "inode": 252215051455353386,
+   "size": 28375,
+   "mtime": 1794002557,
+   "ctime": 1794509918
+  },
+  "scripts/uniform/typing/codex_typing.py": {
+   "inode": 252215051455353378,
+   "size": 33684,
+   "mtime": 1794002557,
+   "ctime": 1794509918
+  },
+  "scripts/uniform/typing/refresh_ready_cells.py": {
+   "inode": 252215051455353389,
+   "size": 17082,
+   "mtime": 1794002557,
+   "ctime": 1794509918
+  },
+  "scripts/uniform/typing/refresh_filtered_cells.py": {
+   "inode": 252215051455353388,
+   "size": 7316,
+   "mtime": 1793316643,
+   "ctime": 1793541081
+  }
+ },
+ "protected_inodes_preserved": true,
+ "reseal": {
+  "capture": {
+   "list": "output/hpg_transfer_20261112/list.final.txt",
+   "paths": 21605,
+   "identities_sha256": "210de65b8b9b3ff5346f84bc2a0269796a5b760c5e985df626041abb209ebbf7"
+  },
+  "verify_attempt_1": {
+   "job": 51065996,
+   "exit": 2,
+   "failures": 190,
+   "report": "output/hpg_transfer_20261112/hpg_site_seal.failures.attempt1.json"
+  },
+  "prune": {
+   "removed_paths": 182,
+   "record": "output/hpg_transfer_20261112/prune_record.json",
+   "classes": {
+    "qc_work_hpg_authoritative": 180,
+    "per_site_execution_lock": 1,
+    "per_site_qupath_project": 1
+   }
+  },
+  "mtime_resynced_content_identical_paths": 8,
+  "derived_capture": {
+   "path": "output/hpg_transfer_20261112/capture2/workstation_identities.json",
+   "sha256": "8e344ebe14ee967c15fd79b02be3e5726f31513a609a2e2aec465a94ba989f54",
+   "files": 21366,
+   "symlinks": 57,
+   "bytes_gb": 569.2
+  },
+  "verify_attempt_2": {
+   "job": 51071583,
+   "exit": 0,
+   "verified": "21366 files and 57 symlinks"
+  },
+  "seal": {
+   "path": "output/hpg_transfer_20261112/hpg_site_seal.json",
+   "sha256": "680ffa139eec4349d33b946c6551e339d1f1c10f62049d3ecf5b26ce28279d48",
+   "pinned_in": "scripts/hpg/hpg_env.sh (this commit)",
+   "retired_seal_sha256": "54cad8c3c38e80eaf2405c3df34e4fac3168901b9fe892959691e56955f52ef0"
+  }
+ },
+ "site_divergence_recorded": "180 files under data/development/uniform-20donor-20261029-v19-qc-work (typing context/coverage/identity/checks, levels files, cell_structure_distances, structure records) differ between the sites: the workstation holds the 2026-10-30 pre-HPG interim copies and HPG holds the released 2026-11-01 QC-generation outputs, which were never returned over the pre-existing workstation files. Neither side was modified; the paths were removed from the seal scope. The per-image typing/redsea tables that feed the 2026-11-05/06 geometry-QC census verify identical on both sites, so the Phase-A census and review verdicts are unaffected; the Phase-A tile renders ranked their second display channel with the workstation copy of that run's typing/levels.csv (2026-10-30 state), a display-only choice. The QPI project.qpproj and the typing_resume execution lock are per-site files, also removed from scope.",
+ "scientific_jobs_started": true,
+ "scientific_jobs_note": "HPG job 51052968 (v21 generation materialization) was already running under the retired 2026-11-01 seal when the reseal completed; its inputs are sealed files unchanged by this delivery and code whose shas its gates pin",
+ "scientific_data_transferred": false,
+ "full_receipt": "output/hpg_source_sync_20261112/receipt.json"
+}

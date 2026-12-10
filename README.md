@@ -1,50 +1,31 @@
 # Islet Explorer
 
-Interactive R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD donors. Compares ND, autoantibody-positive and T1D donor groups using cross-sectional measurements; autoantibody positivity is not treated as a clinical disease stage.
+Interactive R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD subjects. Compares ND, autoantibody-positive and T1D subject groups using cross-sectional measurements; autoantibody positivity is not treated as a clinical disease stage.
 
-## Current workflow and data status — 2026-11-04
+Current release and state: [CLAUDE.md § Current state](CLAUDE.md#current-state).
 
-Start with the [complete workflow user guide](docs/workflow_user_guide.md),
-[app user guide](docs/user_guide.md), and [selected-component v2 build record](docs/component_build_v2_20261102.md).
-The app and native QuPath builds are complete and checksum-verified for all 20
-donors: 3,199,606 eligible cells, 4,848 paired analysis objects and 5,227 Singles
-counted separately. All **110,721 selected named v19 endocrine calls** are
-preserved. The controlled DG update has 353 permitted Lymphatic-related label
-changes and no unrelated changes.
+## Current state — 2026-12-09
 
-The final candidate has zero unnamed endocrine definitions or technical
-component-boundary placeholders. Its 7,398 explicit Unclassified cells retain
-their evidence; none replaces a prior mixed-app named non-endocrine identity.
-The 716,451 Tissue calls are unchanged and distinct. Every exported Ki67 state
-and four-type endocrine denominator passes verification. Ki67 remains separate
-from the 31-marker embedding panel. The original-classifier lineage proof
-passes for all 10,080 objects and 5,227 Single outlines, while retaining the
-corrected-cell and centroid diagnostics. See the [resolution contract](docs/component_resolution_20261102.md)
-and [compact scientific receipt](docs/evidence/component_build_v2_20261102.json).
+Production is live as **`split-v33-prod-bd4db94dec53-9b9d8ebd`** at
+[Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/) (UFRC proxy, whole-site
+Basic Auth), live since 2026-12-09 23:24 UTC. App `9b9d8eb`; data
+`v33-data-20261209-bd4db94dec53` (v33 generation9, schema 5); runtime
+`split-runtime-20261207-v1`. The rollback release is
+`split-v33-prod-bd4db94dec53-f144c8f4`. The dev instance is stopped and masked.
+See the [activation receipt](docs/evidence/production_activated_20261209_9b9d8ebd.json)
+and the release procedure in [deploy/README.md](deploy/README.md)
+(§ "Independent app, runtime, and data releases").
 
-Scientific source `67ee6c9` supplies the selected component data: exact named
-v19 endocrine membership, the isolated DG Lymphatic revision, and the reviewed
-current rules for other cells. It retains 3,199,606 eligible cells, 4,848
-paired objects, 5,227 Singles, 110,721 selected endocrine identities, 7,398
-explicit Unclassified cells, and unchanged Tissue labels. See the
-[resolution contract](docs/component_resolution_20261102.md),
-[scientific receipt](docs/evidence/component_build_v2_20261102.json), and
-[current component build record](docs/component_build_v2_20261102.md).
-
-Production is live as **`pubapps-2026-11-ui-refresh-1659c9d`** at
-[Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/), with image
-`sha256:16c4979fff4d7e8d72befbaade013ce668153dc6161f938c8bc6a49a60e5ae24`.
-All 25 data parity checks passed; full host verification, the schema-5 check,
-and authenticated proxy access (15/15) passed. The display and card-control
-fixes are included. The dev release remains separate and unchanged at
-`pubapps-2026-11-dev-duckdb-v1`; production's dated DuckDB window ends
-2026-11-10 UTC. The local preview is stopped. See the
-[live receipt](docs/evidence/pubapps_live_20261104_ui_refresh.json),
-[deployment record](docs/container_security_20261102.md), and
-[workflow guide](docs/workflow_user_guide.md). A designated clean off-campus
-acceptance run, reviewer credential delivery, and VM reboot persistence test
-remain pending. Older cohort and release sections below describe historical
-artifacts.
+The served data hold 20 subjects. The scientific tables contain 8,556 objects
+(1,209 Islets, 2,688 Clusters, 4,659 Singles) and 3,525,894 cell outlines;
+8,277 objects are served (1,137 Islets, 2,577 Clusters, 4,563 Singles), and the
+other 279 are edge-cut objects. There are 3,713 eligible Islet/Cluster pairs and
+3,150,934 physically eligible tissue cells. See the
+[v33 endocrine object call](docs/v33_endocrine_object_call_20261207.md) and the
+[generation pipeline](scripts/uniform/v33/generation/README.md). The
+[app user guide](docs/user_guide.md) describes the tabs. A designated clean
+off-campus acceptance run, reviewer credential delivery, and the VM reboot
+persistence test have not been recorded since early November.
 
 <div align="center">
 
@@ -53,33 +34,18 @@ artifacts.
 
 </div>
 
-## Historical all-donor candidate — offline and superseded
+## Earlier cohort candidates
 
-The `data/development/all-donor-20260917/` candidate was a 21-donor experiment
-(7 ND, 7 Aab+, 7 T1D), including donor 78/HDL078. The owner has since
-permanently removed that donor from the app and all analysis. This candidate and
-its recorded preview at `http://127.0.0.1:3839/islet-explorer/` are historical;
-the preview URL is not a current service endpoint and must not be started or
-used as a launch candidate. The local app remains offline; the completed 20-donor
-component build and its outstanding checks are recorded above. See the [owner directive](docs/owner_directive_20261015.md),
-[uniform reprocessing plan](docs/uniform_reprocessing_plan_20261015.md), and
-[current UFRC launch-preparation note](docs/ufrc_launch_preparation_20261015.md).
+The offline 21-subject candidate and the frozen 15-subject publication-review
+baseline are superseded. Their records are in
+[docs/history/CLAUDE_history.md](docs/history/CLAUDE_history.md) and the
+[owner directive](docs/owner_directive_20261015.md).
 
-The historical preview included 3,592,722 raw objects and 8,371 islets. Its
-outcome-blind trajectory, research outputs, and review limitations remain
-documented in the [trajectory revision](docs/trajectory_revision_20260917.md)
-and [reproducible offline workflow](scripts/research/README.md). These records
-are not scientific or UFRC deployment acceptance.
-
-## Frozen publication-review baseline
-
-This 15-donor artifact is retained as historical evidence and is not the selected
-launch candidate; the current 20-donor component build is described above.
+## Overview
 
 Islet Explorer is a non-mutating R Shiny research application for exploring
-pancreatic-islet measurements from **15 nPOD donors** across three donor
-groups. The trajectory H5AD contains **5,214 observations**; prepared core-area
-and composition tables each contain **5,382 rows**. It combines marker and cell-population plots, composition-based trajectory
+pancreatic-islet measurements from **20 nPOD subjects** across three subject
+groups. It combines marker and cell-population plots, composition-based trajectory
 analysis, spatial analysis, single-cell segmentation drill-down, and browser-streamed
 OME-TIFF imagery. Reviewers can download generated CSV and PNG files, but cannot upload
 data or alter the versioned scientific release.
@@ -94,41 +60,40 @@ and direct-lookup drill-down files in file formats suited to their access patter
 
 - **4 reviewer-facing tabs**: Plot, Trajectory, Viewer, and Spatial
 - **Single-cell drill-down**: Click any islet to view segmentation boundaries and cell composition
-- **Trajectory**: the registered ND-referenced, donor-balanced pseudotime of the 1,897 objects with a typed intra β cell (object classes from QC-passing endocrine cells, 2026-12-07), with a PAGA/ForceAtlas2 display of its two half-scores; nothing is fitted in the app
-- **Spatial neighborhood analysis**: Immune infiltration, enrichment z-scores, distance metrics
-- **Leiden clustering**: 4 resolution levels with UMAP visualization
+- **Trajectory**: the registered ND-referenced, subject-balanced pseudotime of the 1,876 of 3,713 eligible objects from 19 subjects, with a PAGA/ForceAtlas2 display of its two half-scores; nothing is fitted in the app
+- **Spatial neighborhood analysis**: Phenotype composition and enrichment, distance-to-islet profile
+- **Leiden clustering**: Islet-level UMAPs and Leiden clusters of the eligible objects
 - **Configurable palettes**: Bright (default), Paul Tol, Okabe-Ito, Diverging — synced across all tabs
 - **Demographic filters**: Age, sex, autoantibody status
-- **Frozen reviewer release**: Immutable OCI image plus checksummed scientific and image manifests
+- **Versioned releases**: a software-only runtime image, a read-only app bundle and a checksummed data release bound by a descriptor
 
 ### Disease Groups
 
 | Group | Color (default) | Description |
 |-------|-----------------|-------------|
-| **ND** | Steel Blue (#4477AA) | Non-diabetic control donors |
-| **Aab+** | Burnt Umber (#CC6633) | Autoantibody-positive donors |
-| **T1D** | Forest Green (#228833) | Type 1 diabetic donors |
+| **ND** | Blue (#3366CC) | Non-diabetic control subjects |
+| **Aab+** | Orange (#FF6600) | Autoantibody-positive subjects |
+| **T1D** | Green (#109618) | Type 1 diabetic subjects |
 
 ## Quick Start
 
-> **Hosted production is live** at the link above. The older
+> **Hosted production is live** at the URL above. The older
 > `islet-explorer-local.service` and the temporary local review preview are stopped.
-> These generic development commands do not select the
-> validated production bundle; use the workflow guide for explicit data-root
-> selection and release operations.
+> Local development needs `ISLET_DATA_ROOT` pointing at a sealed release root, and
+> users see code only through a new split release; use the deployment runbook for
+> release operations.
 
 ```bash
 # Install R dependencies, including the local diffusion-pseudotime fallback
 INSTALL_BIOC=1 Rscript scripts/install_shiny_deps.R
 
-# Run the application
-R -q -e "shiny::runApp('app/shiny_app', launch.browser=TRUE)"
+# Run the application against a release root
+ISLET_DATA_ROOT=/path/to/release-root R -q -e "shiny::runApp('app/shiny_app', launch.browser=TRUE)"
 ```
 
-For local development, the legacy H5AD/Excel loader remains available. Publication
-deployment is documented in [the UFRC handoff](PUBAPPS_UFRC_HANDOFF.md) and
-[the deployment runbook](deploy/README.md); do not treat the development fallback as a
-production release.
+The H5AD and Excel development loaders are not in this checkout. The release
+procedure is in [deploy/README.md](deploy/README.md) (§ "Independent app, runtime,
+and data releases"); [the UFRC handoff](PUBAPPS_UFRC_HANDOFF.md) is a 2026-11-04 record.
 
 ## Installation
 
@@ -146,12 +111,12 @@ production release.
 | `scales` | Axis formatting |
 | `sf` | GeoJSON/GeoPackage segmentation access |
 | `DBI`, `duckdb` | Embedded read-only Parquet queries and release loading |
-| `anndata`, `reticulate` | H5AD loading and Python trajectory bridge |
+| `anndata`, `reticulate` | Retired trajectory engine and the data producer only; the app fits nothing |
 | `destiny` | Required by `barlow_features()` to read the composition feature table; its diffusion fit is no longer reachable |
 | `httr2` | Dormant AI module only; not used in reviewer production |
 | `vitessceR` | Embedded OME-TIFF viewer (optional) |
 
-**Production Python runtime:**
+**Python packages** (the retired trajectory engine and the data producer only; the app fits nothing):
 - `anndata`, `scanpy`, `igraph`, `leidenalg`, `fa2-modified`, and their pinned dependencies
 
 The broader offline analysis pipeline also uses `scvi-tools`, scikit-learn,
@@ -177,34 +142,35 @@ INSTALL_VITESSCER=1 Rscript scripts/install_shiny_deps.R
 
 ### Plot Tab
 
-Primary exploration interface with sidebar controls shared with Statistics.
+Primary exploration interface. Controls are Data and View panels in a five-column grid; there is no sidebar.
 
-- **Scatter mode**: Feature expression vs islet diameter (31 markers, targets)
-- **Composition mode**: Phenotype proportions in the islet core, peri-islet band, and combined core+peri region (12 reviewer-facing phenotypes; 21 labels remain in source data). QuPath threshold-based INS/GCG/SST counts are retained in source data for provenance but are not offered as comparable population measures.
-- Phenotype labels for the original 15 donors are preserved; the five added donors use reviewed reconstructed rules. See the [expanded-cohort comparability audit](docs/data_comparability_20261014.md) before interpreting pooled comparisons.
-- **Filters**: Donor status, autoantibody (GADA, IA2A, ZnT8A, IAA, mIAA), age range, sex, diameter range
-- **Normalization**: None, global z-score, robust per-donor (median/MAD×1.4826)
+- **Data layers**: Cell Populations (default) and Microenvironment (intra + peri only)
+- **Plot types**: eight, including "Against area"; objects are measured by area (µm²)
+- **Cell populations**: measured in the intra region, the peri band, and combined intra + peri. Intra metrics are % of intra cells and cells per mm²; peri and intra + peri also offer cells per object. QuPath threshold-based INS/GCG/SST counts are retained in source data for provenance but are not offered as comparable population measures.
+- All 20 subjects were retyped uniformly (v33). See the [v33 endocrine object call](docs/v33_endocrine_object_call_20261207.md).
+- **Filters**: Subject status, autoantibodies (GADA, IA2A, ZnT8A, IAA; IAA includes mIAA), age range, sex, object area (µm²)
 - **Click interaction**: Click any point to open islet segmentation + single-cell drill-down
 
 ### Trajectory Tab
 
 The reviewer view shows one registered pseudotime (2026-12-04): the ND-referenced balanced
 score of `scripts/uniform/balanced_pseudotime.py`. Each object with a typed intra β cell is
-compared with size-matched objects of the seven ND donors on nine cell fractions in two
-equal halves (endocrine composition, intra; immune cells, intra + peri (0–20 µm)), and every
-donor is 1/20 of the axis. The app reads the registered values and display graph from the
+compared with size-matched objects of the seven ND subjects on nine cell fractions in two
+equal halves (endocrine composition, intra; immune cells, intra + peri (0–20 µm)), and each
+of the 19 subjects is 1/19 of the axis. 1,876 of the 3,713 eligible objects are on the axis.
+The app reads the registered values and display graph from the
 release and fits nothing. The score is a cross-sectional ordering; chronology is unknown.
 See section 13 of `app/shiny_app/docs/trajectory.md`.
 
-- **Pseudotime scatter**: A cell-type fraction, cell-type ratio or marker mean against the donor-balanced percentile or the score, with the registered within-donor test of the selected fraction
-- **PAGA layout**: Interactive force-directed embedding colored by status, donor, cluster, or feature
+- **Pseudotime scatter**: The cell-type ratio (default) or marker expression against the subject-balanced percentile or the score. A line under the plot states that marker means and cell-type ratios are not tested.
+- **PAGA layout**: Interactive force-directed embedding colored by Pseudotime, Score, the two half-scores, Subject Status, Leiden Cluster, Subject, or Selected Feature
 - **Cell-count-aware display**: Point size can reflect islet cell count or diameter
 - **Trend and heatmap views**: Overall/by-status trends and binned multi-feature heatmap
 - **Click to drill-down**: Opens the selected islet's segmentation and cell view
 
 ### Statistics Tab (disabled in reviewer production)
 
-Five-section narrative layout with shared sidebar from Plot tab:
+Five-section narrative layout:
 
 1. **Configure Analysis** — Test type, alpha, outlier handling, bin width, diameter range
 2. **Primary Results** — Hypothesis table + forest plot (Cohen's d with CI)
@@ -214,14 +180,11 @@ Five-section narrative layout with shared sidebar from Plot tab:
 
 ### Spatial Tab
 
-Three-panel layout with neighborhood analysis cards:
+Data and View controls, then the Tissue Scatter Plot and Leiden clusters cards:
 
-- **Tissue scatter** (ggplot2, ~177K cells/donor): Foreground/background layering, brush-to-zoom, phenotype filtering
-- **Leiden panel**: UMAP of 5,214 islets colored by Leiden cluster (4 resolutions: 0.3/0.5/0.8/1.0) + stacked bar chart
-- **Neighborhood analysis cards**:
-  - **Immune Infiltration**: Violin plots + peri vs core scatter
-  - **Immune Cell Enrichment**: Grouped bar chart (7 immune types × 3 stages) + heatmap
-  - **Immune Proximity**: Distance box plots + enrichment vs distance scatter
+- **Tissue scatter** (ggplot2): Foreground/background layering, brush-to-zoom, phenotype filtering
+- **Leiden clusters**: Two Islet-Level UMAPs, colored by Disease group, Subject ID, Final Leiden cluster, Intra area, or the α/β/δ/CHGA⁺ fractions
+- **Neighborhood Analysis**: two cards, "Phenotype composition & enrichment" and "Distance-to-islet profile"
 
 ### Viewer Tab
 
@@ -243,31 +206,20 @@ the reviewer UI or server wiring.
 Available from both Plot and Trajectory tabs when clicking an islet:
 
 - **Segmentation view**: GeoJSON boundary polygons from QuPath
-- **Single-cell overlay**: 5,214 per-islet CSV files with 37 columns (coordinates, phenotype, 31 markers)
+- **Single-cell overlay**: per-object CSV files under the release's `cells/` (coordinates, phenotype, 31 markers)
 - **Composition summary**: Horizontal bar chart + cell count table (core/peri breakdown)
 - **Color by**: Reviewer-facing phenotype or any available protein marker
 
 ## Data
 
-### Historical development sources
+### Development sources
 
-`data/islet_explorer.h5ad` is the enriched analytical source used to construct the
-reviewer summaries. It contains a 5,214-observation H5AD axis, 31 protein-marker
-features, donor metadata, phenotype proportions, neighborhood metrics, UMAP coordinates,
-Leiden clusters, and QuPath-derived measurements. `data/master_results.xlsx` remains a
-reduced-feature **development fallback only**.
-
-H5AD observation counts do not describe all embedded QuPath measurements. The
-2026-09-08 source preparation produces `core_area` and `comp` with 5,382 rows
-each, `targets_all` with 48,438 rows, `markers_all` with 64,584 rows, and
-21 `combined_pairs` definitions. See [the readiness evidence index](docs/ufrc_readiness.md)
-for these historical source measurements. Current selected-component data and
-completed parity are recorded in the [v2 build record](docs/component_build_v2_20261102.md)
-and [release-validation receipt](docs/evidence/component_release_validation_20261102.json).
-
-The composition trajectory uses `data/barlow_islet_features.csv` plus the prepared app
-tables. `data/adata_ins_root.h5ad` is retained as a versioned scientific/provenance
-artifact and for legacy validation; it is not a network database.
+The earlier H5AD, Excel, per-islet CSV and GeoJSON development sources are not in
+this checkout and are not read by the served app. The trajectory reads the registered
+`workbook_*` tables from the release (`trajectory_registered()` in `paga_layout.R`).
+Served cell labels come from the v33 vocabulary (`app/shiny_app/config/v33_cell_labels.json`,
+`public_cell_labels.R`); `data/phenotype_rules.csv` is only the UI reference.
+Current data and receipts: [v33 endocrine object call](docs/v33_endocrine_object_call_20261207.md).
 
 ### Publication runtime release
 
@@ -277,12 +229,12 @@ overwrites an existing one. It contains:
 - `manifest.json`: schema, Git state, sizes, row counts, and SHA-256 checksums.
 - `summary/*.parquet`: prepared Plot/Trajectory summaries loaded once per R worker.
 - `spatial/cell_distance.parquet`, `spatial/signed_distance_kde.parquet`, and partitioned
-  donor-tissue Parquet queried by embedded DuckDB.
-- `geometry/*.gpkg`: indexed per-donor segmentation geometry for bounded reads.
+  subject-tissue Parquet queried by embedded DuckDB.
+- `geometry/*.gpkg`: indexed per-subject segmentation geometry for bounded reads.
 - `cells/`: direct-lookup per-islet CSVs, retained because point lookup is faster than
   consolidating this workload into DuckDB.
 - `images/`: native OME-TIFFs and sidecars for HTTP byte-range delivery.
-- Required H5AD, phenotype, metadata, and lookup artifacts.
+- `workbook_*`: the registered trajectory and analysis tables, plus phenotype, metadata, and lookup artifacts.
 
 Production is fail-closed: `ISLET_RUNTIME_MODE=production` requires a complete release
 whose schema and checksums validate. There is no H5AD/Excel or CSV fallback in reviewer
@@ -290,16 +242,8 @@ production.
 
 ### Supporting Data Files
 
-| File | Description |
-|------|-------------|
-| `data/adata_ins_root.h5ad` | Trajectory source (5,214 islets, pseudotime, UMAP) |
-| `data/cells/*.csv` | Per-islet single-cell CSVs (5,214 files, ~203 MB) |
-| `data/donors/*.csv` | Development sources for per-donor tissue Parquet |
-| `data/neighborhood_metrics.csv` | Per-islet peri-islet metrics (5,214 rows, 62 columns) |
-| `data/islet_spatial_lookup.csv` | Islet centroid coordinates |
-| `data/json/*.geojson` | Development source for per-donor GeoPackages |
-| `data/gson/*.geojson.gz` | Compressed segmentation source fallback |
-| `data/phenotype_rules.csv` | Phenotype gating rules; 12 labels are surfaced in the reviewer UI |
+The earlier `data/` tree (H5AD, per-islet CSVs, GeoJSON) is not in this checkout; see
+[docs/history/CLAUDE_history.md](docs/history/CLAUDE_history.md).
 
 ### Data Conventions
 
@@ -315,59 +259,22 @@ production.
 
 ## Data Pipeline
 
+Served data come from the v33 generation, then are sealed as a split data release:
+
 ```
-single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad  (2.6M cells, 31 markers)
-  │
-  ├── scripts/reaggregate_islets.py          → islet-level aggregation + trajectory + Leiden
-  │     → islet_analysis/islets_core_fixed.h5ad      (5,214 islets)
-  │     → data/adata_ins_root.h5ad                    (+ pseudotime + UMAP)
-  │     → islet_analysis/islets_core_clustered.h5ad   (+ Leiden at 4 resolutions)
-  │
-  ├── scripts/compute_neighborhood_metrics.py → data/neighborhood_metrics.csv
-  ├── scripts/extract_per_islet_cells.py      → data/cells/*.csv
-  ├── scripts/extract_per_donor_tissue.py     → data/donors/*.csv
-  │
-  └── scripts/build_h5ad_for_app.py           → data/islet_explorer.h5ad (all app data)
+scripts/uniform/v33/generation/run_generation.sh
+  → scripts/uniform/v33/generation/pseudotime/run_pseudotime.sh
+  → scripts/build_release_data.R --schema 5
+  → deploy/release-artifacts.py seal-data, then register-data
 ```
 
-### Running Pipeline Scripts
+See the [generation README](scripts/uniform/v33/generation/README.md) and
+[deploy/README.md](deploy/README.md). After the scientific sources are frozen and
+validated, verify the release root:
 
 ```bash
-conda activate scvi-env
-
-# Full rebuild from single-cell H5AD (~15 min)
-python scripts/reaggregate_islets.py
-
-# Compute peri-islet neighborhood metrics (~3 min)
-python scripts/compute_neighborhood_metrics.py
-
-# Extract per-islet single-cell CSVs (~5 min)
-python scripts/extract_per_islet_cells.py
-
-# Extract per-donor tissue CSVs for Spatial tab (~2 min)
-python scripts/extract_per_donor_tissue.py
-
-# Build enriched app H5AD (merges all sources)
-python scripts/build_h5ad_for_app.py
-
-# Build Excel fallback (from groovy TSV exports)
-python scripts/build_master_excel.py
-```
-
-After the scientific sources are frozen and validated, build the reviewer runtime as a
-new directory. Use `copy` when the destination itself will be the authoritative frozen
-release; `hardlink` is suitable only for a disposable local validation build or when the
-source tree is independently immutable and the final transfer creates new files.
-
-```bash
-Rscript scripts/build_release_data.R \
-  --source-root data \
-  --image-root app/shiny_app/www/local_images \
-  --output /path/to/islet-data-pubapps-2026-01 \
-  --materialize copy
-
 Rscript scripts/verify_release_data.R \
-  --root /path/to/islet-data-pubapps-2026-01 \
+  --root /path/to/release-root \
   --mode full
 ```
 
@@ -385,17 +292,21 @@ Islet-Explorer/
 │   │   ├── utils_safe_join.R      # safe_left_join(), add_islet_key()
 │   │   ├── segmentation_helpers.R # GeoJSON cache, segmentation plot builders
 │   │   ├── drilldown_helpers.R    # Single-cell overlay, phenotype colors
-│   │   ├── spatial_helpers.R      # Per-donor tissue CSV loader with caching
+│   │   ├── spatial_helpers.R      # Per-subject tissue Parquet/DuckDB loader
 │   │   ├── viewer_helpers.R       # Avivator URL builders, channel config
 │   │   ├── ai_helpers.R           # OpenAI/UF Navigator API, streaming
+│   │   ├── balanced_trajectory.R, paga_layout.R, workbook_analysis.R  # Registered trajectory and workbook tables
+│   │   ├── plot_types.R, plot_figures.R, microenvironment.R           # Plot tab types, figures, microenvironment
+│   │   ├── object_class_rule.R, public_cell_labels.R                  # Object class rule, v33 public labels
 │   │   ├── mod_plot_*.R           # Plot tab module (UI + server)
 │   │   ├── mod_trajectory_*.R     # Trajectory tab module
-│   │   ├── mod_statistics_*.R     # Statistics tab module
+│   │   ├── mod_statistics_*.R     # Statistics tab module (hidden)
+│   │   ├── mod_inflammation_*.R   # Inflammation tab module (hidden)
 │   │   ├── mod_spatial_*.R        # Spatial tab module
 │   │   ├── mod_viewer_*.R         # Viewer tab module
 │   │   └── mod_ai_assistant_*.R   # AI chat panel module
 │   └── www/                       # Static assets (logo, avivator/)
-├── data/                          # Data files (see Data section)
+├── data/                          # Reference files; served data come from a release root (see Data section)
 ├── scripts/                       # Pipeline and utility scripts
 │   ├── build_release_data.R        # Build a new immutable runtime-data root
 │   └── verify_release_data.R       # Full/core release integrity verifier
@@ -414,9 +325,9 @@ Islet-Explorer/
 
 ```bash
 # From command line
-R -q -e "shiny::runApp('app/shiny_app', launch.browser=FALSE)"
+ISLET_DATA_ROOT=/path/to/release-root R -q -e "shiny::runApp('app/shiny_app', launch.browser=FALSE)"
 
-# Or use the VS Code task: "Run Shiny app to reproduce issues"
+# Or use the VS Code task: "Run Shiny app (dev, port 7777)"
 ```
 
 ### Deployment
@@ -424,13 +335,14 @@ R -q -e "shiny::runApp('app/shiny_app', launch.browser=FALSE)"
 The reviewer deployment is an immutable, rootless Podman service managed by a
 user-mode Quadlet unit. Shiny listens on container port 3838; Podman publishes it
 to the PubApps VM private address `10.13.41.21:3838` for UFRC's reverse proxy.
-UFRC supplies TLS, whole-site Basic Auth, and the public reverse proxy. Code is baked into the OCI
-image. The manifest-backed data root and its `images/` subtree are mounted read-only;
+UFRC supplies TLS, whole-site Basic Auth, and the public reverse proxy. A release is split into a
+software-only runtime image, a versioned read-only app bundle and a data release bound by a
+descriptor, with release id `split-v33-prod-<data>-<app>`. The manifest-backed data root and its `images/` subtree are mounted read-only;
 only bounded temp and log directories are writable.
 
 Do not deploy by running `git pull` in an active release. Build and scan a clean tagged
-image, build and fully verify a new data release, activate its immutable image/data pair,
-and retain the previous pair for rollback. The exact commands and external UFRC steps are
+image, build and fully verify a new data release, activate the release with
+`activate-release.sh --expected-descriptor`, and retain the previous release for rollback. The exact commands and external UFRC steps are
 in [deploy/README.md](deploy/README.md) and
 [PUBAPPS_UFRC_HANDOFF.md](PUBAPPS_UFRC_HANDOFF.md).
 
@@ -452,7 +364,7 @@ Rscript scripts/verify_release_data.R --root /path/to/release --mode full
 |----------|---------|
 | `ISLET_RUNTIME_MODE` | `development` or fail-closed `production` |
 | `ISLET_DATA_ROOT` | Manifest-backed release root; production default mount is `/srv/islet-explorer/data` |
-| `ISLET_DATA_SCHEMA` | Expected release schema version (production currently uses `5` for the 20-donor bundle; schema `1` is the frozen 15-donor contract) |
+| `ISLET_DATA_SCHEMA` | Expected release schema version (production currently uses `5` for the 20-subject bundle) |
 | `ISLET_VERIFY_RELEASE_HASHES` | `none`, `core`, or `full`; production defaults to `core` at startup |
 | `ISLET_DUCKDB_THREADS` | Embedded DuckDB threads (production default `2`) |
 | `ISLET_DUCKDB_MEMORY_LIMIT` | DuckDB memory cap (production default `1GB`) |
@@ -484,16 +396,15 @@ python scripts/auto_color_ome_tiff_channels.py input.ome.tiff
 - **Data keys**: Preserve (`Case ID`, `Donor Status`, `islet_key`) three-key system
 - **Region labels**: Only `islet_core`, `islet_band`, `islet_union`
 - **Factor ordering**: ND < Aab+ < T1D
-- **Normalization**: `none`, `global z-score`, `robust per-donor` (median/MAD×1.4826)
 - **Statistical models**: Global `value ~ donor_status + islet_diam_um`; pairwise on residuals; BH correction
 - **Large scatter plots (>50K points)**: Use `ggplot2::renderPlot()` not plotly
 - **Coordinate convention**: `coord_fixed() + scale_y_reverse()` for tissue scatter (microscopy convention)
 
 ### Architecture Notes
 
-- The Plot sidebar is shared with Statistics via `conditionalPanel`
+- Plot controls are Data and View panels in a five-column grid (`mod_plot_ui.R`); there is no sidebar
 - Root-level outputs (`islet_segmentation_view`, `islet_drilldown_view`, etc.) are defined in `app.R` and shared by Plot + Trajectory modules with active-tab guards to prevent duplicate DOM IDs
-- Donor palette is synced across 3 non-namespaced `selectInput`s via `observeEvent` + `updateSelectInput`
+- Subject-status palette is synced across 3 non-namespaced `selectInput`s via `observeEvent` + `updateSelectInput`
 
 See [CLAUDE.md](CLAUDE.md) for full architectural documentation.
 
@@ -504,9 +415,8 @@ See [CLAUDE.md](CLAUDE.md) for full architectural documentation.
 Rscript scripts/install_shiny_deps.R
 ```
 
-**Development: "Cannot find islet_explorer.h5ad" / "Cannot find master_results.xlsx":**
-- Run the data pipeline scripts (see [Data Pipeline](#data-pipeline))
-- Or ensure files exist at `data/islet_explorer.h5ad` and `data/master_results.xlsx`
+**Development: the app cannot find its data:**
+- Set `ISLET_DATA_ROOT` to a sealed release root (see [Data Pipeline](#data-pipeline))
 
 **Production: "release manifest is missing/incomplete" or checksum mismatch:**
 - Do not enable the development fallback.
@@ -514,8 +424,7 @@ Rscript scripts/install_shiny_deps.R
   resulting versioned directory. A checksum mismatch means that release must not be used.
 
 **Trajectory/PAGA unavailable:**
-- Install `destiny` and use the pinned Python environment documented under `deploy/`.
-- Ensure `barlow_islet_features.csv` and the required manifest artifacts are present.
+- The tab needs the registered `workbook_*` files in the data root, along with the required manifest artifacts.
 
 **Image viewer not loading:**
 ```bash
@@ -544,7 +453,7 @@ https://github.com/smith6jt-cop/Islet-Explorer
 
 ## Acknowledgments
 
-- Developed for analysis of human pancreatic islet CODEX multiplexed imaging data from nPOD donors
+- Developed for analysis of human pancreatic islet CODEX multiplexed imaging data from nPOD subjects
 - Built with R Shiny, ggplot2, plotly, and sf
 - Avivator/Viv viewer for OME-TIFF visualization
 - The dormant AI module supports UF Navigator in development; reviewer production makes no AI/API call
@@ -554,4 +463,4 @@ https://github.com/smith6jt-cop/Islet-Explorer
 
 **Version**: 3.0 (publication-review deployment architecture)
 
-**Last Updated**: August 2026
+**Last Updated**: December 2026

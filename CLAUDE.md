@@ -12,6 +12,7 @@ Working rules (owner, 2026-12-07): write an owner rule into `CLAUDE.md` and `AGE
 
 **2026-12-09 owner rules — wording and display:** "Everywhere the term donor is used, change it to subject." Reviewer-facing text says "subject": every label, title, help, hover, legend, message and CSV provenance header; internal identifiers (`donor_status`, the `Donor Status` data column, file names) stay. "there should never be a Vascular class anywhere in the app or analysis" (those 82 cells are Unclassified). Plot tab: objects are measured by area, not diameter (slider in whole µm²); no "Cells per object, intra" metric; microenvironment densities for intra + peri only (no peri-only or intra-only); pare help text down as much as possible; Data and View controls compact with minimal empty space. Trajectory: Y axis has no "Cell Type Fraction" option and ratio is the default; no clinical options on the PAGA plot ("All clinical options need to be removed") and no text banner on the PAGA card; 95% CI bands on and point size 3.7 by default (commit `9b9d8eb`; `app/shiny_app/CLAUDE.md` § "Owner display rules (2026-12-09)").
 
+<a id="current-state"></a>
 ## Current state (verified 2026-12-09)
 
 - **Production:** `split-v33-prod-bd4db94dec53-9b9d8ebd`, live since 2026-12-09 23:24 UTC. App `9b9d8eb`; data `v33-data-20261209-bd4db94dec53` (generation9, candidate `955321d`); runtime `split-runtime-20261207-v1` (image `sha256:919eafe3…`). URL https://islet-explorer.rc.ufl.edu/islet-explorer/ (UFRC proxy, Basic Auth). VM `pubmaigan1`, rootless Podman/Quadlet, `10.13.41.21:3838`.

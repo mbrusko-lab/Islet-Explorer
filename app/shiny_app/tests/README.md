@@ -1,5 +1,7 @@
 # Shiny App Tests & CI
 
+Current release and state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
+
 Automated checks for the R Shiny app (`app/shiny_app/`). Run in CI by
 `.github/workflows/shiny-app-ci.yml` on pushes/PRs that touch the app, release
 scripts, deployment assets, or the workflow itself.
@@ -9,18 +11,24 @@ scripts, deployment assets, or the workflow itself.
 1. **Parse check** — `tests/parse_check.R` syntax-parses every `R/*.R` file plus
    `app.R`. Catches syntax errors without loading any package or data.
 2. **Unit tests** — `tests/run_tests.R` runs the `testthat` suite in
-   `tests/testthat/`. It covers `R/utils_stats.R` — the pure statistical
-   helpers behind the Statistics tab (donor-level aggregation, mixed-effects test,
-   per-bin ANOVA / Kendall τ / pairwise, Cohen's d, η², normality, outlier
-   flagging) — plus synthetic-data parity checks for the DuckDB/Parquet backend,
-   manifest/path tamper detection, indexed GeoPackage bounding-box reads, and pure
-   trajectory-axis helpers. These
-   need no scientific data and no Python bridge; backend checks skip if their
-   optional R packages are unavailable.
+   `tests/testthat/` (35 test files). It covers the balanced trajectory, plot
+   types and figures, microenvironment, object counts, security boundaries,
+   workbook analysis, viewer readiness and subject wording, plus the pure
+   statistical helpers in `R/utils_stats.R` (behind the hidden Statistics tab),
+   synthetic-data parity checks for the DuckDB/Parquet backend, manifest/path
+   tamper detection and indexed GeoPackage bounding-box reads. These need no
+   scientific data and no Python bridge. CI requires zero skipped tests
+   (`scripts/run_ci_r_tests.R`), so every backend package below must be
+   installed there.
+3. **Further CI steps** (`.github/workflows/shiny-app-ci.yml`) — the release
+   vocabulary test `scripts/tests/test_v33_release_vocabulary.R`; the `app`,
+   `parity` and `extraction` suites through `scripts/run_ci_r_tests.R`; the
+   runtime lint `deploy/lint-runtime-r.R`; a Python parse check; and Bandit on
+   the deployed Python runtime.
 
-3. **Statistics audit harness** — `tests/manual/stats_audit.R`. **Manual/local only**
-   (not in CI): it drives the *real* `plot_server` → `statistics_server` chain
-   headlessly with `shiny::testServer` against the live H5AD, and pins each of the
+4. **Statistics audit harness** — `tests/manual/stats_audit.R`. **Manual/local only**
+   (not in CI; historical, written for the frozen H5AD, which is absent from this checkout): it drives the *real* `plot_server` → `statistics_server` chain
+   headlessly with `shiny::testServer` against the frozen H5AD, and pins each of the
    six defects from the Jul 2026 correctness pass. This is the layer that catches
    silent no-ops and size-dependent method switches — the class of bug the unit
    tests structurally cannot see, because those live in module reactives rather
@@ -33,12 +41,12 @@ cd app/shiny_app
 Rscript tests/parse_check.R      # syntax check
 Rscript tests/run_tests.R        # unit tests
 
-# Statistics audit (needs data/ + reticulate + a working H5AD path)
+# Statistics audit (historical; needs the frozen H5AD, reticulate and a working H5AD path)
 export ISLET_AUDIT_CACHE=/tmp/islet_audit_cache.rds   # optional: persist the ~40s load
 Rscript tests/manual/stats_audit.R
 ```
 
-Expected on healthy data (2026-08-14): **26 checks, 0 failures**, reproducing the
+Recorded on the frozen data (2026-08-14; historical, not reproducible without it): **26 checks, 0 failures**, reproducing the
 audit's own numbers — min-cells sweeping 5382 → 4246 → 689 islets, pairwise
 `df ≈ 12.1` (Satterthwaite, not `Inf`), and the donor-level AAb test at
 `p = 0.6703` against the islet-level `1.6e-15` it replaced.
@@ -52,29 +60,36 @@ audit's own numbers — min-cells sweeping 5382 → 4246 → 689 islets, pairwis
   frame; stage 2 passes it in as a constant reactive. `stats_run()` is an
   `eventReactive(ignoreInit = TRUE)` — fire it with `setInputs(run_tests = 1)`.
 
-Dependencies for all tests: `testthat`, `dplyr`, `tidyr`, `tibble`, `lme4`,
-`lmerTest`, `DBI`, `duckdb`, `digest`, `jsonlite`, and `sf`. Install with:
+Packages CI requires: `testthat`, `shiny`, `dplyr`, `tidyr`, `tibble`, `lme4`,
+`lmerTest`, `DBI`, `duckdb`, `digest`, `jsonlite`, `sf` (with the GPKG driver),
+`lintr`, `data.table`, `ggplot2` 4.0.3, `plotly` 4.12.0, `ragg` and `destiny`
+(`shiny-app-ci.yml`, "Verify non-optional test capabilities"). Install with:
 
 ```r
-install.packages(c("testthat", "dplyr", "tidyr", "tibble", "lme4", "lmerTest",
-                   "DBI", "duckdb", "digest", "jsonlite", "sf"))
+install.packages(c("testthat", "shiny", "dplyr", "tidyr", "tibble", "lme4", "lmerTest",
+                   "DBI", "duckdb", "digest", "jsonlite", "sf", "lintr", "data.table",
+                   "ragg", "destiny"))
+# ggplot2 4.0.3 and plotly 4.12.0 are pinned versions.
 ```
 
 ## Why CI does not launch the full app
 
 The complete app needs (a) heavy runtime deps — `sf` (GDAL/GEOS/PROJ),
-`reticulate` + `anndata` (a Python bridge), `shiny`, `plotly` — and (b) the data
-artifacts in `data/` (H5AD ~70 MB, per-islet/per-donor CSVs ~280 MB, GeoJSON,
-`phenotype_rules.csv`). `data/` is **gitignored**, so it is absent in CI and in a
-fresh clone, and `R/00_globals.R` reads some of it at startup. CI therefore
+`shiny`, `plotly` — and (b) a manifest-backed release root (`ISLET_DATA_ROOT`).
+The repository's `data/` holds only the rules and metadata CSVs; the scientific
+data are sealed release roots outside the checkout. CI therefore
 parse-checks the app files and unit-tests the data-independent utilities.
 
-To launch the full app locally (with the data present):
+To launch the full app locally, point `ISLET_DATA_ROOT` at a sealed release root
+(values as production sets them):
 
 ```bash
 cd app/shiny_app
-Rscript -e 'shiny::runApp(".", port = 7777)'
+ISLET_RUNTIME_MODE=production ISLET_DATA_SCHEMA=5 ISLET_DATA_ROOT=<sealed release root> \
+  Rscript -e 'shiny::runApp(".", port = 7777)'
 ```
+
+Users get a change only through a split release (`deploy/README.md`).
 
 ## Adding tests
 
@@ -102,6 +117,7 @@ runtime) — no compilation. The assertion count changes as coverage grows; use 
 testthat summary from the current checkout rather than a recorded count. The suite was
 verified after a clean install when this release candidate was prepared.
 
-The hook only enables the automated **checks**. The **full app** still cannot be
-launched in a web session — it needs the gitignored `data/` artifacts (see above).
+The hook installs only 6 packages, fewer than CI requires (list above), so a zero-skip
+run is not possible in a web session. The **full app** also cannot be launched
+there — it needs a sealed release root (see above).
 To disable the hook, remove the `SessionStart` entry from `.claude/settings.json`.

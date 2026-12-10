@@ -472,8 +472,7 @@ Consequences worth stating plainly:
 
 ### Why
 
-The shipped `dpt_pseudotime` is computed over all 5,214 islets at once, and 60.8% are aggregates of (historical)
-<= 10 cells whose mean scVI latent is correspondingly noisy. Measured:
+The shipped `dpt_pseudotime` is computed over all 5,214 islets at once, and 60.8% are aggregates of <= 10 cells whose mean scVI latent is correspondingly noisy. (historical) Measured:
 
 ```
 spearman(dpt_pseudotime, total_cells) = -0.274      smaller islets -> higher pseudotime
@@ -711,8 +710,7 @@ before expansion, and revision/evaluation of the candidate contract.
 The three canonical app artifacts remain unchanged and contain 15 subjects.
 Independent backup copies and hashes are in
 `data/_pre_restore_backup/20260923/manifest.json`. Original-source aggregation
-reproduces all 5,214 islets' marker means, latent means, phenotype counts and (historical)
-proportions, morphology, cell counts and subject metadata exactly. The original
+reproduces all 5,214 islets' marker means, latent means, phenotype counts and proportions, morphology, cell counts and subject metadata exactly. (historical) The original
 enriched-H5AD builder reproduces all shared values; the April enriched file
 predates the August split columns. The original Barlow builder reproduces all
 5,214 × 90 CSV values. No rebuilding or `.bak` substitution was necessary. (historical)
@@ -1256,7 +1254,7 @@ whole score is built in and is not tested.
 | Marker object means | "The mean over intra cells is fixed largely by the input classes." |
 | INS intensity | "Not acquired for quantitative comparison (owner, 2026-10-26)." |
 | Unresolved identity, Panel undetected | "A disposition, not a cell class." |
-| Endocrine, Immune, Vascular | "Generic labels without a subtype." |
+| Endocrine, Immune, Vascular | "Generic labels without a subtype." (December 4 registered text) |
 
 For the marker means the plan adds two measurements: a median 96% of an object's intra cells belong
 to the input classes, and a surrogate built from class shares alone reproduced 10 of 19 marker
@@ -1399,7 +1397,7 @@ reconstruction, `scripts/uniform/reconstruct_balanced_pseudotime.R`. The wrapper
    Rscript scripts/uniform/reconstruct_balanced_pseudotime.R \
      --features barlow_islet_features.csv \
      --objects workbook_object_scores.csv \
-     --subjects workbook_donor_scores.csv \
+     --donors workbook_donor_scores.csv \
      --ready workbook_ready.json \
      --out receipt.json [--model workbook_model.csv]
    ```
@@ -1727,7 +1725,7 @@ Served: the generation9 registration of `nd_reference_balanced_percentile` (2026
 | Subjects on the axis | 19 | `n_donors` |
 | Named intra endocrine cells of the composition objects | 95,080 | `named_intra_endocrine_cells` |
 
-Each of the 19 subjects is 1/19 of the axis, whatever its number of objects. The fitted objects per subject range from 6 to 419 (`workbook_donor_scores.csv`, `n_objects`). Subject 6563 has 0 of its 200 objects on the axis (`retained_share_by_donor`). The disease-state table (`measurements.disease_states`) has 5 T1D subjects; its Kruskal-Wallis H is 9.882 on the 19 subject medians.
+Each of the 19 subjects is 1/19 of the axis, whatever its number of objects. The fitted objects per subject range from 6 to 419 (`workbook_donor_scores.csv`, `n_objects`). Subject 6563 has 0 of 200 on the axis (`retained_share_by_donor`). The disease-state table (`measurements.disease_states`) has 5 T1D subjects; its Kruskal-Wallis H is 9.882 on the 19 subject medians.
 
 ### Display graph and guards
 

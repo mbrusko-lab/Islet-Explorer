@@ -1,23 +1,22 @@
 # Islet Explorer PubApps Log Inventory and Project Handling Guidance
 
-Status: **application hardening recorded; exact-release and UFRC confirmations remain open**
-Repository snapshot reviewed: **2026-09-08; institutional status updated 2026-10-16**
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
+Status: **application hardening recorded; log retention and Authorization-header forwarding confirmations remain open**
+Repository snapshot reviewed: **2026-09-08; institutional and host status updated 2026-12-09**
 Production profile: **journal-review deployment, Public Restricted access, Sensitive collection**
 
-UFRC support ticket #83810 (SYSCONFIG-8173) remains the project request. The
-owner confirms the PubApps instance request form was submitted with that ticket
-on 2026-08-31. UFIT canceled individual assessment IRM-456246 on 2026-10-15; the
-closure notice says the project will be added to the PubApps master assessment.
-Confirm the original form's linkage and any remaining requirements with UFRC.
-Comment 13 on 2026-10-16 says the VM will be provisioned next and asks for
-DNS/proxy requirements; the project has prepared a response with the requested
-hostname, path, protocols, authentication, and backend caveat.
-The local app is offline pending uniform processing of the target 20 donors;
-donor HDL078/HPAP-078 is permanently excluded. Assigned host details, collector
-and retention settings, and production acceptance remain unconfirmed. The
-current coordination packet is in
-[`ufrc_launch_preparation_20261015.md`](ufrc_launch_preparation_20261015.md);
-the readiness index remains the broader evidence record.
+UFRC support ticket #83810 (SYSCONFIG-8173) is the project request. The VM
+`pubmaigan1` was provisioned on 2026-10-22, and UFRC's proxy vhosts with whole-site
+Basic Auth went live on 2026-10-23. Production serves the v33 generation9 data
+(20 subjects; donor HDL078/HPAP-078 is permanently excluded). The proxy logs are at
+`/pubapps/logs/maigan/islet-explorer-{access,error}.log` in `common` format (client
+IP, account, request line) and are readable by the project (`deploy/README.md` § 4).
+Collector retention and whether the `Authorization` header is forwarded are still open
+with UFRC (`docs/ufrc_readiness.md`). The former local workstation app route is
+retired. The launch-preparation note
+[`ufrc_launch_preparation_20261015.md`](ufrc_launch_preparation_20261015.md) is a
+snapshot from 2026-10-16; the readiness index is the broader evidence record.
 
 ## Purpose and scope
 
@@ -94,7 +93,7 @@ Existing controls that reduce risk are:
 | Shiny worker output | Central application JSON emitter, remaining R/framework messages, uncaught conditions, package output | Container `/var/log/shiny-server`; host `runtime/logs` mount | Potentially Sensitive operational record. Reviewed application events use fixed fields; validate native output in the exact release. Shiny does not preserve completed worker logs, and any separately retained host copy follows the applicable UFRC or project limits. |
 | Shiny Server supervisor output | Shiny Server lifecycle, worker start/stop, configuration and fatal errors | Container stdout/stderr and/or Shiny Server's native log destination; exact rebuilt-candidate behavior must be verified | Internal operational record. Do not assume it shares the worker-log mount. Confirm with `podman logs` and the user journal. |
 | Container and unit output | Entrypoint checks, health failures, Podman runtime, systemd restart events | User journal for `islet-explorer.service`; visible through `journalctl --user` and `podman logs` | Internal operational/security record. Current messages do not print secret values, but can reveal UID/GID and paths. Record the effective UFRC host limits and retention. |
-| Reverse-proxy access | HTTPS, WebSocket upgrade, downloads, and TIFF Range requests | UFRC-managed proxy/access log and any central UFRC collector | Sensitive access metadata. Log a normalized route, never a query string, credential, cookie, or full TIFF/case filename. |
+| Reverse-proxy access | HTTPS, WebSocket upgrade, downloads, and TIFF Range requests | UFRC-managed proxy/access log (observed at `/pubapps/logs/maigan/islet-explorer-access.log`) and any central UFRC collector | Sensitive access metadata. Log a normalized route, never a query string, credential, cookie, or full TIFF/case filename. |
 | Basic-Auth events | Successful and failed authentication at the UFRC proxy | UFRC-managed authentication/security log | Sensitive security record. Never log the `Authorization` header or password. A shared username is not individual attribution. |
 | Proxy/TLS errors | TLS, upstream connection, timeout, WebSocket, and Range failures | UFRC-managed error/security log | Potentially Sensitive because native error text may include URI, backend, header, username, or client address. Redact before collection. |
 | Deployment commands | `build-image.sh`, `scan-image.sh`, release verification, activation, rollback, and deployment verification | Operator terminal unless deliberately captured; some state is written under release evidence/deployments | Internal release record, not an application log. It may contain image digests, Git commits, hostnames, UIDs, absolute paths, and registry names. Never capture shell history containing credentials. |

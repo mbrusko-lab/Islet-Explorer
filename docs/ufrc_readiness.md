@@ -1,48 +1,41 @@
 # Islet Explorer UFRC readiness and evidence index
 
-**Latest owner direction, 2026-11-04:** transfer and activate the complete UI release after its data parity and host checks pass. Production `pubapps-2026-11-ui-refresh-1659c9d` is active. Keep the separate strict-DuckDB fix in dev; the production remediation window ends **2026-11-10 UTC**. See [the dated release decision](duckdb_remediation_window_20261102.md). Historical failed reports remain unchanged; data checks and other security findings still apply.
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-## Current production release — live 2026-11-04 UTC
+**Latest owner directions, 2026-12-09:** send the generation9 release to production, and stop the dev app and work only with production. The earlier 2026-11-04 direction (transfer and activate the complete UI release after its data parity and host checks pass) and the dated DuckDB decision ([the dated release decision](duckdb_remediation_window_20261102.md)) are recorded history. Failed reports from before then remain unchanged; data checks and other security findings still apply.
+
+## Current production release — live 2026-12-09 UTC
 
 [The production PubApp](https://islet-explorer.rc.ufl.edu/islet-explorer/) runs
-`pubapps-2026-11-ui-refresh-1659c9d`, immutable image
-`16c4979fff4d7e8d72befbaade013ce668153dc6161f938c8bc6a49a60e5ae24`, source
-`1659c9d`. All 25 release parity checks passed. Local and host full-hash
-verification passed, the in-container schema-5 check passed, and the container
-is healthy with read-only scientific mounts. Authenticated public-proxy
-acceptance passed 15/15. The separate dev instance was not changed; the prior
-production release remains recorded for rollback.
+`split-v33-prod-bd4db94dec53-9b9d8ebd` (live 2026-12-09 23:24 UTC): app `9b9d8eb`, data
+`v33-data-20261209-bd4db94dec53` (v33 generation9, schema 5, 20 subjects), runtime
+`split-runtime-20261207-v1` (image `sha256:919eafe3…`, built from `30b97ae`, Node 24.22.3),
+on `10.13.41.21:3838` with a 9 GiB memory cap and no `--local-data`. The rollback is
+`split-v33-prod-bd4db94dec53-f144c8f4`. The data release holds 3,864 files plus 81 registered
+image files, hard-linked from the previous data release. Its scientific tables hold 8,556
+objects (1,209 Islets, 2,688 Clusters, 4,659 Singles) and 3,525,894 cell outlines; the app
+serves 8,277 of them. See [the v33 endocrine object call](v33_endocrine_object_call_20261207.md).
 
-This release contains 20 TIFFs and 4,907 other data files. Its TIFF tree was
-byte-identical to the previous release and was hard-linked on PubApps, so no
-TIFF bytes were copied during transfer. The viewer still serves the same image
-paths with a valid 16-byte HTTP 206 response.
+The runtime passed the SBOM and Grype gate on 2026-12-07 (Syft 1.51.1, Grype 0.118.0; no
+High or Critical findings) and was rescanned on 2026-12-09; the production DuckDB deferral
+ended on 2026-11-05, and the DuckDB patch is part of the runtime. The 2026-12-09 checks were
+a VM loopback smoke test and local `check-app` runs (37/37 standard, 54/54 expanded); they
+did not go through the public proxy. The latest recorded public-proxy access runs (15/15) are
+2026-11-04 and 2026-11-19 (production and dev); none is recorded for the 2026-12-09 releases.
+The development instance `islet-explorer-dev` is stopped and masked (since 2026-12-09); its
+last release was `split-v33-dev-be0395ca0987-a3c48fe1`. Not recorded since early November:
+the designated clean off-campus acceptance run, reviewer credential delivery, the VM reboot
+test, and renewal of allocation `RC83797` after 2026-11-30. This is an operational record,
+not UFIT approval. The sections below are dated records.
 
-There are 7,398 explicitly Unclassified cells (0.23%), no prior named
-nonendocrine identities lost, and all 110,721 selected endocrine identities
-retained. See the [independent row review](unclassified_component_review_20261103.md)
-and [component v2 build record](component_build_v2_20261102.md).
-
-The final production image passed the package security gate with 0 High and 0
-Critical findings. The dated DuckDB remediation window ends November 10 UTC.
-The separate strict-DuckDB dev release remains live and unchanged, from source
-`378843e`, image `e704ac2a…`, without a deferral; its
-[deployment receipt](evidence/dev_duckdb_deployment_20261103.json) records its
-own 15/15 access and 49/49 browser checks. The production
-[deployment record](container_security_20261102.md) and
-[November 4 receipt](evidence/pubapps_live_20261104_ui_refresh.json) bind the
-current release. Public-proxy checks passed 15/15 from the workstation, but a
-designated clean off-campus run and host reboot test remain pending. This is an
-operational record, not UFIT approval.
-
-## Earlier component v1 result — superseded by the v2 work above
+## Earlier component v1 result — superseded by later releases (historical record)
 
 **Completed build, 2026-11-02:** HPG job `49141854`, source `b15f0fc`, assembled
 `data/development/uniform-20donor-20261102-component-app-v1`: 20 donors, 3,199,606
 analysed cells and 4,848 paired objects. All 110,721 named v19 endocrine cells are preserved;
 the control-to-DG audit passes with 351 Lymphatic-related label changes and no unrelated
 changes. All-20 Ki67 export and row-association QA passes. The complete QuPath review is
-`data/development/qupath-review-20261102-components-v1/project.qpproj`.
+`data/development/qupath-review-20261102-components-v1/project.qpproj` (historical).
 
 **Data failures recorded for v1:** 8,629 unresolved endocrine cells and 2,472 component boundary
 conflicts remain. The corrected-cell object audit fails on 953 populated objects without
@@ -56,13 +49,13 @@ was never activated; the completed component root has not been deployed.
 **Matching security image:** `41e62a97…` was built from `b15f0fc`; the package scan has
 zero High/Critical findings, and dependency plus installed Shiny/R runtime checks pass.
 The earlier `2bbb928d…` image and its failed strict DuckDB report remain historical evidence.
-The known DuckDB finding is visible and nonblocking through 2026-11-10 UTC under the
+The known DuckDB finding was then treated as nonblocking for a dated window under the
 [dated release decision](duckdb_remediation_window_20261102.md); it is not the current
 release blocker. Actual data, release and runtime checks remain required. No service
-restart occurred; dev and production remain stopped and masked. The
+restart occurred; at that time dev and production remained stopped and masked. The
 [security record](container_security_20261102.md) owns the full image/build evidence.
 
-Updated 2026-10-22 for the uniform 20-donor release candidate (data schema 5); the 2026-10-16 update covered UFRC comment 13 and the owner-directed processing reset. This is the review index for the supplied
+Originally updated 2026-10-22 for the uniform 20-subject release candidate (data schema 5); the 2026-10-16 update covered UFRC comment 13 and the owner-directed processing reset. This is the review index for the supplied
 [`UFIT_PubApps_Instance_Request.docx`](../UFIT_PubApps_Instance_Request.docx),
 including its hosting policy, project plan, and development standards. It records
 implementation separately from acceptance. It is not a signed attestation or
@@ -71,7 +64,7 @@ production approval.
 ## UFRC records and provisioning history
 
 The ticket and allocation records below remain relevant. Service activations and checks
-are dated historical observations; the November 2 status above governs current operation.
+are dated historical observations; the current production release above governs current operation.
 
 UFRC support request `83810` and configuration reference `SYSCONFIG-8173` remain
 the active project records. The owner confirms that the instance request form was
@@ -82,7 +75,7 @@ evidence are linked there, and ask UFRC whether it wants an amended form after t
 final release inventory is accepted. Do not reopen the canceled assessment or
 submit a duplicate form unless UFRC directs. Closure of the individual assessment
 is not production approval. Trial allocation `RC83797` for group `maigan` is
-recorded for 2026-08-31 through 2026-11-30.
+recorded for 2026-08-31 through 2026-11-30; renewal after 2026-11-30 is not recorded.
 
 UFRC provisioned the VM `pubmaigan1` on 2026-10-22 and the DNS aliases on
 2026-10-23: `islet-explorer.rc.ufl.edu` and `devislet-explorer.rc.ufl.edu`, the
@@ -97,8 +90,9 @@ from 2026-10-26 19:23 UTC, and the Level 1 candidate `e10b2ee` of 2026-10-25; al
 below. Dev was subsequently stopped and both services masked on November 2. Production was promoted to perf2 on 2026-10-26 20:51 UTC by the owner ("Push what
 is complete so far to the live app"); **both instances were stopped at 21:31 UTC that day,
 and production remained stopped until the November 3 activation above** (the staging instance was started again only by the v20
-activation). `pubapps-2026-10-uniform-v10` (`d55680a`) stays on the VM for
-`rollback-release.sh`. The
+activation). `pubapps-2026-10-uniform-v10` (`d55680a`) was kept on the VM for
+`rollback-release.sh` at that time; the legacy images were archived on 2026-12-09 and the
+current rollback is `split-v33-prod-bd4db94dec53-f144c8f4`. The
 schema-5 production release was published on the VM's
 private address `10.13.41.21:3838`, the host:port target UFRC's proxy needs
 (`vpubweb.rc.ufl.edu` cannot reach the VM loopback). UFRC configured both
@@ -122,8 +116,8 @@ Panc Floyd.
 
 ### Historical local app and release candidate (2026-10-22)
 
-At that date, the intended local development URL was
-`http://10.15.152.7:8080/islet-explorer/`, proxied to loopback port 3840. It
+At that date, the intended local development route (since retired) was
+the workstation's `:8080` proxy to loopback port 3840. It
 was offline at the owner's direction from 2026-10-15, served a frozen copy of
 the app (tag `frozen-app-20261020`) from 2026-10-20 for the owner's review of
 the reprocessed data, and from 2026-10-22 served the main tree on the uniform
@@ -158,8 +152,8 @@ The frozen `5809be4` 15-image production artifact and its evidence are a
 historical reference, superseded by this candidate. Earlier October
 protein-expansion and September all-donor checks document historical roots
 only. Neither this checkout nor its static image route is a PubApps release.
-The current ticket, form, and IRM status are tracked in the
-[launch-preparation note](ufrc_launch_preparation_20261015.md).
+The ticket, form, and IRM status as of 2026-10-16 are in the
+[launch-preparation note](ufrc_launch_preparation_20261015.md), a snapshot from that date.
 
 ### Schema-5 release candidate d55680a (2026-10-22)
 
@@ -281,7 +275,7 @@ not current app counts or production acceptance.
 | Release count contract | Version-2 `release.env` declares `EXPECTED_IMAGES`; generation checks the staged count. Verification/activation/rollback use the declaration; legacy version-1 releases remain fixed at 15 |
 | Count and recovery tests | Local synthetic image-evidence and recovery suites passed, including 21-image activation, 15-image legacy rollback, missing/duplicate/conflicting count failures, and checksum failures; these did not validate real expanded data |
 | Scientific counts and capacity | The historical runtime measured 188,900,659,274 bytes (175.927 GiB); two full copies would require 377,801,318,548 bytes before frozen releases/reports/OCI/logs/spill. This is not a capacity estimate for a preservation-compatible expansion. Full-worker peak/concurrency and assigned-host tests remained pending |
-| Local candidate evidence | The schema-4 candidate `all-donor-20260922-trajectory-fit-support-v1` previously used the local URL now serving the restored 15-donor app. Its validator and browser checks recorded 21 donors, 31 markers, 11,944 annotations, 11,136 classifier-eligible islets, 7,490 ranked trajectory coordinates, 7,493 Spatial UMAP points and click-through/download behavior. Its display ranks preserved 1,729 unique raw values and a 2,234-islet raw tie for audit/inference. Those checks do not certify the current app or UFRC acceptance |
+| Local candidate evidence | The schema-4 candidate `all-donor-20260922-trajectory-fit-support-v1` previously used a local URL that has since been retired. Its validator and browser checks recorded 21 donors, 31 markers, 11,944 annotations, 11,136 classifier-eligible islets, 7,490 ranked trajectory coordinates, 7,493 Spatial UMAP points and click-through/download behavior. Its display ranks preserved 1,729 unique raw values and a 2,234-islet raw tie for audit/inference. Those checks do not certify the current app or UFRC acceptance |
 | Exact production release evidence | No matching immutable image/data release, source parity, SBOM/scan, or assigned-runtime browser evidence was completed for this candidate. Production loading rejects `scientific_acceptance=false` |
 | Institutional and deployed acceptance | Pending updated owner-reviewed inventory/disclosure terms, UFRC assessment follow-up, assigned-host/proxy checks, and production acceptance |
 
@@ -300,11 +294,10 @@ separately. Corrected source paths and the raw acquisition evidence are document
 in [the expansion status](cohort_expansion_status.md).
 
 Historical method-recovery work found that the original phenotype rules and
-trained scVI model behind the first 15 donors were lost. On 2026-10-15, the
+trained scVI model behind the first 15 subjects were lost. On 2026-10-15, the
 owner directed that all 20 retained donors be reprocessed through one
 reproducible workflow rather than append results from a different method. The
-uniform plan is proposed and its compute work has not started; D1–D5 and the
-acceptance gates remain open. See the [owner directive](owner_directive_20261015.md)
+uniform processing was later completed (the uniform release was owner-reviewed on 2026-10-22), and the data are now v33 generation9. See the [owner directive](owner_directive_20261015.md)
 and [uniform reprocessing plan](uniform_reprocessing_plan_20261015.md). This is
 a scientific-provenance requirement, not an additional UFRC rule.
 
@@ -321,7 +314,7 @@ UFRC approval gates.
 | Project plan 2: UF branding and accessibility | App skip link/landmarks and UF accessibility footer; the browser viewer URL input is disabled | Record automated and manual checks across all four tabs, keyboard/focus, labels, contrast/zoom, plots and viewer alternatives; fix defects before claiming conformance |
 | Development standards: input validation and minimal, appropriate output | Allowlisted browser inputs and asset basenames; centralized fixed-field JSON events; viewer bootstrap rejects external/missing/traversal URLs before vendor import | Source CI and native production-profile negative-input/log evidence retained; final deployed runtime and UFRC log-collection checks remain |
 | Development standards: lint, secure coding and static analysis | R runtime lint gate; security-boundary tests; focused deployment and viewer tests | Dated CI/lint/SAST results retained for `5809be4`; browser-vendor coverage limitations remain explicit |
-| Development standards: maintained SBOM and code/package/container vulnerability review | Build/scan tooling records image identity, resolved R/Python manifests, CycloneDX and Grype results; DuckDB source/version and Rocker interpreter handling corrected | The dated `5809be4` image passed the no High/Critical gate. A new exact-release SBOM/scan and scanner/database identity remain required, as does UFRC pre-production review; lower-severity findings and incomplete browser-vendor coverage remain recorded |
+| Development standards: maintained SBOM and code/package/container vulnerability review | Build/scan tooling records image identity, resolved R/Python manifests, CycloneDX and Grype results; DuckDB source/version and Rocker interpreter handling corrected | The dated `5809be4` image passed the no High/Critical gate. A new exact-release SBOM/scan is required for each release (the current runtime passed on 2026-12-07 and was rescanned on 2026-12-09); UFRC pre-production review remains open; lower-severity findings and incomplete browser-vendor coverage remain recorded |
 | Development standards: one event per line and UFIT-monitored logging | Central timestamped JSON emitter in `00_audit.R`; [log inventory](pubapps_log_inventory.md); dedicated worker log mount | Candidate runtime capture, native/framework output review, effective permissions, and UFRC collector destination. Record applicable access/retention rules |
 | UFRC team: pre-production vulnerability/availability review and owner attestation; continuing UFIT network scans | Deployment verification and rollback tooling; review request text | UFRC production acceptance and network-scan process; exact HTTPS/auth/WebSocket/download/TIFF Range tests; genuine PI/data-owner go-live attestation |
 | Conditional project-plan obligations and master-assessment routing | Individual assessment `IRM-456246` canceled 2026-10-15; UFIT says project will be added to the PubApps master assessment | Confirm linkage and any remaining review/control requirements with UFRC; quarterly access reviews if UFRC applies item 6 |
@@ -351,16 +344,16 @@ UFRC production approval.
 | DOCX integrity | All 18 archive parts retained; 129 paragraphs and XML element/attribute topology preserved; supplied policy/project-plan/standards content unchanged | Draft fields updated; no PI attestation inferred |
 | Architecture rendering | PNG regenerated from editable SVG and visually checked | Requested topology; UFRC target/collector confirmation pending |
 | Authored-browser SAST | Semgrep 1.176.1: 68 rules, 6 of 6 extracted/authored targets checked, zero findings/errors/skipped rules | Retained hosted CI result at `5809be4`; vendored dependencies have a separate coverage record |
-| Browser accessibility and behavior | 34 of 34 checks passed, including four tabs, keyboard navigation, four CSV downloads, actual tissue canvas, 16-byte HTTP 206, and blocked missing/external image URLs; zero axe violations across five scopes | 2026-10-23: 49 of 49 through UFRC's proxy with Basic Auth on the dev hostname (`--auth-file`), same scopes, zero violations. | Native production-profile rerun passed on 2026-09-09 with the verified `606fb53` data and corrected R worker launcher; Chrome 152.0.7977.82, axe 4.13.0. Manual-review items retained; no final-image or external proxy acceptance claimed |
+| Browser accessibility and behavior | 34 of 34 checks passed (later recorded runs: local 37/37 standard and 54/54 expanded on 2026-12-09, not through the proxy), including four tabs, keyboard navigation, four CSV downloads, actual tissue canvas, 16-byte HTTP 206, and blocked missing/external image URLs; zero axe violations across five scopes | 2026-10-23: 49 of 49 through UFRC's proxy with Basic Auth on the dev hostname (`--auth-file`), same scopes, zero violations. | Native production-profile rerun passed on 2026-09-09 with the verified `606fb53` data and corrected R worker launcher; Chrome 152.0.7977.82, axe 4.13.0. Manual-review items retained; no final-image or external proxy acceptance claimed |
 | External HTTPS verifier | 10 synthetic tests passed without skips, including whole-site BasicAuth, bounded Range/body verification, sidecar MIME, WebSocket handshake and redirect/credential boundaries | [Acceptance procedure](../deploy/EXTERNAL_ACCEPTANCE.md) requires the assigned endpoint and real protected credential file |
 | Hosted CI | Both `parse-and-test` and `deployment-quality` passed in [run 34375550621](https://github.com/smith6jt-cop/Islet-Explorer/actions/runs/34375550621) at `5809be4`, including all 22 parity assertions and 19 authentication/SBOM tests | Later runtime changes require their own CI and image acceptance |
 | Later hosted CI at `000e970` | [Source run 34385986809](https://github.com/smith6jt-cop/Islet-Explorer/actions/runs/34385986809) and [image run 34385986858](https://github.com/smith6jt-cop/Islet-Explorer/actions/runs/34385986858) failed before application checks because the runner's Chrome package index had a hash mismatch | Local workflows now use Ubuntu 24.04 repositories for their Ubuntu packages. YAML/shell parsing and offline APT repository isolation pass; hosted rerun pending |
-| Supported Shiny Server runtime | Checksum-locked official source build and Node 24.22.2 (since 2026-11-01; 24.20.0 before); 315 upstream and 8 real-R tests passed without skips; stripped-runtime app/static-route smoke passed; installed-package Syft/Grype scan reports zero matches | The original base-only scan found 33 High and 3 Critical entries. The complete `5809be4` application image subsequently passed the High/Critical gate. See [base remediation](../deploy/BASE_HARDENING.md) |
+| Supported Shiny Server runtime | Checksum-locked official source build and Node 24.22.3 (since 2026-12-07; 24.22.2 from 2026-11-01 and 24.20.0 before); 315 upstream and 8 real-R tests passed without skips; stripped-runtime app/static-route smoke passed; installed-package Syft/Grype scan reports zero matches | The original base-only scan found 33 High and 3 Critical entries. The complete `5809be4` application image subsequently passed the High/Critical gate. See [base remediation](../deploy/BASE_HARDENING.md) |
 | Data verification tooling | 22 parity assertions, 14 browser extraction assertions, and 4 inventory tests passed without skips | Synthetic contract tests supplement the required real source-to-release comparison |
 | Canonical source preparation | Five prepared tables measured; see counts below | All five match the final `5809be4` release; counts describe different scientific tables |
-| Release data | `5809be4`: full data hashes and all 22 real-data parity checks passed; all five summary tables had zero numeric difference and all 15 donor tables matched. Inventory: 5,317 files, 117,092,780,533 bytes. Assembled release checksums also passed | The data and container identify the same clean source revision. These checks do not establish deployed UFRC acceptance |
+| Release data | `5809be4`: full data hashes and all 22 real-data parity checks passed; all five summary tables had zero numeric difference and all 15 subject tables matched. Inventory: 5,317 files, 117,092,780,533 bytes. Assembled release checksums also passed | The data and container identify the same clean source revision. These checks do not establish deployed UFRC acceptance |
 | Immutable image and SBOM/scan | `5809be4`: build, High/Critical gate, OCI export and checksums passed in [run 34375550622](https://github.com/smith6jt-cop/Islet-Explorer/actions/runs/34375550622) on 2026-09-09 | Unused system build tools were removed; one exact R VIM/editor CPE correction is recorded alongside the original SBOM. Lower-severity findings and browser-vendor coverage limits remain in the evidence. UFRC deployment acceptance is separate |
-| Production proxy and operational acceptance | Pending UFRC configuration and deployed checks | VM provisioning alone does not establish reviewer readiness |
+| Production proxy and operational acceptance | Proxy configured by UFRC on 2026-10-23; the campus run passed 15/15 | The off-campus run and VM reboot test are not recorded since early November; VM provisioning alone does not establish reviewer readiness |
 
 Local evidence is retained under the restricted, Git-ignored
 `tmp/ufrc-release-20260908/evidence/` directory. It must also be copied to the
@@ -374,7 +367,7 @@ sanitized evidence references here, not sensitive evidence contents.
 
 Candidate `537c0e3` is not acceptable for release parity. The real donor-table
 probe found that CSV conversion changed 2,295,503 blank `islet_name` strings to
-missing values across the 15 donor tables. Canonical files were not changed.
+missing values across the 15 subject tables. Canonical files were not changed.
 The builder now preserves blanks in that character field while retaining numeric
 missingness. A read-only probe of all 15 corrected tables matches exactly; the
 regression fixture covers blank strings, literal `NA`, numeric missingness and
@@ -395,16 +388,16 @@ runtime table.
 
 | Artifact or prepared table | Count |
 |---|---:|
-| Trajectory H5AD observations | 5,214 |
+| Trajectory H5AD observations (historical) | 5,214 |
 | `core_area` prepared rows | 5,382 |
 | `comp` prepared rows | 5,382 |
 | `targets_all` prepared rows | 48,438 |
 | `markers_all` prepared rows | 64,584 |
 | `combined_pairs` definitions | 21 |
-| Donor image cohort | 15 donors |
+| Image cohort (first frozen release) | 15 subjects |
 
 Local source evidence: `/tmp/islet-parity-source-check.json` and
-`/tmp/islet-parity-source-check.md`, created 2026-09-08T19:01:08Z. The record names
+`/tmp/islet-parity-source-check.md` (these paths no longer exist), created 2026-09-08T19:01:08Z. The record names
 base commit `e58996168198187840636901acdaad723317fdb5` with `git_dirty=true`
 and status `source_prepared_release_pending`; copy it to the restricted durable
 release record. Comparison settings are absolute numeric tolerance `1e-12` with
@@ -429,11 +422,11 @@ verification record are retained in the restricted release record; earlier
 2. Repeat `deploy/verify-reviewer-access.py` from a designated clean non-UF
    network and run the authenticated browser check through the production
    proxy (`deploy/browser/check-app.mjs --auth-file`), then review the four
-   tabs by hand. The verifier passed 15/15 from the workstation on 2026-11-04;
+   tabs by hand. The verifier last passed 15/15 from the workstation on 2026-11-19 (production and dev; earlier on 2026-11-04) and none is recorded for the 2026-12-09 releases;
    this is not recorded as the independent off-campus acceptance run.
 3. Institutional items still open: confirm that the August 31 instance form is
    linked to the main PubApps assessment and whether UFRC wants an amendment
-   for the 20-donor inventory (individual assessment `IRM-456246` was canceled
+   for the 20-subject inventory (individual assessment `IRM-456246` was canceled
    on 2026-10-15; do not reopen it unless UFRC directs); UFRC's own
    vulnerability scan and its record of the PI attestation (the repository
    copy of the form still shows the attestation date pending); the
@@ -443,8 +436,7 @@ verification record are retained in the restricted release record; earlier
 4. Operations before reviewer access: a VM reboot test of the lingering user
    service (UFRC's Shiny guide warns that system-level restart is not
    configured in PubApps; the enabled Quadlet under linger is unproven across
-   a reboot, which only UFRC can perform); allocation continuation before the
-   trial term ends on 2026-11-30; a second named maintainer's key when one is
+   a reboot, which only UFRC can perform); allocation continuation (the trial term ended 2026-11-30; renewal is not recorded); a second named maintainer's key when one is
    designated.
 
 ## Browser dependency coverage

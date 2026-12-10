@@ -1,5 +1,7 @@
 # Browser acceptance
 
+Current release and state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+
 ## Spatial labels regression — November 5, 2026
 
 ```bash
@@ -88,8 +90,8 @@ not establish scientific typing, security, public access or reboot acceptance.
 
 ## Linked trajectory inspection
 
-The focused regression check for the current expanded-cohort development app
-uses an isolated Shiny worker (port 3841 by default):
+The focused regression check for the current release
+uses an isolated Shiny worker (the development app is masked, so this is the candidate worker) (port 3841 by default):
 
 ```bash
 node deploy/browser/check-trajectory-links.mjs \
@@ -109,9 +111,10 @@ scientific data and should stay in the restricted local evidence directory.
 
 ## Full application checks
 
-Use `check-app.mjs` below for the restored 15-donor development app and for a
-matching selected release. Its URL can be the shared local development URL or
-an isolated loopback Shiny worker.
+Use `check-app.mjs` below for the current release (v33 generation9, 20 subjects).
+On 2026-12-09 it ran against a local loopback candidate: 37/37 standard and 54/54
+with `--expanded true` (the proxy was not used). Its URL can be an isolated
+loopback Shiny worker or a selected release.
 
 The schema-3 all-donor check is historical. Its prior invocation was:
 
@@ -134,7 +137,7 @@ directory. Passing the explicit unavailable-ratio state did not establish
 working real ratio curves or accepted islet identities. The withdrawn 2026-09-18
 corrected-boundary check is retained under
 [`historical/check-reviewed-islets.mjs`](historical/check-reviewed-islets.mjs).
-Neither historical harness is a gate for the restored app or phase-2 additions.
+Neither historical harness is a gate for the current release.
 
 Run this test against an explicitly selected, isolated or staged four-tab app.
 It exercises the Shiny session, keyboard tab navigation and skip link, Plot,

@@ -1,30 +1,21 @@
 # Panc Floyd / Islet Explorer UFRC PubApps Request and Reviewer-Hosting Handoff
 
-**Current operational status, 2026-11-04:** production is live as
-`pubapps-2026-11-ui-corrections-22bb011` at
-[Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/). The
-schema-5 20-donor release passed 25/25 data-parity checks, full local and host
-verification, and 15/15 authenticated public-proxy checks. The image is
-`sha256:fd6c9a990028892d43f45af53756a81b6f6ac13acaf7e10a75f61c1725dd483b`;
-see the [live receipt](docs/evidence/pubapps_live_20261104_ui_corrections.json)
-and [workflow guide](docs/workflow_user_guide.md). The separate strict-DuckDB
-dev release was not changed. A designated clean off-campus acceptance run,
-reviewer credential delivery, and VM reboot test remain pending.
+Current release and state: [CLAUDE.md § Current state](CLAUDE.md#current-state).
 
-The November 3 local-review-only direction below was superseded after the
-release passed its data and host checks.
+**Current operational status (verified 2026-12-09):** production is `split-v33-prod-bd4db94dec53-9b9d8ebd`, live since 2026-12-09 23:24 UTC at
+[Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/) (app `9b9d8eb`, data `v33-data-20261209-bd4db94dec53`, runtime `split-runtime-20261207-v1`, image `sha256:919eafe3…`, backend `10.13.41.21:3838`). Rollback is `split-v33-prod-bd4db94dec53-f144c8f4`. The development instance is stopped and masked (since 2026-12-09); only production runs. The release procedure is in [`deploy/README.md`](deploy/README.md) and receipts are in `docs/evidence/`. Not recorded since early November: the clean off-campus acceptance run, reviewer credential delivery, the VM reboot test, and renewal of allocation `RC83797` after 2026-11-30. UFRC's security and availability approval and the PI/data-owner attestation remain open.
 
-**Dated production direction, 2026-11-02:** the current build is intended for the live production PubApp once its actual data/release/runtime checks pass. The known DuckDB finding is nonblocking through the notice's **2026-11-10 UTC** patch deadline; develop/test our DuckDB fix separately for the dev PubApp. See [the dated release decision](docs/duckdb_remediation_window_20261102.md). This supersedes the earlier strict DuckDB hold and no-activation directions below. Historical failed reports remain unchanged; data checks and other security findings still apply.
+The dated 2026-11-02 production direction (a DuckDB patch window for production, with the strict fix developed in dev) is recorded in [the dated release decision](docs/duckdb_remediation_window_20261102.md). The window has expired; production stopped relying on it on 2026-11-05, and the current runtime is strict.
 
-> **Previous production status — superseded 2026-11-04:** production had been running `pubapps-2026-11-components-v1`, image `89b3f840…`, source `e5689f6`. Its data and access checks are retained in [the November 2 receipt](docs/evidence/pubapps_live_20261102.json). The later `pubapps-2026-11-ui-refresh-1659c9d` release is also superseded; see the current status and receipt above. The separate strict-DuckDB [dev release](docs/evidence/dev_duckdb_deployment_20261103.json) remains active and unchanged. Production's dated DuckDB remediation window ends November 10 UTC.
+> **Previous production status (historical):** production ran `pubapps-2026-11-components-v1`, image `89b3f840…`, source `e5689f6`, until 2026-11-04; its data and access checks are retained in [the November 2 receipt](docs/evidence/pubapps_live_20261102.json). Later production releases are listed in [`deploy/README.md`](deploy/README.md) and `docs/evidence/`. The strict-DuckDB [dev release](docs/evidence/dev_duckdb_deployment_20261103.json) was recorded on 2026-11-03; the dev instance is now masked.
 
 > **Historical available-fixes artifact:** image `2bbb928d…` from `23bd2fd` and its original failed strict DuckDB report remain archived. Its unused host cache entry was removed after verifying the retained OCI archive; it is superseded by the final production build. The dated DuckDB decision and separate strict dev fix are recorded in the current security record above.
 
-> **Current status — 2026-10-16:** The owner confirms that the PubApps instance request form was submitted with the original UFRC ticket `83810` on 2026-08-31 (`SYSCONFIG-8173`). UFIT canceled individual assessment `IRM-456246` on 2026-10-15 and said the project will be added to the PubApps master assessment. In comment 13, UFRC says the VM will be provisioned next and asks for DNS/proxy requirements; see the current [launch-preparation note](docs/ufrc_launch_preparation_20261015.md) for the reply draft. Confirm that the submitted form and evidence are linked to the master assessment and ask whether UFRC wants an amendment after the final inventory is accepted. Do not open a duplicate request or resubmit the form unless UFRC asks.
+> **Status on 2026-10-16 (historical):** The owner confirms that the PubApps instance request form was submitted with the original UFRC ticket `83810` on 2026-08-31 (`SYSCONFIG-8173`). UFIT canceled individual assessment `IRM-456246` on 2026-10-15 and said the project will be added to the PubApps master assessment. In comment 13, UFRC says the VM will be provisioned next and asks for DNS/proxy requirements; see the [launch-preparation note](docs/ufrc_launch_preparation_20261015.md), a snapshot from 2026-10-16, for the reply draft. Confirm that the submitted form and evidence are linked to the master assessment and ask whether UFRC wants an amendment after the final inventory is accepted. Do not open a duplicate request or resubmit the form unless UFRC asks.
 >
-> **2026-10-22:** the 20-donor uniform reprocessing is complete and owner-reviewed, and the local app at `http://10.15.152.7:8080/islet-explorer/` is live again on its root `data/development/uniform-20donor-20261022-v10/`. Donor 78 (HDL078 / HPAP-078) stays permanently removed from the app and all analysis. The production release is the data-schema-5 release of that root built from commit `d55680a` (`pubapps-2026-10-uniform-v10`, image `ae95fd23…`), built, scanned and bound on the workstation (no repository push) and **activated on the PubApps VM `pubmaigan1` on 2026-10-22** as the Quadlet `islet-explorer.service` (loopback at first, published on the VM's private address `10.13.41.21:3838` since that evening); its data-bundle verification, scientific parity, image gate and deployment verification are listed in [the readiness record](docs/ufrc_readiness.md). UFRC's reverse proxy with whole-site Basic Auth went live on 2026-10-23 under `https://islet-explorer.rc.ufl.edu/islet-explorer/` (and `https://devislet-explorer.rc.ufl.edu/islet-explorer/` for the staging instance on `:3839`); it serves the image aliases itself from the project's DocumentRoots and reads the project's `htpasswd` files (`deploy/README.md` § 4). Remaining: the reviewer credential entries, the acceptance run from a non-UF network, UFRC's security and availability approval, and the PI/data-owner attestation. See the [owner directive](docs/owner_directive_20261015.md), [uniform reprocessing plan](docs/uniform_reprocessing_plan_20261015.md), the [uniform workflow record](scripts/uniform/README.md) and the [current UFRC launch-preparation note](docs/ufrc_launch_preparation_20261015.md).
+> **2026-10-22 and 2026-10-23 (historical):** the 20-subject uniform reprocessing was completed and owner-reviewed on 2026-10-22. Subject 78 (HDL078 / HPAP-078) stays permanently removed from the app and all analysis. The first uniform production release (`pubapps-2026-10-uniform-v10`, built from commit `d55680a`) was activated on the PubApps VM `pubmaigan1` on 2026-10-22 as the Quadlet `islet-explorer.service` and published on the VM's private address `10.13.41.21:3838`. UFRC's reverse proxy with whole-site Basic Auth went live on 2026-10-23 under `https://islet-explorer.rc.ufl.edu/islet-explorer/`; it serves the image aliases itself from the project's DocumentRoots and reads the project's `htpasswd` files (`deploy/README.md` § 4). The reviewer account was set on 2026-10-23. The local workstation route used before then is retired. The current release is the v33 generation9 release above. Open items: reviewer credential delivery, the off-campus acceptance run, UFRC's security and availability approval, and the PI/data-owner attestation. See the [owner directive](docs/owner_directive_20261015.md), [uniform reprocessing plan](docs/uniform_reprocessing_plan_20261015.md), the [uniform workflow record](scripts/uniform/README.md) and the [launch-preparation note](docs/ufrc_launch_preparation_20261015.md), a snapshot from 2026-10-16.
 >
-> Everything below this notice is retained as historical planning material from before the October 15 processing reset. Its cohort descriptions, risk-assessment status, checklists, and copy-ready form/ticket language are not current instructions. Use the launch-preparation note for the current addendum draft; do not send the legacy text or submit a duplicate form.
+> Everything below this notice is retained as historical planning material from before the October 15 processing reset. Its cohort descriptions, risk-assessment status, checklists, and copy-ready form/ticket language are not current instructions. The launch-preparation note holds the 2026-10-16 addendum draft; do not send the legacy text or submit a duplicate form.
 
 ## Historical planning record (superseded 2026-10-15)
 
@@ -33,13 +24,13 @@ release passed its data and host checks.
 | Item | Decision |
 |---|---|
 | Service | VM provisioned 2026-10-22: `pubmaigan1.ufhpc`, service account `maigan`, home `/pubapps/maigan` (1 TiB Qumulo), 40 GB local disk for the Podman store, RHEL 9.8, rootless Podman 5.8.2, 2 vCPU / 15 GiB; reached from HPG as `ssh pubmaigan1`. Assigned ISM requested a risk-review Teams meeting on 2026-09-16. Trial `PA-INSTANCE` allocation for `maigan`, reference `RC83797` |
-| Current allocation term | 2026-08-31 through 2026-11-30; renew or purchase before reviewer access extends beyond that date |
+| Allocation term | 2026-08-31 through 2026-11-30; renewal after 2026-11-30 is not recorded |
 | Initial resources | Requested base: 2 vCPU, 16 GiB RAM, 1 TiB `/pubapps`, standard local container storage; verify assigned resources |
 | Add-ons | None initially; observe representative use at the expected five-session peak before requesting more capacity |
 | Access during peer review | **Public Restricted**, with whole-site shared Basic Auth |
 | UF data classification during peer review | **Sensitive** |
 | Expected audience | 1–8 editors/reviewers total, up to 5 concurrent sessions, plus 2 named UF maintainers |
-| Reviewer-visible features | Plot, Trajectory, Viewer, Spatial in the planned reviewer profile; the exact production release still needs acceptance |
+| Reviewer-visible features | Plot, Trajectory, Viewer, Spatial in the planned reviewer profile; the current production release is live; UFRC and PI acceptance remain open |
 | Disabled features | AI, Statistics, and Inflammation |
 | Production URL request | `https://islet-explorer.rc.ufl.edu/islet-explorer/` |
 | Production backend | Shiny listens on container `0.0.0.0:3838`; rootless Podman publishes it on the VM's private address `10.13.41.21:3838` since 2026-10-22 (the proxy host cannot reach the VM loopback; UFRC's network filters the port, measured that day); proxied by UFRC's vhosts since 2026-10-23, which serve the image aliases themselves from the DocumentRoot symlinks (`deploy/README.md` § 4) |
@@ -81,7 +72,7 @@ project owner; unknown values below are not new work requests.
 | Fiscal contact | `[NAME / EMAIL]` |
 | Purchase ChartFields | `[CHARTFIELDS]` |
 | PubApps allocation or order number | `RC83797` — trial `PA-INSTANCE` allocation |
-| Current allocation dates | 2026-08-31 through 2026-11-30 |
+| Allocation dates | 2026-08-31 through 2026-11-30 (renewal after that date is not recorded) |
 | Target reviewer go-live date | `[YYYY-MM-DD]` |
 | Expected end of first review round | `[YYYY-MM-DD]` |
 | Journal and manuscript identifier | `[JOURNAL / MANUSCRIPT ID WHEN AVAILABLE]` |
@@ -89,9 +80,9 @@ project owner; unknown values below are not new work requests.
 | Applicable IRB, DUA, or MTA identifiers | `[IDENTIFIERS OR NOT APPLICABLE]` |
 | UFRC support ticket | `83810`, configuration reference `SYSCONFIG-8173` |
 | Individual Risk Assessment | `IRM-456246`; assigned ISM requested a Teams meeting on 2026-09-16; review and requested assessment contact still unconfirmed |
-| Provisioned VM, service account, and SSH route | Owner previously reported provisioning; `[ASSIGNED HOST / ACCOUNT / SSH ROUTE]` pending |
-| Production URL, proxy target, and backend port | `[UFRC-CONFIRMED VALUES]` |
-| `/pubapps` and local container paths/quotas | `[UFRC-CONFIRMED VALUES]` |
+| Provisioned VM, service account, and SSH route | VM `pubmaigan1.ufhpc`, account `maigan`, reached as `ssh pubmaigan1` from HPG |
+| Production URL, proxy target, and backend port | `https://islet-explorer.rc.ufl.edu/islet-explorer/`; proxy `vpubweb` to `10.13.41.21:3838` |
+| `/pubapps` and local container paths/quotas | project share `/pubapps/maigan/islet-explorer` (1 TiB); local disk `/local` (40 GB) |
 | Confirmed reviewer/concurrency estimate | 1–8 total / up to 5 concurrent |
 | Required post-publication retention period | `[JOURNAL/SPONSOR REQUIREMENT]` |
 | Authoritative HPG source path/custodian | `[PATH / CUSTODIAN]` |
@@ -140,7 +131,7 @@ SSH keys, credentials, or sensitive approvals in this repository.
   restricted ticket.
 
 The authorization inventory must cover every donor OME-TIFF image and sidecar
-(15 in the frozen release; 21 targeted in the expanded candidate),
+(20 OME-TIFFs in the current release),
 case identifiers, age/sex and clinical attributes used by the app, cell- and islet-level
 derived measurements, spatial boundaries, downloadable data, proxy authentication logs,
 and application logs that can contain case/islet selections or error details.
@@ -191,7 +182,7 @@ representative five-session smoke test before requesting additional resources; a
 obtain a current UFRC quote before adding capacity.
 
 The trial allocation supports instance validation once setup is confirmed. Do not rely
-on its current expiration for journal review: arrange continuation before 2026-11-30 and
+on its current expiration for journal review: arrange continuation (the term ended 2026-11-30; renewal is not recorded) and
 retain service through editorial review, publication, and the agreed post-publication
 period.
 
@@ -259,7 +250,7 @@ UFRC high-availability reverse proxy
         | TLS termination, WebSocket upgrade, HTTP byte-range passthrough
         v
 Backend: PubApps VM pubmaigan1, private address 10.13.41.21:3838
-        | published 2026-10-22; vhost pending in UFRC ticket 83810
+        | published 2026-10-22; vhost live since 2026-10-23
         | rootless Podman forwarding
         v
 Islet Explorer/Shiny container 0.0.0.0:3838
@@ -427,7 +418,7 @@ The production release uses a hybrid, embedded layout:
   plus an allowlist for selectable marker columns.
 - Keep small prepared islet summaries in process-global memory rather than rewriting all
   Plot/Trajectory logic as SQL.
-- Keep per-islet drill-down CSVs as direct-lookup files (5,214 in the original release). Measured point lookup
+- Keep per-islet drill-down CSVs as direct-lookup files (5,214 in the original release) (historical). Measured point lookup
   was faster than consolidating them into DuckDB; package them as one archive for release
   transfer, then extract them into the immutable versioned data directory.
 - Package each donor's segmentation boundaries as an indexed, read-only GeoPackage and
@@ -436,11 +427,11 @@ The production release uses a hybrid, embedded layout:
 
 The 2026-09-08 canonical source preparation produced 5,382 `core_area` rows,
 5,382 `comp` rows, 48,438 `targets_all` rows, 64,584 `markers_all` rows, and
-21 `combined_pairs` definitions. The separate trajectory H5AD has 5,214
+21 `combined_pairs` definitions. The separate trajectory H5AD has 5,214 (historical)
 observations; the drill-down file count and trajectory count must not be used as
 the count of all prepared runtime summaries. These measurements describe the
 original 15-image cohort; any accepted future additions require new release counts
-while preserving the original 15-donor records exactly.
+while preserving the original 15-subject records exactly.
 See [`docs/ufrc_readiness.md`](docs/ufrc_readiness.md) for the source evidence and
 the remaining release-parity check.
 
@@ -451,7 +442,7 @@ counts and identifiers, with exact categorical values and documented numeric tol
 Any future expansion release must also pass zero-tolerance preservation checks
 for original IDs, geometry, measurements, missingness and phenotype labels,
 apply the verified original rules, gates and scVI model to the additions, and
-validate a common 21-donor trajectory, UMAP and Leiden refit. The earlier joint
+validate a common 20-subject trajectory (now the registered ND-referenced subject-balanced pseudotime), UMAP and Leiden refit. The earlier joint
 refits do not satisfy that contract. If parity or scientific acceptance is
 incomplete, keep the reviewer site closed until a validated release exists.
 
@@ -518,7 +509,7 @@ Send the password separately through the journal's confidential mechanism.
 > Password: supplied separately through the confidential reviewer channel.
 >
 > The reviewer release contains the Plot, Trajectory, Viewer, and Spatial tabs. A first
-> session or trajectory recalculation may take longer than an already warmed interaction.
+> session may take longer than an already warmed interaction (the trajectory is precomputed).
 > Please use a current desktop version of Firefox, Chrome, Edge, or Safari. If access or
 > an analysis fails, contact `[SUPPORT NAME / EMAIL]` and include the time, browser, active
 > tab, and visible error message; do not include the password.

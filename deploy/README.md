@@ -1,27 +1,13 @@
 # Islet Explorer on UFRC PubApps
 
-**Split-release workflow:** use the [independent app/runtime/data procedure](#independent-app-runtime-and-data-releases) for development migration and later app releases. Dated evidence identifies the descriptor actually running.
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-**Recorded development status, 2026-11-05:** `islet-explorer-dev` completed split
-migration, an app-only update using the same runtime/data, and both legacy and
-split rollback checks. It now selects `split-dev-20261105-v1` (`app-v5`). Production
-and both sites' access settings were unchanged. See the
-[observed development acceptance](#observed-development-acceptance-2026-11-05)
-and [dated receipt](../docs/evidence/split_release_20261105.json).
+**Split-release workflow:** use the [independent app/runtime/data procedure](#independent-app-runtime-and-data-releases) for production releases; split releases have been the production procedure since 2026-11-05. Dated evidence identifies the descriptor actually running.
 
-**Recorded live status, 2026-11-04:** production `pubapps-2026-11-ui-corrections-22bb011`
-and the separate strict-DuckDB dev release `pubapps-2026-11-dev-duckdb-v1` were
-active and healthy. Production used image
-`sha256:fd6c9a990028892d43f45af53756a81b6f6ac13acaf7e10a75f61c1725dd483b`,
-source `22bb011`, and a schema-5 20-donor bundle that passed 25/25 data-parity
-checks. Local and host full hashes passed, the TIFF tree was reused by hard link,
-and authenticated public-proxy access passed 15/15 checks. See the
-[live receipt](../docs/evidence/pubapps_live_20261104_ui_corrections.json).
-That production update did not change dev. The dated production DuckDB direction remains recorded in
-the [remediation decision](../docs/duckdb_remediation_window_20261102.md).
+**Current production (verified 2026-12-09):** `split-v33-prod-bd4db94dec53-9b9d8ebd`, live since 2026-12-09 23:24 UTC (app `9b9d8eb`, data `v33-data-20261209-bd4db94dec53`, runtime `split-runtime-20261207-v1`, image `sha256:919eafe3…`), instance `islet-explorer` on `10.13.41.21:3838` with a 9 GiB memory cap and no `--local-data`. Rollback is `split-v33-prod-bd4db94dec53-f144c8f4`. The development instance `islet-explorer-dev` has been stopped and masked since 2026-12-09; only production runs. The data are v33 generation9, schema 5, 20 subjects. The dated receipts are in `docs/evidence/`; the 2026-11-05 split-release acceptance receipt is [here](../docs/evidence/split_release_20261105.json). Not recorded since early November: the off-campus acceptance run, reviewer credential delivery, the VM reboot test, and RC83797 renewal after 2026-11-30.
 
 Use the [workflow guide](../docs/workflow_user_guide.md) for source-to-release
-steps and the [current v2 scientific build record](../docs/component_build_v2_20261102.md)
+steps and the [v33 generation9 build record](../docs/v33_endocrine_object_call_20261207.md)
 for the selected data decisions. Earlier masked-service, whole-v19, v1
 diagnostic, and local-preview records are historical.
 
@@ -46,61 +32,46 @@ tracked in [`PUBAPPS_UFRC_HANDOFF.md`](../PUBAPPS_UFRC_HANDOFF.md); proportional
 logging requirements and additional hardening guidance are in
 [`docs/pubapps_log_inventory.md`](../docs/pubapps_log_inventory.md).
 
-The local development app at `http://10.15.152.7:8080/islet-explorer/`
-(loopback port 3840) previously served the main working tree on the reprocessed uniform root
-`data/development/uniform-20donor-20261022-v10/` from 2026-10-22 (owner: "make the
-test app the live app"), selected by `ISLET_DATA_ROOT` in the untracked
-`tmp/local-app.env`. It was offline from 2026-10-15 until the uniform reprocessing
-(see [the directive record](../docs/owner_directive_20261015.md#follow-up-decisions--2026-10-15)),
-and served a frozen copy (tag `frozen-app-20261020`) from 2026-10-20 to 2026-10-22. Its
-development-only service files are `deploy/islet-explorer-local.service`,
-`deploy/shiny-server-local.conf` and `deploy/run-local-r.sh`; they are not the
-production path described below. See
-[the protein expansion record](../docs/protein_expansion_20261003.md) for
-lineage and rollback to the frozen 15-donor root. The frozen 15-image release at
-`5809be4` and its dated image, scan, and parity evidence were the reference
-production release until 2026-10-22; the production candidate is now the
-schema-5 release of the uniform root described in the next paragraph. See
-[the September 28 handoff](../docs/HANDOFF_2026-09-28.md) and
-[the readiness record](../docs/ufrc_readiness.md).
+The former local development app route (the workstation's `:8080` shiny-server
+proxy, loopback port 3840) is retired: nginx still listens on the workstation, and
+`deploy/islet-explorer-local.service` is disabled. Its service files
+(`deploy/islet-explorer-local.service`, `deploy/shiny-server-local.conf`,
+`deploy/run-local-r.sh`) are not the production path described below. See
+[the protein expansion record](../docs/protein_expansion_20261003.md) for the
+lineage of the frozen first release, and [the readiness record](../docs/ufrc_readiness.md)
+for the dated releases that preceded the current one.
 
-On 2026-10-03 the owner approved six donor boundary sets (HPAP-078, 6090,
-6232, 6520, recovered 6539 and 6558) and the reconstruction phenotype rules,
-and selected Harmony on protein PCA with the uncorrected fit retained. On
-2026-10-15 the owner removed donor 78 (HDL078 / HPAP-078) from the app and all
-analysis (`scripts/excluded_donors.csv`); the app refuses any data root that
-still contains it. The 20 donors were then reprocessed through one workflow
-(`scripts/uniform/`), reviewed by the owner against the frozen app, and made
-the live local app on 2026-10-22 (root
-`data/development/uniform-20donor-20261022-v10/`).
+The current data are v33 generation9 (schema 5, 20 subjects; build record
+[docs/v33_endocrine_object_call_20261207.md](../docs/v33_endocrine_object_call_20261207.md),
+plan [docs/full_dataset_v33_pubapp_plan_20261202.md](../docs/full_dataset_v33_pubapp_plan_20261202.md),
+pipeline `scripts/uniform/v33/`). Subject 78 (HDL078 / HPAP-078) is permanently
+removed from the app and all analysis (`scripts/excluded_donors.csv`); the app
+refuses any data root that still contains it.
 
-A uniform root is released under **data schema 5** (2026-10-22;
-`scripts/build_release_data.R --schema 5`, `ISLET_DATA_SCHEMA=5`): the schema-1
-Parquet summaries and spatial tables, plus the root's own files
-(`uniform_release.json`, `endocrine_objects_by_donor.csv`,
+A uniform root is released under **data schema 5** (`scripts/build_release_data.R --schema 5`,
+`ISLET_DATA_SCHEMA=5`): the schema-1 Parquet summaries and spatial tables, plus
+the root's own files (`uniform_release.json`, `endocrine_objects_by_donor.csv`,
 `protein_phenotype_rules.csv`; `phenotype_rules.csv` only when the root has
 one) and the H5AD's embedding records as `summary/embedding_metadata.json`,
 which the production loader attaches to `prepared()`. The builder refuses to
 package a uniform root as schema 1, because the app would then run with the
-frozen 15-donor behavior without saying so, and it copies the XML and offsets
+earlier schema-1 behavior without saying so, and it copies the XML and offsets
 sidecars beside each linked TIFF, so the release's `images/` is complete even
-though the root links its images from other roots. The candidate built from
-commit `d55680a` is staged under `tmp/ufrc-release-20261022/` (its data
-bundle at `artifacts/release-d55680a/data/`) and was the active release
-`pubapps-2026-10-uniform-v10` on `pubmaigan1` from 2026-10-22 to 2026-10-26, when
-the owner promoted `pubapps-2026-10-uniform-v10-perf2` (commit `0b55429`, Plan A
-Levels 1-2) from the staging instance to production; the earlier release stays on the
-VM for `rollback-release.sh`. Verification, parity, image and deployment evidence of
-every release are recorded in [the readiness record](../docs/ufrc_readiness.md).
-Schema ids 2-4 belonged to the earlier all-donor experiments, whose runtimes and
-capacity figures are historical evidence only; see
+though the root links its images from other roots. The generation9 data release
+was built with `--schema 5 --materialize hardlink --reuse-geometry-root` and is
+the data artifact of the current production descriptor. Verification, parity,
+image and deployment evidence of every release are recorded in
+[the readiness record](../docs/ufrc_readiness.md) and `docs/evidence/`. No legacy
+single-image release remains on the VM as a rollback target; the legacy images were
+archived on 2026-12-09. Schema ids 2-4 belonged to the earlier all-donor
+experiments, whose runtimes and capacity figures are historical evidence only; see
 [the phase-2 contract](../docs/donor_expansion_phase2.md).
 
 ## Fixed production contract
 
 - Rootless Podman and a user Quadlet service; Apptainer is not a supported
   production path.
-- New split releases use a software-only immutable OCI image plus a versioned, read-only app bundle. Existing legacy releases keep their baked-in app until migrated.
+- New split releases use a software-only immutable OCI image plus a versioned, read-only app bundle. No legacy single-image release is served or kept as a rollback target (archived 2026-12-09).
 - App, runtime, and data each retain their own committed provenance and checksums. A deployment descriptor binds the exact compatible combination. Artifact builds export the selected committed revision; unrelated dirty research work is neither included nor changed. Legacy releases retain their original single-commit contract.
 - `data/` is mounted read-only at `/srv/islet-explorer/data`.
 - OME-TIFFs are mounted read-only directly at
@@ -131,9 +102,9 @@ capacity figures are historical evidence only; see
   instance, `runtime/islet-explorer-dev/logs` and `.../tmp`); `/run` and Shiny's
   ephemeral state use bounded tmpfs mounts.
 - Resource guardrails are 2 CPUs, a memory cap per instance (9 GiB production,
-  4 GiB staging; `activate-release.sh --memory`), one numerical-library thread
-  per R worker, and 2,048 PIDs, leaving the 15 GiB VM its own headroom when
-  both instances run. The CPU quota is rendered only where the user session has the
+  4 GiB for the staging instance, which is stopped and masked;
+  `activate-release.sh --memory`), one numerical-library thread
+  per R worker, and 2,048 PIDs, leaving the 15 GiB VM its own headroom. The CPU quota is rendered only where the user session has the
   `cpu` cgroup controller delegated; `pubmaigan1` delegates `memory` and `pids`
   only (2026-10-22), so there the 2-vCPU host size bounds CPU and activation says
   so.
@@ -167,13 +138,13 @@ Core R packages are resolved by `scripts/install_shiny_deps.R` against the
 base-image repository configuration. That inherited snapshot predates the tested
 DuckDB 1.5.2 release, so the production installer obtains that exact CRAN source
 archive and checks its pinned SHA-256 before installation, with compilation
-bounded to two jobs. Production retains the original decoder under the dated
-November 10 remediation window below; the separate dev branch fixes its decoder
-and passes strict validation, with its source provenance in the dev receipt.
+bounded to two jobs. Production stopped relying on the dated DuckDB remediation
+window on 2026-11-05 (its window has expired); the fixed decoder passes strict
+validation, with its source provenance in the dev receipt.
 `destiny` remains pinned to 3.22.0 through Bioconductor 3.21.
 The working branch now contains the exact reviewed DuckDB patch from `378843e`
 (cherry-pick `b5fae5c`), so new builds use the strict fixed decoder. This code
-integration does not change the older image currently serving production.
+integration is in the runtime image now serving production.
 The image build records every resolved R
 package and version at `/opt/islet-explorer-build/R-packages.tsv`; the required
 release scan writes ID-derived CycloneDX, Grype, R-package, Python-package, and
@@ -192,11 +163,11 @@ a zero-High/Critical package scan did not fix or detect both copies. The Python
 lock keeps Pillow **13.0.0** but builds it from source against the patched
 Ubuntu-managed FreeType/Brotli libraries, with two compilation workers.
 
-**Production decision, 2026-11-02; final UI release activated 2026-11-04:** production is within the notice's DuckDB patch window through **2026-11-10 UTC**, and the separate strict DuckDB fix remains in dev. See [the dated decision](../docs/duckdb_remediation_window_20261102.md). Production retains pinned CRAN DuckDB **1.5.2** (archive SHA-256 `55f98a336513a94354f328791c8b94521b9f2e918a57d7e9fe6c0cb6b9a38db6`); the historical backport at `3a12daa` is preserved separately. The isolated dev fix is deployed and strictly validated in the [dev receipt](../docs/evidence/dev_duckdb_deployment_20261103.json). The November 3 display and card-control changes are included in the production UI release recorded at the top of this runbook; the local preview is stopped.
+**DuckDB remediation, recorded history:** the owner's 2026-11-02 decision allowed production a dated DuckDB patch window through its notice deadline, with the strict fix developed separately in dev (see [the dated decision](../docs/duckdb_remediation_window_20261102.md)). Production stopped relying on that deferral on 2026-11-05 at 22:51 UTC, when the strict-gate runtime was promoted, and the window has since expired. The current runtime `split-runtime-20261207-v1` contains the DuckDB patch and passed the strict gate with no deferral. Production formerly retained pinned CRAN DuckDB **1.5.2** (archive SHA-256 `55f98a336513a94354f328791c8b94521b9f2e918a57d7e9fe6c0cb6b9a38db6`); the historical backport at `3a12daa` is preserved separately. The dev fix was recorded in the [dev receipt](../docs/evidence/dev_duckdb_deployment_20261103.json).
 
-`scan-image.sh` runs this checkout's `verify-brotli.py` inside the immutable image, with no network or data mounts. The original production decoder has the known result `0`/error `-9`. `evaluate-brotli-report.py` accepts that single complete finding during the recorded window and emits `RESULT=pass-with-duckdb-remediation-window`, with the raw failure, authorization copy and deadline bound by hash. New fixed builds must return `0`/error `-17` and pass the reviewed source-provenance check without a deferral. Pillow/Ubuntu/Node failures, unknown decoder behavior, crashes, timeouts, missing evidence and other High/Critical findings still block. No general CVE suppression is added.
+`scan-image.sh` runs this checkout's `verify-brotli.py` inside the immutable image, with no network or data mounts. The original production decoder has the known result `0`/error `-9`. `evaluate-brotli-report.py` accepted that single complete finding during the recorded window (expired; that path is now inactive) and emitted `RESULT=pass-with-duckdb-remediation-window`, with the raw failure, authorization copy and deadline bound by hash. New fixed builds must return `0`/error `-17` and pass the reviewed source-provenance check without a deferral. Pillow/Ubuntu/Node failures, unknown decoder behavior, crashes, timeouts, missing evidence and other High/Critical findings still block. No general CVE suppression is added.
 
-`generate-release-manifest.sh` verifies those hashes, the exact authorization and its date. It records the decision/deadline in `release.env`; `verify-release.sh`, including `--quick`, rejects an invalid or expired deferral. Copy the updated release tooling when staging the new release. The raw finding remains unresolved in production until the separately validated dev fix is promoted. Old strict-gate evidence stays unchanged; rescan the exact current candidate into a fresh evidence directory. No extra approval is needed for the already-authorized DuckDB window. Scientific/data acceptance and runtime checks remain required.
+`generate-release-manifest.sh` verifies those hashes, the exact authorization and its date. It records the decision/deadline in `release.env`; `verify-release.sh`, including `--quick`, rejects an invalid or expired deferral. Copy the updated release tooling when staging the new release. The raw finding was resolved in production on 2026-11-05 when the validated fix was promoted. Old strict-gate evidence stays unchanged; rescan the exact current candidate into a fresh evidence directory. Scientific/data acceptance and runtime checks remain required.
 
 For a future candidate, the valid-data check below is available. Its successful
 runs on the completed patched dev image are recorded in the [dev fix evidence](../docs/dev_duckdb_fix_20261102.md). Set `IMAGE_ID` to its immutable
@@ -354,8 +325,8 @@ these old activation assumptions.
 On the data-build host, generate the one authoritative runtime bundle. Its
 `images/` subtree is part of that bundle and its `manifest.json` binds the data
 schema, the source commit and the OME-TIFF count. The output directory must not
-already exist. A uniform 20-donor root takes `--schema 5`; the frozen 15-donor
-root under `data/` took `--schema 1`. The builder checks the root against the
+already exist. A uniform 20-subject root takes `--schema 5`; the earlier
+frozen root under `data/` took `--schema 1`. The builder checks the root against the
 schema and refuses the wrong one. Set `RETICULATE_PYTHON` to the app's
 interpreter first (the H5AD is read through it).
 
@@ -378,9 +349,9 @@ Rscript scripts/verify_release_parity.R \
   --output-prefix /staging/islet-explorer-evidence/pubapps-2026-01/release-parity
 ```
 
-Use `--materialize copy` for the reviewer bundle so subsequent edits to canonical
-inputs cannot change the release through shared inodes. Hardlinks are only a
-space-saving option for disposable local tests.
+`--materialize copy` keeps a release independent of later edits to canonical
+inputs; the generation9 data release instead used `--materialize hardlink`
+(with `--reuse-geometry-root`) to avoid duplicating the unchanged files.
 For legacy baked-app releases, the builder and image share one clean Git
 commit; legacy activation compares the OCI revision, data manifest, and release
 metadata. Split releases retain separate app, runtime-build, and data-producer
@@ -448,7 +419,7 @@ ssh hpg ssh pubmaigan1 mkdir -p "${RELEASE_DIR}/data" "${RELEASE_DIR}/attestatio
 
 # From the workstation, substituting the staged release root. Only reuse the
 # previous image tree after confirming its entire hash matches the candidate.
-PREVIOUS='pubapps-2026-11-components-v1'
+PREVIOUS='<previous-release-id>'
 ssh hpg ssh pubmaigan1 cp -al \
   "${PROJECT_ROOT}/releases/${PREVIOUS}/data/images" "${RELEASE_DIR}/data/images"
 rsync -a --partial --info=progress2 --exclude='data/images/***' -e "${HOP}" \
@@ -491,7 +462,7 @@ subtree, and rejects symlinks that escape the release plus filenames associated
 with credentials or mutable backups. Supply the independently reviewed OME-TIFF
 count as the sixth argument; generation rejects a different staged count and
 writes `MANIFEST_VERSION=2` and `EXPECTED_IMAGES` into the hashed `release.env`.
-The preserved 15-donor runtime uses data schema `1`; the uniform 20-donor root
+The earlier frozen runtime used data schema `1`; the uniform 20-subject root
 uses schema `5`, and `verify-release.sh` checks that a schema-5 data manifest
 declares the same image count and every uniform-root artifact. Schema ids 2-4
 were the retired all-donor experiments and never an accepted contract. The
@@ -580,7 +551,15 @@ deploy/activate-release.sh \
   --local-data /local/<service-account>/releases
 ```
 
+Production currently runs without `--local-data` (its `LOCAL_DATA` is empty), so
+omit that option for the current release.
+
 ### Staging instance
+
+The staging instance `islet-explorer-dev` has been stopped and masked since
+2026-12-09 (only production runs); starting the masked unit fails until it is
+unmasked (`systemctl --user unmask`, then `start`). This section records the
+procedure and the earlier layout.
 
 UFRC pairs every application hostname with a development one
 (`devislet-explorer.rc.ufl.edu` beside `islet-explorer.rc.ufl.edu`, both on the
@@ -641,7 +620,7 @@ deploy/rollback-release.sh \
 
 Never edit an active release or point the service at a mutable image tag. Build
 and verify a new release, then activate it. Keep at least the active and previous
-image/data pairs until the new release has survived a VM reboot test.
+image/data pairs until the new release has survived a VM reboot test (no reboot test is recorded since early November).
 
 ## 4. UFRC reverse-proxy and Basic-Auth acceptance
 
@@ -722,7 +701,9 @@ checks on both hostnames (anonymous `401` on the app, the Avivator entry
 point, the three image aliases, both sidecars, the download route and the
 WebSocket; authenticated `200`, the exact 16-byte `206`, `101` on Shiny
 Server's SockJS route, which is the verifier's default WebSocket path since
-that day). The run from a clean non-UF network with the reviewer credential is
+that day). Later 15/15 runs are recorded for 2026-11-04 and 2026-11-19 (production
+and dev); none is recorded for the 2026-12-09 releases. The run from a clean non-UF
+network with the reviewer credential is not recorded since early November and is
 still required.
 
 Before reviewer credentials are released, use a clean non-UF browser/network to
@@ -730,7 +711,7 @@ verify the required route behavior:
 
 1. An unauthenticated request to the site and to a TIFF returns `401`.
 2. The neutral reviewer credential unlocks all four tabs and their CSV exports.
-3. Plot, Trajectory/PAGA, Viewer, and Spatial match the frozen manuscript data.
+3. Plot, Trajectory/PAGA, Viewer, and Spatial match the released v33 generation9 data.
 4. The Viewer streams rather than downloads a complete TIFF and the Shiny
    WebSocket stays connected through long interactions.
 5. Directory listing, direct release-data access, and access outside the application
@@ -829,11 +810,18 @@ which is rendered twice) over their link, plus two one-time costs per R process
 
 ## Independent app, runtime, and data releases
 
-This is the **development-only migration and app-release procedure**. It
+This is the **production release procedure** (the 2026-12-09 releases used it). It
 describes commands and acceptance requirements; dated evidence records their
 actual completion. Keep production and both sites' authentication, network
 bindings, and proxy configuration unchanged. The earlier full-release
 instructions remain the legacy path and rollback reference.
+
+The worked examples below that name `islet-explorer-dev` record the 2026-11-05
+development migration; the dev instance is now masked, so for a production release
+omit `--instance`, `--port` and `--memory` (the production defaults apply) and bind
+the checked descriptor with `activate-release.sh --expected-descriptor`. The
+2026-12-09 releases ran as preflight, stage, loopback smoke (VM port 3879, 2 GiB),
+activate (bindings copied from `active.state`) and verify.
 
 The ordinary app release packages all app code and assets, including cards,
 plots, controls, downloads, and client-side behavior. There is no palette or UI
@@ -885,7 +873,7 @@ command that runs them or independently proves an operator's assertion.
 The development PubApp completed initial split activation, rollback to the legacy
 release, reactivation, a subsequent app-only update, and rollback to the previous
 split descriptor. The final selected deployment is
-`split-dev-20261105-v1`, app `app-v5` at
+the 2026-11-05 development descriptor (app `app-v5`) at
 `b4867688c13a772a76527d8e547f1b0e11bdf4af`. The temporary component-change
 acceptance app was `app-v6` at `2f123ec3e2cacf5d5e9c8d53499fa0e2cb92c783`;
 its head metadata component was observed after update and absent after rollback.
@@ -947,7 +935,7 @@ changes are never silently released. Use fresh IDs and directories; artifacts
 cannot be overwritten.
 
 ```bash
-REPO=/data/panc_CODEX/Islet-Explorer
+REPO=/home/smith6jt/panc_CODEX/Islet-Explorer
 BUILD_PROJECT="$REPO/tmp/split-release-build"
 REVISION='<full-committed-split-revision>'
 RUNTIME=runtime-split-v1
@@ -971,7 +959,7 @@ python3 "$REPO/deploy/release-artifacts.py" package-app \
 ```
 
 Before transferring, inspect actual VM capacity. A read-only check on November 5
-found only 3.6 GB free on `/local` (the Podman store) and 29 GB on `/pubapps`.
+found only 3.6 GB free on `/local` (the Podman store) and 29 GB on `/pubapps`; on 2026-12-09 `/local/maigan` had 2.1 GB free and the project share 12.5 GB after staging.
 Measure the new image's additional layer requirements; do not delete active or
 rollback images/data to force it to fit. Resolve a capacity shortage before load.
 Stage the committed tooling into a new versioned directory, not over the tooling

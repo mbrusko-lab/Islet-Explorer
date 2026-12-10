@@ -8,7 +8,7 @@ This guide follows the data from the source images to the reviewed app and its r
 
 **Production is live** at
 [Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/) with
-`pubapps-2026-11-ui-corrections-22bb011`. Its schema-5 20-donor data passed all
+`pubapps-2026-11-ui-corrections-22bb011`. Its schema-5 20-subject data passed all
 25 parity checks against the canonical component-app-v2 sources; it retains the
 accepted endocrine membership and non-endocrine methods. The image/UI source is
 `22bb011`; the data and release manifest are bound in the
@@ -68,8 +68,8 @@ Paths below are relative to `/data/panc_CODEX/Islet-Explorer` unless marked othe
 
 | Input or output | Location and purpose |
 |---|---|
-| Cohort | `scripts/uniform/cohort.csv`; 20 donors. `scripts/excluded_donors.csv` excludes donor 78 throughout the app and analysis. |
-| Donor metadata | `scripts/uniform/donor_metadata.csv`, derived from the nPOD export by `scripts/build_donor_metadata.py`. Donor 112's age is 3.72. Do not carry an older app age forward. |
+| Cohort | `scripts/uniform/cohort.csv`; 20 subjects. `scripts/excluded_donors.csv` excludes subject 78 throughout the app and analysis. |
+| Subject metadata | `scripts/uniform/donor_metadata.csv`, derived from the nPOD export by `scripts/build_donor_metadata.py`. Subject 112's age is 3.72. Do not carry an older app age forward. |
 | Source QuPath project | `/data/QuPath_Projects/QuPath_project_IsletExplorer`; cohort records identify source entries, image files, and Tissue outlines. |
 | Frozen v19 app root | `data/development/uniform-20donor-20261029-v19` |
 | Matching v19 typing archive | `data/development/uniform-20donor-20261027/superseded/typing-v19-20261030/typing`; use its hashes, not a similarly named current working folder. |
@@ -79,7 +79,7 @@ Paths below are relative to `/data/panc_CODEX/Islet-Explorer` unless marked othe
 | Comparison evidence | `output/v19_v20_component_comparison_20261102/`; source-selection evidence is in `output/v19_selection_20261102/`. |
 | Frozen QuPath reviews | `data/development/qupath-review-20261029-v19/project.qpproj` and `data/development/qupath-review-20261030-v20/project.qpproj` |
 
-Both frozen app roots contain the same 3,199,606 eligible cell UUIDs from 3,525,977 detections and the same 20 donors. Exact UUID-to-label and coordinate checks, source hashes, donor tables, and image inventory are recorded in `output/v19_selection_20261102/source_audit_r2.json` and `donor_scope_audit.json`. The original report is retained beside the revision. These checks establish provenance and parity, not that every cell call is correct.
+Both frozen app roots contain the same 3,199,606 eligible cell UUIDs from 3,525,977 detections and the same 20 subjects. Exact UUID-to-label and coordinate checks, source hashes, subject tables, and image inventory are recorded in `output/v19_selection_20261102/source_audit_r2.json` and `donor_scope_audit.json`. The original report is retained beside the revision. These checks establish provenance and parity, not that every cell call is correct.
 
 Before starting a new run, record the selected input roots, resolved symlink targets, image hashes, cohort and metadata hashes, code commit, model/configuration, and intended component change. Read `uniform_release.json` in an app root and the processing run's provenance instead of treating its folder name as a version guarantee. Keep source images, archived typing, accepted geometry, and prior app roots unchanged.
 
@@ -287,7 +287,7 @@ their source and natural calls, marker states and reasons. Existing Tissue
 labels and untargeted identities remain unchanged. Source unresolved counts
 remain provenance; final unnamed endocrine definitions and boundary
 placeholders must both be zero. The audit reports all unclassified counts and
-source transitions by donor; do not force a desired count by hiding rows or
+source transitions by subject; do not force a desired count by hiding rows or
 restoring unsupported old labels.
 The release builder verifies the evidence and rejects actual unresolved
 assignments, conflicting definitions or broken provenance; a historical review
@@ -325,11 +325,11 @@ Assembly is a fresh derived output, separate from a processing run. The current 
   --workers 6 --include-collagen-iv
 ```
 
-`--donor-source` supplies the existing donor/image-link source; it does not select that root's old phenotypes. The explicit nPOD metadata table supplies the authoritative current donor fields. Check the actual source coverage before running. `--include-collagen-iv` retains the instructed structure endpoints. Selected-component schema `/2` requires `--endocrine-object-audit` to identify the passing classifier-lineage report produced by the preceding build stage. Assembly rechecks its input hashes against the actual candidate; a report copied from another run is insufficient.
+`--donor-source` supplies the existing donor/image-link source; it does not select that root's old phenotypes. The explicit nPOD metadata table supplies the authoritative current subject fields. Check the actual source coverage before running. `--include-collagen-iv` retains the instructed structure endpoints. Selected-component schema `/2` requires `--endocrine-object-audit` to identify the passing classifier-lineage report produced by the preceding build stage. Assembly rechecks its input hashes against the actual candidate; a report copied from another run is insufficient.
 
-Assembly rebuilds the app's cell labels, per-object core/peri summaries, marker displays, spatial records, structure endpoints, donor counts, and embedding inputs. It records input provenance in `uniform_release.json`. Core membership uses the cell centroid. The peri region is a 20 µm ring within Tissue with endocrine objects removed. A cell can belong to multiple peri regions. Singles are counted and shown, but are not islet-level analysis rows or separate core/peri objects.
+Assembly rebuilds the app's cell labels, per-object core/peri summaries, marker displays, spatial records, structure endpoints, subject counts, and embedding inputs. It records input provenance in `uniform_release.json`. Core membership uses the cell centroid. The peri region is a 20 µm ring within Tissue with endocrine objects removed. A cell can belong to multiple peri regions. Singles are counted and shown, but are not islet-level analysis rows or separate core/peri objects.
 
-The saved composition UMAP and Leiden use the Beta, Alpha, Delta, and CHGA+ hormone-negative shares of core endocrine cells. They require at least ten total core cells and finite shares. DPT and PAGA use objects with at least four total core cells and a nonzero input profile. Each retained phenotype contributes a normalized count and three normalized sums of cell-outline overlap with nerves, lymphatics and blood vessels. Raw pseudotime starts at a measured ND object selected using each ND donor’s profiles with a high core beta-cell fraction. Larger values indicate greater diffusion distance from that object. The Harmony protein embedding is retained as a separate record. Rebuild these derived representations when component identities change. [Trajectory methods](../app/shiny_app/docs/trajectory.md#diffusion-pseudotime-root)
+The saved composition UMAP and Leiden use the Beta, Alpha, Delta, and CHGA+ hormone-negative shares of core endocrine cells. They require at least ten total core cells and finite shares. DPT and PAGA use objects with at least four total core cells and a nonzero input profile. Each retained phenotype contributes a normalized count and three normalized sums of cell-outline overlap with nerves, lymphatics and blood vessels. Raw pseudotime starts at a measured ND object selected using each ND subject’s profiles with a high core beta-cell fraction. Larger values indicate greater diffusion distance from that object. The Harmony protein embedding is retained as a separate record. Rebuild these derived representations when component identities change. [Trajectory methods](../app/shiny_app/docs/trajectory.md#diffusion-pseudotime-root)
 
 The `named_four/1` contract uses those same four types in every endocrine cell
 total and composition denominator. An object with zero named intra endocrine
@@ -338,7 +338,7 @@ are unavailable. The app displays and offers only reported cell identities.
 The processing identity records and component audit preserve the evidence
 for every assignment.
 
-Verify the exact donor inventory, UUID uniqueness, all required files and image links, matching counts across cell and summary tables, excluded-donor absence, and consistent endocrine/immune definitions between assembly and UI. The corrected exporter preserves binary `Ki67_pos` in cell types, per-object cells, donor cells and cell-distance tables, with per-image measurement/level provenance in `uniform_release.json`. It verifies every state against the selected upstream measurement. The release parity check verifies those states survive runtime conversion. Ki67 is not an identity or a new embedding input. Both frozen v19 and v20 omit this field. The accepted component release includes the immune-gradient correction for `Hematopoietic CD45+`, which the earlier v20 dev app's list omitted.
+Verify the exact subject inventory, UUID uniqueness, all required files and image links, matching counts across cell and summary tables, excluded-subject absence, and consistent endocrine/immune definitions between assembly and UI. The corrected exporter preserves binary `Ki67_pos` in cell types, per-object cells, subject cells and cell-distance tables, with per-image measurement/level provenance in `uniform_release.json`. It verifies every state against the selected upstream measurement. The release parity check verifies those states survive runtime conversion. Ki67 is not an identity or a new embedding input. Both frozen v19 and v20 omit this field. The accepted component release includes the immune-gradient correction for `Hematopoietic CD45+`, which the earlier v20 dev app's list omitted.
 
 The release builder and parity verifier reject unresolved endocrine definitions or disagreement with the app endocrine aggregate. Removing unnamed cells only from a denominator is not a correction. Preserve the failing report and return to the input discrepancy.
 
@@ -376,7 +376,7 @@ running shell script: the retained binder attempt exited 127 after a wrapper
 edit, although the data were unchanged. Keep that failed log and recover with
 a new, fixed wrapper after checking the completed steps and current bindings.
 
-The tracked commands and complete instructions are in [deploy/README.md](../deploy/README.md). Data packaging uses `scripts/build_release_data.R --schema 5`, then `scripts/verify_release_data.R --mode full --schema 5` and `scripts/verify_release_parity.R`. The app interpreter for those R operations is selected by `RETICULATE_PYTHON=/home/smith6jt/.local/share/islet-explorer-py/bin/python`. Schema 1 belongs to the frozen 15-donor release, not this 20-donor workflow.
+The tracked commands and complete instructions are in [deploy/README.md](../deploy/README.md). Data packaging uses `scripts/build_release_data.R --schema 5`, then `scripts/verify_release_data.R --mode full --schema 5` and `scripts/verify_release_parity.R`. The app interpreter for those R operations is selected by `RETICULATE_PYTHON=/home/smith6jt/.local/share/islet-explorer-py/bin/python`. Schema 1 belongs to the frozen 15-subject release, not this 20-subject workflow.
 
 For v2, packaging and full byte verification passed on the copied `e5689f6`
 bundle. The original parity result remains 24/25: `signed_dist` was accidentally
@@ -385,7 +385,7 @@ differences were at most `7.105427357601002e-15`, below the existing `1e-12`
 measurement tolerance. Validator `d3ec00e` retains distance in the comparison
 and row ordering while keeping categorical keys, binary states and duplicate
 multiplicity exact. Its full real-data state check passes all 3,199,606 cells,
-20 donor exports and 4,848 object exports; an independent source-UUID check
+20 subject exports and 4,848 object exports; an independent source-UUID check
 confirms exact coordinates, labels and all 78,680 Ki67-positive states.
 `Rscript scripts/tests/test_release_parity.R` passes, including regression
 controls that still reject changed/nonbinary flags, missing duplicate rows and
@@ -449,10 +449,10 @@ The November 3 display and card-control changes are included in the production i
 ### Card Controls In The Local Review Candidate
 
 The [card controls guide](card_controls_update_20261103.md) documents the November 3
-successor. Composition By Donor uses grouped **Include Phenotypes** checkboxes and a
+successor. Composition By Subject uses grouped **Include Phenotypes** checkboxes and a
 shared phenotype palette. Its plotted percentages normalize over included categories;
 CSV also retains original-denominator percentages. The two PAGA plots share one fitted
-graph and have independent color menus. Spatial keeps the shared donor selection visible,
+graph and have independent color menus. Spatial keeps the shared subject selection visible,
 sizes the tissue map to its card width, and uses a multicolumn legend. Distance profile
 controls separate view, grouping and axis choices. The **Macrophage filtering** control splits macrophages by Gal3 status, and additive views contain disjoint leaf categories.
 
@@ -568,6 +568,6 @@ The handoff carries the actual commit range, changed-file list, evidence receipt
 5. **Completed for production:** the security owner staged and bound the matching pair, handled the production mask, activated the healthy service and passed all 15 public access checks and 49 authenticated browser checks. The [deployment record](container_security_20261102.md) binds the actual live production outcome. The separate strict-DuckDB [dev release](evidence/dev_duckdb_deployment_20261103.json) also completed activation and its access/browser checks.
 6. Complete the remaining outside-network and reboot acceptance work according to [UFRC readiness](ufrc_readiness.md), and review the separately patched DuckDB dev release before any production promotion. Preserve prior evidence and recipient workspaces when delivering the new grouped changes.
 
-Hypothesis work remains a separate analysis stream; follow the [app-based hypothesis plan](app_based_hypothesis_plan_20261026.md) and [research workflow](../scripts/research/README.md). Retain its approved definitions and historical outputs under `output/app_hypotheses_20261026/`; the typing correction is not permission to rerun or reinterpret it against a new data root automatically. CODEX INS intensity is not an approved quantitative between-donor hypothesis endpoint under the owner's acquisition clarification. Report measurements and technical evidence without adding biological interpretations beyond the approved plan.
+Hypothesis work remains a separate analysis stream; follow the [app-based hypothesis plan](app_based_hypothesis_plan_20261026.md) and [research workflow](../scripts/research/README.md). Retain its approved definitions and historical outputs under `output/app_hypotheses_20261026/`; the typing correction is not permission to rerun or reinterpret it against a new data root automatically. CODEX INS intensity is not an approved quantitative between-subject hypothesis endpoint under the owner's acquisition clarification. Report measurements and technical evidence without adding biological interpretations beyond the approved plan.
 
 The practical stopping rule is simple: a reproducible inconsistency stays visible and blocks acceptance until its evidence-supported correction is recorded. Neither changing a label count nor successfully launching Shiny makes the scientific inputs accurate.

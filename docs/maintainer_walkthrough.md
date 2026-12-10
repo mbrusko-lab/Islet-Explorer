@@ -6,7 +6,7 @@ Prepared 2026-09-10 for a maintainer experienced with R, Python, Linux, and Git,
 
 This walkthrough describes the inspected checkout, its retained release records, and UF's public documentation checked on this date. It does not attest that the requested UFRC endpoint is configured or approved. No deployment or scientific recomputation was performed for this walkthrough.
 
-> **Status update, 2026-10-15:** Sections 14–16 below preserve the September 2026 meeting brief and are historical. The owner confirms the instance request form was submitted with UFRC ticket `83810` on 2026-08-31. UFIT canceled individual assessment `IRM-456246` on 2026-10-15 and stated that the project will be added to the PubApps master assessment. The local app is offline pending uniform reprocessing of the remaining 20 donors; donor 78/HDL078 is permanently excluded. Use the [current UFRC launch-preparation note](ufrc_launch_preparation_20261015.md) for coordination status and the [uniform reprocessing plan](uniform_reprocessing_plan_20261015.md) for processing gates.
+> **Status update, 2026-10-15:** Sections 14–16 below preserve the September 2026 meeting brief and are historical. The owner confirms the instance request form was submitted with UFRC ticket `83810` on 2026-08-31. UFIT canceled individual assessment `IRM-456246` on 2026-10-15 and stated that the project will be added to the PubApps master assessment. The local app is offline pending uniform reprocessing of the remaining 20 subjects; subject 78/HDL078 is permanently excluded. Use the [current UFRC launch-preparation note](ufrc_launch_preparation_20261015.md) for coordination status and the [uniform reprocessing plan](uniform_reprocessing_plan_20261015.md) for processing gates.
 
 **1. The architectural model to keep in your head**
 
@@ -71,7 +71,7 @@ Islet-Explorer/
 
 Read these first: `docs/ufrc_readiness.md`, `deploy/README.md`, `deploy/islet-explorer.container.in`, `deploy/shiny-server.conf`, `app/shiny_app/app.R`, and `app/shiny_app/R/01_runtime_data_backend.R`. They establish status, contract, process supervision, routing, session structure, and data access respectively.
 
-The full working directory is much larger than the runtime release. The initial metadata survey found 5,214 per-islet CSVs under `data/cells/`, 15 donor CSVs, and 60 image-store entries: 15 TIFFs plus metadata and offset sidecars/aliases. It measured about 108.24 GiB in the local image tree and 1.81 GiB in `data/`, without following symlinks. The `tmp/` tree includes multiple staged releases and build evidence. These sizes are logical file sizes, not deduplicated physical storage accounting.
+The full working directory is much larger than the runtime release. The initial metadata survey found 5,214 per-islet CSVs under `data/cells/`, 15 subject CSVs, and 60 image-store entries: 15 TIFFs plus metadata and offset sidecars/aliases. It measured about 108.24 GiB in the local image tree and 1.81 GiB in `data/`, without following symlinks. The `tmp/` tree includes multiple staged releases and build evidence. These sizes are logical file sizes, not deduplicated physical storage accounting.
 
 Git tracks 225 entries at the inspected revision: 224 files/symlinks and one submodule reference. Most scientific assets, installed environments, and temporary files are ignored. A Git clone therefore cannot reproduce the full data-bearing workspace by itself. `.gitignore` also does not remove anything already tracked or erase history.
 
@@ -93,9 +93,9 @@ For example, changing a Plot filter updates an input over the Shiny connection, 
 | `mod_plot_ui.R` / `mod_plot_server.R` | Plot controls, filtering, distributions, exports, and selection events |
 | `mod_trajectory_ui.R` / `mod_trajectory_server.R` | Composition trajectory, count-range selection, linked views, PAGA, and exports |
 | `mod_viewer_ui.R` / `mod_viewer_server.R` | Image selection and local Avivator embedding |
-| `mod_spatial_ui.R` / `mod_spatial_server.R` | Neighborhood summaries, donor tissue views, distance analyses, and exports |
+| `mod_spatial_ui.R` / `mod_spatial_server.R` | Neighborhood summaries, subject tissue views, distance analyses, and exports |
 | `mod_statistics_*`, `mod_inflammation_*`, `mod_ai_assistant_*` | Retained optional modules; their UI and server wiring are gated off in the reviewer profile |
-| `paga_layout.R` / `balanced_trajectory.R` | Registered pseudotime and PAGA layout (`trajectory_registered()`, `paga_result()`) and the Trajectory tab's donor-weighted bins, fractions, labels and provenance; `python/paga_pseudotime.py` is the retired live fit |
+| `paga_layout.R` / `balanced_trajectory.R` | Registered pseudotime and PAGA layout (`trajectory_registered()`, `paga_result()`) and the Trajectory tab's subject-weighted bins, fractions, labels and provenance; `python/paga_pseudotime.py` is the retired live fit |
 | `barlow_pseudotime.R` | Composition feature table and cell-type ratio values; its diffusion fit is unused |
 | `spatial_helpers.R`, `segmentation_helpers.R`, `drilldown_helpers.R` | Data queries, indexed geometry access, and per-islet cell loading/rendering |
 | `viewer_helpers.R` | Controlled image/path selection and viewer configuration |
@@ -116,7 +116,7 @@ The release builder invokes the scientific preparation code and converts its out
 | App H5AD, interpreted through preparation functions | `summary/core_area.parquet`, `targets.parquet`, `markers.parquet`, `islets.parquet`, `combined_pairs.parquet` | Small prepared summaries loaded once per worker |
 | `cell_distance.csv` | `spatial/cell_distance.parquet` | Selective distance/composition queries |
 | `signed_distance_kde.csv` | `spatial/signed_distance_kde.parquet` | Signed-distance analysis |
-| `donors/*.csv` | `spatial/tissue/case_id=<id>/<id>.parquet` | Partitioned donor tissue lookup |
+| `donors/*.csv` | `spatial/tissue/case_id=<id>/<id>.parquet` | Partitioned subject tissue lookup |
 | `json/*.geojson` or `gson/*.geojson.gz` | `geometry/*.gpkg` | Spatially indexed segmentation reads |
 | `cells/*.csv` | `cells/*.csv` | Small direct lookups per selected islet |
 | Trajectory H5AD and selected lookup/rule/metadata CSVs | Same selected filenames | Scientific runtime inputs and provenance |
@@ -138,7 +138,7 @@ The retained `5809be4` data manifest reports:
 | Combined-pair definitions | 21 |
 | Cell-distance rows | 2,649,654 |
 | Signed-distance KDE rows | 348,930 |
-| Donor-tissue rows across partitions | 2,649,654 |
+| Subject-tissue rows across partitions | 2,649,654 |
 | Geometry files | 15 |
 | Per-islet cell CSV files | 5,214 |
 
@@ -371,7 +371,7 @@ There are several streams, with different producers and custodians:
 | SSH/host administration | VM and access infrastructure | UFRC administrative/security records |
 | Build/deployment evidence | CI and release scripts | Restricted durable release record |
 
-The authored R logger emits allowlisted JSON event fields rather than raw selected donor values or exception text. This improves minimization, but dependencies and the proxy can still produce their own output. A framework log and a proxy access log need separate review.
+The authored R logger emits allowlisted JSON event fields rather than raw selected subject values or exception text. This improves minimization, but dependencies and the proxy can still produce their own output. A framework log and a proxy access log need separate review.
 
 Confirm the actual Podman log driver and whether `podman logs` and the journal overlap. Confirm that UFRC's collector receives the intended streams, where access is controlled, what retention applies, and who owns rotation/cleanup. Successful-session worker files are not retained indefinitely by Shiny Server, so collection timing matters.
 
@@ -398,7 +398,7 @@ Examples and scientific counts earlier in this walkthrough describe the frozen
 | Provisioning | Owner reported a VM; local assessment review and assigned host/account/SSH/proxy details remain pending |
 | Frozen candidate | Source `5809be4`; image/security, full hashes, and 22 real-data parity checks recorded as passing |
 | Current checkout | `000e970`, whose committed change from `5809be4` is the readiness documentation |
-| Working changes | Offline cohort preparation, donor provenance/import validation, explicit release image counts and rollback support, hosted-runner package-source repair, and migration documentation |
+| Working changes | Offline cohort preparation, subject provenance/import validation, explicit release image counts and rollback support, hosted-runner package-source repair, and migration documentation |
 | Expanded sources | 6090 verified against its raw planes; distinct 6539 reconstructed and pixel-validated; use the corrected six-image inventory |
 | Expanded science | All six additions completed offline preparation: 943,068 cell objects and 2,989 independently checked islet-core counts. Original phenotype method remains unrecovered; biological review and joint analysis are pending |
 | Browser evidence | Native production-profile checks recorded; not final external proxy acceptance |
@@ -431,7 +431,7 @@ The populated request form asks for the purpose, audience, data categories, comp
 
 **16. A concise technical briefing you can give UFRC**
 
-> We are deploying Islet Explorer for confidential journal review under the existing request and assessment. The selected profile has four Shiny tabs and serves a fixed scientific release and 15 donor OME-TIFFs. The application is packaged as an immutable OCI image for rootless Podman, supervised by a user Quadlet service. Scientific inputs are read-only; only temporary files and operational logs are writable. DuckDB is embedded and reads local Parquet, so no network database service is required. There are no Slurm submissions, server uploads, or configured production external AI/API calls. We need whole-site Basic Auth at the HTTPS proxy, persistent Shiny WebSocket support, and correct HTTP byte-range delivery for TIFFs. Our current service requests VM loopback port 3838; we need your confirmed reachable proxy target, assigned host/account/storage details, log-collection arrangement, and production acceptance process. We have retained candidate-specific build, scan, data integrity, and scientific parity evidence.
+> We are deploying Islet Explorer for confidential journal review under the existing request and assessment. The selected profile has four Shiny tabs and serves a fixed scientific release and 15 subject OME-TIFFs. The application is packaged as an immutable OCI image for rootless Podman, supervised by a user Quadlet service. Scientific inputs are read-only; only temporary files and operational logs are writable. DuckDB is embedded and reads local Parquet, so no network database service is required. There are no Slurm submissions, server uploads, or configured production external AI/API calls. We need whole-site Basic Auth at the HTTPS proxy, persistent Shiny WebSocket support, and correct HTTP byte-range delivery for TIFFs. Our current service requests VM loopback port 3838; we need your confirmed reachable proxy target, assigned host/account/storage details, log-collection arrangement, and production acceptance process. We have retained candidate-specific build, scan, data integrity, and scientific parity evidence.
 
 For the 2026-09-16 assessment meeting, add that the retained release above has
 15 images and the separate expansion targets 21 (20 nPOD, one HPAP). The new

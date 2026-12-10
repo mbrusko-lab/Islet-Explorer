@@ -6,12 +6,12 @@ Recorded 2026-09-19 from the owner's corrections and direct review of the two
 supplied literature PDFs. It records the workflow proposed at that time; it
 does not claim that a new cell classifier or trajectory was accepted.
 
-**September 29 scope update:** For the current six-donor expansion, the owner
+**September 29 scope update:** For the current six-subject expansion, the owner
 directs use of the exact original phenotype rules, numeric gates and scVI
 weights/preprocessing after those artifacts are recovered and verified. The
-nine-marker enhancement below is deferred. A validated common 21-donor
+nine-marker enhancement below is deferred. A validated common 21-subject
 trajectory, UMAP and Leiden refit may change derived outputs for the original
-donors while their IDs, geometry, measurements, missingness and phenotype labels
+subjects while their IDs, geometry, measurements, missingness and phenotype labels
 stay fixed. See [the current phase-2 contract](donor_expansion_phase2.md).
 
 ## September 19 requirements (deferred for this expansion)
@@ -35,7 +35,7 @@ by the historical count-based implementation.
 
 | Reference | Cell typing | Trajectory observation and inputs | Relevant distinction |
 |---|---|---|---|
-| [Barlow2025.pdf](../literature/Barlow2025.pdf), Table 2 p.6; methods pp.20-21; Figure 2 p.8 | Donor-normalized marker profiles, hierarchical clustering and annotation, checked on original images | One islet; cell-type counts separately in the core and 20-um surround, divided by core endocrine-cell count, then log-transformed; PAGA with cosine neighbors, k=15 and Leiden resolution 1 | Direct reference for our composition measurement. Table 2 deliberately assigns different marker subsets to broad and immune/endocrine typing; some markers serve downstream functional analyses. |
+| [Barlow2025.pdf](../literature/Barlow2025.pdf), Table 2 p.6; methods pp.20-21; Figure 2 p.8 | Subject-normalized marker profiles, hierarchical clustering and annotation, checked on original images | One islet; cell-type counts separately in the core and 20-um surround, divided by core endocrine-cell count, then log-transformed; PAGA with cosine neighbors, k=15 and Leiden resolution 1 | Direct reference for our composition measurement. Table 2 deliberately assigns different marker subsets to broad and immune/endocrine typing; some markers serve downstream functional analyses. |
 | [Bodenmiller2025.pdf](../literature/Bodenmiller2025.pdf), methods pp.27-29; Figure 1 p.40, legend pp.15-16 | Hierarchical annotation using PhenoGraph/Leiden and two normalizations; three-of-four agreement, otherwise ambiguous | One identified beta cell; 28 lineage/functional marker expression features, diffusion map followed by Slingshot | Supports typing before analysis of marker state within a cell population. This is not Barlow's islet composition trajectory or endocrine-count normalization. |
 
 The Barlow file is the April 2025 version of record of *The extra-islet
@@ -47,7 +47,7 @@ outcome-independent root selection and no disease-order tuning.
 
 The Bodenmiller file is Steenbuck et al.'s March 11, 2025 preprint, *Imaging mass
 cytometry reveals early beta-cell dysfunction and changes in immune signatures
-during type 1 diabetes progression in human pancreata*: 88 donors, approximately
+during type 1 diabetes progression in human pancreata*: 88 subjects, approximately
 10,000 islets and 16 million cells. It reports no supplied trajectory start,
 leaf or cluster labels. That does not establish an assumption-free ordering.
 Its heatmap summarizes expression within beta cells by ROI. Its separate
@@ -59,7 +59,7 @@ ProINS, PDX1 and NKX6.1. Our HLADR is not HLA-ABC.
 
 ## Prior typing work must be reconciled, not discarded
 
-The active all-donor rules in `data/phenotype_rules.csv` use 15 markers. None of
+The active all-subject rules in `data/phenotype_rules.csv` use 15 markers. None of
 the nine newly specified markers is a biological dependency in that engine.
 
 Earlier work already provides a broader foundation. The July handoff and
@@ -69,12 +69,12 @@ refinement and CD44/LGALS3 state annotations. Actual first-pass acceptance
 records exist at
 `/data/codex_phenocycler/restore_validation/reviews/pair_reviews_first_pass.csv`.
 The associated `screen_first_pass_valid/run_manifest.json` covers the original
-15 donors only. Accepted first-pass evidence is not a finished subtype pipeline
-and is not evidence for the six added donors.
+15 subjects only. Accepted first-pass evidence is not a finished subtype pipeline
+and is not evidence for the six added subjects.
 
 The first-pass results contain 88 valid pairs out of 90; VIM remains
 computationally unstable on 6505 and 6516. The 2,676,466-row saved compartment
-table contains only object ID, donor ID and broad compartment, without finished
+table contains only object ID, subject ID and broad compartment, without finished
 subtype assignments. These gates operate on REDSEA-corrected measurements;
 they cannot be copied directly into the current raw-log1p gate registry.
 Recorded first-pass method provenance and current source versions also differ.
@@ -133,8 +133,8 @@ objects remain explicit. This supersedes the earlier three-type definition.
    separate core and peri fitting features. Unknown or zero denominators remain
    unavailable. This normalization does not prove that all size effects vanish.
 4. Fit and validate the fixed offline ordering on these composition features.
-   Keep donor balance, outcome-independent orientation, component/projection
-   checks and donor-held-out uncertainty. Donor display filters never refit it.
+   Keep subject balance, outcome-independent orientation, component/projection
+   checks and subject-held-out uncertainty. Subject display filters never refit it.
 5. Keep marker-state displays tied to identified cell populations with explicit
    measurement definitions. Preserve all 31 choices and image click-through.
    Outcome association tests must exclude their dependent features and gating
@@ -148,4 +148,4 @@ do not manufacture label changes when a marker carries little information.
 Experimental implementation began on 2026-09-20 in the independent candidate
 `data/development/all-donor-20260920`. See
 [the execution record](reprocessing_execution_20260920.md). That candidate is
-not the accepted expansion method; the restored 15-donor app remains the default.
+not the accepted expansion method; the restored 15-subject app remains the default.

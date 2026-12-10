@@ -37,7 +37,7 @@ method switches. See the memory note `shiny_testserver_audit_harness` for the tw
 | `37ee4b7` | Six Statistics accuracy defects (below) |
 | `d403563` | Group spread, islet-size companions, per-bin coverage |
 | `3ed107e` | Pairwise gated on the omnibus; Section 3 layout clipping |
-| `5923df9` | nPOD donor metadata, age-group companion, Inflammation tab |
+| `5923df9` | nPOD subject metadata, age-group companion, Inflammation tab |
 | `6a385d7` | Infiltration score: whole-slide false negatives |
 | `6925ec4` | Two open infiltration issues; track `islet_analysis/CLAUDE.md` |
 | `63f07a8` | Reject the adaptive RESTORE divisor; preserve + record |
@@ -59,7 +59,7 @@ method switches. See the memory note `shiny_testserver_audit_harness` for the tw
    to asymptotic z (df = Inf): p(ND−T1D) = 0.00007 at 5,212 islets vs 0.0027 at 2,874. Now requests
    Satterthwaite explicitly and records which method ran.
 4. **The autoantibody Kruskal-Wallis was pseudoreplicated** — p = 1.6e-15 from 1,666 islets
-   belonging to 5 donors split 1/3/1. Donor-level: p = 0.67.
+   belonging to 5 subjects split 1/3/1. Subject-level: p = 0.67.
 5. **AUC ignored every Statistics filter and obeyed hidden Plot controls** (bin-width slider,
    Mean/Median radio). Now derived from this tab's own frame; `summary_df` removed from the module
    signature so the coupling cannot return.
@@ -70,11 +70,11 @@ method switches. See the memory note `shiny_testserver_audit_harness` for the tw
 Answering "does this account for islet number/size differences between groups?" — measured, and the
 answer is partly reassuring:
 
-- **Islet-count imbalance is already neutralized.** Raw counts run 121–981 per donor (8.1:1), but
-  effective observations saturate at ~1/ICC: at ICC = 0.139 that is 6.87–7.17 per donor, an
-  effective ratio of **1.04:1**. Donor counts are balanced 5/5/5.
+- **Islet-count imbalance is already neutralized.** Raw counts run 121–981 per subject (8.1:1), but
+  effective observations saturate at ~1/ICC: at ICC = 0.139 that is 6.87–7.17 per subject, an
+  effective ratio of **1.04:1**. Subject counts are balanced 5/5/5.
 - **Residual heteroscedasticity is present but harmless to the tests** (51:1 variance ratio;
-  `varIdent` refit moves the omnibus 0.0039 → 0.0036). Contrast SEs are driven by between-donor
+  `varIdent` refit moves the omnibus 0.0039 → 0.0036). Contrast SEs are driven by between-subject
   variance. **No variance structure was added** — it buys nothing.
 - **Effect sizes were the real casualty.** Cohen's d pools a 50:1 variance gap: d = 6.15 with
   CI [3.18, 9.12] while Glass's Δ ranges 4.39–31.03 for the same contrast. The forest plot now shows
@@ -96,14 +96,14 @@ was the "cut off on top"), and rotated two-line tick labels pushed the axis titl
 ## 4. nPOD metadata, age model, Inflammation tab (`5923df9`)
 
 Three methods ported from **Steenbuck et al. 2025** (bioRxiv 2025.03.05.641526, Bodenmiller/Atkinson;
-88 donors, 75 ROIs each). Their primary framework — LMM with donor random intercept, donor-mean
+88 subjects, 75 ROIs each). Their primary framework — LMM with subject random intercept, subject-mean
 Wilcoxon fallback, FDR — is *already* what this tab does, so only the additive parts were taken.
 
-- `scripts/build_donor_metadata.py` → `data/donor_metadata.csv` (committed; the 741-donor nPOD xlsx
+- `scripts/build_donor_metadata.py` → `data/donor_metadata.csv` (committed; the 741-subject nPOD xlsx
   stays gitignored). Adds disease duration, BMI, HbA1c, C-peptide, AAb panel.
 - **Age-group companion** `value ~ donor_status + age_group + (1|donor)`. Adjustment barely moves the
   effect and age never carries it.
-- **Inflammation tab** (new, sixth): donor cohort table, edgeR differential abundance, infiltration
+- **Inflammation tab** (new, sixth): subject cohort table, edgeR differential abundance, infiltration
   score.
 
 ## 5. Infiltration score — whole-slide false negatives (`6a385d7`, `6925ec4`)
@@ -112,7 +112,7 @@ Prompted by "our data are whole-slide, theirs were single-islet ROIs". Three mec
 
 - **Denominator** was the dominant defect. Their per-image denominator is islet-local by
   construction; ours was the whole section, and the all-cells:islet-proximal ratio ranges **4.1× to
-  23.2×** across donors. Not confounded with stage (KW p = 0.53) — variance inflation, not bias.
+  23.2×** across subjects. Not confounded with stage (KW p = 0.53) — variance inflation, not bias.
   Switching to islet+peri: T cell 0.1845 → 0.0081, Immune 0.1119 → 0.0207, B cell 0.0652 → 0.0155,
   CD8a 0.0271 → 0.0108. **Four of seven phenotypes cross from null to significant on the denominator
   alone.**
@@ -134,9 +134,9 @@ Closes the previous handoff's open item. The three uncommitted `codex_phenocycle
 outlier-robust divisor. Reverted; preserved verbatim at
 `scripts/codex_phenocycler/docs/rejected/adaptive_restore_divisor.patch`. Full reasoning is in that
 workstream's `HANDOFF.md` (2026-07-28 entry). Short version: measured against the shipped screens, it
-**does not fire on any of the donors it was written to fix** (HLADR 6521/6534/6551 at ratios
+**does not fire on any of the subjects it was written to fix** (HLADR 6521/6534/6551 at ratios
 1.46/1.47/1.94; PDPN 6479/6538 at 2.12/1.00, all far below its k=5 trigger), it **does** change
-markers nobody flagged (SMA fires on over half the donors), it contradicts two reviewed decisions,
+markers nobody flagged (SMA fires on over half the subjects), it contradicts two reviewed decisions,
 and it bypasses the project's own divisor tripwire by patching CODEX-side so `METHOD_VERSION` never
 moves.
 
@@ -178,17 +178,17 @@ been tracked** despite `CLAUDE.md` citing both as canonical. Both are now in the
   labels), the silent `NULL`→placeholder revert, the covariate-card wording, the raw column
   encodings, and the `outlier_summary` ordering are all fixed; resolutions are recorded inline in
   `app/shiny_app/docs/statistics.md` § "Known, still open". One item remains genuinely open: the
-  **donor-level estimand is undeclared** (unweighted donor means p = 0.00374 vs islet-count-weighted
+  **subject-level estimand is undeclared** (unweighted subject means p = 0.00374 vs islet-count-weighted
   p = 0.00855) — a choice to state, not a bug.
 - **Trajectory**: an equivalent audit had been done but never written into the repo. It now lives at
   `app/shiny_app/docs/trajectory.md`, along with four defects fixed the same day — the Trajectory
   CSV's provenance header naming a non-existent input (so it always claimed "Min cells per islet: 1"),
   the same `NA`-from-a-cleared-`numericInput` crash the Statistics tab had, `DC1`/`DC2` storing the
   trivial λ=1 eigenvector, and `obsp` carrying the combined neighbor graph while `uns` advertised
-  core. Step 6 validation is now donor-level, covers both pseudotime modes, and exits non-zero.
+  core. Step 6 validation is now subject-level, covers both pseudotime modes, and exits non-zero.
   **`scripts/CLAUDE.md` and `DATA_PROVENANCE.md` were stale** — they described raw scVI / n=15 /
   INS −0.69, where the shipped file is Harmony θ=0.1 / n=30 / INS −0.570 / GCG 0.143; both corrected.
-- **Infiltration**: 16–20% of cells sit >200 µm from any islet (44% for donor 6548) — excluded from
+- **Infiltration**: 16–20% of cells sit >200 µm from any islet (44% for subject 6548) — excluded from
   the default denominator but still in the numerator; that is the 29% mismatch quantified above.
 
 ## Verification available to repeat

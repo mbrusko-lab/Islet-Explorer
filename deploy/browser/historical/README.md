@@ -3,7 +3,7 @@
 Current release and state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
 
 `check-reviewed-islets.mjs` checks the withdrawn September 18 schema-4
-corrected-boundary candidate. Its 21-donor counts, 1,431 HPAP rows, and
+corrected-boundary candidate. Its 21-subject counts, 1,431 HPAP rows, and
 unavailable-trajectory expectations are tied to that old candidate. The
 current release uses the checks in the parent directory.
 
@@ -13,7 +13,7 @@ data they test. Nothing runs them except CI's syntax check of
 
 | Script | Tested | Removed by |
 |---|---|---|
-| `check-all-donor.mjs` | schema-3 all-donor candidate: 21 donors including 78, PAGA data at load, ratio-only trajectory controls | `6b7884b`, `b8a3101`, `6a00184`, `82a12b2` (2026-09-23 to 2026-10-20); donor 78 removed 2026-10-15 |
+| `check-all-donor.mjs` | schema-3 all-subject candidate: 21 subjects including 78, PAGA data at load, ratio-only trajectory controls | `6b7884b`, `b8a3101`, `6a00184`, `82a12b2` (2026-09-23 to 2026-10-20); subject 78 removed 2026-10-15 |
 | `check-schema4-trajectory.mjs` | schema-4 candidate root (`candidate.json` schema 4) and its Spatial and Trajectory ids | the same commits |
 | `check-frozen-trajectory.mjs` | frozen-release trajectory exports (15 subjects) (INS/GCG features, `pt_scale` raw/rank) for `scripts/tests/audit_frozen_trajectory_exports.py` | `6d09dc8` (registered pseudotime, 2026-12-06) |
 | `check-plot-load.mjs` | schema-4 Plot start-up (2026-09-22): frozen phenotype names and an empty state for identities absent from that candidate | `6b7884b` (2026-09-23); v33 names differ (`CD4 Tcell`, `CD8a Tcell`, `Macrophage_LGALS3±`) |

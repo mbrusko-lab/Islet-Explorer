@@ -1,13 +1,13 @@
 > **Historical record (2026-09-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-# All-donor local delivery
+# All-subject local delivery
 
 ## Phase-2 contract — 2026-09-23
 
 The [current phase-2 contract](donor_expansion_phase2.md) is authoritative.
-The six additions are staged separately; original 15-donor IDs, geometry,
+The six additions are staged separately; original 15-subject IDs, geometry,
 measurements, missingness and phenotype labels remain fixed. A validated common
-21-donor refit may change derived trajectory, UMAP and Leiden outputs. Earlier
+21-subject refit may change derived trajectory, UMAP and Leiden outputs. Earlier
 all-21 census, scientific-method and service statements
 below describe historical experiments, not the current default app or an
 accepted expanded release. Raw staging alone does not make an app-ready dataset.
@@ -32,7 +32,7 @@ network-facing route and proxies to the loopback service on
 commands, log paths, the exact app snapshot and the public URL.
 
 The candidate contains seven ND, seven autoantibody-positive and seven T1D
-donors, 11,944 retained islet annotations, 3,619,534 canonical raw cell
+subjects, 11,944 retained islet annotations, 3,619,534 canonical raw cell
 objects and all 31 shared markers. It preserves 3,592,722 archival source
 objects. All 248 wholly unmeasured canonical objects remain present and are
 excluded from marker-dependent analyses with recorded reasons; 439 corrected
@@ -42,7 +42,7 @@ provenance and its corrected endocrine-derived boundaries.
 Trajectory and Spatial eligibility is recorded per islet and has exactly two
 requirements: the endocrine pixel-classifier core does not contact an image
 edge, and at least one canonical cell centroid lies inside that classifier
-core. There are 11,136 eligible islets across all 21 donors; the smallest donor
+core. There are 11,136 eligible islets across all 21 subjects; the smallest subject
 contributes 137. Of the 808 ineligible classifier regions, all are empty and
 none touch an image edge. Their images and raw measurements remain available.
 Downstream phenotype or typing support cannot revoke classifier eligibility.
@@ -55,11 +55,11 @@ Disease labels, clinical outcomes, section area, whole-islet marker averages
 and earlier pseudotime do not enter the fit. The graph-training subset requires
 valid geometry, complete typed-composition features and at least ten measured
 core cells; this selects 1,514 islets without changing classifier eligibility.
-Twenty deterministic landmarks per donor produce one connected landmark
+Twenty deterministic landmarks per subject produce one connected landmark
 component. Of 11,136 eligible islets, 7,493 have complete typed-composition
 features and 7,490 receive supported primary coordinates after Nyström
-projection. The prespecified checks give median leave-one-donor-out absolute
-Spearman 0.754 and 67.3% total classifier-eligible coverage, with 21 donor
+projection. The prespecified checks give median leave-one-subject-out absolute
+Spearman 0.754 and 67.3% total classifier-eligible coverage, with 21 subject
 omissions and 200 bootstrap reconstructions complete.
 The ordering is therefore **unstable**. Parameters were not changed to recover
 disease ordering; orientation remains arbitrary and is not elapsed disease time.
@@ -71,13 +71,13 @@ inferential models retain the raw tied coordinate.
 
 Spatial embeds the 7,493 feature-supported eligible islets from the same typed,
 classifier-core-normalized composition matrix. It displays UMAP coordinates, Leiden
-resolutions 0.3/0.5/0.8/1.0, donor-status UMAP and cluster composition. The
+resolutions 0.3/0.5/0.8/1.0, subject-status UMAP and cluster composition. The
 Trajectory tab displays one point for each of the 7,490 supported primary-axis
 islets, nonnegative log1p ratios, the pseudotime strip, restored display
-controls and a donor-weighted 31-marker typed-expression heatmap. The default
+controls and a subject-weighted 31-marker typed-expression heatmap. The default
 beta/core view contains 720 nonzero islets representing 6,610 validated beta
 cells. Schema-4
-drilldown joins donor Parquet cells to exact 20-µm memberships and typed
+drilldown joins subject Parquet cells to exact 20-µm memberships and typed
 identities; browser acceptance downloaded 147 cells for a real test islet.
 
 Research results are excluded from the app runtime. Historical result tables
@@ -101,13 +101,13 @@ preview is **http://127.0.0.1:3839/islet-explorer/**. Port 3838 was occupied;
 its service was not stopped or reconfigured. The candidate uses its own Shiny
 Server, application snapshot, static TIFF routes and logs. This is local
 delivery, with scientific acceptance and UFRC deployment acceptance both false.
-The frozen 15-donor `5809be4` release and its dated evidence remain intact.
+The frozen 15-subject `5809be4` release and its dated evidence remain intact.
 
 ## Cohort and measurements
 
 The [explicit cohort manifest](../scripts/research/cohort-v1.csv) selects 21
-donors: seven ND, seven autoantibody-positive and seven T1D. HPAP-078 retains
-HPAP provenance (analysis ID `78`, viewer ID `0078`); the other 20 donors are
+subjects: seven ND, seven autoantibody-positive and seven T1D. HPAP-078 retains
+HPAP provenance (analysis ID `78`, viewer ID `0078`); the other 20 subjects are
 nPOD sources. Corrected 6539 comes from the recovered acquisition, excluding
 the rejected duplicate. Alternate CX_PAN-6558 and 6520-01B remain excluded.
 
@@ -141,67 +141,67 @@ cell-level marker downloads. No retired Endocrine denominator is substituted.
 The offline method uses core and 20-µm peri-islet median `log1p` raw intensities,
 excluding INS/GCG/SST/CHGA. Clinical outcomes, endocrine ratios, disease labels
 and prior coordinates do not enter the fit or endpoint choice. Landmark
-sampling is equal per donor across section-area quartiles, capped at 200 and
-limited by the smallest eligible donor set. Scaling, cosine k=15 neighbors,
+sampling is equal per subject across section-area quartiles, capped at 200 and
+limited by the smallest eligible subject set. Scaling, cosine k=15 neighbors,
 ten diffusion components, seed 20260916, two-sweep endpoints and hash orientation
 are fixed. Non-landmarks use Nyström projection with recorded support.
-The smallest eligible donor contributes eight islets, so the fitted landmark
-set contains eight per donor, 168 in total.
+The smallest eligible subject contributes eight islets, so the fitted landmark
+set contains eight per subject, 168 in total.
 
 All 3,499 eligible islets receive supported primary-component coordinates;
-the fitted graph has one component. Median leave-one-donor-out absolute
+the fitted graph has one component. Median leave-one-subject-out absolute
 Spearman correlation is **0.9143**, passing the prespecified 0.8 threshold.
-All 21 donor exclusions, 200 donor bootstraps and five parameter/seed
+All 21 subject exclusions, 200 subject bootstraps and five parameter/seed
 sensitivities completed. Bootstrap median absolute rank correlation is
 approximately **0.759**, with a wide range; passing the specified thresholds
-does not establish biological robustness or absence of bias. Donor associations
-are strong, and one acquisition per donor prevents separating acquisition
-from donor effects. Orientation is arbitrary and is not elapsed disease time.
+does not establish biological robustness or absence of bias. Subject associations
+are strong, and one acquisition per subject prevents separating acquisition
+from subject effects. Orientation is arbitrary and is not elapsed disease time.
 
 The app reads saved features, transformations, landmarks, graph, root and
-coordinates. Donor selection never refits or reranks the axis. Its downloads,
-heatmap and highlighted points share the selected donor; the full graph remains
+coordinates. Subject selection never refits or reranks the axis. Its downloads,
+heatmap and highlighted points share the selected subject; the full graph remains
 faintly visible. Descriptive curves have no population confidence intervals.
 No inferential pseudotime outcome associations have been published. Such tests
 still require outcome-module/gating exclusion, preprocessing and projection
-within donor folds, trajectory-reconstructing bootstrap uncertainty and their
+within subject folds, trajectory-reconstructing bootstrap uncertainty and their
 own multiple-testing family.
 
 ## Primary results and follow-ups
 
 The [versioned registry](../scripts/research/hypotheses-v1.json) specifies ten
-primary tests, T1D versus ND, donor replication and BH adjustment across all
+primary tests, T1D versus ND, subject replication and BH adjustment across all
 ten slots. The Research results tab provides effect estimates, bootstrap
 intervals, p/q values, donor/islet counts, measurement downloads, plots and
 representative-islet links. Estimates remain pending scientific review.
 
-### Why the primary models include 12–13 donors
+### Why the primary models include 12–13 subjects
 
-The all-donor dataset and fixed trajectory include all **21 donors**. The
+The all-subject dataset and fixed trajectory include all **21 subjects**. The
 primary hypothesis contrast is **T1D versus ND**, starting with seven T1D and
-seven ND donors (14); the seven Aab-positive donors are reserved for secondary
+seven ND subjects (14); the seven Aab-positive subjects are reserved for secondary
 contrasts, which have not yet been run.
 
-ND donor **6539** is excluded from these primary endpoint tables because
+ND subject **6539** is excluded from these primary endpoint tables because
 the corrected acquisition's exclusion/boundary annotation review is pending.
 Its image, raw measurements and trajectory coordinates are retained. The
 remaining five estimated primary models (H1/H2/H3/H5/H10) therefore use
-**six ND plus seven T1D donors = 13**.
+**six ND plus seven T1D subjects = 13**.
 
-H9 additionally excludes T1D donor **6520**. Its implementation requires at
+H9 additionally excludes T1D subject **6520**. Its implementation requires at
 least five measured INS/GCG/SST-positive cells per islet, exact agreement with
 the exported hormone-positive union count, and at least three qualifying
-islets per donor. All 51 assessable 6520 cores have only 0–4 such cells;
+islets per subject. All 51 assessable 6520 cores have only 0–4 such cells;
 all 51 union counts agree with the source export. Thus none qualifies for
-H9, leaving **six ND plus six T1D donors = 12**. Donor 6520 remains in the
+H9, leaving **six ND plus six T1D subjects = 12**. Subject 6520 remains in the
 other five estimated primary tests. H9's comparison is conditional on having
 enough measurable endocrine cells; this exclusion must remain visible when
 interpreting heterogeneity.
 
-The donor-level audit is saved separately from the immutable result artifacts
+The subject-level audit is saved separately from the immutable result artifacts
 in `evidence/hypothesis_donor_inclusion.csv` (verified 2026-09-17).
 
-| Test | Donors / islets | Effect | BH q | Status |
+| Test | Subjects / islets | Effect | BH q | Status |
 |---|---:|---:|---:|---|
 | H1 size × insulin composition | 13 / 810 | −0.5304 log-odds interaction | 0.3846 | Estimated |
 | H2 nerve compartment contrast | 13 / 955 | −0.02288 area-fraction interaction | 0.06517 | Estimated |
@@ -212,15 +212,15 @@ in `evidence/hypothesis_donor_inclusion.csv` (verified 2026-09-17).
 | H7 basement membrane | — | — | — | Validated ColIV boundary mask/CD45 gate unavailable |
 | H8 ductal niches | — | — | — | Validated CK19/panCK duct mask unavailable |
 | H9 endocrine heterogeneity | 12 / 227 | 0.3509 log-dispersion contrast | 0.5173 | Estimated using all 31 markers |
-| H10 added predictive information | 13 / 425 | −0.2262 balanced-accuracy change | 1.000 | Estimated with nested donor-held-out fitting |
+| H10 added predictive information | 13 / 425 | −0.2262 balanced-accuracy change | 1.000 | Estimated with nested subject-held-out fitting |
 
 None passes BH q<0.05. H1's operational hormone-positive union comes from the
 QuPath INS/GCG/SST export and does not certify phenotype subtypes. H9 additionally
 requires exact reconstructed union-count agreement and adequate measured
 endocrine-cell counts. H10 repeats its entire nested fitting procedure for
-200 donor-label permutations and 200 grouped donor bootstrap attempts; baseline
-balanced accuracy is 1.000 and full-profile accuracy is 0.7738 in these 13 donors.
-Small samples and donor influence limit interpretation.
+200 subject-label permutations and 200 grouped subject bootstrap attempts; baseline
+balanced accuracy is 1.000 and full-profile accuracy is 0.7738 in these 13 subjects.
+Small samples and subject influence limit interpretation.
 
 F1 follows the prespecified unsupported-primary branch: H1 adjusted for both
 structural densities (effect −0.5504, bootstrap CI −1.2056 to −0.0561,
@@ -297,9 +297,9 @@ cohort joins, structural units and fraction bounds, all eligible cell drill-down
 paths, exclusion policy, feature coverage and primary result availability.
 Python regression tests cover deterministic fits, label/ratio invariance,
 disconnected components, projection alignment, outcome-gate exclusion, grouped
-donor folds and spatial overlap handling. R tests cover fixed donor coordinates,
+subject folds and spatial overlap handling. R tests cover fixed subject coordinates,
 zero-denominator ratios and both runtime schemas. Browser evidence checks the
-21 donors, donor-filtered downloads, immutable coordinates, raw-cell drill-down,
+21 subjects, subject-filtered downloads, immutable coordinates, raw-cell drill-down,
 HPAP image click-through, corrected-6539 HTTP Range, results and accessibility.
 
 The completed local checks passed **47 Python tests**, **204 R assertions in
@@ -341,7 +341,7 @@ were unchanged. Dated evidence and runtime source hashes are retained in
 `evidence/trajectory-fix-20260917/`; the original delivery evidence remains intact.
 ## Candidate delivery record — 2026-09-22
 
-The schema-4 all-donor candidate is the only network-facing app at
+The schema-4 all-subject candidate is the only network-facing app at
 `http://10.15.152.7:8080/islet-explorer/`. Nginx proxies that URL to the
 loopback backend on `127.0.0.1:3840`; the older 3838 and 3839 services are
 stopped and disabled. The service record, logs, and nginx configuration backup
@@ -359,9 +359,9 @@ The public URL remains unchanged after a backend restart. If nginx itself is
 restarted, reload it with `pkexec systemctl reload nginx`.
 
 The preview and public proxy respond with HTTP 200. Browser acceptance verifies
-the Spatial UMAP and Leiden views, the 31-marker heatmap, fixed donor filtering,
+the Spatial UMAP and Leiden views, the 31-marker heatmap, fixed subject filtering,
 ratio arithmetic, islet click-through, cell downloads and the absence of a
-Research tab. The current fixed trajectory records all 21 donors, 11,136
+Research tab. The current fixed trajectory records all 21 subjects, 11,136
 classifier-eligible islets, 7,493 feature-supported rows and 7,490 supported
 primary coordinates. Research results remain offline and are not part of the
 runtime. Machine-readable browser

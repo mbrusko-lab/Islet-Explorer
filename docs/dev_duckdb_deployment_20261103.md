@@ -65,7 +65,7 @@ retains its original producer/verifier identities; this does not claim a new ful
 parity execution.
 
 The running dev query matches every accepted phenotype count: **3,199,606 cells,
-20 donors, 78,680 Ki67-positive cells, and 7,398 Unclassified cells (0.2312%)**.
+20 subjects, 78,680 Ki67-positive cells, and 7,398 Unclassified cells (0.2312%)**.
 The [independent classification review](unclassified_component_review_20261103.md)
 continues to apply to these unchanged scientific contents.
 

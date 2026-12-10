@@ -2,11 +2,11 @@
 
 # CODEX first-pass RESTORE pairs — empirical checks
 
-Measured on `results/old_data_plots/all_data.tsv` (2,676,466 cells, all 15 donors, raw QuPath
+Measured on `results/old_data_plots/all_data.tsv` (2,676,466 cells, all 15 subjects, raw QuPath
 `Cell: <marker>: Mean` in native 16-bit units).
 
 **Caveat on method.** "Counterpart-high" below is the top decile of the counterpart within the
-donors that carry it. That is a *proxy* for RESTORE's negative control, not RESTORE itself —
+subjects that carry it. That is a *proxy* for RESTORE's negative control, not RESTORE itself —
 RESTORE fits two components on the co-expression cloud and takes the cluster with maximum spread
 on the reference axis. These numbers rank candidate counterparts; they do not predict the divisor.
 
@@ -39,13 +39,13 @@ harmless here, but it is not doing the job its name implies, so do not rely on i
 
 ## 2. `epCAM` is not viable cohort-wide → substituted with `panCK`
 
-`epCAM` is acquired on **8 of 15 donors** (6356, 6450, 6479, 6505, 6516, 6538, 6550, 6563);
-non-null on 53.1% of cells. The 33-channel donors (112, 6521, 6533, 6534, 6548, 6549, 6551) lack
+`epCAM` is acquired on **8 of 15 subjects** (6356, 6450, 6479, 6505, 6516, 6538, 6550, 6563);
+non-null on 53.1% of cells. The 33-channel subjects (112, 6521, 6533, 6534, 6548, 6549, 6551) lack
 it. A counterpart present on half the cohort cannot produce a comparable cohort-wide positivity
 call, and per-subset stratification would mean two different background definitions for PGP9.5.
 
 Candidate counterparts, scored on the two properties that matter — PGP9.5-cleanliness of the
-negative control, and endocrine contamination. Restricted to the 8 donors carrying epCAM so the
+negative control, and endocrine contamination. Restricted to the 8 subjects carrying epCAM so the
 comparison is like-for-like (n = 142,171 per set):
 
 | counterpart | PGP9.5 median | PGP9.5 p90 | % PGP9.5 > 500 | % of set that is endocrine-high |
@@ -56,11 +56,11 @@ comparison is like-for-like (n = 142,171 per set):
 | epCAM | 14.9 | 80.3 | 4.06% | 22.80% |
 | *(all cells)* | 36.2 | 174.3 | 6.22% | 10.00% |
 
-**`panCK` is chosen** — exocrine-restricted like epCAM, present on all 15 donors, and on both
+**`panCK` is chosen** — exocrine-restricted like epCAM, present on all 15 subjects, and on both
 metrics a *cleaner* negative than epCAM (2.8× less PGP9.5-bright contamination, less endocrine).
 
-Cohort-wide on all 15 donors, panCK-high cells (n = 267,649) have PGP9.5 median 29.8 vs 53.5 for
-all cells. Per-donor median within panCK-high spans 4.3–94.9 (**21.9×**) — large donor variation,
+Cohort-wide on all 15 subjects, panCK-high cells (n = 267,649) have PGP9.5 median 29.8 vs 53.5 for
+all cells. Per-subject median within panCK-high spans 4.3–94.9 (**21.9×**) — large subject variation,
 which is what per-image RESTORE thresholds exist to absorb, but it means a pooled threshold would
 be badly wrong.
 
@@ -127,10 +127,10 @@ clearing the 85–90% epithelial mass first to shrink every later gate's pool is
 
 ## 4. CD20 is never a counterpart (2026-07-23)
 
-Measured post-REDSEA at the real donor-local floors (`max(Otsu, Triangle)` for CD3e/CD20 per
-upstream policy), on all 15 donors:
+Measured post-REDSEA at the real subject-local floors (`max(Otsu, Triangle)` for CD3e/CD20 per
+upstream policy), on all 15 subjects:
 
-| marker | cohort % | per-donor min–max | swing |
+| marker | cohort % | per-subject min–max | swing |
 |---|---:|---|---:|
 | **CD20** | 1.58% | **0.32% – 4.85%** | **15.2×** |
 | CD3e | 0.86% | 0.47% – 1.93% | 4.1× |
@@ -139,7 +139,7 @@ upstream policy), on all 15 donors:
 | CD45 | 2.73% | 1.40% – 6.83% | 4.9× |
 
 The disqualifying property is the **swing, not the mean** — CD3e is actually *rarer* than CD20
-cohort-wide (0.86% vs 1.58%). On the sparsest donor CD20 marks ~500 cells, which cannot define a
+cohort-wide (0.86% vs 1.58%). On the sparsest subject CD20 marks ~500 cells, which cannot define a
 stable negative control, and RESTORE's divisor inherits that instability while still producing
 plausible-looking output.
 
@@ -177,12 +177,12 @@ rewrite cannot silently reintroduce the inverted order.
 
 ## 5. Two prevalence anomalies to resolve before trusting an immune sub-call
 
-| marker | cohort % | per-donor min–max |
+| marker | cohort % | per-subject min–max |
 |---|---:|---|
 | CD8a | 17.66% | 0.59% – **59.80%** |
 | HLADR | 36.54% | 0.81% – **62.83%** |
 
-Neither is biologically plausible — 59.8% of one donor's cells being CD8a+ is not a T-cell
-frequency. The 2-component Otsu fit is landing **inside the background** on those donors: the
+Neither is biologically plausible — 59.8% of one subject's cells being CD8a+ is not a T-cell
+frequency. The 2-component Otsu fit is landing **inside the background** on those subjects: the
 same failure class as the near-zero-prevalence trap, from the opposite direction. CD8a anchors
 the T-cell subtype split, so this must be resolved before any CD4/CD8 call is trusted.

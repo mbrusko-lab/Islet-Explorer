@@ -5,8 +5,8 @@
 **2026-09-23 status:** the local default app has been restored at `6b7884b`.
 The owner requires exact preservation of original islet identities and values.
 The all-21 regeneration contract recorded below is therefore pending revision
-and evaluation; its results are not a compatible donor addition. The original
-15-donor subset has 8,483 regenerated IDs versus 5,214 frozen IDs, with no exact
+and evaluation; its results are not a compatible subject addition. The original
+15-subject subset has 8,483 regenerated IDs versus 5,214 frozen IDs, with no exact
 overlap. Candidate launch now requires the read-only original-parity gate
 documented in `scripts/research/README.md`. This correction does not redeploy
 or attest to the separately running public service.
@@ -21,12 +21,12 @@ acceptance.
 ## Historical all-21 experiment contract (superseded)
 
 The candidate contains seven ND, seven autoantibody-positive and seven T1D
-donors. HPAP-078 provenance remains explicit. Original inputs and the frozen
+subjects. HPAP-078 provenance remains explicit. Original inputs and the frozen
 release remain preserved. The working candidate is
 `data/development/all-donor-20260922-trajectory-fit-support-v1`; scientific reports belong in
 `data/reports/reprocessing-20260920`, outside the app runtime.
 
-1. Regenerate all 21 donors' boundaries with the frozen INS/GCG/SST pixel
+1. Regenerate all 21 subjects' boundaries with the frozen INS/GCG/SST pixel
    classifier and the physical size-dependent rules from
    `~/IO60panc2nd/scripts/1_panc_objects.groovy`. CHGA is not a boundary feature.
    Record and exclude image artifacts from assessable tissue. Keep rejected
@@ -35,10 +35,10 @@ release remain preserved. The working candidate is
 2. Use native QuPath detection UUIDs to join raw means, corrected means,
    exact centroids, new core/peri membership, cell labels and image displays.
    Recompute REDSEA correction from declared images and cell polygons.
-3. Fit four donor-balanced cell-discovery ensembles: log1p with landmark
+3. Fit four subject-balanced cell-discovery ensembles: log1p with landmark
    median/IQR scaling and arcsinh with pooled training-derived cofactor and
    standard scaling, each with Euclidean neighbors at k=15/30 and Leiden
-   resolution 1. Use seed 20260919 and up to 20,000 landmarks per donor.
+   resolution 1. Use seed 20260919 and up to 20,000 landmarks per subject.
    All 31 varying markers enter discovery and lineage refinement. The required
    nine markers must also have measured contribution/ablation evidence.
    Annotate clusters using profiles and disease-blinded image references.
@@ -49,23 +49,23 @@ release remain preserved. The working candidate is
    Fit the islet trajectory on separate core and tissue-clipped peri-20-µm
    `log1p(base-type count/E)` features. Overlapping states are sensitivity
    features. Cell typing is an upstream dependency of this axis.
-5. Keep the outcome-independent diffusion specification: equal donor
-   representation, up to 200 size-stratified landmarks per donor, robust
+5. Keep the outcome-independent diffusion specification: equal subject
+   representation, up to 200 size-stratified landmarks per subject, robust
    scaling, cosine k=15, ten components, seed 20260916, hash-oriented
    two-sweep root, fixed Nyström projection and largest-component ordering.
-   Reconstruct for 21 donor omissions, 200 donor bootstraps and the prescribed
+   Reconstruct for 21 subject omissions, 200 subject bootstraps and the prescribed
    parameter sensitivities. Report instability and failed fits; do not tune
    for disease ordering. Filtering the display cannot change coordinates.
 6. Retain ratio-only trajectory scatter and all 31 heatmap markers. The
    default heatmap shows mean log1p corrected intensity within an explicit
    typed population, initially E. Marker-positive count/E remains an
    alternative that stays visibly unavailable until positivity gates exist.
-   Use equal-islet means within donor and then equal-donor bin means.
-7. Rebuild the ten registered donor-aware hypothesis tests and their
-   result-dependent exploratory follow-ups. H4/H6/H7/H8 use all 21 donors
+   Use equal-islet means within subject and then equal-subject bin means.
+7. Rebuild the ten registered subject-aware hypothesis tests and their
+   result-dependent exploratory follow-ups. H4/H6/H7/H8 use all 21 subjects
    with categorical disease adjustment. Disease contrasts use T1D versus ND
    primarily. Structural density means actual positive area/assessable area.
-   Formal outcome–pseudotime tests require outcome-excluded, donor-held-out
+   Formal outcome–pseudotime tests require outcome-excluded, subject-held-out
    typing and trajectory reconstruction. Endocrine-module tests are
    non-estimable under this fixed endocrine denominator.
 8. Build schema-4 runtime summaries directly from canonical Parquet. Preserve
@@ -76,11 +76,11 @@ release remain preserved. The working candidate is
 
 ## Findings incorporated during execution
 
-The older 15-donor H5AD-derived tables used numeric row-index IDs, whereas
+The older 15-subject H5AD-derived tables used numeric row-index IDs, whereas
 native QuPath measurements and REDSEA outputs use UUIDs. The new common
 universe contains **3,619,534 native cells**, 26,812 more than the prior
 3,592,722-row candidate. The previous tables remain in
-`provenance/archival_raw`. All 21 donors' exact native centroids were exported
+`provenance/archival_raw`. All 21 subjects' exact native centroids were exported
 read-only and reconciled; rounded legacy centroids are not membership inputs.
 The native tables contain 248 wholly unmeasured objects and no partially
 measured objects; raw and correction-specific exclusions are recorded separately.
@@ -99,25 +99,25 @@ Five boundary refinements exposed a mixed-dimension geometry edge case:
 polygon collisions included detached touching lines, and JTS refused their
 subtraction. The fix subtracts only polygonal collision area; it does not
 change size thresholds, erosion/dilation or fragment rules. Eleven native
-regression checks pass, including the new mixed-geometry case. All donors'
+regression checks pass, including the new mixed-geometry case. All subjects'
 adaptive boundaries are rebuilt with the same fixed implementation.
 
 Visual review identified a multichannel registration band at the bottom of
-donor 6563 that generated many small candidate regions. Its technical exclusion
-is recorded from image evidence; usable tissue from this donor is retained.
+subject 6563 that generated many small candidate regions. Its technical exclusion
+is recorded from image evidence; usable tissue from this subject is retained.
 Other uncertain tiny or diffuse candidates receive individual flags, not
-blanket donor rejection.
+blanket subject rejection.
 
-The final boundary audit covers all 21 donors with 126 systematically selected
-image regions and an all-donor edge screen. Sixteen candidate-specific flags
+The final boundary audit covers all 21 subjects with 126 systematically selected
+image regions and an all-subject edge screen. Sixteen candidate-specific flags
 exclude uncertain or technically unassessable regions from primary analyses;
-no donor is rejected. There are 11,944 regenerated cores. The raw native core
+no subject is rejected. There are 11,944 regenerated cores. The raw native core
 membership sets agree exactly with independent Python containment for every
-donor. Analysis compartments additionally clip confirmed technical regions.
+subject. Analysis compartments additionally clip confirmed technical regions.
 Overlap is recorded for each actual core/peri compartment and band width,
 rather than applying 30-µm sensitivity exclusions to otherwise valid cores.
 
-A separate native-cell review examined 36 examples from donors 6232, HPAP-078
+A separate native-cell review examined 36 examples from subjects 6232, HPAP-078
 and 6563 across four cell-area strata. All 18 sampled objects below 5 µm² were
 subcellular dots or slivers, including some with high hormone signal. The
 primary cell-quality rule therefore requires area at least 5 µm²; thresholds
@@ -138,7 +138,7 @@ fit applies the combined eligibility policy before landmark sampling.
 Marker-positivity mixture splits are diagnostic proposals only. They require
 separate image evidence before becoming available count measurements. The
 accepted historical RESTORE reference-pair work is being reconciled with fresh
-21-donor measurements; neither historical acceptance nor mixture posterior
+21-subject measurements; neither historical acceptance nor mixture posterior
 probability alone certifies a new gate. Continuous typed-population expression
 and nullable marker-positive counts have independent availability.
 
@@ -168,7 +168,7 @@ local profiles remain ignored by Git.
 Use the installed analysis Python at
 `/home/smith6jt/miniconda3/envs/scvi-env/bin/python` and QuPath 0.7 at
 `/home/smith6jt/QuPath/bin/QuPath`. CPU work is budgeted at 56 cores and memory
-at 384 GiB across simultaneous stages, with donor-level checkpoints and bounded
+at 384 GiB across simultaneous stages, with subject-level checkpoints and bounded
 query batches. Finished stages are not rerun merely to keep processors busy.
 
 Acceptance requires the new data's own scientific and runtime evidence. Local
@@ -177,21 +177,21 @@ conditional on completing the authorized plan and auditing the final staged
 diff and `.gitignore`; prior passing evidence is not a substitute.
 ### 2026-09-22 classifier eligibility and trajectory status
 
-The reviewed endocrine refinement was applied to all 21 donors and merged with
+The reviewed endocrine refinement was applied to all 21 subjects and merged with
 the immutable broad hierarchy. Composition outputs are in the candidate's
 `trajectory/` and `analysis/` directories. Classifier eligibility now has only
 the owner-specified rules: no image-edge contact and at least one canonical
 cell centroid in the endocrine pixel-classifier core. It yields 11,136 eligible
-islets, with 137–1,408 per donor. Downstream typing and phenotype gates cannot
+islets, with 137–1,408 per subject. Downstream typing and phenotype gates cannot
 overrule eligibility. The fixed denominator is the census of all canonical
 cells inside the classifier core, counted once.
 
 Of the eligible islets, 7,493 have complete typed-composition features. The
 diffusion graph is trained on 1,514 valid islets with at least ten measured core
-cells, using 20 landmarks per donor. Its landmark graph has one component, and
+cells, using 20 landmarks per subject. Its landmark graph has one component, and
 Nyström projection supplies 7,490 supported primary coordinates. Median
-leave-one-donor-out absolute Spearman is 0.754 and total classifier-eligible
-coverage is 67.3%; all 21 donor omissions and 200 bootstrap reconstructions
+leave-one-subject-out absolute Spearman is 0.754 and total classifier-eligible
+coverage is 67.3%; all 21 subject omissions and 200 bootstrap reconstructions
 completed. The ordering remains unstable by the prespecified checks. Spatial
 UMAP and Leiden use the 7,493 feature-supported islets. Earlier gates and fit
 counts are superseded by these artifacts.
@@ -203,4 +203,4 @@ spread by SHA-256 of islet ID only. This order within a tie is descriptive and
 has no biological meaning; supporting inferential models use raw pseudotime.
 The public browser regression passed the evenly spaced rank grid, nonnegative
 ratio axis, nonzero canonical beta/core values, Spatial views, all 31 heatmap
-markers, donor filters, downloads and image click-through.
+markers, subject filters, downloads and image click-through.

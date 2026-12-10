@@ -30,7 +30,7 @@ retain its source, natural result, original object class, marker evidence and
 reason. Do not copy old non-endocrine calls when the current method does not
 support them. Untargeted cells must reproduce the natural result exactly.
 Existing Tissue labels remain unchanged. The build reports unclassified counts
-and causes by donor, including old source labels, so a large conversion cannot
+and causes by subject, including old source labels, so a large conversion cannot
 be concealed by a renamed category.
 
 The initial component app had no literal Unclassified label, but it contained
@@ -71,7 +71,7 @@ Assembly requires a passing, hash-bound classifier-lineage proof and rebuilds
 all dependent data with the four-name endocrine contract. Full cell-export,
 denominator, source/release parity and security/runtime checks remain required.
 
-The initial source-evidence check passes for all 20 donors and 3,199,606 UUIDs;
+The initial source-evidence check passes for all 20 subjects and 3,199,606 UUIDs;
 110,721 named calls replay exactly. Deliberately corrupted Ki67, untargeted
 labels, target membership and mismatched v20 marker evidence are rejected.
 This checks the resolution implementation's safeguards; the new HPG run supplies

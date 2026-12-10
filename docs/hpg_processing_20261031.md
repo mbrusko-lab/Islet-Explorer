@@ -140,7 +140,7 @@ byte-identical.
 - The list was built by `build_transfer_list.py` from three sources: the folders the steps read, every existing file
   named in the run records, and the files the read-only gates opened (`audit_opens.py`). It excludes:
   - the nPOD spreadsheet;
-  - donor 78;
+  - subject 78;
   - the private blind keys;
   - `filter/.staging`;
   - the raw run's `tmp`/`work`;

@@ -1,17 +1,17 @@
 > **Historical record (2026-10-26).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
 
-# All-donor candidate and offline research
+# All-subject candidate and offline research
 
-**2026-10-15:** donor 78 (HDL078 / HPAP-078) was removed from all analysis. `common.read_cohort()` now rejects any manifest naming it, so `cohort-v1.csv` and the tools built on it are retained as historical records only.
+**2026-10-15:** subject 78 (HDL078 / HPAP-078) was removed from all analysis. `common.read_cohort()` now rejects any manifest naming it, so `cohort-v1.csv` and the tools built on it are retained as historical records only.
 
 **2026-10-22 onward, T1D hypotheses on the accepted v10 root:** [the proposal](../../docs/T1D_research_hypotheses_20261022.md) defines a new set of ten hypotheses; the H1–H10 paragraphs further down this file describe the historical schema-4 experiment and use different definitions. The scripts with date suffixes `20261022` to `20261026` implement H1–H4 on `data/development/uniform-20donor-20261022-v10/` under the owner directions recorded at the top of `CLAUDE.md`, with the analysis-side acquisition-edge correction of 2026-10-24 and, from 2026-10-25, methods taken from the local papers. They read the served root only and write under `output/<analysis>_<date>/`, which is not under version control; each output folder carries its README, commands, source hashes and validation records. Tests: `scripts/tests/test_h1_edge_corrections.py`, `test_h1_followups_20261024.py`, `test_h3_boundary_compartments_20261025.py`.
 
 **2026-09-29 restoration and owner direction:** `6b7884b` restored the default
-15-donor app. Original IDs, geometry, measurements, missingness and phenotype
-labels must be preserved; a validated common 21-donor trajectory, UMAP and
+15-subject app. Original IDs, geometry, measurements, missingness and phenotype
+labels must be preserved; a validated common 21-subject trajectory, UMAP and
 Leiden refit may change derived outputs. The schema-4 workflow below is
 historical and untrusted pending revision and evaluation; its regenerated
-original-donor subset does not satisfy
+original-subject subset does not satisfy
 that requirement. Do not use the historical reproduction or service commands
 as a promotion recipe. Keep their prior artifacts intact.
 
@@ -27,7 +27,7 @@ python scripts/research/audit_original_parity.py \
 
 The exact default tolerance is zero for original source-record fields. Missing
 required source fields or artifacts, changed measurements or missingness,
-duplicate IDs, and replaced/added islets from original donors fail the gate.
+duplicate IDs, and replaced/added islets from original subjects fail the gate.
 Explicit trajectory/UMAP/Leiden refit fields may differ and are reported
 separately. A failed comparison is not permission to rename
 regenerated islets or substitute raw intensities for legacy normalized values.
@@ -37,7 +37,7 @@ Passing preservation alone does not establish scientific acceptance or approve
 promotion. Existing candidate services are not changed by running this audit.
 
 **Current contract:** [phase 2](../../docs/donor_expansion_phase2.md) preserves
-the original 15 donors exactly and stages the six additions separately. All
+the original 15 subjects exactly and stages the six additions separately. All
 schema-4 descriptions below are historical experimental records.
 
 **Historical 2026-09-22 implementation status:** trajectory follows cell typing and uses
@@ -49,7 +49,7 @@ paths. See the
 and `cell_typing_requirements-v1.json`. Whole-islet marker averages are not
 trajectory or Spatial-embedding features.
 
-The historical all-21 input selection is `cohort-v1.csv`: 21 donors, seven ND,
+The historical all-21 input selection is `cohort-v1.csv`: 21 subjects, seven ND,
 seven Aab-positive and seven T1D, including HPAP-078 (analysis ID `78`, image
 ID `0078`). Paths are resolved against an explicit repository root; external
 regional exports have explicit absolute paths. Corrected 6539 is selected from
@@ -68,7 +68,7 @@ remain compatible with earlier releases. See the
 capacity, exact evidence and outstanding scientific decisions.
 
 HPAP-078's 1,431 owner-approved corrected outlines replace the rejected set.
-The app uses the most recent approved all-donor geometry and exposes no
+The app uses the most recent approved all-subject geometry and exposes no
 identity-review blocker. Any future geometry edit still requires rebuilding
 memberships, composition, trajectory and dependent analyses. Absence of
 threshold-positive hormone cells alone does not establish non-islet identity.
@@ -109,7 +109,7 @@ For a count/UI revision that preserves the existing fit, use
 then `rebuild_phenotype_counts.py --input-root PREVIOUS_CANDIDATE
 --output-root NEW_CANDIDATE --review-root NEW_REVIEW_FOLDER
 --rules data/phenotype_rules.csv --legacy-gates data/phenotype_gates_provenance.csv`.
-Add `--gate-review COMPLETED_DECISIONS.csv` only for recorded donor-wide gate
+Add `--gate-review COMPLETED_DECISIONS.csv` only for recorded subject-wide gate
 reviews with matching evidence hashes. The registry and assignment audit are
 kept outside the runtime. This is how the current count revision was prepared;
 it did not make missing scientific evidence available.
@@ -152,9 +152,9 @@ Graph training requires valid geometry, complete typed-composition features and
 at least ten measured classifier-core cells. This technical support rule does
 not change classifier eligibility. Smaller eligible islets remain in the
 canonical tables and are Nyström-projected after fitting when their feature
-vector is available. Landmarks have equal numbers per donor, capped at 200 and
-the smallest donor's graph-training set. Stable ID hashes distribute draws
-across within-donor section-area quartiles. Robust landmark median/IQR scaling drops constant features; a
+vector is available. Landmarks have equal numbers per subject, capped at 200 and
+the smallest subject's graph-training set. Stable ID hashes distribute draws
+across within-subject section-area quartiles. Robust landmark median/IQR scaling drops constant features; a
 nonconstant feature with zero IQR uses unit scale, recorded in the model.
 Cosine kNN (k=15) uses an adaptive Gaussian kernel, symmetric union edges,
 alpha=1 density normalization and ten nontrivial diffusion components. The
@@ -172,10 +172,10 @@ without a primary coordinate. Full-reference ranks, graph, root, transformations
 landmark IDs, eigenfunctions, feature manifest, source hashes and versions are
 saved. The app never fits, reranks or rescales them when filters change.
 
-Validation includes 21 donor-held-out reconstructions, 200 donor bootstrap
+Validation includes 21 subject-held-out reconstructions, 200 subject bootstrap
 reconstructions, k=10/30, cap=100 and two alternative seeds. Shared reconstructed
-coordinates are compared with absolute Spearman correlation; omitted donors are
-projected using only fold-training preprocessing. Bootstrap duplicate donors
+coordinates are compared with absolute Spearman correlation; omitted subjects are
+projected using only fold-training preprocessing. Bootstrap duplicate subjects
 are separate sampled units; no disease-order target is used. Report all
 replicates, including failures. The specified instability thresholds are median
 LODO correlation below .8 or supported primary coverage below .8.
@@ -190,8 +190,8 @@ unstable. Parameters were not changed to obtain a preferred disease ordering.
 Outcome-exclusion helpers expand the marker module and complete phenotype parent
 chain. **No inferential pseudotime association tests are currently published**;
 the app's curves and heatmaps are descriptive. Future tests must reconstruct
-these outcome-excluded features inside donor folds and donor bootstraps, fit
-donor-aware smooth associations and use a separate multiplicity family.
+these outcome-excluded features inside subject folds and subject bootstraps, fit
+subject-aware smooth associations and use a separate multiplicity family.
 
 ## Phenotype and hypothesis interpretation
 
@@ -207,27 +207,27 @@ exported QuPath hormone-positive union (`cells_total - Triple_Neg`) and INS-any
 count. It does not certify historical subtype assignments. H9 recomputes raw
 hormone positivity using the literal exported thresholds, requires exact union
 count agreement, at least five measured hormone-positive cells per islet and
-three islets per donor, then uses all 31 marker medians. H9 performs donor-balanced
-linear size adjustment and estimates donor dispersion; its bootstrap repeats
+three islets per subject, then uses all 31 marker medians. H9 performs subject-balanced
+linear size adjustment and estimates subject dispersion; its bootstrap repeats
 preprocessing, and technical cell-area/count sensitivity is reported.
 
 H2/H3 compare paired peri-minus-core structural area fractions using continuous
-models with donor-balanced weights, donor-clustered inference and donor bootstrap
+models with subject-balanced weights, subject-clustered inference and subject bootstrap
 intervals. H1 uses a beta-binomial model. Size is decomposed into within- and
-between-donor effects. H5 uses an analytic compartment-uniform spatial null:
+between-subject effects. H5 uses an analytic compartment-uniform spatial null:
 expected nerve proximity equals the capillary 20-µm-buffer fraction of valid
 compartment area. Its model adjusts structural densities separately within and
-between donors. This null does not preserve nerve autocorrelation; a
+between subjects. This null does not preserve nerve autocorrelation; a
 shape-preserving randomization remains a scientific sensitivity requirement.
 
-H10 uses donor-level medians of assessable islets. Baseline features are age,
+H10 uses subject-level medians of assessable islets. Baseline features are age,
 sex, log section area and hormone composition. The full model adds all 31 core
 and peri-islet marker measurements, structural area fractions and proximity
-summaries. Every inner and outer donor-held-out fold fits its own median
+summaries. Every inner and outer subject-held-out fold fits its own median
 imputation, scaling and L2 logistic regularization (C=.01/.1/1; strongest
-regularization wins a tie). Two hundred donor-label permutations repeat the
-complete nested procedure. Two hundred donor bootstrap resamples also repeat
-fitting; all copies of a sampled donor stay together in both fold levels.
+regularization wins a tie). Two hundred subject-label permutations repeat the
+complete nested procedure. Two hundred subject bootstrap resamples also repeat
+fitting; all copies of a sampled subject stay together in both fold levels.
 
 H4/H6/H7/H8 remain unavailable with specific missing-gate/mask reasons. Their BH
 slots remain among the ten; no p-values are invented. F1 is generated after the
@@ -238,8 +238,8 @@ All follow-ups on this cohort are exploratory.
 
 The primary spatial set excludes overlapping 30-µm footprints and recovered
 6539's pending annotation review. H1–H3 include 10/30-µm, flagged-region and HPAP
-exclusion sensitivities; additional donor-influence and HPAP checks cover
+exclusion sensitivities; additional subject-influence and HPAP checks cover
 H5/H9/H10. Complete structural-null/band and segmentation sensitivities remain
-part of scientific acceptance. One acquisition per donor prevents separation of
-donor and acquisition effects. Aab-positive comparisons and clinical associations
+part of scientific acceptance. One acquisition per subject prevents separation of
+subject and acquisition effects. Aab-positive comparisons and clinical associations
 are secondary, currently untested, and must retain missingness and censoring.

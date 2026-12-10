@@ -2,20 +2,20 @@
 
 # Original typing and scVI method recovery — 2026-09-29
 
-> **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](owner_directive_20261015.md); `scripts/excluded_donors.csv`). The 2026-10-15 search, which recovered the scVI training and import code and confirmed the rule file and model weights are lost, is in [the directive record](owner_directive_20261015.md#original-15-donor-files).
+> **2026-10-15 owner directive:** subject 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](owner_directive_20261015.md); `scripts/excluded_donors.csv`). The 2026-10-15 search, which recovered the scVI training and import code and confirmed the rule file and model weights are lost, is in [the directive record](owner_directive_20261015.md#original-15-donor-files).
 
-> **2026-10-03 owner decision:** the accepted reconstruction rules and all six donor boundaries are approved. Use Harmony on protein PCA, retain the uncorrected comparison, and preserve original source records. Exact historical typing/encoder recovery and scVI retraining are no longer prerequisites. See the [current implementation record](protein_expansion_20261003.md); earlier directions below are historical.
+> **2026-10-03 owner decision:** the accepted reconstruction rules and all six subject boundaries are approved. Use Harmony on protein PCA, retain the uncorrected comparison, and preserve original source records. Exact historical typing/encoder recovery and scVI retraining are no longer prerequisites. See the [current implementation record](protein_expansion_20261003.md); earlier directions below are historical.
 
 As of 2026-09-29, the six additions could not yet be processed with the exact method used for the
-original 15 donors. The raw-only bundle has 943,068 objects and preserves its
-copied 15-donor app artifacts, but it contains no accepted phenotype,
+original 15 subjects. The raw-only bundle has 943,068 objects and preserves its
+copied 15-subject app artifacts, but it contains no accepted phenotype,
 normalized-expression, scVI or common trajectory result. The frozen app remains
 the default. This is a scientific dependency, not a runtime-loader problem.
 
 ## What is needed
 
 - The exact original phenotype rule matrix and its postprocessing order.
-  Applying the same labels to new donors requires first reproducing the frozen
+  Applying the same labels to new subjects requires first reproducing the frozen
   original labels from the saved marker values.
 - The trained CODEX scVI model weights and matching preprocessing: input feature
   order, count/intensity layer, transforms, categorical covariates, library and
@@ -24,14 +24,14 @@ the default. This is a scientific dependency, not a runtime-loader problem.
   6520, recovered 6539 and 6558 in the
   [current QuPath project](../data/reviews/qupath-endocrine-rollout-20260918/project.qpproj).
   HPAP-078's 1,431 boundaries are already owner-approved; this does not approve
-  the other five donors or their phenotype gates.
+  the other five subjects or their phenotype gates.
 
 ## Evidence checked
 
 The user's suggested
 `single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad` contains the
 frozen 2,649,654-cell, 21-label phenotype output and a 31-marker gate table
-for all 15 original donors. After matching marker order, all 465 gate values
+for all 15 original subjects. After matching marker order, all 465 gate values
 equal the earlier single-column gate table in
 `CODEX_scvi_BioCov_gated.h5ad`: the original numeric thresholds are recovered.
 For example, the `log1p(raw MFI)` thresholds are INS 5.3, GCG 7.75, ECAD 9.2,
@@ -50,7 +50,7 @@ and is only a partial upstream reference, not a verified complete explanation
 of the 21 labels in the shipped H5AD. The exact rule matrix and subsequent
 edits must reproduce the frozen labels before use on six additions. In a
 read-only replay of 9,254 cells sampled across all 21 frozen labels and 15
-donors, installed scimap 2.3.5 could not run Rules1 because it references
+subjects, installed scimap 2.3.5 could not run Rules1 because it references
 absent `CD56` (and `CD99`). Removing those two columns produces the app CSV.
 That runnable table agreed with only 26.17% of frozen labels literally, or
 37.98% after favorable label aliases and the documented CD8a/CD4 T-cell
@@ -67,11 +67,11 @@ output alone does not prove when or in which run that correction was applied.
 are unexecuted in the checked-in notebook. Its code/comments also disagree on
 latent dimension and batch handling, so the notebook alone cannot substitute
 for the trained model and matching run record. The frozen H5ADs carry saved
-scVI representations, not the model weights needed to project the six donors.
+scVI representations, not the model weights needed to project the six subjects.
 The canonical H5AD has ten-dimensional `X_scVI` means for the original cells;
 in 100 sampled matching IDs these were bitwise equal to the pre-gating
 `CODEX_panc_scvi_BioCov.h5ad`. A joint scVI retrain with the notebook method
-would be a new fit, with new original-donor derived coordinates; it is not a
+would be a new fit, with new original-subject derived coordinates; it is not a
 recovery of the trained encoder.
 
 Read-only searches under `/data/panc_CODEX`, `/blue/maigan/smith6jt` and
@@ -89,14 +89,14 @@ Absence across all remote storage is therefore unproven.
 *Withdrawn 2026-10-03: the owner removed exact recovery and scVI retraining as
 prerequisites. This is the condition as written on September 29.*
 
-First reproduce the original donor labels from the recovered numeric gates,
+First reproduce the original subject labels from the recovered numeric gates,
 complete rule chain and postprocessing. Then either locate and verify the
-original scVI encoder or explicitly select and validate a joint 21-donor
-retrain using the notebook method. Keep original donor IDs, physical geometry,
+original scVI encoder or explicitly select and validate a joint 21-subject
+retrain using the notebook method. Keep original subject IDs, physical geometry,
 measurements, missingness and phenotype labels fixed. A validated common
-21-donor trajectory, UMAP and Leiden refit may then change derived coordinates
+21-subject trajectory, UMAP and Leiden refit may then change derived coordinates
 and clusters. Record source-cell parity separately from the existing
 app-artifact parity check; that check alone does not compare the multi-gigabyte
 original single-cell H5ADs.
-The nine-marker typing enhancement remains deferred. Final 21-donor PubApps
+The nine-marker typing enhancement remains deferred. Final 21-subject PubApps
 instructions must wait for this integration and its review evidence.

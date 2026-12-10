@@ -2,11 +2,11 @@
 
 # Original single-cell parity gate
 
-`scripts/research/audit_original_source_cells.py` compares a future 21-donor
+`scripts/research/audit_original_source_cells.py` compares a future 21-subject
 single-cell H5AD with the frozen
 `single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad` without
-changing either file. It has not certified a 21-donor candidate. The
-2026-10-03 protein expansion does not build a 21-donor single-cell H5AD: it
+changing either file. It has not certified a 21-subject candidate. The
+2026-10-03 protein expansion does not build a 21-subject single-cell H5AD: it
 leaves the frozen file untouched (checked by SHA-256) and appends islet-level
 rows, which `audit_original_parity.py` checks. This tool is kept for any future
 single-cell rebuild. Run it only after such a candidate exists:
@@ -21,12 +21,12 @@ single-cell rebuild. Run it only after such a candidate exists:
 The checker aligns original cells by the pair `(obs/imageid, obs/Object ID)`;
 the frozen `obs/_index` is a sequential row number, not a durable cell ID. It
 requires every original cell exactly once and rejects added cells assigned to
-an original donor. Candidate rows, markers and categorical label codes may be
-reordered, and new donors or markers may be added.
+an original subject. Candidate rows, markers and categorical label codes may be
+reordered, and new subjects or markers may be added.
 
 With zero numerical tolerance, it checks frozen marker values in `X`, every
 original layer including `layers/log`, `raw/X`, missingness, all original `obs`
-source columns, phenotype labels, and the original donor-marker numeric
+source columns, phenotype labels, and the original subject-marker numeric
 `uns/gates` table. Only the synthetic index and scVI registry columns are
 excluded from protected `obs` comparison. Because a single-cell refit would
 recompute them, `obsm/X_scVI`, `obsm/X_umap`, `obs/_scvi_batch` and

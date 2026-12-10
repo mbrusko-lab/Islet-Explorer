@@ -48,7 +48,7 @@ previous source. No scientific source records or frozen data changed.
 
 At `81b3857`, all 35 R files parse and the full R suite passes
 **601 assertions**, with zero test-framework failures, warnings or skips.
-All 48 real-data donor-composition scenarios pass again. Four static tissue-map
+All 48 real-data subject-composition scenarios pass again. Four static tissue-map
 checks (default/all 27 labels at 1200/1600 px) show complete axes and legends,
 with visible maps **401–483 px** high. Brush zoom and exact reset were tested
 for the all-27, 1600 px case. Both download links remain available below the
@@ -68,7 +68,7 @@ separate release gates.
 
 A subsequent [execution-provenance supplement](evidence/app_donor_execution_supplement_20261103.json)
 repeats all 48 real-data scenarios against exact `81b3857` source snapshots,
-with 960 donor-keyed comparisons. The runner, all ten consumed application
+with 960 subject-keyed comparisons. The runner, all ten consumed application
 sources and all eight data inputs are bound before, during and after execution.
 All comparisons pass and all inputs remain unchanged. This closes the earlier
 report's execution-provenance gap with a new run; it does not retroactively
@@ -81,7 +81,7 @@ R environment. Its pinned Plotly.js 2.11.1 does not support `yref = "container"`
 so those guides overlaid the data. The corrected code uses the supported paper
 coordinates and measures the rendered axis title before choosing a shared
 bottom margin. Guides clear the axis titles by at least 8 px, including the
-complete 20-donor legend and repeated width changes.
+complete 20-subject legend and repeated width changes.
 
 The minimal image's Nimbus Sans has no superscript plus/minus glyphs, making
 different marker profiles look identical in raster legends. A late build step
@@ -111,19 +111,19 @@ palette entries, leaving hidden cell points on the plot. Group totals were
 available to additive checkbox views, where they overlapped their children.
 Shared helpers now enforce the policy at those boundaries.
 The immutable pair lookup also omits Conflict labels whose slashes were
-sanitized in peri-islet column names. Donor-composition accounting therefore
+sanitized in peri-islet column names. Subject-composition accounting therefore
 reads hidden counts directly from the original regional columns, independently
 of that display lookup.
 
 - Broad residual types are absent from phenotype choices and legends. They stay
-  in source counts and the existing **No subtype** donor-composition category.
+  in source counts and the existing **No subtype** subject-composition category.
 - Parent totals such as **All T cells** are single-measure queries over their
   source members. They are absent from additive stacks and checkbox categories.
   Changing the macrophage marker split preserves a disjoint partition.
 - Conflict classes are absent from app choices, phenotype plots, tables, hover
   labels and downloads. Marker-mode display subsets also omit their cells;
   all-cell denominators and cached source measurements remain intact.
-- Conflict counts are excluded from **No subtype**. Donor bars sum to 100% of
+- Conflict counts are excluded from **No subtype**. Subject bars sum to 100% of
   displayed cells; hover and CSV preserve proportions of all original cells.
   Those original-denominator CSV proportions can therefore sum to less than 100%.
 - Tissue, Unclassified, Doublet suspected and terminal anatomical labels are
@@ -144,19 +144,19 @@ The residual counts are 3,397 / 50,698 / 44,684 respectively. Source parent tota
 remain 110,721 endocrine cells, 36,864 T cells and 190,096 macrophages. Additive
 memberships are disjoint. The source manifest and labels/counts are unchanged.
 The [cohort receipt](evidence/app_phenotype_hierarchy_20261103.json) records the
-membership check; the [donor-composition receipt](evidence/app_donor_composition_20261103.json)
+membership check; the [subject-composition receipt](evidence/app_donor_composition_20261103.json)
 records the separate object-region checks and exact input/helper hashes.
 
 ## Layout
 
 Plot selections wrap long labels and reserve a gutter for the down arrow,
-including the donor-composition controls. Pseudotime and UMAP cards form an
+including the subject-composition controls. Pseudotime and UMAP cards form an
 aligned row; the Segmentation map follows in a full-width row with consistent
 20 px spacing. The visible PAGA title and export title omit the requested
 `(Barlow et al. 2024)` suffix; scientific method citations remain in help.
 Spatial tissue and islet scatter guides sit below their plots, with the UMAPs
 using the full horizontal plot domain. The two UMAPs reserve the same measured
-guide space, including long donor legends, and colorbar titles clear their
+guide space, including long subject legends, and colorbar titles clear their
 gradients by 6 px. Long tissue legend labels wrap; the tissue output grows
 vertically with dense legends instead of shrinking the map. The cached plot
 uses an explicit height policy because Shiny's plot cache otherwise overrides
@@ -165,7 +165,7 @@ the renderer with the client's initial zero/short auto height.
 ## Verification
 
 Focused checks cover retained labels, exact parent membership, mutually
-exclusive macrophage splits, export filtering, original donor denominators,
+exclusive macrophage splits, export filtering, original subject denominators,
 drilldown points, both CSV and DuckDB Spatial queries, and live trajectory
 invariance to hidden feature changes. Those historical browser checks used the
 immutable accepted schema-5 data on a transient loopback app; no host service or
@@ -178,9 +178,9 @@ At `5e6580f`, all 35 R files parse; the complete R suite passes **588 assertions
 zero test-framework failures, warnings or skips**. The three Python trajectory
 tests pass. Logs retain a tibble R-build-version startup warning and an
 anndata/zarr deprecation warning outside those summaries. A
-read-only check of the real release covers **48 donor-composition scenarios**
+read-only check of the real release covers **48 subject-composition scenarios**
 (all 16 macrophage marker selections × core/peri/both), with original
-denominators and displayed proportions verified for every donor. Recomputed
+denominators and displayed proportions verified for every subject. Recomputed
 aggregate columns match the frozen release exactly. Both runtime loader paths
 and all 18 release-builder helper dependencies pass.
 
@@ -203,7 +203,7 @@ records that runtime scope. Successor `1596b03` has its separate controls receip
 Local review does not establish public-proxy or authenticated-access acceptance.
 Dev activation is paused, and both public releases remain unchanged.
 
-The real-release donor totals below count object memberships, not distinct
+The real-release subject totals below count object memberships, not distinct
 whole-cohort cells; a cell can belong to more than one object's neighborhood.
 
 | Region | Original memberships | Hidden QC memberships | No subtype | Displayed memberships |

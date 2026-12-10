@@ -4,7 +4,7 @@
 
 ## Resume prompt (paste into a new session)
 
-> Continue the approved final typing run for the uniform 20-donor CODEX data. Read, in order:
+> Continue the approved final typing run for the uniform 20-subject CODEX data. Read, in order:
 > `docs/final_typing_handoff_20261028.md` (this file), `docs/typing_rulings_ledger.md`,
 > `docs/final_typing_plan_20261028.txt`, the full plan `/home/smith6jt/.claude/plans/the-agent-sessions-have-keen-summit.md`,
 > and `output/typing_final_checks_20261028/README.md`. Steps 1-4 are done; the owner decided the two Step 4 stop items

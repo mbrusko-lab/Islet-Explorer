@@ -28,7 +28,7 @@ pass; do not hide unnamed cells by broadening an aggregate. Full hashes and sour
 parity establish packaging fidelity, not biological accuracy.
 
 
-### Historical 15-donor pipeline — compatibility only
+### Historical 15-subject pipeline — compatibility only
 
 The 2026-09-08 source preparation distinguishes the 5,214-observation trajectory
 H5AD from prepared app tables: `core_area` and `comp` each have 5,382 rows,
@@ -83,7 +83,7 @@ data/islet_explorer.h5ad  (complete app data, incl. Leiden clustering)
 Branch pipelines:
 - `scripts/compute_neighborhood_metrics.py` — peri-islet composition, immune metrics, enrichment z-scores, distances
 - `scripts/extract_per_islet_cells.py` — individual cell CSVs for drill-down
-- `scripts/extract_per_donor_tissue.py` — per-donor tissue CSVs for Spatial tab scatter
+- `scripts/extract_per_donor_tissue.py` — per-subject tissue CSVs for Spatial tab scatter
 - Leiden clustering from `islet_analysis/islets_core_clustered.h5ad` (4 resolutions) — merged by `build_h5ad_for_app.py`
 
 #### Historical upstream data sources
@@ -91,7 +91,7 @@ Branch pipelines:
 | Source | Location | Description |
 |--------|----------|-------------|
 | Single-cell H5AD | `single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad` | 2.6M cells, scVI-embedded and phenotyped; downstream pipeline artifacts retain audited legacy Harmony/DPT experiments |
-| Groovy TSV exports | `panc_CODEX/results/groovy_exports/` | QuPath islet measurements (15 donors × 4 types) |
+| Groovy TSV exports | `panc_CODEX/results/groovy_exports/` | QuPath islet measurements (15 subjects × 4 types) |
 | GeoJSON boundaries | `data/json/*.geojson` | Islet segmentation polygons |
 | Spatial lookup | `data/islet_spatial_lookup.csv` | Islet centroid coordinates |
 

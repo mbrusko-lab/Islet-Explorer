@@ -14,7 +14,7 @@ the same `bench-app.mjs` scenario against the baseline tables.
 ## What the measurements say (inputs to both plans)
 
 Where a Plot interaction's 1.1 s of server time goes (Rprof over six measure changes, a
-drill-down, the Spatial tab and three donor changes; `prof-summary.txt` in the evidence
+drill-down, the Spatial tab and three subject changes; `prof-summary.txt` in the evidence
 directory):
 
 | Share of sampled server time | What |
@@ -95,7 +95,7 @@ precision the axes show (`signif(x, 4)`): the `x`/`y` arrays shrink from 0.46 MB
 
 **A5. Trim the hover text.** `ggplotly()` builds each point's hover from every mapped
 aesthetic (`diam_mid`, `value`, `donor_status`, `islet_click_key`, …), which is the 1 MB
-of `text` per interaction. Supply a compact `text` aesthetic in R (donor, object, diameter,
+of `text` per interaction. Supply a compact `text` aesthetic in R (subject, object, diameter,
 value) and pass `tooltip = "text"`, keeping the `key` aesthetic the linked-plot script
 reads. Effect: about 1 MB → 0.25 MB per interaction before compression; with A1 a Plot
 change is then roughly 150 KB on the wire.
@@ -111,7 +111,7 @@ First visit only, since the browser caches it afterwards: about 0.3 s on 25 Mbps
 small operations, and the GeoPackage window read is 0.2 s over NFS against 17 ms on local
 disk. `activate-release.sh` can copy those three trees from the verified release to
 `/local/maigan/releases/<name>/` and mount them in place of the NFS paths (images stay on
-NFS and behind Apache). Effect: drill-down 0.75 s → about 0.55 s and steadier donor
+NFS and behind Apache). Effect: drill-down 0.75 s → about 0.55 s and steadier subject
 changes. Half a day in tooling plus the existing verification.
 
 **Level 1 status (2026-10-25: on the staging instance, commit `e10b2ee`, release
@@ -140,7 +140,7 @@ on the same staging instance.
 **Level 2 status (2026-10-26: commit `5095863`, with the owner's outlier request `0b55429`,
 on the staging instance since 19:23 UTC as release `pubapps-2026-10-uniform-v10-perf2`;
 the deployment record is in `docs/ufrc_readiness.md`, the staging measurements in
-`performance_baseline_20261024.md`).** B1: the two Plot cards (Against diameter, By donor status) and
+`performance_baseline_20261024.md`).** B1: the two Plot cards (Against diameter, By subject status) and
 the Trajectory scatter are built with `plot_ly()` directly by the pure builders in
 `app/shiny_app/R/plot_figures.R`, keeping the ggplot layers' statistics (the same
 `position_jitter()` widths and seeds, matched against `ggplot2::layer_data()` in the tests;
@@ -167,7 +167,7 @@ already hides the per-process cost from reviewers. Local measurements before dep
 The same commit carries the owner's 2026-10-26 layout request (tab bar in the header row,
 Clear selection in the Data controls). Measured on staging (five runs, campus / home link,
 against Level 1 on the same instance): Plot change 1.5 → 0.72 s / 1.5 → 1.1 s, Spatial tab
-3.2 → 1.3 s / 2.6 → 1.6 s, Spatial donor change 1.9 → 0.40 s / 1.2 → 0.41 s, first screen
+3.2 → 1.3 s / 2.6 → 1.6 s, Spatial subject change 1.9 → 0.40 s / 1.2 → 0.41 s, first screen
 3.6 → 2.7 s / 4.1 → 3.1 s, warm revisit 2.5 → 1.8 s / 3.5 → 3.1 s; the process built its
 Plot cards once for ten runs. Follow-up: the process's first PNG draw (ragg's font cache,
 about 4 s, seen on the first Trajectory open) belongs in the warm-up.
@@ -194,8 +194,8 @@ first open is instant for every process, and the Python side of the R process sh
 One day in `scripts/build_release_data.R` and the schema validator, plus the parity check.
 
 **B3. Cache rendered outputs across sessions.** Shiny 1.11 `bindCache()` with a shared
-`cachem::cache_mem()` on the Spatial tissue scatter (keyed by donor and the drawing
-options), the composition-by-donor card and the Plot figures keyed by their complete input
+`cachem::cache_mem()` on the Spatial tissue scatter (keyed by subject and the drawing
+options), the composition-by-subject card and the Plot figures keyed by their complete input
 set. Reviewers open the same defaults, so a second viewer gets a 1.1 s figure in a few
 milliseconds and the shared process is freed for the first. One day, mostly in choosing
 complete cache keys (the figure reactives already enumerate their inputs for the CSV
@@ -204,7 +204,7 @@ provenance headers, which is the checklist to reuse).
 **B4. Lighter tissue scatter.** The 800 px `renderPlot` PNG of 170 k cells is about 1 MB
 of base64 per view and 16 % of server time. Options in increasing effort: draw with the
 `ragg` device (two to three times faster than `png()`), cap the PNG at the displayed size
-and a 1.5× device ratio, or pre-render the default view per donor at build time and serve
+and a 1.5× device ratio, or pre-render the default view per subject at build time and serve
 it with `renderImage` (the sidebar options then re-render on demand only). Expected:
 Spatial tab 2.2 s → about 1.2 s on campus and a smaller message.
 

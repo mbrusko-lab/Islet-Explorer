@@ -7,7 +7,7 @@
 The earlier local-review candidate described below was superseded after the
 parity verifier was updated for the Unclassified selector helpers. The final
 release `pubapps-2026-11-ui-refresh-1659c9d` is active on production. The
-verified 20-donor schema-5 bundle passed **25/25** parity checks against the
+verified 20-subject schema-5 bundle passed **25/25** parity checks against the
 canonical component-app-v2 source. The validator commit `7ffa7a1` is recorded
 separately from producer/image commit `1659c9d`; the verifier accepts the
 validator-only commit difference only when its sole changed file is the

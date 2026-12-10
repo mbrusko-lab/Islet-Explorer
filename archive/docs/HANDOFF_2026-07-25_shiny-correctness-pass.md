@@ -47,15 +47,15 @@ Three test cases added for the `exclude_zeros` branch — it previously had none
 ## 2. "CD4 Tcell" was missing from the Spatial phenotype checkboxes
 
 The choices were derived from `sort(unique(donor_cells()$phenotype))` — the **currently
-loaded donor's** CSV. Donor 112 is the default (`list.files()` sorts `112.csv` first) and
+loaded subject's** CSV. Subject 112 is the default (`list.files()` sorts `112.csv` first) and
 has **zero CD4 Tcell cells**; so do 6533 and 6534. The checkbox simply did not exist.
 
 A second defect compounded it: `intersect(prev, phenos)` preserved selections against a
-per-donor list, so any phenotype that *newly appeared* on a donor switch stayed permanently
+per-subject list, so any phenotype that *newly appeared* on a subject switch stayed permanently
 unchecked — and its cells were filtered out of the scatter.
 
 Choices now come from `canonical_phenotype_order()` (`R/spatial_helpers.R`), backed by
-`PHENOTYPE_COLORS`. All 21 always present; ones absent for the selected donor render greyed
+`PHENOTYPE_COLORS`. All 21 always present; ones absent for the selected subject render greyed
 with a `(0)` count.
 
 **Related:** the Plot "Population Measure" dropdown displayed three spellings of the same
@@ -153,7 +153,7 @@ Pre-flight before respawning: confirm **no new package dependencies** — shiny-
 the `shiny` user and cannot see a personal R library, so a new dep returns HTTP 500. This
 change added none (only `base`/`ggplot2`/`plotly`/`utils`, all already in use).
 
-Verified live on production: Sex label; `CD4 Tcell (0)` on donor 112; all 9 CSV buttons;
+Verified live on production: Sex label; `CD4 Tcell (0)` on subject 112; all 9 CSV buttons;
 `hover=15` / `uniformtext=14` / `base=18` on every plotly plot; all Spatial cards rendering.
 
 ## Verification available to repeat

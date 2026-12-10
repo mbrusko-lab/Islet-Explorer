@@ -16,7 +16,7 @@ by the withdrawal test. The prompt-placement and withdrawal tests remain in
 `scripts/tests/`.
 
 The reproduction commands in the method record use these archive paths. They
-must not be treated as the current six-donor boundary workflow or as an app
+must not be treated as the current six-subject boundary workflow or as an app
 promotion recipe. The archived Python scripts import the shared preparation
 and image helpers from the repository's `scripts/cohort_expansion/` directory
 only when run explicitly.

@@ -8,7 +8,7 @@ Owner directive recorded 23 October 2026. **Hypothesis testing is paused.** The 
 
 Implement the directives in `/data/panc_CODEX/Islet-Explorer/docs/cell_typing_edge_exclusion_handoff_20261023.md` in the Islet Explorer project. Hypothesis testing is paused; do not run or extend H1–H10. Prioritize marker-based cell typing, macrophage subtypes, calibrated binary state calls including proliferating, exclusive cell counting, and exclusion of cells and endocrine objects truncated by the image boundary.
 
-Use the existing reproducible 20-donor pipeline and the accepted v10 data as the baseline. Inspect current project instructions and the relevant source code. Build a separately versioned development data root; preserve source images, segmentation records, current accepted data and the existing research outputs. Carry the changes through pipeline outputs, app summaries, drilldowns, exports, schema validation and tests, rather than implementing only an analysis-side relabeling. Produce a reviewable app/data result with QC figures and a reproducible run record. Keep donor 78 excluded. Do not deploy or switch the live data root as part of this task.
+Use the existing reproducible 20-subject pipeline and the accepted v10 data as the baseline. Inspect current project instructions and the relevant source code. Build a separately versioned development data root; preserve source images, segmentation records, current accepted data and the existing research outputs. Carry the changes through pipeline outputs, app summaries, drilldowns, exports, schema validation and tests, rather than implementing only an analysis-side relabeling. Produce a reviewable app/data result with QC figures and a reproducible run record. Keep subject 78 excluded. Do not deploy or switch the live data root as part of this task.
 
 Each eligible physical cell must have one canonical identity/subtype leaf. State calls are attributes of that cell. Detailed counting categories must be a mutually exclusive identity-by-state partition, so a proliferating macrophage is counted once in its detailed category. Parent totals must be calculated from children, not added as extra categories. Missing or uncallable measurements must never become negatives. Exclude edge-truncated cells and whole edge-truncated objects using source geometry and pre-clipping provenance, not only final centroids or final clipped outlines.
 
@@ -20,7 +20,7 @@ Read the latest owner decisions at the top of [CLAUDE.md](/data/panc_CODEX/Islet
 
 - Accepted app root: `/data/panc_CODEX/Islet-Explorer/data/development/uniform-20donor-20261022-v10/`.
 - Uniform source run: `/data/panc_CODEX/Islet-Explorer/data/development/uniform-20donor-20261015/`.
-- Cohort: 20 donors, 7 ND / 7 Aab+ / 6 T1D. The excluded-donor registry remains authoritative.
+- Cohort: 20 subjects, 7 ND / 7 Aab+ / 6 T1D. The excluded-subject registry remains authoritative.
 - Retain the approved whole-cell endocrine-object geometry contract and mutually exclusive hormone resolution, except where the new image-edge directive requires exclusion. Blood-vessel, lymphatic and nerve annotations remain structural objects, per the existing owner direction.
 - All raw inputs and previous results remain available for provenance. Old H1/H1-extension results describe the earlier typing/eligibility rules and must not be treated as validation of the new rules or silently overwritten.
 - Preserve unrelated working-tree changes. Do not start another hypothesis analysis, tune typing to disease separation or Beta-density associations, or automatically refit hypothesis models after rebuilding data.
@@ -31,7 +31,7 @@ The new owner direction explicitly requires macrophage subtypes, binary states a
 
 ### 1. Inventory data and trace the current code path
 
-Trace cells from persistent source IDs and segmentation geometry through REDSEA, alignment/scaling, lineage typing, refinement, immune subtyping, assembly and every app/export consumer. Record input paths, channels/compartments, versions, hashes, dimensions and excluded-donor checks.
+Trace cells from persistent source IDs and segmentation geometry through REDSEA, alignment/scaling, lineage typing, refinement, immune subtyping, assembly and every app/export consumer. Record input paths, channels/compartments, versions, hashes, dimensions and excluded-subject checks.
 
 Starting points:
 
@@ -55,7 +55,7 @@ Known issues to verify and resolve:
 
 Create a versioned, machine-readable marker/rule registry before cohort rebuilding. For each identity, subtype and state specify required/forbidden markers, OR groups, compartment, threshold/calibration provenance, missingness behavior, conflict handling and parent/leaf mapping. Write the scientific rationale beside the registry. Check relevant primary literature/documentation when settling biological definitions.
 
-Common immune-associated channels are **CD45, CD3e, CD8a, CD4, CD20, CD68, CD163, HLADR, CD35, LGALS3 and CD44**, with **VIM** as a shared state/context channel. **Ki67 is acquired in all 20 donors in the nucleus**, although omitted from the served 31-marker matrix. Use other measured channels for lineage exclusion/context where appropriate. epCAM/KRT8-18/Ghrelin are not available on every donor; unavailable measurements cannot be assumed negative. CD206, iNOS, PD_L1, FOXP3 and the other absent channels cannot be used to manufacture measured phenotypes.
+Common immune-associated channels are **CD45, CD3e, CD8a, CD4, CD20, CD68, CD163, HLADR, CD35, LGALS3 and CD44**, with **VIM** as a shared state/context channel. **Ki67 is acquired in all 20 subjects in the nucleus**, although omitted from the served 31-marker matrix. Use other measured channels for lineage exclusion/context where appropriate. epCAM/KRT8-18/Ghrelin are not available on every subject; unavailable measurements cannot be assumed negative. CD206, iNOS, PD_L1, FOXP3 and the other absent channels cannot be used to manufacture measured phenotypes.
 
 Retain appropriate endocrine and residual identities and explicitly resolve contradictory lineage evidence. A single marker-positive event must not automatically assign a lineage: CD4 can occur outside T cells, and LGALS3/CD44/VIM/HLADR/CD35 are not lineage-exclusive. Use a documented evidence hierarchy and an explicit unresolved/conflicting leaf when evidence cannot distinguish identities. Alphabetical ordering must not decide a biological conflict.
 
@@ -67,9 +67,9 @@ Identify which additional binary states the acquired panel can support and imple
 
 Read the [source Ki67 audit](/data/panc_CODEX/Islet-Explorer/output/h1_immune_size_20261023/ki67/audit.md) and source-linked files in that folder. Ki67 has complete nuclear measurements for the previously curated immune set, but alignment/background agreement alone did not validate biological positivity. Extend the source join and state calling to **all eligible cell lineages**, rather than limiting proliferation to the old immune union.
 
-Use nuclear Ki67 with DAPI/nucleus geometry and source image review. Assemble positive/negative evidence, representative donors/acquisition groups and nuclear-localization examples. Do not use epithelial background as an automatically nonproliferating control. Do not define proliferating as a fixed donor percentile, a donor-relative rank tail, or generic scaled Ki67 ≥0.10 without calibration.
+Use nuclear Ki67 with DAPI/nucleus geometry and source image review. Assemble positive/negative evidence, representative donors/acquisition groups and nuclear-localization examples. Do not use epithelial background as an automatically nonproliferating control. Do not define proliferating as a fixed subject percentile, a subject-relative rank tail, or generic scaled Ki67 ≥0.10 without calibration.
 
-Choose and document a reproducible threshold procedure on a calibration set, freeze it, and validate on held-out or blinded cell/image examples. The method may account for technical alignment/acquisition differences with recorded evidence; it must not force the same positive fraction per donor or optimize disease-group separation. Record threshold sensitivity, nuclear/mask artifacts, error cases and callable coverage. Preserve raw/aligned/scaled continuous Ki67 alongside the binary result.
+Choose and document a reproducible threshold procedure on a calibration set, freeze it, and validate on held-out or blinded cell/image examples. The method may account for technical alignment/acquisition differences with recorded evidence; it must not force the same positive fraction per subject or optimize disease-group separation. Record threshold sensitivity, nuclear/mask artifacts, error cases and callable coverage. Preserve raw/aligned/scaled continuous Ki67 alongside the binary result.
 
 Required fields include `proliferating` as nullable Boolean (or 0/1/NA), `proliferating_callable`, `proliferating_reason`, and a threshold/rule version. Callable cells must receive an actual positive or negative call. NA is reserved for a recorded missing, failed-QC or genuinely uncallable measurement; it is not a substitute for implementing the binary caller. A Ki67-positive operational proliferation-associated state must retain its assay definition and must not be described as direct proof of completed cell division. If available evidence cannot support a defensible threshold, implement the complete caller/validation workflow and report the specific missing calibration evidence without inventing a biological call or resuming hypotheses.
 
@@ -85,7 +85,7 @@ Create one canonical cell table keyed by stable donor/image/source `object_id`, 
 
 For example, a CD163+HLADR− macrophage with proliferating=true occupies one detailed leaf. A plot must not stack `Macrophage`, its CD163+HLADR− child, and `Proliferating` as three additive categories containing that same cell. Parent rollups are sums of their children. State marginal percentages use their own callable denominators and are explicitly non-additive across different states. The main categorical counts and percentages always form a partition.
 
-Default tissue/donor censuses count distinct persistent cell IDs. The same peri cell near two objects cannot inflate a donor census. Where additive object/compartment totals are needed, use a deterministic exclusive owner with a documented spatial rule and tie break. Keep overlapping neighborhood membership, if needed for spatial inspection, in a separate relation and never add it as independent cell categories or biological replicates.
+Default tissue/donor censuses count distinct persistent cell IDs. The same peri cell near two objects cannot inflate a subject census. Where additive object/compartment totals are needed, use a deterministic exclusive owner with a documented spatial rule and tie break. Keep overlapping neighborhood membership, if needed for spatial inspection, in a separate relation and never add it as independent cell categories or biological replicates.
 
 ### 5. Exclude image-edge-truncated cells and objects
 
@@ -103,7 +103,7 @@ Maintain separate `core_complete` and `neighborhood_complete_<radius>` eligibili
 
 ### 6. Rebuild the data contract and app consistently
 
-Implement the rules and eligibility in the reproducible pipeline, then rebuild all 20 donors into a new versioned development root. Determine which upstream normalization, references, segmentation/object derivations and caches must be invalidated when excluded observations or feature sets change. Record deliberate reuse and input hashes; do not reuse stale cached summaries.
+Implement the rules and eligibility in the reproducible pipeline, then rebuild all 20 subjects into a new versioned development root. Determine which upstream normalization, references, segmentation/object derivations and caches must be invalidated when excluded observations or feature sets change. Record deliberate reuse and input hashes; do not reuse stale cached summaries.
 
 Update canonical cell tables, immune subtype/state files, object membership, paired drilldowns, H5AD matrices/metadata, master tables, donor/tissue summaries, spatial and distance tables, phenotype counts/proportions, object sizes, embeddings that depend on changed composition, legends/palettes, selectors, tooltips, downloads and release validation. Derived embeddings may be recomputed as data preparation with appropriate checks, while hypothesis fits remain paused. Avoid introducing subtype-dependent hard-coded assumptions that break the existing immune union or endocrine denominator.
 
@@ -120,8 +120,8 @@ Write meaningful automated checks and run the existing applicable pipeline/app/r
 3. Missing markers, zero cytoplasm, failed nuclear QC and uncallable states remain unknown/excluded as specified; they never become negative because of a numeric comparison or Boolean cast. Callable proliferation values are strictly binary, with validated thresholds and versioned provenance.
 4. Geometric tests cover all four edges/corners, a border-crossing cell with an interior centroid, a nucleus touching the border, a pre-clipped endocrine object whose final outline is interior, merges/splits, and a complete interior negative control. Final counted cells/objects contain no prohibited image-edge cases.
 5. Incomplete neighborhoods cannot masquerade as complete negative neighborhoods. Area and cell support agree. Independent donor/tissue counts deduplicate shared peri memberships.
-6. A before/after census reports exclusions and identity/subtype/state transitions by donor, object class, compartment and size. Report denominator changes explicitly; do not preserve old cohort/object totals by forcing labels or hiding exclusions. Donor 78 remains absent from every output and selector.
-7. Image QA includes DAPI/Ki67 examples across donors, positive/negative/uncallable and near-threshold calls, macrophage subtype marker overlays, conflicting labels, and all edge-exclusion types. Include ordinary interior examples as well as difficult cases. Validation sampling/rules must not use H1 outcome associations to select favorable examples.
+6. A before/after census reports exclusions and identity/subtype/state transitions by subject, object class, compartment and size. Report denominator changes explicitly; do not preserve old cohort/object totals by forcing labels or hiding exclusions. Subject 78 remains absent from every output and selector.
+7. Image QA includes DAPI/Ki67 examples across subjects, positive/negative/uncallable and near-threshold calls, macrophage subtype marker overlays, conflicting labels, and all edge-exclusion types. Include ordinary interior examples as well as difficult cases. Validation sampling/rules must not use H1 outcome associations to select favorable examples.
 8. Canonical summaries match rendered app counts and downloaded counts. Applicable regression tests pass, input/output/rule hashes are saved, and clean rerun/resume behavior reproduces the result.
 
 ## Deliverables and stopping point

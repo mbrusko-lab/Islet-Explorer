@@ -130,7 +130,7 @@ SSH keys, credentials, or sensitive approvals in this repository.
   account by SSH from their own HPG accounts; retain the dated acceptance in the
   restricted ticket.
 
-The authorization inventory must cover every donor OME-TIFF image and sidecar
+The authorization inventory must cover every subject OME-TIFF image and sidecar
 (20 OME-TIFFs in the current release),
 case identifiers, age/sex and clinical attributes used by the app, cell- and islet-level
 derived measurements, spatial boundaries, downloadable data, proxy authentication logs,
@@ -213,7 +213,7 @@ Maigan Brusko, PhD — `[GATORLINK, EMAIL, DEPARTMENT]`
 > Islet Explorer is an R Shiny research application through which confidential journal
 > editors and reviewers explore de-identified and derived pancreatic-islet data and
 > browser-streamed OME-TIFF multiplexed images. The frozen reference release contains
-> 15 nPOD donors. Six additional donors, including HPAP-078 with separate HPAP
+> 15 nPOD subjects. Six additional subjects, including HPAP-078 with separate HPAP
 > provenance and applicable usage terms, are staged as raw-only offline evidence;
 > no expanded reviewer release is accepted. The application provides marker
 > and cell-population plots, composition-based trajectory/PAGA analysis, spatial
@@ -287,7 +287,7 @@ The deployed collection must be handled at its highest applicable classification
 
 Example Sensitive elements:
 
-> De-identified nPOD donor case identifiers and approved demographic/clinical fields;
+> De-identified nPOD subject case identifiers and approved demographic/clinical fields;
 > OME-TIFF pancreatic tissue images; cell, islet, trajectory, phenotype, and spatial
 > measurements derived from those images; unpublished manuscript results; and minimal
 > reverse-proxy/application access logs.
@@ -311,7 +311,7 @@ not record a completed attestation.
 
 ## Superseded copy-ready follow-up for the existing UFRC ticket
 
-> **Do not send the legacy text below.** The current addendum draft is in [the launch-preparation note](docs/ufrc_launch_preparation_20261015.md). It reflects the August 31 form submission, the October 15 IRM cancellation, and the pending 20-donor reprocessing.
+> **Do not send the legacy text below.** The current addendum draft is in [the launch-preparation note](docs/ufrc_launch_preparation_20261015.md). It reflects the August 31 form submission, the October 15 IRM cancellation, and the pending 20-subject reprocessing.
 
 **Subject:** `Request 83810: Islet Explorer production review — IRM-456246`
 
@@ -331,7 +331,7 @@ not record a completed attestation.
 >
 > The requested starting allocation is the standard PubApps base: 2 vCPU, 16 GiB RAM,
 > 1 TiB `/pubapps`, and standard local container storage. The frozen 15-image
-> runtime bundle measures 109.05 GiB. Six new donors are staged separately as
+> runtime bundle measures 109.05 GiB. Six new subjects are staged separately as
 > raw-only research evidence, not as an app-ready or deployable 21-image release.
 > Any future expansion requires a reviewed image/data inventory and new capacity
 > measurements before deployment.
@@ -412,7 +412,7 @@ The production release uses a hybrid, embedded layout:
 - Keep H5AD as the canonical scientific/provenance artifact. Flatten only the fields the
   app needs into versioned runtime tables after output-parity tests.
 - Store the largest tabular hot paths as immutable Parquet: all-cell distance data,
-  signed-distance KDE rows, and donor tissue cells.
+  signed-distance KDE rows, and subject tissue cells.
 - Query those Parquet files with an embedded DuckDB connection created once per Shiny
   worker. Mount the files read-only, expose no database port, and use parameter binding
   plus an allowlist for selectable marker columns.
@@ -421,7 +421,7 @@ The production release uses a hybrid, embedded layout:
 - Keep per-islet drill-down CSVs as direct-lookup files, 5,214 in the original release (historical). Measured point lookup
   was faster than consolidating them into DuckDB; package them as one archive for release
   transfer, then extract them into the immutable versioned data directory.
-- Package each donor's segmentation boundaries as an indexed, read-only GeoPackage and
+- Package each subject's segmentation boundaries as an indexed, read-only GeoPackage and
   query only the selected islet's bounding box. Do not use SQLite as the primary
   analytical store.
 
@@ -481,7 +481,7 @@ The project's reproducibility and operations record also retains:
 - The 40-character Git commit and release tag if one was created.
 - Immutable local image ID (or registry digest) and prior rollback image reference.
 - SHA-256 data/image manifest with file counts and sizes.
-- Reconciled islet, phenotype, donor, and image counts used in the manuscript and app.
+- Reconciled islet, phenotype, subject, and image counts used in the manuscript and app.
 - Resolved R package/version manifest, pinned Python requirements, base/image digests,
   and SBOM.
 - Health-check, restart, rollback, and representative five-session smoke-test notes.

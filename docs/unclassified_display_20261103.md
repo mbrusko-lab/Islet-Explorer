@@ -32,8 +32,8 @@ confused with the literal raw `Unclassified` label, which belongs only to the
 reassessment subclass.
 
 The [read-only whole-cohort census](../tmp/unclassified-help-20261103/actual-census.json)
-counts all tissue-cell records across **20 donors and 3,199,606 cells**, without
-card, donor, object, region or phenotype selections:
+counts all tissue-cell records across **20 subjects and 3,199,606 cells**, without
+card, subject, object, region or phenotype selections:
 
 | Classification | ND | Aab+ | T1D | Total |
 |---|---:|---:|---:|---:|
@@ -54,7 +54,7 @@ whole-tissue census. The four subclasses are mutually exclusive within each
 display population. Additive stacks and multi-selection lists use their leaves
 once; the parent is available as a total and is never added beside its children.
 Hidden conflict cells remain in scientific all-cell totals and in distance-profile
-all-cell denominators. The donor-composition chart normalizes the
+all-cell denominators. The subject-composition chart normalizes the
 included categories to 100%. Its CSV preserves original `cells`, `total_cells`
 and `proportion`, and adds `proportion_selected` for the selected-category
 percentage. The latter should not replace the original-denominator fraction.
@@ -84,7 +84,7 @@ The [production-data integration receipt](../tmp/unclassified-local-review-20261
 records **131 passing checks on source
 `337513e4ed2a4ac5775faf71fbf4590c559f7864`**. It exercises the actual packaged
 production loader with core artifact verification, confirms all four subclasses
-and their parent across 20 donors, and verifies in-memory/DuckDB agreement for
+and their parent across 20 subjects, and verifies in-memory/DuckDB agreement for
 both distance definitions and disjoint additive stacks. The biological All T
 core/peri metrics match baseline `d7e20a6…` byte-for-byte, SHA256
 `41d8b4f0f1ba02120625d73de8dd0f1163ee623bdc4dbb59d8c4d10c179af11d`.
@@ -105,7 +105,7 @@ Plot and Trajectory arithmetic, family toggles, four help tables and eight
 inspected images. Its separate standard browser suite passed 48 of 49 checks;
 the Spatial distance-group selector lacked an accessible label. The successor
 adds an off-screen “Group by” label and changes two inline flex styles to
-remove an observed blank row in the donor-composition toolbar. Classification
+remove an observed blank row in the subject-composition toolbar. Classification
 and count code are unchanged; the [exact source bridge](../tmp/unclassified-native-20261103/ccda497-to-3c81075-source-bridge.json)
 records only those three substitutions, with 102 other app files identical.
 The intermediate `d6405d6…` / `aceb89dc…` build
@@ -115,7 +115,7 @@ separately verifies the parent/four choices, 4,842 plotted objects, exact readab
 five-row help census and no page errors. Its standard native suite passed 49/49
 with zero Spatial accessibility violations, and final Composition checks passed
 12/12, with three images reviewed. Final Spatial checks also passed 12/12,
-including default/dense layouts at 1200/1600px, brush/reset, donor scope and
+including default/dense layouts at 1200/1600px, brush/reset, subject scope and
 Distance controls. Direct visual review passed for four complete raw maps,
 two default browser views and four Distance views. Two dense browser crops
 were excluded for sticky-control capture occlusion, not application clipping;

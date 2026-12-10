@@ -4,13 +4,13 @@
 
 The independent candidate is `data/development/all-donor-20260918/`. It replaces
 all 1,234 previous HPAP-078 islet identifiers with the 1,431 owner-approved
-endocrine boundaries from the six-donor QuPath review delivery. The combined
-candidate contains 8,568 islets, 21 donors (seven per group), 3,592,722 raw cell
+endocrine boundaries from the six-subject QuPath review delivery. The combined
+candidate contains 8,568 islets, 21 subjects (seven per group), 3,592,722 raw cell
 objects, and all 31 shared markers. All 201 wholly unmeasured objects are retained.
 
-The other 20 donors' measurements and geometry are preserved. For five additions,
+The other 20 subjects' measurements and geometry are preserved. For five additions,
 2,030 regenerated candidates still await visual review; the app explicitly labels
-their displayed outlines as the previous boundaries. Original reference-donor
+their displayed outlines as the previous boundaries. Original reference-subject
 identity reviews are also pending. Boundary approval does not validate phenotype
 gates. Subtype ratios remain unavailable wherever required gates are uncertified.
 
@@ -26,13 +26,13 @@ verified native core memberships, including the former edge-rounding discrepancy
 The previous trajectory is invalidated, not transferred to the corrected islets.
 Coordinates and percentiles are missing, graph edges are empty, and previous
 graph/model/landmark files are absent. The status is `awaiting_reviewed_refit`;
-200 donor bootstraps and leave-one-donor-out validation have not been rerun.
+200 subject bootstraps and leave-one-subject-out validation have not been rerun.
 The technical feature eligibility count is 3,063 and is not a reviewed fit count.
 
 The Trajectory tab offers direct islet search, corrected outline/cell inspection,
 single-islet GeoJSON and cell downloads, and click-through to the correct image.
 All 31 heatmap markers remain available. While pseudotime is unavailable, the
-heatmap uses explicitly labeled fixed cohort-wide section-area bins. Donor and
+heatmap uses explicitly labeled fixed cohort-wide section-area bins. Subject and
 cell-count filters apply to the heatmap, selector and all tabular downloads.
 Research results remain outside the app.
 
@@ -41,7 +41,7 @@ Research results remain outside the app.
 Images remain immutable hardlinks in this local candidate and use HTTP byte-range
 requests; they are not loaded wholesale into R. Geometry inspection uses spatially
 indexed GeoPackage bounding-box queries and a bounded region cache. Single-islet
-outline downloads copy prebuilt exact-vertex files without parsing donor-wide
+outline downloads copy prebuilt exact-vertex files without parsing subject-wide
 GeoJSON. Cell data load only for the chosen islet and use a process-wide cache
 limited to 64 entries and 64 MiB. Compact Parquet trajectory tables are shared
 across sessions within an R worker, with candidate-specific cache identity and
@@ -73,14 +73,14 @@ Port 3839 was free at startup; no previous service was terminated to claim it.
 The candidate's own first test process was restarted once to apply an
 empty-selection fix. The final browser check passed on 2026-09-18 at 20:57:46 UTC.
 
-- `evidence/browser-after-empty-fix.json`: all 21 donors, all 31 markers, 1,431
-  corrected HPAP rows, selected-donor downloads, exact outline/cell exports,
-  image click-through/canvas, subsequent donor switching, HTTP range reads,
+- `evidence/browser-after-empty-fix.json`: all 21 subjects, all 31 markers, 1,431
+  corrected HPAP rows, selected-subject downloads, exact outline/cell exports,
+  image click-through/canvas, subsequent subject switching, HTTP range reads,
   empty-selection/marker recovery, no Research UI/route, and no browser errors.
   All four tabs had no WCAG A/AA violations in the tested state.
 - `candidate_validation.json`: 51,408 compartment/band records, marker coverage,
   missingness, CSV/Parquet parity, all 9,569 native core memberships, exact HPAP
-  outline vertices and preservation of the other 20 donors' measurements passed.
+  outline vertices and preservation of the other 20 subjects' measurements passed.
 - R suite: 267 assertions passed, zero failures/warnings/skips; pipeline suite:
   21 tests passed. R parse check and `git diff --check` passed.
 - The first browser run and its failure are retained in `evidence/browser.json`.
@@ -91,7 +91,7 @@ empty-selection fix. The final browser check passed on 2026-09-18 at 20:57:46 UT
 |---|---:|
 | Browser app ready, including new R worker | 4.175 s |
 | First 31-marker heatmap | 2.018 s |
-| HPAP donor selection and heatmap | 0.300 s |
+| HPAP subject selection and heatmap | 0.300 s |
 | Islet selection, outline and cells | 1.514 s |
 | Single-islet outline download | 0.007 s |
 | Core manifest verification | 0.325 s |
@@ -168,11 +168,11 @@ The loopback preview on 3839 was also refreshed with the Viewer-warning removal.
 
 `evidence/browser-network.json` passed against the network address on port 8080.
 `evidence/browser-network-redirect.json` passed starting at port 3838 and resolving
-to port 8080. Both checked all 21 donors, all 31 markers, 1,431 corrected HPAP
+to port 8080. Both checked all 21 subjects, all 31 markers, 1,431 corrected HPAP
 islets, raw-cell and exact-outline downloads, image canvas/range streaming,
-donor switching, no Viewer boundary warning, empty-selection recovery and no
+subject switching, no Viewer boundary warning, empty-selection recovery and no
 Research route. No browser errors or tested WCAG A/AA violations were reported.
-Network app readiness was 3.930 s; donor filtering was 0.329 s. One live network
+Network app readiness was 3.930 s; subject filtering was 0.329 s. One live network
 R worker was observed at 813,372 KiB RSS (~0.78 GiB); this is a point observation,
 not a peak or concurrent-user capacity measurement.
 

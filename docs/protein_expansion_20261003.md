@@ -1,10 +1,10 @@
 > **Historical record (2026-10-03).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-# Protein donor expansion — 2026-10-03
+# Protein subject expansion — 2026-10-03
 
-> **2026-10-15:** donor 78 (HDL078 / HPAP-078) was removed from the app and all
+> **2026-10-15:** subject 78 (HDL078 / HPAP-078) was removed from the app and all
 > analysis by owner directive. The current build has five additions and 20
-> donors (7 ND, 7 Aab+, 6 T1D; 7,028 islets) and is described under
+> subjects (7 ND, 7 Aab+, 6 T1D; 7,028 islets) and is described under
 > [Five-addition rebuild](#five-addition-rebuild--2026-10-15). The local app is
 > offline at the owner's direction until the reprocessed root is accepted.
 > Mentions of six
@@ -13,19 +13,19 @@
 
 The 2026-10-14 [expanded-cohort grouping and comparability audit](data_comparability_20261014.md)
 records which fields are consistently grouped and which retain method
-differences between the original 15 donors and the six additions.
+differences between the original 15 subjects and the six additions.
 
 The owner approved the proposed phenotype rules and the six native boundary
 sets, and selected Harmony on protein PCA with the uncorrected result retained.
 This supersedes earlier requests to recover the complete historical phenotype
-chain or train another scVI model. The original 15-donor source files remain
+chain or train another scVI model. The original 15-subject source files remain
 the frozen baseline. No scVI training or inference is required by this build.
 
 ## Current implementation
 
 - `prepare_protein_expansion.py` reads the six raw additions, retains their
   source identities and raw intensities, applies the frozen QC cutoff, stores
-  log1p intensity, and rescales each donor using the recovered marker gates.
+  log1p intensity, and rescales each subject using the recovered marker gates.
   Unmeasured objects stay in a separate census. A gate above all observed values
   keeps the entire marker negative (6232 CD20); no extreme cell is promoted to
   positive merely because it is closest to that gate.
@@ -46,7 +46,7 @@ the frozen baseline. No scVI training or inference is required by this build.
   source hashes, independently copies original display artifacts, and appends
   the additions. Islet analysis requires a QC cell in both core and peri. Hormone
   positivity for the additions is computed in Python, not exported from QuPath:
-  each donor's INS/GCG/SST threshold is the mean + 1.5 SD of measured raw
+  each subject's INS/GCG/SST threshold is the mean + 1.5 SD of measured raw
   intensity, over raw-object denominators. Phenotype summaries use QC cells. The raw composition census explicitly records unmeasured cells.
 - The QC total-intensity cutoff (`QC_TOTAL_MFI` in `protein_phenotyping.py`) is
   the 1st percentile of per-cell total raw MFI over the unfiltered original
@@ -57,7 +57,7 @@ the frozen baseline. No scVI training or inference is required by this build.
   `--donor-correction harmony`; with Harmony, assembly also writes the
   uncorrected fit for comparison.
 - Spatial clustering standardizes the 31 mean core protein signals, takes up to
-  15 PCs, applies donor Harmony (theta 2, seed 0), and fits a 30-neighbor graph.
+  15 PCs, applies subject Harmony (theta 2, seed 0), and fits a 30-neighbor graph.
   Leiden and UMAP use that same graph. Raw and rescaled marker values are not
   replaced with corrected values. The full uncorrected protein-PCA fit is saved
   separately, and uncorrected PCs remain in the selected H5AD's `X_pca`.
@@ -77,9 +77,9 @@ the frozen baseline. No scVI training or inference is required by this build.
 | Accepted prepared inputs | `data/development/protein-additions-20261015-v3/` (v2 superseded) |
 | Native geometry snapshot | `data/development/protein-review-geometry-20261015-v3/` (v2 superseded) |
 | Owner acceptance and exact hashes | `tmp/protein-expansion-20261015/owner_acceptance.json` (derived from the 2026-10-03 record) |
-| Cohort manifest | `scripts/protein_expansion_cohort.csv` (20 donors) |
-| Excluded donors | `scripts/excluded_donors.csv` |
-| Expanded app root | `data/development/protein-expanded-20261015-v3/` (v2, with donor 78, superseded and refused by the app) |
+| Cohort manifest | `scripts/protein_expansion_cohort.csv` (20 subjects) |
+| Excluded subjects | `scripts/excluded_donors.csv` |
+| Expanded app root | `data/development/protein-expanded-20261015-v3/` (v2, with subject 78, superseded and refused by the app) |
 | Build diagnostics and uncorrected fit | `tmp/protein-expansion-20261015/expanded-v3/` |
 | Native membership validation | `tmp/protein-expansion-20261003/geometry-validated/validation.json` |
 
@@ -104,10 +104,10 @@ expanded-v2 release validator passed, and the browser acceptance run passed all
 
 ## Five-addition rebuild — 2026-10-15
 
-The owner directed that donor HDL078 (case 78) be removed completely from the
+The owner directed that subject HDL078 (case 78) be removed completely from the
 app and all analysis. `stage_original_gate_calls.DONORS` now lists 6090, 6232,
 6520, 6539 and 6558. Preparation, assembly, validation and the browser check
-reject any donor named in `scripts/excluded_donors.csv`. Commands, run from the
+reject any subject named in `scripts/excluded_donors.csv`. Commands, run from the
 repository root with the scVI environment's Python:
 
 ```bash
@@ -132,24 +132,24 @@ PY=/home/smith6jt/miniconda3/envs/scvi-env/bin/python
   --report tmp/protein-expansion-20261015/expanded-v3/release_validation.json
 ```
 
-- The five prepared donor files are byte-identical to v2 (same SHA-256), as
-  expected for per-donor preparation.
-- The geometry snapshot is a five-donor copy of v2; geometry, centroid and
+- The five prepared subject files are byte-identical to v2 (same SHA-256), as
+  expected for per-subject preparation.
+- The geometry snapshot is a five-subject copy of v2; geometry, centroid and
   native-project hashes are unchanged.
 - The acceptance record carries the 2026-10-03 rule, embedding and boundary
-  approvals over unchanged for the five donors and records the removal. No new
+  approvals over unchanged for the five subjects and records the removal. No new
   review was performed.
 - Assembly produced 7,028 paired islets (5,214 original + 443 6090, 137 6232,
   428 6520, 211 6539, 595 6558). The Harmony protein PCA, UMAP and Leiden fits
-  were refit without donor 78, so derived coordinates and clusters differ from
+  were refit without subject 78, so derived coordinates and clusters differ from
   v2. Original-subset parity and the release validator passed: 5,277 original
-  files byte-identical, 20 images, no excluded donor in any table.
+  files byte-identical, 20 images, no excluded subject in any table.
 - A scan of every table, H5AD (including embedded QuPath tables), workbook,
   file name, image link and acceptance/boundary record found no donor-78 entry.
 - Browser check on the live app (`tmp/protein-expansion-20261015/expanded-v3-browser-acceptance.json`):
-  41 of 45 checks passed, including the 20-donor census, absence of 78 and the
+  41 of 45 checks passed, including the 20-subject census, absence of 78 and the
   five additions' tissue and image checks. The four failures do not involve
-  donor 78. Three come from the 2026-10-14 app change (`b1ce947`), which removed
+  subject 78. Three come from the 2026-10-14 app change (`b1ce947`), which removed
   the hormone fractions from Plot and made the PAGA layout build only on request;
   the harness was not updated for it. The fourth is a Trajectory color-contrast
   finding.
@@ -167,7 +167,7 @@ Its checked-in definition is `deploy/islet-explorer-local.service` and config is
 Shiny Server forwards only a minimal environment to R. `deploy/run-local-r.sh` loads the selected root and runtime settings for each R worker; `R` in the service override selects this wrapper. The data-root override is `tmp/local-app.env`; after changing it, restart with
 `systemctl --user restart islet-explorer-local.service`.
 
-To restore the frozen 15-donor data, set
+To restore the frozen 15-subject data, set
 `ISLET_DATA_ROOT=/data/panc_CODEX/Islet-Explorer/data` in that override and restart.
 No source data needs to be rewritten. This is the local research app, not a new
 UFRC production deployment. Existing production release requirements still

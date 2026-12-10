@@ -12,7 +12,7 @@ Use **intra** for the region within an object and **peri** for the measured regi
 
 ## Final-state dependencies
 
-Use the final cell identities, eligibility flags, object inventory, native contours and tissue masks for every derived measurement. When a cell's identity or QC changes, rerun the endocrine object class call first (below). When a cell or object changes, recompute dependent intra and peri memberships, neighboring objects' measurements, structural coverage, distances, denominators, graph inputs, plots and exports. Verify these against an independent reconstruction by donor and UUID before releasing a dataset. Reopen the native project and release files. Keep any comparison explicitly requested on an earlier anatomical inventory separately identified with its own source and denominators.
+Use the final cell identities, eligibility flags, object inventory, native contours and tissue masks for every derived measurement. When a cell's identity or QC changes, rerun the endocrine object class call first (below). When a cell or object changes, recompute dependent intra and peri memberships, neighboring objects' measurements, structural coverage, distances, denominators, graph inputs, plots and exports. Verify these against an independent reconstruction by subject and UUID before releasing a dataset. Reopen the native project and release files. Keep any comparison explicitly requested on an earlier anatomical inventory separately identified with its own source and denominators.
 
 ## Endocrine object class
 

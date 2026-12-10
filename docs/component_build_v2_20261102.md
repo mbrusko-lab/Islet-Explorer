@@ -47,7 +47,7 @@ unchanged. Source remained frozen throughout both scientific and QuPath jobs.
 
 ## Observed results
 
-At 2026-11-03 00:16 UTC (November 2 local), all 20 control donors completed:
+At 2026-11-03 00:16 UTC (November 2 local), all 20 control subjects completed:
 
 | Measure | Control result |
 |---|---:|
@@ -168,7 +168,7 @@ altered flags, nonbinary values, missing duplicate rows and distances above
 tolerance still fail. The log is `evidence/verifier-correction-tests-r2.log`.
 
 The corrected **full actual cell-state gate** passes for all 3,199,606 distance
-rows, 20 donor exports / 3,199,606 rows and 4,848 object exports / 357,658 rows.
+rows, 20 subject exports / 3,199,606 rows and 4,848 object exports / 357,658 rows.
 Deliberate in-memory flag and distance corruption controls still fail; the
 source and bundle are read only. `evidence/verifier-correction-realdata.json`
 binds the verifier hash and unchanged source/release manifests.

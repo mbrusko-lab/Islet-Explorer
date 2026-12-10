@@ -10,7 +10,7 @@ The owner states that the CODEX images were not acquired for quantitative compar
 
 The supplement describes a 38-marker PhenoCycler-Fusion protocol and QPTIFF images. The verified methods do not establish matched exposure, saturation behavior or a comparable cross-image INS measurement scale for our images. Consequently this reference does not resolve the owner's stated acquisition limitation. [Supplementary methods, PDF pages 18–19](https://insight.jci.org/articles/view/197310/sd/pdf/render/1).
 
-**Barlow provides a count-based precedent.** The published CODEX study reports antibody/exposure optimization, INS exposure of 200 ms and proinsulin exposure of 40 ms. Marker values are z-normalized within donor for classification, and beta cells are identified using proinsulin. The relevant endocrine comparisons use beta-cell counts/frequencies and presence/absence categories; they do not establish a retained-beta-cell INS-abundance endpoint for this dataset. [Barlow et al., eLife 2025](https://pubmed.ncbi.nlm.nih.gov/40232951/); local methods in `literature/Barlow2025.pdf`, pages 19–21.
+**Barlow provides a count-based precedent.** The published CODEX study reports antibody/exposure optimization, INS exposure of 200 ms and proinsulin exposure of 40 ms. Marker values are z-normalized within subject for classification, and beta cells are identified using proinsulin. The relevant endocrine comparisons use beta-cell counts/frequencies and presence/absence categories; they do not establish a retained-beta-cell INS-abundance endpoint for this dataset. [Barlow et al., eLife 2025](https://pubmed.ncbi.nlm.nih.gov/40232951/); local methods in `literature/Barlow2025.pdf`, pages 19–21.
 
 **The previously cited quantitative hormone study uses another platform.** Steenbuck et al. use imaging mass cytometry. Their INS/proinsulin/IAPP analyses cannot by themselves establish validity of quantitative fluorescence measurements from this CODEX acquisition. [Published study](https://pubmed.ncbi.nlm.nih.gov/42393283/). The supplied `~/Documents/papers/Bodenmiller2025.pdf` is its earlier manuscript, with acquisition and analysis methods on pages 25–28.
 
@@ -29,7 +29,7 @@ These are methodological amendments. No new model fits have been run in this rev
 | H1/H2/H3/H8/H9 | No direct continuous INS endpoint requires replacement. | Existing label/count/geometry endpoints remain separate from quantitative INS abundance. |
 | H4 | INS enters through accepted beta-cell labels, not the continuous INS response. | Continuous LGALS3 allocation is a separate measurement assumption. The INS-specific acquisition statement is not automatically extended to LGALS3 or other markers. |
 
-The original H1–H10 plan remains a historical document. Comparisons across disease states remain the primary presentation. Existing accepted cell identities, counting corrections, edge exclusions, donor exclusions and graph/image measurements are reused.
+The original H1–H10 plan remains a historical document. Comparisons across disease states remain the primary presentation. Existing accepted cell identities, counting corrections, edge exclusions, subject exclusions and graph/image measurements are reused.
 
 Raw/corrected variants, z-scoring, rank transforms or within-image comparisons will not be treated as automatic solutions to the stated acquisition limitation. This amendment does not introduce a new calibration project or manual-review prerequisite.
 

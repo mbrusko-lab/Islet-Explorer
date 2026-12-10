@@ -1,22 +1,22 @@
 > **Historical record (2026-09-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-# Review the six newly processed donors in QuPath
+# Review the six newly processed subjects in QuPath
 
-The current [six-donor QuPath project](../data/reviews/qupath-endocrine-rollout-20260918/project.qpproj)
+The current [six-subject QuPath project](../data/reviews/qupath-endocrine-rollout-20260918/project.qpproj)
 contains 1,431 owner-approved HPAP-078 boundaries and 2,030 cyan `Endocrine
 pixel candidate` objects across 6090, 6232, 6520, recovered 6539 and 6558.
-Open the project in QuPath 0.7, double-click each donor, inspect the candidate
+Open the project in QuPath 0.7, double-click each subject, inspect the candidate
 outlines against the raw INS/GCG/SST signal, and save any review edits in that
 project. The [offline gallery](../data/reviews/endocrine-rollout-20260918/index.html)
 contains whole-field and size-stratified examples. All 943,068 source cells are
-retained. The five donors still need the owner's own visual decision; the
+retained. The five subjects still need the owner's own visual decision; the
 HPAP-078 decision does not transfer to them. The earlier HPAP-only project and the
 [original15 pixel refinement](endocrine_reference_refinement_20260917.md) and
 [existing-classifier comparison](endocrine_pixel_classifier_pilot_20260917.md)
 are retained as baseline evidence, along with their editable review projects.
 
 The sections below describe earlier September 17 review projects and are kept
-for provenance. Their counts and R5 masks are not the current five-donor review.
+for provenance. Their counts and R5 masks are not the current five-subject review.
 
 **Boundary correction in progress:** the R5 candidates linked below have a
 confirmed SAM background-overreach failure and are withdrawn as a usable
@@ -25,7 +25,7 @@ the [quality status record](../data/reviews/qupath-regenerated-islets-20260917-r
 
 **Withdrawn R5 candidate, retained as historical evidence:**
 [`qupath-regenerated-islets-20260917-r5/project.qpproj`](../data/reviews/qupath-regenerated-islets-20260917-r5/project.qpproj)
-for the 1,162 regenerated boundary candidates across these six donors. The
+for the 1,162 regenerated boundary candidates across these six subjects. The
 [regeneration record](islet_regeneration_20260917.md) explains the colors,
 raw-channel comparisons and verification. That independent project retains all
 943,068 original cells. The earlier project described below, including any
@@ -38,13 +38,13 @@ editable project is available at:
 /data/panc_CODEX/Islet-Explorer/data/reviews/qupath-six-donors-20260917/project.qpproj
 ```
 
-Open that project with QuPath 0.7 and double-click a donor in the project list.
+Open that project with QuPath 0.7 and double-click a subject in the project list.
 Its objects load with the image; no segmentation rerun or object import is
 needed. The project references the existing full-resolution source images and
 contains independent copies of the saved object data. Save review edits in this
 project to preserve the processing evidence and app candidate.
 
-| Donor | Status | Cell objects | Islet annotations | Object file within the review project |
+| Subject | Status | Cell objects | Islet annotations | Object file within the review project |
 |---|---|---:|---:|---|
 | HPAP-078 | T1D | 267,993 | 1,234 | `data/42/data.qpdata` |
 | 6090 | Aab+ | 170,566 | 868 | `data/39/data.qpdata` |
@@ -54,12 +54,12 @@ project to preserve the processing evidence and app candidate.
 | PAN-6558 | Aab+ | 149,134 | 200 | `data/44/data.qpdata` |
 | Total | | 943,068 | 2,989 | |
 
-These are the six donors with the newly executed segmentation pipeline. The
-original 15 donors in the all-donor analysis reuse their earlier processing.
+These are the six subjects with the newly executed segmentation pipeline. The
+original 15 subjects in the all-subject analysis reuse their earlier processing.
 
 **Islet review update, 2026-09-17:** the owner's HPAP-078 review found many small
 annotations without hormone expression. These are unvalidated candidates, not
-accepted islet detections. Raw-channel examples, flags for all 21 donors, SAM
+accepted islet detections. Raw-channel examples, flags for all 21 subjects, SAM
 alignment and the required correction workflow are in the
 [trajectory revision record](trajectory_revision_20260917.md). The review
 project's objects and the owner's edits have not been overwritten.
@@ -77,14 +77,14 @@ The QuPath classifications are upstream marker calls. They are not the
 validated retained cell-type assignments needed for the trajectory denominator.
 The 201 wholly unmeasured cells remain present with their missing measurements.
 Some cells have no separate nuclear ROI; the native verification records the
-number with nuclear outlines for each donor.
+number with nuclear outlines for each subject.
 
 The existing IsletExpanded objects are upstream QuPath annotations. The
-all-donor analysis additionally constructs tissue-clipped peri-islet bands
+all-subject analysis additionally constructs tissue-clipped peri-islet bands
 excluding neighboring cores; those derived bands are not added to this native
 review copy. Their exact overlays are now exported separately under
 `data/reviews/analysis-regions-20260917/`, with every compartment area checked
-against the count artifact. Import only the matching donor file into a separate
+against the count artifact. Import only the matching subject file into a separate
 review entry if needed; importing twice duplicates the overlay annotations.
 
 The project uses the corrected 6539 acquisition from
@@ -104,7 +104,7 @@ entry containing the matching full-resolution image, run
 importObjectsFromFile('/data/panc_CODEX/Islet-Explorer/data/reviews/qupath-six-donors-20260917/data/43/data.qpdata')
 ```
 
-Choose the donor's file from the table. Use a fresh entry to avoid duplicating
+Choose the subject's file from the table. Use a fresh entry to avoid duplicating
 existing objects. Object coordinates are full-resolution image pixels, so the
 image must have the same orientation, origin and dimensions. The exact source
 and corresponding app TIFF paths are recorded in the review project's
@@ -119,7 +119,7 @@ segmentations; neither alone replaces the native cell objects.
 
 ## Provenance and verification
 
-`review_manifest.json` maps each donor to the correct processing project,
+`review_manifest.json` maps each subject to the correct processing project,
 source image, export manifest and copied `.qpdata` SHA-256. The project contains
 only the four completed entries from the first project and the two completed
 entries from the recovery project, avoiding the stale 6090/6539 entries in the
@@ -133,7 +133,7 @@ Verification lives in the review project's `verification/` folder:
 - `analysis-alignment.json`: matches every cell UUID to the analysis inputs
   using the documented `case_id:qupath_uuid` analysis ID format, reconciles
   measured/unmeasured cell counts and checks that reading preserved file hashes.
-- `CASE-native.json` and `CASE-cell-ids.txt`: per-donor evidence.
+- `CASE-native.json` and `CASE-cell-ids.txt`: per-subject evidence.
 
 These are native file and analysis-alignment checks, not a completed visual
 or biological review. Review edits should be recorded separately from the
@@ -154,6 +154,6 @@ env JAVA_TOOL_OPTIONS='-Xmx24g -Djava.awt.headless=true' \
 A separate [HPAP-078 diagnostic project](../data/reviews/qupath-endocrine-pixel-diagnostic-20260917/project.qpproj)
 contains 1,056 conservative endocrine pixel candidates and all 267,993 original
 cells. It uses a new INS/GCG/SST forest trained from signal-supported reference
-regions in the original 15 donors. This is not an accepted replacement delivery;
+regions in the original 15 subjects. This is not an accepted replacement delivery;
 weak/background staining and boundary extent remain unresolved. See the
 [method, checks and plots](endocrine_reference_refinement_20260917.md).

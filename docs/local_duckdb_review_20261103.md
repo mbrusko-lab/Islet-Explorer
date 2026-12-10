@@ -41,7 +41,7 @@ passed: the parent and four subclass choices, 4,842 plotted objects, an exact
 readable five-row census, no legacy visible category names and no page errors.
 Final Composition checks passed **12/12**, with three images reviewed. Final
 Spatial checks passed **12/12**, covering default/dense layouts at 1200/1600px,
-brush/reset, donor scope and Distance controls. Direct visual review passed
+brush/reset, subject scope and Distance controls. Direct visual review passed
 for four complete raw maps, two default browser views and four Distance views.
 Two dense browser crops were excluded because sticky controls overlapped the
 captures; this was capture occlusion, not application clipping. The
@@ -55,7 +55,7 @@ It covers exported Plot and Trajectory family arithmetic, four help tables,
 eight inspected images and family selection controls. Its separate standard
 browser run passed 48 of 49 checks; the sole failure was a missing accessible
 label on Spatial's distance-group selector. The successor adds an off-screen
-“Group by” label and changes two inline flex styles in the donor-composition
+“Group by” label and changes two inline flex styles in the subject-composition
 toolbar to remove an observed blank row. Classification and count code are
 unchanged. The [exact source bridge](../tmp/unclassified-native-20261103/ccda497-to-3c81075-source-bridge.json)
 records those three substitutions across two files; 102 other tracked app files
@@ -71,7 +71,7 @@ cells with the literal source label `Unclassified` form only the reassessment
 subclass. The [hierarchy and disease-status totals](unclassified_display_20261103.md)
 explain each subclass and distinguish global tissue counts from filtered card
 values and pooled object memberships. The accepted cohort still contains
-**20 donors, 3,199,606 cells and 78,680 Ki67-positive cells**. This display change
+**20 subjects, 3,199,606 cells and 78,680 Ki67-positive cells**. This display change
 does not retype source cells or rewrite scientific artifacts.
 
 The [production-data integration receipt](../tmp/unclassified-local-review-20261103/actual-data-run3-production-loader/actual-data-integration.json)

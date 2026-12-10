@@ -10,7 +10,7 @@ node deploy/browser/check-spatial-labels.mjs \
   --output "$REVIEW_EVIDENCE/spatial-labels.json" --shots "$REVIEW_EVIDENCE/spatial-labels-shots"
 ```
 
-Checks that every heatmap donor has a visible, non-overlapping label in all
+Checks that every heatmap subject has a visible, non-overlapping label in all
 three region modes, and that composition rows have separate horizontal headings,
 distinct percentage ticks, and matching scales across statuses. Exercises both
 proportions and counts at 1200 and 1600 pixels. Bind the result to the separately
@@ -70,12 +70,12 @@ persistence after first opening object details and switching between Plot and
 Spatial. PAGA checks both independently
 colored views, exact keyed coordinates, equal map areas, guide placement, linked
 interaction and CSV parity. Spatial checks card-width maps, dense legends,
-brush/reset, the donor selector's precise scope and grouped Distance controls at
+brush/reset, the subject selector's precise scope and grouped Distance controls at
 1200/1600px. Its optional `--scope distance` is a focused follow-up, not a replacement
 for the default full run.
-The enrichment-axis check compares the donor points, summaries, heatmap and CSV
+The enrichment-axis check compares the subject points, summaries, heatmap and CSV
 across both axis settings for each region and enrichment baseline; an optional
-`--reference` JSON file can independently check the CD8 donor means against the
+`--reference` JSON file can independently check the CD8 subject means against the
 unfiltered source. Scientific rows and CSV bodies are compared in memory, not
 written to its report.
 The title check switches data layers, populations, metrics and plot types, requiring
@@ -103,8 +103,8 @@ It checks bidirectional hover across all three plots, exact donor/islet identity
 browser-only hover latency below 100 ms, pin/clear/close behavior, preservation
 through display changes and tab switching, zoom/resize, missing UMAP coordinates,
 native click/drag deduplication, range exclusion, and the 3000 × 2100 UMAP PNGs.
-It expects a uniform 20-donor root (a short donor ID with a long islet number, two or more donors) and a
-Spatial tab whose UMAPs hold the same ten-cell objects (2026-10-21; it used to name donor 78, removed on 2026-10-15,
+It expects a uniform 20-subject root (a short subject ID with a long islet number, two or more subjects) and a
+Spatial tab whose UMAPs hold the same ten-cell objects (2026-10-21; it used to name subject 78, removed on 2026-10-15,
 and the cell-range slider removed on 2026-10-17).
 Its JSON and screenshots are local test artifacts; screenshots contain plotted
 scientific data and should stay in the restricted local evidence directory.
@@ -116,7 +116,7 @@ On 2026-12-09 it ran against a local loopback candidate: 37/37 standard and 54/5
 with `--expanded true` (the proxy was not used). Its URL can be an isolated
 loopback Shiny worker or a selected release.
 
-The schema-3 all-donor check is historical. Its prior invocation was:
+The schema-3 all-subject check is historical. Its prior invocation was:
 
 ```bash
 node deploy/browser/historical/check-all-donor.mjs \
@@ -126,8 +126,8 @@ node deploy/browser/historical/check-all-donor.mjs \
 ```
 
 It checked all 21 donor/image choices, ratio-only trajectory controls, fixed
-coordinates after donor filtering, graph/ratio/heatmap downloads, raw-cell
-drill-down and its donor scope, HPAP click-through, corrected-6539 TIFF Range,
+coordinates after subject filtering, graph/ratio/heatmap downloads, raw-cell
+drill-down and its subject scope, HPAP click-through, corrected-6539 TIFF Range,
 all 31 heatmap defaults/exports, the visible islet-review status, absence of
 research UI/downloads/routes, and axe on the four app tabs. Empty scientific results
 were expected where validated inputs were unavailable. It waits for visible

@@ -25,11 +25,11 @@ and produces a zero call for a present marker (HLADR, PDPN).
 **1. It does not fix the cases it was written for.** Using the shipped screens' recorded divisors
 (`candidate_full_maximum` vs `target_sample_maximum_q05` as an outlier proxy):
 
-- **HLADR** — the three "no plotted points" donors from image-review round 1 (6521, 6534, 6551)
+- **HLADR** — the three "no plotted points" subjects from image-review round 1 (6521, 6534, 6551)
   have ratios **1.46 / 1.47 / 1.94**, nowhere near the `k = 5` trigger. The rule never fires on
-  them. The three donors it *would* fire on (6450, 6505, 6563 — ratios 5.31 / 5.20 / 7.46) are
+  them. The three subjects it *would* fire on (6450, 6505, 6563 — ratios 5.31 / 5.20 / 7.46) are
   already `PAIR_REVIEW_PENDING`, i.e. working.
-- **PDPN** — the two genuine zero-donors named above (6479, 6538) have ratios **2.12 / 1.00**; the
+- **PDPN** — the two genuine zero-subjects named above (6479, 6538) have ratios **2.12 / 1.00**; the
   rule never fires there either. It would instead change 6356, 6450, 6516, 6549 and 6550, which are
   fine.
 
@@ -39,7 +39,7 @@ Phase H. PDPN's undercall was root-caused to a `clip_sensitive` mis-flag and alr
 it to the 0.995 clipped group. The patch re-solves both with a third mechanism.
 
 **3. Its blast radius is markers nobody flagged.** Ranked by the same proxy, the most affected
-targets are **SMA (median ratio 9.35, so it fires on over half the donors), B3TUBB 6.39, PGP9.5
+targets are **SMA (median ratio 9.35, so it fires on over half the subjects), B3TUBB 6.39, PGP9.5
 4.84, CD163 4.38, GAP43 4.17** — the reviewer-accepted set, not the immune markers it was written
 for. CD20 is safe (ratios 1.03–1.56), so the "do NOT drop the CD20 divisor" decision is not
 violated — but only by luck, since the rule can only ever *lower* a divisor and CD20's problem is
@@ -53,12 +53,12 @@ change would ship silently past the mechanism built to catch divisor changes.
 
 **If the idea is revived**, it needs: a real `max/q99` computation on the control populations rather
 than the proxy used here; a `METHOD_VERSION`/`EXPECTED_METHOD_VERSION` bump so the tripwire fires; a
-full 15-donor re-screen diffed against the pinned `55b904d` baseline; and a reconciliation with the
+full 15-subject re-screen diffed against the pinned `55b904d` baseline; and a reconciliation with the
 prevalence-collapse policy, which already owns the zero-call problem.
 
 Caveat on the numbers above: `candidate_full_maximum / target_sample_maximum_q05` is the same *kind*
-of quantity as the patch's `max/q99` but not identical, so the per-donor firing predictions are
-indicative. The conclusion is robust regardless — the named failure donors sit at ratios 1.0–2.1,
+of quantity as the patch's `max/q99` but not identical, so the per-subject firing predictions are
+indicative. The conclusion is robust regardless — the named failure subjects sit at ratios 1.0–2.1,
 far from any plausible threshold.
 
 ---
@@ -77,18 +77,18 @@ user completed **image-review round 1** (outcomes below).
 - **PDPN undercalled everywhere** in the unclipped screen (0.18% median, 3 zeros + degeneracy). ROOT
   CAUSE: `clip_sensitive` FALSE-flagged it — a clip sweep proved unclipping is the WORST choice.
   FIXED: **PDPN moved to the 0.995 clipped group** (`CLIP_UNCLIPPED_TARGETS` no longer lists it) →
-  0.43% median (max 5.22%), all 15 donors stable, only 2 genuine zero-donors (6479, 6538 → prevalence
+  0.43% median (max 5.22%), all 15 subjects stable, only 2 genuine zero-subjects (6479, 6538 → prevalence
   policy). Re-screened + rebuilt panel `review_l2_pdpn_recheck/` for re-verification. **Full re-run
   will screen PDPN in the clipped group.**
 - **HLADR "no plotted points" on 6521/6534/6551** — INVESTIGATED: genuine, not a bug. The fit's
   divisor (15.8k–27.2k) exceeds every HLADR cell there → 0 called; HLADR near-absent (+ 6548/6549
-  degenerate). Real signal on ~6 donors. Treat HLADR as prevalence-collapse (global threshold from
-  signal-bearing donors) at Phase H.
-- **Donor 6549 is channel-problematic** — high epithelial-channel background (KRT14 27%, panCK 19%,
+  degenerate). Real signal on ~6 subjects. Treat HLADR as prevalence-collapse (global threshold from
+  signal-bearing subjects) at Phase H.
+- **Subject 6549 is channel-problematic** — high epithelial-channel background (KRT14 27%, panCK 19%,
   CK19 13% — implausible KRT14) and low immune (CD4 0.08%, CD44 0.18%, HLADR degenerate). Exclude
   6549's divisors for KRT14/CD4/CD44/HLADR/PDPN → borrow cohort (prevalence policy).
 - **KRT14 overcalls on 6549/6550/6551** (27/10/31%) and **INS spuriously inflates on 6551**
-  (beta-loss donor: ~15–20 real INS+, fit found 31% background) → both are prevalence-collapse; the
+  (beta-loss subject: ~15–20 real INS+, fit found 31% background) → both are prevalence-collapse; the
   positive-cluster-size guard + the tree's min-margin guard handle them.
 - **CD44 6533/6549 wobble** — CD44 is a STATE annotation (not a lineage class), so it does not affect
   cell typing. Noted, no action.
@@ -119,9 +119,9 @@ guard (Phase H).
   (11). NB: CD20 & GAP43 are prevalence-collapse but NOT clip-sensitive → 0.995 group.
 - **D** `codex_restore_validation.py`: derives 27/30 from `cl.ALL_SCREEN_PAIRS`; clip split
   `CLIP_0995_PAIRS`(17)/`CLIP_UNCLIPPED_PAIRS`(13); **`run_cohort_full_robust`** (writes the full
-  `evaluate_locked_cohort` contract incl. `method_spec.json`, per-(donor,pair) try/except);
+  `evaluate_locked_cohort` contract incl. `method_spec.json`, per-(subject,pair) try/except);
   `--clipped`/`--unclipped` CLI. `--smoke 6516 6534` green (membrane_cell_complete=1.0).
-- **E** screen ran (all 15 donors, ::20): **clipped 255 rows** (249 PENDING / 4 MODEL_UNSTABLE / 2
+- **E** screen ran (all 15 subjects, ::20): **clipped 255 rows** (249 PENDING / 4 MODEL_UNSTABLE / 2
   NO_REFERENCE), **unclipped 195 rows** (171 PENDING / 13 LOW_SIGNAL / 7 TECHNICAL_FAILURE / 3
   INPUT_QC_DEGENERATE / 1 NO_REFERENCE). **Level-1 divisors reproduced EXACTLY at v8**
   (ECAD 8581.5 vs 8582, CD31 2579.9/2580, CD45 2622.7/2623, PGP9.5 3411.2/3411, VIM 3817.0/3817,
@@ -182,20 +182,20 @@ resolutions + runtime caveats are in the session transcript; key deltas from the
   NO positive marker → ECAD+/CHGA−/CK19− residual.
 - **epCAM/KRT8-18 are 8/15-donor only** → DECIDED: substitute **panCK** for the neural counterparts
   (GAP43←panCK, B3TUBB←panCK) via `ACCEPTED_REFERENCE_OVERRIDES`, and **drop** epCAM/KRT8-18 as
-  confirmatory targets. (Including epCAM as a screened marker would silently drop the 7 33-ch donors
+  confirmatory targets. (Including epCAM as a screened marker would silently drop the 7 33-ch subjects
   via the not-null filter.)
 - **CD20 is re-included as a B target** (`CD20←ECAD`) — reverses the pinned both-role exclusion. This
   is a CODEX-side unwind (`RESTORE_EXCLUDED_MARKERS` + the two validators); upstream does NOT block it
   at runtime (its exclusion is import-time over its own `CANDIDATE_PAIRS`, which CODEX overrides).
 - **OPEN (unresolved):** prevalence-collapse handling for {CD20, KRT14, CD35, SST, GAP43} — proposed
   per-marker split: borrow-strength-from-accepted-divisors for the ubiquitous {SST, GAP43, CD20} vs
-  abstain-per-donor for the conditional {KRT14, CD35}. Resolve before running the full screen.
+  abstain-per-subject for the conditional {KRT14, CD35}. Resolve before running the full screen.
 
 **`reference_selection.py` (v8) reviewed — how it feeds the level-2 design:**
 - It is a Gate-2 **review artifact**, NOT a production step: reads a screen's `pair_evaluations.csv` →
   writes a per-`(target,reference)` decision matrix + 3-panel per-target figures + `frozen_reference_matrix.csv`.
   No divisor / no call. Rule = `reference_n/target_n >= min_reference_to_target_ratio` (default **1.0**,
-  pure proportion, on the **median** across donors). Precedence: a frozen `overrides` entry wins outright
+  pure proportion, on the **median** across subjects). Precedence: a frozen `overrides` entry wins outright
   (can accept a failing reference, caveat auto-recorded) → keep passing baseline → highest-ratio passing → `open`.
 - **API for CODEX:** `build_reference_matrix`/`build_bundle` take `overrides=` (pass CODEX's dict — no
   monkeypatch needed for overrides). BUT the module binds `CANDIDATE_PAIRS`/`BASELINE_PAIRS` at import, so a
@@ -210,7 +210,7 @@ resolutions + runtime caveats are in the session transcript; key deltas from the
   has something to weigh where undersizing bites.
 - **Bearing on the OPEN question:** reference_selection handles REFERENCE sparsity, NOT TARGET
   positive-mode collapse — so the prevalence-collapse decision stands unchanged. But its called-fraction
-  + divisor-vs-consensus panels are the per-donor evidence for that acceptance call at review time.
+  + divisor-vs-consensus panels are the per-subject evidence for that acceptance call at review time.
 
 Next (flow, once the OPEN decision lands): design the level-2 pair web (predeclare one reference per
 target per the counterpart rules + CODEX `overrides`), register floors for the new markers, run ONE
@@ -232,7 +232,7 @@ argmax at 99.99%); (3) **port the full `restore_pair_review.py` bundle**; (4) **
 gate marker set** — judge composition on RESTORE output, not floors.
 
 **Prerequisite ANSWERED (was "unverified"):** upstream v6 `evaluate_locked_cohort` runs on CODEX
-today and emits a divisor on ACCEPT (proven: donor 6516 ECAD←CD31, divisor 9023.12). The human
+today and emits a divisor on ACCEPT (proven: subject 6516 ECAD←CD31, divisor 9023.12). The human
 pair review is the last gate, not a separate stage.
 
 **Three recorded facts were WRONG — now corrected in `codex_lineage.py`:**
@@ -308,7 +308,7 @@ Retained and explicitly untouched: `idx_select`, `neg_stat`, `fit_clusters`,
 1. **Follow upstream** — launch gate becomes Gate 4 + the human pair review. Correct, but the
    date is set by a review round that has not started (0 VALID pairs, 543 `PAIR_REVIEW_PENDING`,
    zero reviewer edits as of the last audit).
-2. **Run CODEX's own pair review** — review scales with *pairs*, not donors × pairs, and CODEX
+2. **Run CODEX's own pair review** — review scales with *pairs*, not subjects × pairs, and CODEX
    has **5** first-pass pairs against Senior's 27. CODEX could reach an accepted divisor before
    Senior does. **Unverified prerequisite:** whether `restore_validation.py` can consume CODEX
    input without the per-compartment QuPath means it currently expects. Check this first.
@@ -319,16 +319,16 @@ Retained and explicitly untouched: `idx_select`, `neg_stat`, `fit_clusters`,
 
 | Stage | State | Location |
 |---|---|---|
-| Stage 1 cells parquet | **DONE** 2,676,466 cells × 15 donors, 404 MB, 19s | `/data/codex_phenocycler/cells/donor_id=*/` |
+| Stage 1 cells parquet | **DONE** 2,676,466 cells × 15 subjects, 404 MB, 19s | `/data/codex_phenocycler/cells/donor_id=*/` |
 | Per-cell GeoJSON | **DONE** 15/15, 4.3 GB, all verified | `/data/codex_phenocycler/redsea_scratch/geojson/` |
 | REDSEA | **DONE** all 15, 843 MB, ~110s/donor (8-way) | `/data/codex_phenocycler/cells_redsea/` |
-| QuPath per-compartment means | **DONE** 2,676,466 cells × 4 compartments, 11.5 GB, verified (15/15 donors, joins parquet totally, 10.3% no-nucleus) | `CellCompartments.tsv`; `verify_compartment_means.py` |
+| QuPath per-compartment means | **DONE** 2,676,466 cells × 4 compartments, 11.5 GB, verified (15/15 subjects, joins parquet totally, 10.3% no-nucleus) | `CellCompartments.tsv`; `verify_compartment_means.py` |
 | Input floors (operative, RAW) | **DONE** measured + `--check` green; 13 screened markers registered | `codex_lineage.OBSERVED_FLOORS_RAW`, `codex_floors.py` |
 | Compartment gates + pairs (12, no CD20) | **DONE**, validators + both-role guard enforce | `codex_lineage.py` (aligned to upstream 55b904d) |
 | **RESTORE v6 screen (faithful Membrane+Cell NNMF)** | **DONE (first pass + immune)** — first-pass (0.995 clip): **88/90 PENDING**, 2 MODEL_UNSTABLE (VIM←ECAD 6505/6516). Immune (UNCLIPPED, see below): **79/90 PENDING** — CD8a/CD3e/CD68/CD163 15/15, CD4 14/15; HLADR←CD31 is the only weak pair (8 LOW_SIGNAL + 2 degenerate, genuine weak signal). | `codex_restore_validation.py`; `screen_first_pass`, `screen_immune` |
-| CD8a/HLADR "anomaly" | **RESOLVED — was the p99.5 clip, NOT the markers.** Distributions are normal (bright tail above the clip on 2-3 low-rate donors). Fix = screen immune pairs unclipped (`IMMUNE_SCREEN_UPPER_QUANTILE=1.0`); validated on the RESTORE fit (6356 CD8a MODEL_UNSTABLE→VALID). `max(Otsu,Triangle)` rejected. | `codex_lineage.py` resolution note |
+| CD8a/HLADR "anomaly" | **RESOLVED — was the p99.5 clip, NOT the markers.** Distributions are normal (bright tail above the clip on 2-3 low-rate subjects). Fix = screen immune pairs unclipped (`IMMUNE_SCREEN_UPPER_QUANTILE=1.0`); validated on the RESTORE fit (6356 CD8a MODEL_UNSTABLE→VALID). `max(Otsu,Triangle)` rejected. | `codex_lineage.py` resolution note |
 | **Review bundle (Phase 4)** | **DONE (first pass)** — 6 five-panel PDFs + 32-row `review_decisions.csv` + 32 QuPath overlay CSVs, visually verified (image panels populated: ECAD magenta / CD31 cyan). Immune bundle pending (needs a complete `evaluate_locked_cohort` results dir at the unclipped config). | `codex_restore_pair_review.py`; `review_first_pass/` |
-| **First-pass review + gated parquet (Phase 5)** | **DONE** — reviewer ACCEPTED all 6 first-pass pairs → `--pair-reviews` re-run → **88/90 VALID** + per-donor divisors (ECAD 8582/CD31 2580/CD45 2623/PGP9.5 3411/VIM 3817/CHGA 650). `codex_positivity.py` wrote the gated compartment parquet (2.65M cells, `redsea>divisor`, ordered residual). Composition Epithelial 29.8% / Other 58.9% — **descriptive only**. | `reviews/pair_reviews_first_pass.csv`, `screen_first_pass_valid/`, `/data/codex_phenocycler/gated_restore/` |
+| **First-pass review + gated parquet (Phase 5)** | **DONE** — reviewer ACCEPTED all 6 first-pass pairs → `--pair-reviews` re-run → **88/90 VALID** + per-subject divisors (ECAD 8582/CD31 2580/CD45 2623/PGP9.5 3411/VIM 3817/CHGA 650). `codex_positivity.py` wrote the gated compartment parquet (2.65M cells, `redsea>divisor`, ordered residual). Composition Epithelial 29.8% / Other 58.9% — **descriptive only**. | `reviews/pair_reviews_first_pass.csv`, `screen_first_pass_valid/`, `/data/codex_phenocycler/gated_restore/` |
 | Immune bundle + lineage `cell_type` + app integration | not started | — |
 
 **VALIDATION RULE (user directive 2026-07-23): do NOT use the app's scimap labels or scimap-derived
@@ -352,13 +352,13 @@ and emits reviewable rows + a divisor on ACCEPT. Remaining gate: the human pair 
 - `export_cells_geojson.{groovy,sh}` — per-cell GeoJSON from the QuPath project.
 - `verify_geojson.py` — the four silent-failure checks.
 - `codex_redsea.py` — REDSEA driver (`--check` resolves all 15 without reading pixels).
-- `verify_compartment_means.py` — fails closed on the compartment export (columns, 15/15 donors,
+- `verify_compartment_means.py` — fails closed on the compartment export (columns, 15/15 subjects,
   total `object_id` join, NaN-nucleus fraction).
 - `codex_floors.py` — measures the operative RAW floors + picks each marker's statistic by the
   dynamic-range × sparseness guard; `--check` regression-asserts `OBSERVED_FLOORS_RAW`.
 - `codex_restore_validation.py` — the screen adapter. `patch_upstream()` injects CODEX's
   markers/floors/12-pairs + a pinned-SHA tripwire; `build_sample()`/`build_raw_view()` shape the
-  inputs (donor-id normalized, all-NaN cells dropped, new-vs-old allclose preserved); `run()` calls
+  inputs (subject-id normalized, all-NaN cells dropped, new-vs-old allclose preserved); `run()` calls
   upstream `evaluate_locked_cohort` on the default Membrane+Cell config. `--smoke` proves the load
   gate without scoring. `--immune` uses `run_robust()` (per-pair try/except) at the unclipped floor.
 - `codex_restore_pair_review.py` — the review-bundle adapter. `patch_review()` overrides the Senior
@@ -366,7 +366,7 @@ and emits reviewable rows + a divisor on ACCEPT. Remaining gate: the human pair 
   `_qptiff_channel_names` (CODEX OME-XML attributes via `codex_panel`); `build_images_dir()` makes a
   no-extension symlink dir for image resolution; `build_bundle_inputs()` builds the full-compartment
   tree + matching clean raw/redsea for the strict `n == canonical_n` audit. 8 tests total.
-- `codex_positivity.py` — applies accepted per-donor divisors (`redsea > divisor`) → ordered-residual
+- `codex_positivity.py` — applies accepted per-subject divisors (`redsea > divisor`) → ordered-residual
   compartment call → gated parquet + provenance. Composition is descriptive only (no app-label
   comparison). The immune sub-split + endocrine Beta/Alpha/Delta split are the not-yet-built lineage step.
 
@@ -385,19 +385,19 @@ stand. Re-audit + bump both when a tripwire fires.
 **Inputs (all present; an earlier session wrongly concluded REDSEA was impossible by searching
 only `/home` at shallow depth — search `/data`).**
 - Raw linear MFI: `/home/smith6jt/panc_CODEX/results/old_data_plots/all_data.tsv` — 1.39 GB,
-  2,676,466 rows all `Object type = Cell`, 15 donors. **RESTORE needs raw linear; never feed it
+  2,676,466 rows all `Object type = Cell`, 15 subjects. **RESTORE needs raw linear; never feed it
   `layers['log']`** — no transform is applied and `_norm`/`_log2r` are ratio-scale.
 - QuPath project: `/data/QuPath_Projects/QuPath_project_IsletExplorer/` (15 entries, 12 GB).
 - Images: `app/shiny_app/www/local_images/*.ome.tiff` is the **source of truth** over
-  `/data/.../Images/`, which has per-donor marker-name variants, a HLADR/PDPN order swap in its
+  `/data/.../Images/`, which has per-subject marker-name variants, a HLADR/PDPN order swap in its
   11 plain `.tif` entries, and labels the KRT14 slot `TRAM2.tif` on 6521/6548/6551. Both copies
-  verified dimension-identical across all 15 donors.
+  verified dimension-identical across all 15 subjects.
 - Disk: `/data` has 7.2 TB free. `/home` is 97% full — never target it.
 
 **Panel.**
-- Channel count is **not uniform**: 8 donors 35-ch, 7 donors 33-ch. Extras (`epCAM`, `KRT8-18`)
+- Channel count is **not uniform**: 8 subjects 35-ch, 7 subjects 33-ch. Extras (`epCAM`, `KRT8-18`)
   are appended, so 35-ch is a strict prefix extension. **Never key a marker by index.**
-- `epCAM`/`KRT8-18` cannot be used cohort-wide (8/15 donors).
+- `epCAM`/`KRT8-18` cannot be used cohort-wide (8/15 subjects).
 - `Ki67` is the **only** marker QuPath exported as `Median`, not `Mean`.
 - CD99 and MPO are **absent** — Senior's Endocrine-bright-CD99 and neutrophil branches are
   unreachable, as are DC/Plasma/NK (no CD11c/CD209/CD38/CD56/CD57).
@@ -405,7 +405,7 @@ only `/home` at shallow depth — search `/data`).**
   Bio-Formats `Name` *attribute*) — it returns `ch0..chN` silently. `codex_redsea.py` patches it.
 
 **Method.**
-- The `>50` floor is **abandoned upstream**, replaced by donor-local marker-specific raw-linear
+- The `>50` floor is **abandoned upstream**, replaced by subject-local marker-specific raw-linear
   floors (Otsu; `max(Otsu, Triangle)` for CD3e/CD20). It was inert on CODEX anyway — 99.2% of
   cells exceed it on ECAD.
 - Floors must be measured **post-REDSEA**: correction lowers every one (CHGA −40%, ECAD −27%,
@@ -414,7 +414,7 @@ only `/home` at shallow depth — search `/data`).**
 - **CD20 is never a reference** (`INVALID_REFERENCE_MARKERS`), and never a compartment anchor.
 - **CD3e cannot substitute for CD4/CD8a** — they are T-cell co-receptors. Upstream reached the
   same conclusion independently. CODEX uses `CD4 ← CD31`, `CD8a ← CD68`.
-- `epCAM` was specified as the PGP9.5 counterpart but is unavailable on 7/15 donors; **panCK**
+- `epCAM` was specified as the PGP9.5 counterpart but is unavailable on 7/15 subjects; **panCK**
   substitutes and measured *cleaner* on both metrics.
 
 ---
@@ -423,8 +423,8 @@ only `/home` at shallow depth — search `/data`).**
 
 1. **The RESTORE path decision** (above).
 2. **CD8a and HLADR prevalence are implausible** — CD8a 17.66% cohort with a 0.59–59.80%
-   per-donor range; HLADR 36.54% (0.81–62.83%). The 2-component Otsu fit is landing *inside the
-   background* on some donors. **CD8a anchors the T-subtype split, so this blocks any CD4/CD8
+   per-subject range; HLADR 36.54% (0.81–62.83%). The 2-component Otsu fit is landing *inside the
+   background* on some subjects. **CD8a anchors the T-subtype split, so this blocks any CD4/CD8
    call** independent of the counterpart question.
 3. **REDSEA zero-clamping is ~2× Senior's and hits two gates** — VIM 39.7% cohort median
    (54.6% on 6534), ECAD 31.1%; Senior saw CD31 25.7%, VIM 18.1%. Subtract-only cannot create

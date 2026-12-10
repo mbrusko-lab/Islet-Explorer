@@ -3,8 +3,8 @@
 # Trajectory and islet review revision — 2026-09-17
 
 The revised local app is **http://127.0.0.1:3839/islet-explorer/**, backed by
-`data/development/all-donor-20260917/`. All 21 donors remain discoverable. The
-existing service on 3838 and frozen 15-donor release remain intact. Research
+`data/development/all-donor-20260917/`. All 21 subjects remain discoverable. The
+existing service on 3838 and frozen 15-subject release remain intact. Research
 results have been removed from the app, and all 31 heatmap markers are selected
 by default. **The trajectory is not scientifically accepted.** Neither the
 islet-identity problem nor the missing validated endocrine denominator is solved
@@ -15,7 +15,7 @@ by the working heatmap and graph.
 The owner's QuPath review identified many similarly sized HPAP-078 annotations
 without INS/GCG/SST expression. The audit found **348 of 1,234 HPAP candidates**
 with no cells above the literal exported hormone thresholds. **143** were in
-the previous trajectory-eligible set. Across all 21 donors, **1,755 of 8,371**
+the previous trajectory-eligible set. Across all 21 subjects, **1,755 of 8,371**
 candidates have this flag, including **508** previously eligible regions.
 These are review flags, not a determination that all hormone-negative regions
 are non-islets.
@@ -44,8 +44,8 @@ research analyses. Display filters never initiate a refit.
 
 Review evidence is outside the app:
 
-- `data/reviews/islet-identity-20260917/`: all-donor flags, donor summaries,
-  `islet_review_decisions.csv`, and donor-specific flagged GeoJSON overlays.
+- `data/reviews/islet-identity-20260917/`: all-subject flags, subject summaries,
+  `islet_review_decisions.csv`, and subject-specific flagged GeoJSON overlays.
 - `.../sam-shape-review/78/small_candidate_raw_channels.pdf` and `.png`:
   the six small examples, with saved outlines on raw DAPI/INS/GCG/SST/CHGA.
 - `.../sam-shape-review/sam_geometry_alignment_corrected.csv`: source-mask
@@ -53,7 +53,7 @@ Review evidence is outside the app:
   vertex comparison, which failed to account for QuPath removing collinear
   vertices. The first report remains preserved; it is not evidence of misalignment.
 - `data/reviews/analysis-regions-20260917/`: exact tissue-clipped cores and
-  20-µm peri-islet bands, excluding neighboring cores, for all 21 donors.
+  20-µm peri-islet bands, excluding neighboring cores, for all 21 subjects.
   Every exported compartment area is checked against the count artifact.
 
 The editable native project remains
@@ -71,11 +71,11 @@ label. Archival-label reconciliation is retained as a separate audit. Complete
 parent dependencies, finite thresholds and biological validation evidence are
 required; unsupported assignments and counts remain missing.
 
-No donor currently has a certified alpha/beta/delta union denominator under
+No subject currently has a certified alpha/beta/delta union denominator under
 the retained rules: **0 of 252** donor/retained-type pairs are validated. The
 endocrine parent chain needs INS/GCG/SST plus CD20, CD3e, CD68, CD163, CD8a, CD4
 and HLADR evidence. `data/reviews/phenotype-gates-20260917/` contains the registry,
-per-donor intensity plots, nullable cell assignments, archival audits and review
+per-subject intensity plots, nullable cell assignments, archival audits and review
 templates. `endocrine_gate_review_decisions.csv` prioritizes the **165** pending
 donor/marker decisions needed for the endocrine parent chain. Plots and exported
 thresholds support review but do not constitute biological validation.
@@ -92,7 +92,7 @@ analyses. All 8,371 core cell memberships agree with the source membership cache
 The trajectory heatmap offers all 31 markers, including INS/GCG/SST/CHGA, with
 Select all and Clear controls. Rows preserve panel order; the plotted measure
 is the mean of per-islet median log1p core intensity within fixed trajectory
-bins. Donor filters apply to heatmaps, downloads and graph highlights while
+bins. Subject filters apply to heatmaps, downloads and graph highlights while
 coordinates, reference percentiles and axis limits remain fixed.
 
 Research reports are at
@@ -115,7 +115,7 @@ The revision passed 50 R tests with 241 assertions, 54 Python tests (20 research
 contracts plus 34 cohort/metadata tests), runtime lint, both synthetic deployment
 test suites, candidate validation, independent R startup hash verification and browser
 checks. The browser checked 21 donors/images, all 31 marker defaults/exports,
-donor-filtered downloads, fixed coordinates, empty-state recovery, raw-cell
+subject-filtered downloads, fixed coordinates, empty-state recovery, raw-cell
 download, HPAP image click-through, corrected-6539 TIFF Range, absence of research
 UI/routes and zero axe violations across the four tabs. **Actual populated
 ratio curves remain unverified because their scientific inputs are unavailable.**

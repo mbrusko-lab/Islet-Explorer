@@ -41,7 +41,7 @@ those after each activation pays them once, and everyone after them does not.
   fresh browser context, medians reported, then two warm visits): page load until the
   Plot tab's two cards are drawn; two changes of the plotted measure; a drill-down click
   (case geometry, the object's cells, the segmentation map); the Trajectory tab and its
-  PAGA layout; the Spatial tab and a donor change; the Viewer until its first tiles and
+  PAGA layout; the Spatial tab and a subject change; the Viewer until its first tiles and
   until the Range traffic goes quiet. For each step the tool records the time until the
   server reported busy (one round trip), the time until its last output message arrived
   (server compute plus transfer), the bytes that crossed the WebSocket, and the browser's
@@ -72,7 +72,7 @@ Medians of three cold runs. Steps are wall time from the action until the output
 | Open Trajectory tab | 202 ms | 182 ms | 237 ms | 214 ms | 228 ms |
 | Build PAGA layout | 1.0 s | 1.1 s | 1.0 s | 2.4 s | 3.1 s |
 | Open Spatial tab | 2.2 s | 2.4 s | 2.2 s | 3.8 s | 4.5 s |
-| Change Spatial donor | 1.2 s | 1.3 s | 1.9 s | 1.6 s | 1.9 s |
+| Change Spatial subject | 1.2 s | 1.3 s | 1.9 s | 1.6 s | 1.9 s |
 | Viewer: first tiles | 533 ms | 579 ms | 612 ms | 1.5 s | 3.8 s |
 | Viewer: Range bytes until quiet | 2.6 MB | 6.5 MB | 10.7 MB | 10.7 MB | 10.7 MB |
 | Warm revisit: Plot tab drawn | 3.9 s | 3.9 s | 3.5 s | 8.1 s | 10.7 s |
@@ -87,7 +87,7 @@ step, workstation container versus the public URL from campus:
 | Open Trajectory tab | 0.15 s | 0.18 s | 31 KB |
 | Build PAGA layout | 0.83 s | 0.86 s | 1.5 MB |
 | Open Spatial tab | 2.1 s | 2.1 s | 1.5 MB |
-| Change Spatial donor | 1.1 s | 1.7 s | 0.6 MB |
+| Change Spatial subject | 1.1 s | 1.7 s | 0.6 MB |
 
 One-time costs per R process (first session after the process starts):
 
@@ -131,7 +131,7 @@ container on the VM:
 | CPU: 1000×1000 matrix product | 31 ms | 20 ms |
 | CPU: sort 5 M values | 379 ms | 328 ms |
 | DuckDB: summary `islets.parquet` | 15 ms | 11–13 ms |
-| DuckDB: one donor's tissue table (174 k rows) | 14–20 ms | 14–16 ms |
+| DuckDB: one subject's tissue table (174 k rows) | 14–20 ms | 14–16 ms |
 | DuckDB: 38 MB cell-distance Parquet, grouped | 15 ms | 17 ms |
 | sf: GeoPackage window read, 2,172 features | 17 ms | 201–259 ms |
 | 20 cells CSVs (first touch / cached) | 15 / 14 ms | 46 / 21 ms |
@@ -245,7 +245,7 @@ compression shows in the times on the emulated link.
 | Trajectory tab | 237 ms | 12.7 s | 264 ms | 214 ms | 192 ms |
 | PAGA layout | 1.0 s | 5.2 s | 1.2 s | 2.4 s | 1.6 s |
 | Spatial tab | 2.2 s | 3.1 s | 3.2 s | 3.8 s | 2.6 s |
-| Spatial donor change | 1.9 s | 2.0 s | 1.9 s | 1.6 s | 1.2 s |
+| Spatial subject change | 1.9 s | 2.0 s | 1.9 s | 1.6 s | 1.2 s |
 | Viewer first tiles | 612 ms | 658 ms | 615 ms | 1.5 s | 1.5 s |
 | Warm revisit: Plot tab drawn | 3.5 s | 5.8 s | 2.5 s | 8.1 s | 3.5 s |
 
@@ -284,8 +284,8 @@ numbers are the two-run measurement of 2026-10-24 on the same service.
 | Plot change, total | 1.2 s | 1.1 s | 0.75 s |
 | Plot change, server compute + transfer | 1.1 s | 0.96 s | 0.65 s |
 | Plot change again, server compute + transfer | 1.2 s | 0.77 s | 0.52 s |
-| Spatial tab, server compute + transfer | 2.1 s | 4.3 s (first donor CSV of the process) | 1.7 s |
-| Spatial donor change, server compute + transfer | 2.2 s | 1.0 s | 0.37 s |
+| Spatial tab, server compute + transfer | 2.1 s | 4.3 s (first subject CSV of the process) | 1.7 s |
+| Spatial subject change, server compute + transfer | 2.2 s | 1.0 s | 0.37 s |
 | Trajectory tab, first open | 0.20 s (warm process) | 18 s (no warm-up locally) | 0.25 s |
 | PAGA layout | 1.1 s | 5.9 s (first of the process) | 1.1 s |
 | Warm revisit, Plot tab drawn | 2.4 s | 2.3 s | 2.2 s |
@@ -309,13 +309,13 @@ Reading:
   both. Stripped, the messages are back at Level 1's 1.2 MB and 1.1 MB (`ws-payload.txt`
   against `ws-payload-before-strip.txt` in the evidence directory); the hover text is now
   58 % of a card's message, the keys 19 %, the per-point colors 11 %.
-- The Spatial donor change is the clearest cache effect: 2.2 s to 0.37 s on a repeat.
+- The Spatial subject change is the clearest cache effect: 2.2 s to 0.37 s on a repeat.
 - The drill-down (1.3–4.4 s here) is the development GeoJSON backend, not the app change;
   the release bundle reads indexed GeoPackages (0.6–0.7 s on staging).
 - Browser suites on the same service: `check-app.mjs` 36 of 36, the UI review suite 18 of 18
   (two layout checks updated for the tab bar inside the header row), the trajectory links
   suite passed; `check-plot-load.mjs` fails on the uniform root's phenotype names (a
-  historical 15-donor check, failing before this change too).
+  historical 15-subject check, failing before this change too).
 
 Evidence: `tmp/ufrc-release-20261022/evidence/performance-baseline-20261024/level2-local/`
 (`bench-local-level2.json`, the pre-strip run, `ws-payload*.txt`, the browser reports, the
@@ -340,7 +340,7 @@ Level 2 candidates on the same instance.
 | Trajectory tab (first open per browser session) | 12.7 s | 264 ms | 711 ms | 214 ms | 192 ms | 217 ms |
 | PAGA layout | 5.2 s | 1.2 s | 1.2 s | 2.4 s | 1.6 s | 1.2 s |
 | Spatial tab | 3.1 s | 3.2 s | 1.3 s | 3.8 s | 2.6 s | 1.6 s |
-| Spatial donor change | 2.0 s | 1.9 s | 403 ms | 1.6 s | 1.2 s | 414 ms |
+| Spatial subject change | 2.0 s | 1.9 s | 403 ms | 1.6 s | 1.2 s | 414 ms |
 | Viewer first tiles | 658 ms | 615 ms | 593 ms | 1.5 s | 1.5 s | 1.5 s |
 | Warm revisit, Plot tab drawn | 5.8 s | 2.5 s | 1.8 s | 8.1 s | 3.5 s | 3.1 s |
 
@@ -353,7 +353,7 @@ Reading:
   the staging log holds six `plot_card_built` events for ten cold runs and ten warm
   revisits across both benchmarks.
 - The Spatial tab is where the cache shows most: 3.2 s → 1.3 s on campus, 2.6 s → 1.6 s at
-  home, and a donor change 1.9 s → 0.40 s (server part 987 → 133 ms). The first Spatial
+  home, and a subject change 1.9 s → 0.40 s (server part 987 → 133 ms). The first Spatial
   open of the process still took 3.3 s, so the tissue scatter's first draw is unchanged by
   `ragg`; it is the repeat draws that are gone.
 - First screen 3.6 → 2.7 s on campus (2.3 s once the process has drawn it) and 4.1 → 3.1 s
@@ -386,7 +386,7 @@ passed (36 of 36).
 | WebSocket bytes to first screen | 3.5 MB | 1.2 MB |
 | Plot change | 1.2 s | 0.75 s |
 | Spatial tab | 2.2 s | 1.3 s |
-| Spatial donor change | 1.9 s | 0.44 s |
+| Spatial subject change | 1.9 s | 0.44 s |
 | PAGA layout | 1.0 s | 0.93 s |
 | Warm revisit, Plot tab drawn | 3.5 s | 1.8 s |
 

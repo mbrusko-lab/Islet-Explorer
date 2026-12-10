@@ -9,7 +9,7 @@ Production profile: **journal-review deployment, Public Restricted access, Sensi
 UFRC support ticket #83810 (SYSCONFIG-8173) is the project request. The VM
 `pubmaigan1` was provisioned on 2026-10-22, and UFRC's proxy vhosts with whole-site
 Basic Auth went live on 2026-10-23. Production serves the v33 generation9 data
-(20 subjects; donor HDL078/HPAP-078 is permanently excluded). The proxy logs are at
+(20 subjects; subject HDL078/HPAP-078 is permanently excluded). The proxy logs are at
 `/pubapps/logs/maigan/islet-explorer-{access,error}.log` in `common` format (client
 IP, account, request line) and are readable by the project (`deploy/README.md` § 4).
 Collector retention and whether the `Authorization` header is forwarded are still open
@@ -190,7 +190,7 @@ or support-ticket logs:
 - API keys, tokens, cookies, Shiny session tokens, private keys, or `.Renviron` contents;
 - full query strings, request bodies, WebSocket payloads, CSV/PNG contents, or AI prompts;
 - full referrer URLs when they can contain query strings;
-- case ID, islet key, `combined_id`, donor ID, `imageid`, image filename, or source-data row;
+- case ID, islet key, `combined_id`, subject ID, `imageid`, image filename, or source-data row;
 - selected phenotype/marker values, coordinates, bounding boxes, or reviewer export data;
 - full filesystem paths, home directory, username, environment dump, SQL text, or stack trace;
 - raw `conditionMessage()` or other untrusted multiline text; and

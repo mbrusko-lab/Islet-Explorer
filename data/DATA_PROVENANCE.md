@@ -37,7 +37,7 @@ changed shared calibration; corrected code now binds calibration independently
 and verifies all markers and identities. Diagnostic replays are evidence, not
 assembled app roots. The subsequent mixed-component build at `b15f0fc` completed
 on HPG: 110,721 named v19 endocrine cells preserved, 351 Lymphatic-only label
-changes, and all 20 donors' exported Ki67/UUID/label associations verified.
+changes, and all 20 subjects' exported Ki67/UUID/label associations verified.
 It has not been released: 8,629 unresolved object-class labels, 2,472 component
 boundary conflicts and the strict object-audit failures remain. See the
 [build record](../docs/component_build_20261102.md).
@@ -45,7 +45,7 @@ See [the component comparison](../docs/v19_v20_component_comparison_20261102.md)
 [workflow guide](../docs/workflow_user_guide.md), and [handoff](../docs/handoff_20261102.md).
 Older lineage sections below are retained as historical records.
 
-> **2026-10-15 owner directive:** donor 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](../docs/owner_directive_20261015.md); `scripts/excluded_donors.csv`). Rows and counts below that include HPAP-078 describe historical staging. The [recovery record](../docs/owner_directive_20261015.md#original-15-donor-files) lists which files behind the original 15 donors were located. <!-- verbatim owner quote, 2026-10-15 (historical) -->
+> **2026-10-15 owner directive:** subject 78 (HDL078 / HPAP-078) is removed from the app and all analysis ([record](../docs/owner_directive_20261015.md); `scripts/excluded_donors.csv`). Rows and counts below that include HPAP-078 describe historical staging. The [recovery record](../docs/owner_directive_20261015.md#original-15-donor-files) lists which files behind the original 15 subjects were located. <!-- verbatim owner quote, 2026-10-15 (historical) -->
 
 The frozen app's lineage follows.
 
@@ -54,7 +54,7 @@ The frozen app's lineage follows.
 `data/development/all-donor-20260917/` is a separate schema-3 revision of the
 candidate below. Raw inputs/images are immutable hardlinks; derived files are
 independent copies. Nine fitted trajectory artifacts remain byte-identical.
-New count/evidence artifacts use all-donor parent-gate auditing independently
+New count/evidence artifacts use all-subject parent-gate auditing independently
 of archival labels. Unreviewed gates remain unvalidated and ratios unavailable.
 The owner's QuPath review also identified suspect islet candidates: 348 HPAP
 regions have no cells above exported hormone thresholds, including 143 in the
@@ -69,11 +69,11 @@ and UFRC acceptance remain false. See the
 [revision and hash record](../docs/trajectory_revision_20260917.md).
 The dated build history below is preserved for provenance.
 
-## All-donor candidate — completed local build 2026-09-16
+## All-subject candidate — completed local build 2026-09-16
 
 The separate `data/development/all-donor-20260916/` candidate uses
 [`scripts/research/cohort-v1.csv`](../scripts/research/cohort-v1.csv) as its sole
-21-donor input selection: seven ND, seven Aab-positive and seven T1D, including
+21-subject input selection: seven ND, seven Aab-positive and seven T1D, including
 HPAP-078 with HPAP provenance. It combines original raw H5AD marker means,
 six corrected additions, geometry, structural masks, regional exports and
 clinical metadata. The frozen `5809be4` release remains unchanged.
@@ -100,7 +100,7 @@ Raw inputs/images are locally hardlinked for space efficiency and must never
 be modified. Production copies require 164,130,834,281 bytes for the declared
 runtime. Scientific and UFRC acceptance remain false. Complete lineage,
 validation limits and local operation are in the
-[all-donor delivery record](../docs/all_donor_delivery.md).
+[all-subject delivery record](../docs/all_donor_delivery.md).
 
 ## Expanded cohort preparation history — 2026-09-16
 
@@ -115,7 +115,7 @@ mix-up has been reconciled against the raw channel folders:
 | 6539 | Use the reconstructed stack from its distinct raw acquisition; preserve the old duplicate and its annotation separately |
 | 6558 | Include `PAN-6558-AAb_test35_35p-LED.tif`; exclude the alternate `CX_PAN-6558` image |
 | 6520 | Include 6520-01A; exclude 6520-01B |
-| HPAP-078 | Include and retain HPAP provenance; normalize spreadsheet identifier `78.0` explicitly to this donor |
+| HPAP-078 | Include and retain HPAP provenance; normalize spreadsheet identifier `78.0` explicitly to this subject |
 
 The corrected six viewer TIFFs total 46,877,746,573 bytes. All original-resolution
 pixels and all five reduced pyramid levels were validated against each selected
@@ -162,7 +162,7 @@ was a reconstruction requiring biological review. The current
 This historical gap does not require reconstruction of retired labels. Audit
 retained labels and validate their upstream gates before assigning certified
 new-cell phenotypes. Existing segmentation, marker measurements, or viewer
-conversion do not demonstrate equivalent phenotype assignment. Two donor-disjoint
+conversion do not demonstrate equivalent phenotype assignment. Two subject-disjoint
 transfer benchmarks failed their predeclared integration screen: 86.67% and
 87.99% accuracy. Their feature transforms, sampling, per-class results and
 limitations are retained; no new-cell phenotypes were assigned.
@@ -196,8 +196,8 @@ accepts `--cohort scripts/cohort_expansion/cohort.csv` and `--donor-key` pointin
 to the source CSV/XLSX with `Case ID`, `Donor Status`, `Age`, and `Gender`.
 Supply a separate candidate `--output`; the original canonical CSV is protected
 from this mode. Optional `--source` supplements only rows whose `donor_source`
-is `nPOD`. HPAP-078 remains an HPAP donor with no nPOD lookup; absent extended
-clinical values and unreported autoantibody results remain null. Donor-key and
+is `nPOD`. HPAP-078 remains an HPAP subject with no nPOD lookup; absent extended
+clinical values and unreported autoantibody results remain null. Subject-key and
 nPOD source hashes, source cohort, normalized source identity, and
 `inclusion_status` accompany the derived rows. Identity-held rows are retained
 as held metadata in the original selection record. The separately verified
@@ -297,7 +297,7 @@ data/cells/*.csv  (5,214 files, ~203 MB total, ~66 cells/file avg) (historical)
   ↓ Loaded by app/shiny_app/R/drilldown_helpers.R → load_islet_cells()
 ```
 
-### Per-Donor Tissue CSV Branch (Phase 9, 2026-02-20)
+### Per-Subject Tissue CSV Branch (Phase 9, 2026-02-20)
 
 ```
 CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad  (2.6M cells)
@@ -334,11 +334,11 @@ The canonical single-cell H5AD uses scVI (v1.4.0) with the following configurati
 - **Training**: max_epochs=400, early_stopping patience=45, NVIDIA RTX 4000 Ada GPU
 
 ### Why Age/Gender Covariates?
-Each of the 15 nPOD donors has a unique Age value (float64 precision, e.g., 20.59 vs 20.70 vs 20.75). Combined with Gender, Age+Gender forms a perfect bijection to donor identity. This provides **partial donor correction** via the categorical covariate mechanism (one-hot encoded to encoder/decoder) without aggressively removing disease-associated biological signal.
+Each of the 15 nPOD subjects has a unique Age value (float64 precision, e.g., 20.59 vs 20.70 vs 20.75). Combined with Gender, Age+Gender forms a perfect bijection to subject identity. This provides **partial subject correction** via the categorical covariate mechanism (one-hot encoded to encoder/decoder) without aggressively removing disease-associated biological signal.
 
-> **Do not read this as "scVI is batch-corrected".** The covariates absorb *some* donor
+> **Do not read this as "scVI is batch-corrected".** The covariates absorb *some* subject
 > variance — the retrain experiment below proves it — but scVI's batch decoder is activated
-> only by `batch_key`, which was never passed. Enough donor structure survived to make donor
+> only by `batch_key`, which was never passed. Enough subject structure survived to make subject
 > 6356 a standalone Leiden cluster (80–92% dominance, Cramér's V ≈ 0.4), which is exactly why
 > Phase 17 added downstream Harmony. The original wording here also asserted that
 > `batch_key=imageid` "would" remove disease signal because imageid is 1:1 with
@@ -351,14 +351,14 @@ A full retraining experiment (scripts/retrain_scvi_no_covariates.py) compared th
 
 | Metric | Original (Age/Gender) | No Covariates | Better Model |
 |--------|----------------------|---------------|--------------|
-| R² imageid (donor variance) | 0.397 | 0.554 | Original (lower = less donor signal) |
+| R² imageid (subject variance) | 0.397 | 0.554 | Original (lower = less subject signal) |
 | R² donor_status (biology) | 0.107 | 0.149 | No covariates (higher = more signal) |
-| Excess donor eta² | 0.291 | 0.405 | Original (lower = less confounding) |
-| Donor silhouette (cosine) | -0.041 | +0.250 | Original (near 0 = well-mixed) |
-| k-NN same-donor enrichment | 8.4x | 11.9x | Original (lower = better mixing) |
+| Excess subject eta² | 0.291 | 0.405 | Original (lower = less confounding) |
+| Subject silhouette (cosine) | -0.041 | +0.250 | Original (near 0 = well-mixed) |
+| k-NN same-subject enrichment | 8.4x | 11.9x | Original (lower = better mixing) |
 | PC0 pseudotime gradient | Smooth (r=0.71) | Buried (r=0.10) | Original (biology drives PC0) |
 
-**Conclusion**: The original model wins 4/5 key metrics. Removing covariates causes donor identity to dominate the latent space, burying the disease-progression signal. The small increase in biological R² (0.107→0.149) is offset by a much larger increase in donor confounding.
+**Conclusion**: The original model wins 4/5 key metrics. Removing covariates causes subject identity to dominate the latent space, burying the disease-progression signal. The small increase in biological R² (0.107→0.149) is offset by a much larger increase in subject confounding.
 
 ### Supporting Files
 - `scripts/retrain_scvi_no_covariates.py` — Retraining script (identical architecture, no covariates)
@@ -388,7 +388,7 @@ Also fixed `phenotype_rules.csv` header marker names:
 - `CD8` → `CD8a`, `HLA-DR` → `HLADR`, `Podoplanin` → `PDPN`
 - These now match `adata.var_names` in the canonical H5AD
 
-Trajectory validation: INS r=-0.628, GCG r=0.256, donor ordering PASS.
+Trajectory validation: INS r=-0.628, GCG r=0.256, subject ordering PASS.
 Leiden clustering: 5/8/12/15 clusters at resolutions 0.3/0.5/0.8/1.0.
 
 ## Data Sources
@@ -398,22 +398,22 @@ The sources below are recorded as of the 2026-02 to 2026-07 builds of the frozen
 ### Single-cell (canonical)
 - **File**: `single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad`
 - **Provenance**: scVI batch correction with Age/Gender categorical covariates (see covariate validation above), phenotyped with Rules1
-- **Donors**: the 2026-02 build had 15 nPOD donors (ND, Aab+, T1D); the served cohort is 20 subjects
+- **Subjects**: the 2026-02 build had 15 nPOD subjects (ND, Aab+, T1D); the served cohort is 20 subjects
 - **Markers**: 31 protein markers
 
 ### QuPath exports (groovy)
 - **Location**: `panc_CODEX/results/groovy_exports/`
 - **Types**: islet_targets, islet_markers, islet_composition, LGALS3
-- **Per donor**: the 2026-02 build had 15 donors × 4 types = 60 TSV files (historical)
+- **Per subject**: the 2026-02 build had 15 subjects × 4 types = 60 TSV files (historical)
 - **Master Excel**: the 2026-02 build wrote `data/master_results.xlsx` (built by `scripts/build_master_excel.py`) (historical)
 
-### Donor metadata
+### Subject metadata
 - **Source**: Derived from h5ad obs (imageid → donor_status, age, gender, AAb flags)
-- **Note**: `panc_CODEX/results/CODEX_Pancreas_Donors.xlsx` has a different donor cohort (not used)
+- **Note**: `panc_CODEX/results/CODEX_Pancreas_Donors.xlsx` has a different subject cohort (not used)
 
 ### Segmentation boundaries
-- **GeoJSON**: `data/json/*.geojson` (uncompressed, per-donor)
-- **Compressed**: `data/gson/*.geojson.gz` (gzipped, per-donor)
+- **GeoJSON**: `data/json/*.geojson` (uncompressed, per-subject)
+- **Compressed**: `data/gson/*.geojson.gz` (gzipped, per-subject)
 - **Lookup**: `data/islet_spatial_lookup.csv` (centroid coordinates)
 
 ### Neighborhood metrics (Phase 7, updated Phase 11 / Apr 2026 systematic)
@@ -426,7 +426,7 @@ The sources below are recorded as of the 2026-02 to 2026-07 builds of the frozen
 - **File**: `data/signed_distance_kde.csv` (~349K rows: one per islet-associated cell)
 - **Provenance**: Emitted by `scripts/compute_neighborhood_metrics.py` alongside `neighborhood_metrics.csv` (regenerated in lockstep, so it can't drift from the current phenotyping)
 - **Contents**: `phenotype` (safe-name), `case_id`, `donor_status`, `signed_dist` (QuPath `Dist to Closest Islet`; neg = inside core, pos = peri), `cell_region`, `is_immune`
-- **Consumed by**: Spatial Card C KDE, which averages per-donor densities (equal donor weight) instead of pooling all cells — removing the pseudoreplication a single large donor (ND 6356) caused
+- **Consumed by**: Spatial Card C KDE, which averages per-subject densities (equal subject weight) instead of pooling all cells — removing the pseudoreplication a single large subject (ND 6356) caused
 
 ### All-cells cell-distance (Spatial Card C per-cell views, Jul 2026)
 - **File**: `data/cell_distance.csv` (~2.65M rows: one per cell — ALL cells, not just islet-associated)
@@ -440,12 +440,12 @@ The sources below are recorded as of the 2026-02 to 2026-07 builds of the frozen
 - **Contents**: 37 cols per cell: X/Y centroids (µm), phenotype, core/peri region, Cell/Nucleus Area, 31 markers
 - **Naming**: `{imageid}_Islet_{N}.csv` matches `combined_islet_id`
 
-### Per-donor tissue data (Phase 9)
+### Per-subject tissue data (Phase 9)
 - **Directory**: `data/donors/` (15 CSV files, ~78 MB)
 - **Provenance**: Extracted from single-cell H5AD by `scripts/extract_per_donor_tissue.py`
 - **Contents**: 5 cols: X_centroid, Y_centroid, phenotype, cell_region (core/peri/tissue), islet_name
 - **Naming**: `{imageid}.csv` (e.g., `6505.csv`)
-- **Coverage**: in the 2026-02 build all 15 donors had core/peri/tissue cells. (historical)
+- **Coverage**: in the 2026-02 build all 15 subjects had core/peri/tissue cells. (historical)
 
 ### Leiden clustering (Phase 9)
 - **Source**: `islet_analysis/islets_core_clustered.h5ad`
@@ -470,7 +470,7 @@ The sources below are recorded as of the 2026-02 to 2026-07 builds of the frozen
 - Missing X_scVI_mean (no batch correction in embeddings)
 - Missing phenotype_proportions
 - 5,158 islets (included peri-islet, combined regions)
-- Donor 6533 was missing (fixed Mar 2026 — Parent annotations patched)
+- Subject 6533 was missing (fixed Mar 2026 — Parent annotations patched)
 - **Replaced by**: 1,015 islets, 31 protein vars, scVI embeddings (note: scVI training was not batch_key-aware; Apr 2026 added downstream Harmony)
 
 ### Duplicate files
@@ -484,14 +484,14 @@ The sources below are recorded as of the 2026-02 to 2026-07 builds of the frozen
 - [PASS] Silhouette batch: PCA=-0.021, scVI=-0.068 (scVI better)
 - [PASS] Silhouette cell-type: PCA=-0.077, scVI=-0.013 (preserved)
 - [PASS] Batch LISI: PCA=2.73, scVI=8.07 (ideal=15)
-- [PASS] Donor 6533 present (205K cells)
+- [PASS] Subject 6533 present (205K cells)
 
 ### Trajectory QC (`notebooks/rebuild_trajectory.ipynb`) — executed 2026-02-17 (949 islets, superseded)
 - [PASS] INS vs pseudotime: r=-0.741 (threshold: r < -0.3)
 - [PASS] GCG vs pseudotime: r=0.379 (threshold: r > 0.2)
-- [PASS] Donor ordering: ND=0.491, Aab+=0.516, T1D=0.743
-- [PASS] No donor dominance: max 38% in any quintile (threshold: <80%)
-- [PASS] Donor 6533 included
+- [PASS] Subject ordering: ND=0.491, Aab+=0.516, T1D=0.743
+- [PASS] No subject dominance: max 38% in any quintile (threshold: <80%)
+- [PASS] Subject 6533 included
 
 ### App QC — validated 2026-02-17
 - [PASS] H5AD loads via load_master_auto() (17s)
@@ -519,8 +519,8 @@ The sources below are recorded as of the 2026-02 to 2026-07 builds of the frozen
 - [PASS] Aggregation: 5,214 paired islets (from 5,126 core, 5,054 peri, 5,214 paired) (historical)
 - [PASS] Trajectory: INS r=-0.591 (threshold: r < -0.3)
 - [PASS] GCG correlation: r=0.308 (threshold: r > 0.2)
-- [PASS] Donor ordering: ND=0.488, Aab+=0.506, T1D=0.571
-- [PASS] Donor 6533: 191 islets (Parent annotations patched in canonical H5AD, Mar 2026)
+- [PASS] Subject ordering: ND=0.488, Aab+=0.506, T1D=0.571
+- [PASS] Subject 6533: 191 islets (Parent annotations patched in canonical H5AD, Mar 2026)
 - [PASS] Leiden clustering: 6/8/14/14 clusters at resolutions 0.3/0.5/0.8/1.0
 
 #### Neighborhood metrics
@@ -535,15 +535,15 @@ The sources below are recorded as of the 2026-02 to 2026-07 builds of the frozen
 - [PASS] islet_explorer.h5ad: 5,214 islets, 70 MB (historical)
 - [PASS] All neighborhood, Leiden, and groovy data merged successfully
 
-### Phase 17: Donor Batch Correction & Systematic Phenotype UI — executed 2026-04-25
+### Phase 17: Subject Batch Correction & Systematic Phenotype UI — executed 2026-04-25
 
-Root-cause: `single_cell_analysis/SCVI_CODEX_v2.ipynb` cell 16 trained scVI without `batch_key="imageid"` (only Age/Gender as covariates). Donor-specific technical variance (especially donor 6356, ND, 18.8% of cells) leaked into `X_scVI_mean`, manifesting as donor-dominated Leiden clusters (Cramer's V ≈ 0.4, AMI(donor) > AMI(status)) and a noisy pseudotime within Aab+ status.
+Root-cause: `single_cell_analysis/SCVI_CODEX_v2.ipynb` cell 16 trained scVI without `batch_key="imageid"` (only Age/Gender as covariates). Subject-specific technical variance (especially subject 6356, ND, 18.8% of cells) leaked into `X_scVI_mean`, manifesting as subject-dominated Leiden clusters (Cramer's V ≈ 0.4, AMI(subject) > AMI(status)) and a noisy pseudotime within Aab+ status.
 
 #### Reaggregation v2 (`scripts/reaggregate_islets.py` Apr 2026 rebuild)
-- [PASS] Step 5 (core pseudotime): medoid-of-top-50-ND root (idx=703, donor=6516, INS=0.663). **INS r=−0.570, GCG r=0.143** on the shipped file, built on `X_scVI_harmony_pt` (Harmony θ=0.1), n_neighbors=30. The figures previously recorded here — "raw scVI", INS −0.694, GCG 0.274 — described a raw-scVI variant that did not ship; re-measured 2026-08-14.
+- [PASS] Step 5 (core pseudotime): medoid-of-top-50-ND root (idx=703, subject=6516, INS=0.663). **INS r=−0.570, GCG r=0.143** on the shipped file, built on `X_scVI_harmony_pt` (Harmony θ=0.1), n_neighbors=30. The figures previously recorded here — "raw scVI", INS −0.694, GCG 0.274 — described a raw-scVI variant that did not ship; re-measured 2026-08-14.
 - [PASS] Step 5b (combined pseudotime): 36-d input [core scVI(10) | peri scVI(10) | α·z(struct(16))], α=0.15, Harmony θ=0.1 on imageid. INS r=−0.51, CD8a r=+0.225 (vs +0.190 core), CD3e r=+0.178 (vs +0.125 core), CD31 r=+0.131, CD34 r=+0.204, PDPN r=+0.073.
-- [PASS] Step 6 validation: ND<Aab+<T1D ordering, eta²(donor|pt) per status — ND 0.033, Aab+ 0.090, T1D 0.024.
-- [PASS] Step 8 (Leiden): Harmony θ=2 on imageid. Cramer's V donor↔cluster (leiden_0.5) 0.38 → 0.135; donor 6356 worst-cluster fraction 0.83 → 0.29; AMI(donor) 0.19 → 0.028; 0 clusters with ≥60% one donor.
+- [PASS] Step 6 validation: ND<Aab+<T1D ordering, eta²(subject|pt) per status — ND 0.033, Aab+ 0.090, T1D 0.024.
+- [PASS] Step 8 (Leiden): Harmony θ=2 on imageid. Cramer's V subject↔cluster (leiden_0.5) 0.38 → 0.135; subject 6356 worst-cluster fraction 0.83 → 0.29; AMI(subject) 0.19 → 0.028; 0 clusters with ≥60% one subject.
 
 #### Systematic neighborhood metrics (`scripts/compute_neighborhood_metrics.py`)
 - [PASS] `enrich_z_*` and `min_dist_*` now computed for all 20 phenotypes (drops "Unknown") — was 7-immune subset.
@@ -551,31 +551,31 @@ Root-cause: `single_cell_analysis/SCVI_CODEX_v2.ipynb` cell 16 trained scVI with
 - [PASS] Spatial tab Cards A/B/C selectors populate dynamically from `phenotype_options()` reactive — no more hand-curated immune subset.
 - [PASS] Plot tab Composition selector: "Immune Metrics" option group removed.
 
-## Donor clinical metadata (Jul 2026)
+## Subject clinical metadata (Jul 2026)
 
 `data/donor_metadata.csv` — 15 rows, built by `scripts/build_donor_metadata.py`.
 
 **Source:** an nPOD "All-Download" export (`All-Download_From_nPOD_YYYY-MM-DD_HHMMSS.xlsx`, 741
-donors x 47 columns) kept in the repo root and **deliberately gitignored** (`*.xlsx`). It carries
+subjects x 47 columns) kept in the repo root and **deliberately gitignored** (`*.xlsx`). It carries
 free-text admission courses, clinical histories, medication lists and HLA types for every nPOD
-donor; only 15 donors and ~12 numeric/categorical fields were relevant in the Jul 2026 build, so only the derived CSV (historical)
+subject; only 15 subjects and ~12 numeric/categorical fields were relevant in the Jul 2026 build, so only the derived CSV (historical)
 was committed. Re-run the script against a fresh export to refresh.
 
-**Case-ID mapping:** donor `112` is filed upstream as **`HDL112`** (89 nPOD donors carry that
-prefix). All other 14 match on the bare numeric ID. The script fails loudly if any donor is unresolved.
+**Case-ID mapping:** subject `112` is filed upstream as **`HDL112`** (89 nPOD subjects carry that
+prefix). All other 14 match on the bare numeric ID. The script fails loudly if any subject is unresolved.
 
 **Fields added over the H5AD's age + sex:** `t1d_duration_years` (nPOD `diabetes_hx_years`),
-`BMI`, `HbA1c_percent`, `C_peptide_ng_mL` (+ `C_peptide_censored` — one donor is reported as
+`BMI`, `HbA1c_percent`, `C_peptide_ng_mL` (+ `C_peptide_censored` — one subject is reported as
 `<0.02`), the four AAb results as logicals, `n_aab`, and `age_group` (<13 / >=13).
 
 **Two caveats recorded at build time:**
 
-1. **Disease duration is a descriptor, not a regressor.** All five T1D donors are recent-onset
-   (0, 0, 0, 0.58, 0 years) and non-diabetic donors have no value. There is no variance to model.
-   It establishes cohort scope — no long-duration T1D donors — and nothing more.
-2. **One age discrepancy.** Donor 112 is 3.00 years in the H5AD and 3.72 in nPOD; the other 14
+1. **Disease duration is a descriptor, not a regressor.** All five T1D subjects are recent-onset
+   (0, 0, 0, 0.58, 0 years) and non-diabetic subjects have no value. There is no variance to model.
+   It establishes cohort scope — no long-duration T1D subjects — and nothing more.
+2. **One age discrepancy.** Subject 112 is 3.00 years in the H5AD and 3.72 in nPOD; the other 14
    match to the decimal. The H5AD `age` remains canonical for all modelling so existing results do
-   not shift; `age_years_npod` is carried alongside and the Inflammation tab's donor table surfaces
+   not shift; `age_years_npod` is carried alongside and the Inflammation tab's subject table surfaces
    the mismatch. Both values fall under the <13 age-group cut, so binning is unaffected.
 
-**Cross-check:** the H5AD and nPOD autoantibody flags agreed for all 15 donors x 4 assays in the Jul 2026 build. (historical)
+**Cross-check:** the H5AD and nPOD autoantibody flags agreed for all 15 subjects x 4 assays in the Jul 2026 build. (historical)

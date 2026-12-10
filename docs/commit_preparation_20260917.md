@@ -12,9 +12,9 @@ patch and preserve any subsequent user staging choices.
 
 Include the pending implementation as one coherent development checkpoint:
 
-- Explicit cohort/source selection, corrected donor preparation, immutable
+- Explicit cohort/source selection, corrected subject preparation, immutable
   candidate builders, native QuPath review export and audit scripts.
-- Fixed offline trajectory, complete 31-marker heatmap, donor-filtered outputs,
+- Fixed offline trajectory, complete 31-marker heatmap, subject-filtered outputs,
   validated ratio/count contracts, islet-identity review requirements and tests.
 - Offline hypothesis runners/report packaging, removal of research from the
   current app, schema-3 manifests and schema-1/2 compatibility.
@@ -41,7 +41,7 @@ logs/PIDs, Python/R caches and local credential files. `.env.example` and
 builder/test input. It is a 1,322-byte static rule table and is now explicitly
 allowed. New cohort CSVs and the hypothesis registry remain eligible source.
 The new source cohort CSV's line endings were normalized to LF for Git's
-whitespace check. All 21 parsed donor rows and the candidate's copied cohort
+whitespace check. All 21 parsed subject rows and the candidate's copied cohort
 bytes remain unchanged; the first preflight diagnostic is preserved separately.
 No images, cell tables, object hierarchies or numerical result artifacts should
 appear in the proposed patch. Ignore rules do not untrack files already in Git,

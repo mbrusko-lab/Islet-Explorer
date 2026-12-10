@@ -1,6 +1,6 @@
 > **Historical record (2026-09-17).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-# Endocrine pixel refinement from the original 15 donors
+# Endocrine pixel refinement from the original 15 subjects
 
 The active boundary construction now follows the owner's
 [IO60 size-adaptive rules](size_adaptive_islet_boundaries_20260917.md).
@@ -8,7 +8,7 @@ The uniform cleanup and delivery below are preserved comparison evidence;
 the fitted foreground model is unchanged in the new boundary review.
 
 The owner authorized using annotations from the QuPath project that generated
-the original 15 donors. The source project is
+the original 15 subjects. The source project is
 `/data/QuPath_Projects/QuPath_project_IsletExplorer/project.qpproj`.
 All 5,382 `Islet` annotations in those 15 images carry a `SAM Quality`
 measurement. The project has tissue and islet regions, but no separate set of
@@ -24,28 +24,28 @@ candidate are preserved.
 
 ## Fixed first refinement
 
-- References: donors 112, 6356, 6450, 6479, 6505, 6516, 6521, 6533, 6534,
-  6538, 6548, 6549, 6550, 6551 and 6563. All six added donors are excluded.
+- References: subjects 112, 6356, 6450, 6479, 6505, 6516, 6521, 6533, 6534,
+  6538, 6548, 6549, 6550, 6551 and 6563. All six added subjects are excluded.
 - Inputs: INS, GCG and SST only; 2× downsampling, at 0.7548 µm per pixel.
   Native 2× TIFF pyramids are used where available; otherwise images are area
   averaged after conversion to native-endian float32.
 - Reference foreground: at least 2 µm inside an old islet region, with at least
-  one smoothed hormone above that donor's 99.5th percentile in tissue at least
+  one smoothed hormone above that subject's 99.5th percentile in tissue at least
   10 µm outside all old islet regions. This is a training selection criterion,
   **not a validated phenotype gate or definition of an islet**.
 - Reference background: the same distant tissue without that high hormone
   signal. Dark reference interiors, uncertain edges and strong signal outside
   the reference islets remain unlabeled.
-- Sampling: 6,000 foreground and 6,000 background pixels per donor. Foreground
+- Sampling: 6,000 foreground and 6,000 background pixels per subject. Foreground
   is balanced across dominant hormone and reference connected regions where
   possible; background is distributed across image tiles. Seed: 20260917.
 - Normalization: each image's tissue median and interquartile range, independent
-  of disease labels, annotation classes and held-out donors. Scaling has a floor
+  of disease labels, annotation classes and held-out subjects. Scaling has a floor
   of one raw intensity unit. Statistics are sampled on a fixed grid and saved.
 - Features: each hormone smoothed with Gaussian sigma 1 and 4 prediction pixels
   (six features). OpenCV random forest: 160 trees, maximum depth 12, minimum
   node sample count 40, three active variables, equal donor/class sample counts.
-- Evaluation: reconstruct the forest 15 times, excluding one donor each time.
+- Evaluation: reconstruct the forest 15 times, excluding one subject each time.
   Report agreement both with clear training-reference pixels and with a separate
   sample of **all** source interiors/background, including ambiguous pixels.
   These metrics do not establish manual boundary accuracy.
@@ -123,7 +123,7 @@ been rebuilt. Pixel foreground components are not accepted islet counts.
 
 ## Completed evaluation and diagnostic delivery
 
-The model used 180,000 pixels (6,000 per class per donor). Median donor-held-out
+The model used 180,000 pixels (6,000 per class per subject). Median subject-held-out
 balanced agreement on clear reference pixels was 0.99275. Median agreement with
 all sampled old islet interiors was 0.85858, with a range of 0.56342–0.91417;
 median background-reference agreement was 0.98050. These are weak-reference
@@ -135,9 +135,9 @@ the reported empty SAM enclosure but still included weak/background patches
 and broad peripheral contours. It was not promoted to replacement geometry.
 
 `calibrate_endocrine_pixel_operating_point.py` evaluates cutoffs using only the
-original donors' held-out predictions. No cutoff met the assessed mean
+original subjects' held-out predictions. No cutoff met the assessed mean
 background-reference positive-fraction target of 0.5%. Unanimity reached
-0.5178%, with median clear-foreground-reference recall 85.0% and minimum donor
+0.5178%, with median clear-foreground-reference recall 85.0% and minimum subject
 recall 59.4%. The 160/160 version is therefore retained as a **diagnostic
 sensitivity**, not retrospectively accepted as a passing primary cutoff.
 Replaying the versioned calibration script reproduced all three sensitivity
@@ -155,10 +155,10 @@ R5 `New_78_0242`). All six historical hormone-negative examples have zero overla
 with the conservative candidate layer. This does not establish whole-image
 specificity. Weak staining, small-focus identity, grouping and boundary extent
 still require review. Only HPAP-078 has been predicted with this model; the other
-five added donors have not been regenerated with it.
+five added subjects have not been regenerated with it.
 
 The [comparison gallery](../data/reviews/endocrine-reference-refinement-20260917/index.html)
-contains training examples from every source donor, 30 fixed HPAP locations,
+contains training examples from every source subject, 30 fixed HPAP locations,
 whole-image views, CSV tables, and PNG/PDF plots. The
 [operating-point page](../data/reviews/endocrine-reference-refinement-20260917/operating_point/index.html)
 shows the source-reference tradeoff and four diagnostic comparisons. Results

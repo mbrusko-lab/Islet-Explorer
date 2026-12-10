@@ -7,13 +7,13 @@ Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-sta
 The November component-v2 notes below (builds, counts, service snapshots) are historical (see the dated blockquotes).
 
 
-> **2026-12-04 pseudotime:** the Trajectory tab shows the registered ND-referenced balanced score, method id `nd_reference_balanced_percentile`, built by `scripts/uniform/balanced_pseudotime.py` and checked by `scripts/uniform/reconstruct_balanced_pseudotime.R`. Both are described at the end of this file. The root-based diffusion fits described under "Donor Batch Correction & Pseudotime Modes", "compute_split_pseudotime.py" and "build_barlow_features.py" are superseded for the app's axis and stay as records.
+> **2026-12-04 pseudotime:** the Trajectory tab shows the registered ND-referenced balanced score, method id `nd_reference_balanced_percentile`, built by `scripts/uniform/balanced_pseudotime.py` and checked by `scripts/uniform/reconstruct_balanced_pseudotime.R`. Both are described at the end of this file. The root-based diffusion fits described under "Subject Batch Correction & Pseudotime Modes", "compute_split_pseudotime.py" and "build_barlow_features.py" are superseded for the app's axis and stay as records.
 
 > **Historical 2026-11-02 v1 workflow and build (historical):** read [the workflow guide](../docs/workflow_user_guide.md), [component build record](../docs/component_build_20261102.md), and [component comparison](../docs/v19_v20_component_comparison_20261102.md). HPG job `49141854`, source `b15f0fc`, assembled the selected component app: all 110,721 named v19 endocrine cells are preserved; the controlled DG update changes 351 Lymphatic-related labels and passes the unrelated-component invariance checks. All-20 Ki67 export QA passes. The build retains 8,629 unresolved endocrine cells and 2,472 boundary conflicts; the corrected-cell object audit fails on 953 populated objects (915 singles, 38 clusters, no islets), plus three single-membership anomalies. The complete 20-image QuPath project is `data/development/qupath-review-20261102-components-v1/project.qpproj`. Image `41e62a97…` matches `b15f0fc`. Production is authorized once actual data/release/runtime checks pass; the known DuckDB finding has a dated nonblocking window through 2026-11-10 UTC, not a permanent deployment hold. No service restart occurred. For future Lymphatic-only revisions, bind frozen calibration/context and run the automatic full-component audit; do not recalibrate all markers on changed structure context. Historical script descriptions below do not override these rules.
 
-> **2026-10-15 owner directives:** donor 78 (HDL078 / HPAP-078) is removed from all analysis. `excluded_donors.csv` is the record and `excluded_donors.py` the guard: cohort loaders (`research/common.py`, `cohort_expansion/prepare_analysis.py`, `build_donor_metadata.py`) and the protein pipeline reject it, so the historical 21-donor `research/cohort-v1.csv` no longer loads. The served cohort is the v33 20-subject inventory `scripts/uniform/cohort.csv` (the `donor_receipts` in `READY.json`). All 20 donors are to be reprocessed through one scripted workflow; see [the reprocessing plan](../docs/uniform_reprocessing_plan_20261015.md).
+> **2026-10-15 owner directives:** subject 78 (HDL078 / HPAP-078) is removed from all analysis. `excluded_donors.csv` is the record and `excluded_donors.py` the guard: cohort loaders (`research/common.py`, `cohort_expansion/prepare_analysis.py`, `build_donor_metadata.py`) and the protein pipeline reject it, so the historical 21-subject `research/cohort-v1.csv` no longer loads. The served cohort is the v33 20-subject inventory `scripts/uniform/cohort.csv` (the `donor_receipts` in `READY.json`). All 20 subjects are to be reprocessed through one scripted workflow; see [the reprocessing plan](../docs/uniform_reprocessing_plan_20261015.md).
 
-> **2026-10-03 owner decision:** the accepted reconstruction rules and all six donor boundaries are approved. Use Harmony on protein PCA, retain the uncorrected comparison, and preserve original source records. Exact historical typing/encoder recovery and scVI retraining are no longer prerequisites. See the [current implementation record](../docs/protein_expansion_20261003.md); earlier directions below are historical.
+> **2026-10-03 owner decision:** the accepted reconstruction rules and all six subject boundaries are approved. Use Harmony on protein PCA, retain the uncorrected comparison, and preserve original source records. Exact historical typing/encoder recovery and scVI retraining are no longer prerequisites. See the [current implementation record](../docs/protein_expansion_20261003.md); earlier directions below are historical.
 
 Pipeline scripts. The served data are built by the generation chain named in the header; the scripts below that chain build the frozen 15-subject app (not served since 2026-10-22).
 
@@ -24,7 +24,7 @@ from `000e970`. Their restored defaults are for the frozen original lineage;
 do not run them in place or apply them to candidate inputs. The research
 pipeline below remains isolated and untrusted pending revision and evaluation.
 The owner requires preservation of original IDs, physical geometry,
-measurements, missingness and phenotype labels. A validated common 21-donor
+measurements, missingness and phenotype labels. A validated common 21-subject
 trajectory, UMAP and Leiden refit may change derived outputs. See the current
 phase-2 contract before any app integration.
 
@@ -44,7 +44,7 @@ counts; its outputs are not accepted for the restored app.
 ## Historical offline defaults — 2026-09-22 (superseded)
 
 Current additions follow [phase 2](../docs/donor_expansion_phase2.md).
-The historical 21-donor experiment is documented in [research/README.md](research/README.md).
+The historical 21-subject experiment is documented in [research/README.md](research/README.md).
 The schema-4 path is `research/reprocess_candidate.py` followed by correction,
 typing, composition, trajectory, `build_islet_embedding.py`, runtime
 materialization, validation and finalization. Every builder requires explicit
@@ -66,19 +66,19 @@ remain unavailable. See [the delivery record](../docs/all_donor_delivery.md).
 The following descriptions and commands document the frozen original pipeline;
 their old parameters and entry-point arguments are not current defaults.
 
-## Donor Batch Correction & Pseudotime Modes (Phase 17, Apr 2026)
+## Subject Batch Correction & Pseudotime Modes (Phase 17, Apr 2026)
 
 *Pseudotime modes superseded for the app on 2026-12-04. Steps 5, 5b and 6 below describe root-based diffusion fits of the frozen original pipeline. The Trajectory tab shows the registered score of `scripts/uniform/balanced_pseudotime.py`, which has no root object. See "balanced_pseudotime.py (2026-12-04)" below.*
 
 ### scVI batch_key bug (root cause)
 
-`single_cell_analysis/SCVI_CODEX_v2.ipynb` cell 16 set `categorical_covariate_keys=["Age", "Gender"]` but **never passed `batch_key="imageid"`**, despite comments claiming otherwise. Result: scVI's batch decoder was never activated and donor-specific technical variance (staining, antibody lot, imaging gain) leaked into `X_scVI_mean`. Symptoms: donor 6356 (ND, 18.8% of cells) formed a standalone Leiden cluster at every resolution (80–92% dominance); Cramer's V donor↔cluster ≈ 0.4 with AMI(donor) > AMI(status).
+`single_cell_analysis/SCVI_CODEX_v2.ipynb` cell 16 set `categorical_covariate_keys=["Age", "Gender"]` but **never passed `batch_key="imageid"`**, despite comments claiming otherwise. Result: scVI's batch decoder was never activated and subject-specific technical variance (staining, antibody lot, imaging gain) leaked into `X_scVI_mean`. Symptoms: subject 6356 (ND, 18.8% of cells) formed a standalone Leiden cluster at every resolution (80–92% dominance); Cramer's V subject↔cluster ≈ 0.4 with AMI(subject) > AMI(status).
 
 **Fix:** downstream Harmony correction (avoids scVI retrain on 2.6M cells). Two different θ values for two different goals.
 
 ### Step 8: Harmony for Leiden clustering (θ=2)
 
-`scripts/reaggregate_islets.py` Step 8 applies `harmonypy.run_harmony` on `X_scVI_mean` with `batch=imageid`, `theta=2.0` before `sc.pp.neighbors`. Embedding stored as `obsm['X_scVI_harmony']`. Goal: donor-invariant islet cell-types. Post-fix metrics: Cramer's V dropped from 0.38 → 0.135, donor 6356's worst-cluster fraction 0.83 → 0.29, AMI(donor) 0.19 → 0.028. Status-orthogonality is fine/desired (clusters are cell-types, disease lives on pseudotime).
+`scripts/reaggregate_islets.py` Step 8 applies `harmonypy.run_harmony` on `X_scVI_mean` with `batch=imageid`, `theta=2.0` before `sc.pp.neighbors`. Embedding stored as `obsm['X_scVI_harmony']`. Goal: subject-invariant islet cell-types. Post-fix metrics: Cramer's V dropped from 0.38 → 0.135, subject 6356's worst-cluster fraction 0.83 → 0.29, AMI(subject) 0.19 → 0.028. Status-orthogonality is fine/desired (clusters are cell-types, disease lives on pseudotime).
 
 ### Step 5: Trajectory pseudotime (Harmony θ=0.1 core, robust medoid root)
 
@@ -90,7 +90,7 @@ was adopted — and the numbers quoted below the old text belonged to the raw va
 sweep that drove the choice is recorded as a comment at `reaggregate_islets.py:124-134`; the
 shipped values match its θ=0.1 row exactly.
 
-Aab+ donor variance accepted as biology (Aab+ donors exhibit a heterogeneous range of islet
+Aab+ subject variance accepted as biology (Aab+ subjects exhibit a heterogeneous range of islet
 types).
 
 Previous procedure (2026-04): the paragraph was verified by reading the frozen app's `data/adata_ins_root.h5ad` (historical) in `/data/panc_CODEX/Islet-Explorer`, where the file exists:
@@ -99,7 +99,7 @@ Previous procedure (2026-04): the paragraph was verified by reading the frozen a
 python -c "import anndata as ad; a=ad.read_h5ad('<that file>'); print(a.uns['neighbors']['params'])"
 ```
 
-**Robust root selection** (replaces single-islet `argmax(INS)` over ND): root = medoid of top-50 ND islets by INS in scVI space. Anchored by the center-of-mass of "healthy ND, INS-high" islets and naturally draws from multiple donors. Current root: index 703, donor 6516, INS 0.663 (99.7th percentile).
+**Robust root selection** (replaces single-islet `argmax(INS)` over ND): root = medoid of top-50 ND islets by INS in scVI space. Anchored by the center-of-mass of "healthy ND, INS-high" islets and naturally draws from multiple subjects. Current root: index 703, subject 6516, INS 0.663 (99.7th percentile).
 
 ### Step 5b: Combined-mode pseudotime (Harmony θ=0.1 + structures α=0.15)
 
@@ -110,7 +110,7 @@ Computes a SECOND pseudotime saved as `dpt_pseudotime_combined`. Input matrix: `
 - INS Spearman r < −0.3
 - GCG Spearman r > 0.1 (relaxed from 0.2 — see the caveat below)
 - ND<Aab+<T1D mean ordering
-- Donor eta² within status: ≤ 0.15 for ND/T1D, **≤ 0.25 for Aab+** (relaxed because Aab+ donors genuinely span heterogeneous islet types)
+- Subject eta² within status: ≤ 0.15 for ND/T1D, **≤ 0.25 for Aab+** (relaxed because Aab+ subjects genuinely span heterogeneous islet types)
 - 6533 included
 
 **Measured on the shipped file** (not the stale figures this section used to carry — it
@@ -134,29 +134,29 @@ threshold — and Step 6 never actually tests combined mode (it validates `dpt_p
 only), so that margin is unmonitored.
 
 ⚠️ **Step 6 is advisory and islet-level.** On failure it prints a warning and saves anyway,
-and it aggregates islets rather than donors — so the gate is itself pseudoreplicated. See
+and it aggregates islets rather than subjects — so the gate is itself pseudoreplicated. See
 `app/shiny_app/docs/trajectory.md`.
 
 ### Important: don't claim "scVI is batch-corrected"
 
-Old comments in `reaggregate_islets.py` and `islet_analysis/CLAUDE.md` claimed "scVI latent has donor-level variation corrected out (Age+Gender covariates bijectively map to donors)". This is wrong — Age/Gender as `categorical_covariate_keys` don't activate batch correction; only `batch_key` does. Comments updated Apr 2026.
+Old comments in `reaggregate_islets.py` and `islet_analysis/CLAUDE.md` claimed "scVI latent has subject-level variation corrected out (Age+Gender covariates bijectively map to subjects)". This is wrong — Age/Gender as `categorical_covariate_keys` don't activate batch correction; only `batch_key` does. Comments updated Apr 2026.
 
 **Reconciling this with `data/DATA_PROVENANCE.md`.** That file reports a controlled retrain
 experiment (`scripts/retrain_scvi_no_covariates.py`) showing the Age/Gender model *beats* a
-no-covariate model on 4 of 5 donor-mixing metrics — donor η² 0.291 vs 0.405, PC0 pseudotime
+no-covariate model on 4 of 5 subject-mixing metrics — subject η² 0.291 vs 0.405, PC0 pseudotime
 gradient r = 0.712 vs 0.101. Read alongside this section that can look contradictory. It is
 not. Both are true, and they answer different questions:
 
-- **Do the Age/Gender covariates absorb *some* donor variance?** Yes — they are one-hot fed
-  to the encoder/decoder and Age is a bijection to donor, so they demonstrably do. That is
+- **Do the Age/Gender covariates absorb *some* subject variance?** Yes — they are one-hot fed
+  to the encoder/decoder and Age is a bijection to subject, so they demonstrably do. That is
   what the retrain experiment measured, and it is why removing them made things worse.
 - **Is that the same thing as scVI batch correction?** **No.** scVI's batch decoder is
-  activated only by `batch_key`, which was never passed. The residual donor structure that
-  survived (donor 6356 as a standalone Leiden cluster at 80–92% dominance, Cramér's V ≈ 0.4)
+  activated only by `batch_key`, which was never passed. The residual subject structure that
+  survived (subject 6356 as a standalone Leiden cluster at 80–92% dominance, Cramér's V ≈ 0.4)
   is what Phase 17's downstream Harmony exists to fix.
 
 So: the covariates help and should stay; they are **not** batch correction; and the latent
-feeding DPT is best described as *partially* donor-corrected by covariates plus explicitly
+feeding DPT is best described as *partially* subject-corrected by covariates plus explicitly
 Harmony-corrected at θ=0.1 for the trajectory. Do not write "scVI is batch-corrected", and do
 not write "the covariates do nothing".
 
@@ -164,9 +164,9 @@ not write "the covariates do nothing".
 
 - `scripts/fix_tcell_subtypes.py` - Reclassifies CD4/CD8 T cells by marker gating (CD8a/CD4 >= 0.5); `--dry-run` flag for preview
 - `scripts/reaggregate_islets.py` - Legacy entry point (frozen 15-subject app only; not the served pipeline): aggregation (min_cells=0) + trajectory + Leiden in one script
-- `scripts/compute_neighborhood_metrics.py` - Computes per-islet peri-islet metrics from single-cell H5AD. Legacy outputs, present only in `/data/panc_CODEX/Islet-Explorer` (the served equivalents come from the v33 generation). Emits **three** files: `data/neighborhood_metrics.csv` (per-islet); `data/signed_distance_kde.csv` (per islet-associated cell: `signed_dist` + `case_id` + `is_immune`, feeds the donor-averaged Card C KDE); `data/cell_distance.csv` (ALL ~2.65M cells: `case_id, donor_status, cell_region, phenotype, signed_dist` + `{marker}_pos` int columns for ~16 lineage markers via `build_marker_positivity()` = scimap-rescaled X>0.5, the phenotyping gate; tissue-wide, feeds the Card C per-cell density + composition views incl. their phenotype/marker toggle)
+- `scripts/compute_neighborhood_metrics.py` - Computes per-islet peri-islet metrics from single-cell H5AD. Legacy outputs, present only in `/data/panc_CODEX/Islet-Explorer` (the served equivalents come from the v33 generation). Emits **three** files: `data/neighborhood_metrics.csv` (per-islet); `data/signed_distance_kde.csv` (per islet-associated cell: `signed_dist` + `case_id` + `is_immune`, feeds the subject-averaged Card C KDE); `data/cell_distance.csv` (ALL ~2.65M cells: `case_id, donor_status, cell_region, phenotype, signed_dist` + `{marker}_pos` int columns for ~16 lineage markers via `build_marker_positivity()` = scimap-rescaled X>0.5, the phenotyping gate; tissue-wide, feeds the Card C per-cell density + composition views incl. their phenotype/marker toggle)
 - `scripts/extract_per_islet_cells.py` - Extracts per-islet cell CSVs for drill-down viewer
-- `scripts/extract_per_donor_tissue.py` - Extracts per-donor tissue CSVs (ALL cells: core+peri+tissue) for Spatial tab scatter
+- `scripts/extract_per_donor_tissue.py` - Extracts per-subject tissue CSVs (ALL cells: core+peri+tissue) for Spatial tab scatter
 - `scripts/build_h5ad_for_app.py` - Builds enriched H5AD (trajectory + groovy + neighborhood + Leiden)
 - `scripts/build_master_excel.py` - Legacy: builds the frozen app's master workbook from groovy TSV exports (the workbook is `/data` only)
 - `notebooks/scvi_qc_validation.ipynb` - Validates scVI batch correction (silhouette, LISI, UMAP)
@@ -248,7 +248,7 @@ criterion motivates the default lower bound. See `app/shiny_app/docs/trajectory.
 ## balanced_pseudotime.py (2026-12-04)
 
 `scripts/uniform/balanced_pseudotime.py` builds the pseudotime the Trajectory tab shows, method id
-`nd_reference_balanced_percentile`. It is an explicit score with fixed donor weights and fixed
+`nd_reference_balanced_percentile`. It is an explicit score with fixed subject weights and fixed
 feature weights. It has no graph and no root object. The score is a cross-sectional ordering;
 chronology is unknown. The method, the registered measurements and the limits of the axis are in
 `app/shiny_app/docs/trajectory.md` section 13. This section says how the script is run.
@@ -270,7 +270,7 @@ python scripts/uniform/balanced_pseudotime.py \
 | `--features` | required | the feature table |
 | `--out` | required | output directory; created when absent |
 | `--graph` | off | also fit the display graph; needs scanpy |
-| `--draws` | 20000 | donor relabellings; the reference is chosen again and everything is refitted each time |
+| `--draws` | 20000 | subject relabellings; the reference is chosen again and everything is refitted each time |
 | `--simulations` | 1000 | no-effect datasets |
 | `--workers` | the CPU count minus 2, at least 1 and at most 16 | processes for the relabelling test and the simulation |
 
@@ -289,9 +289,9 @@ peri (0–20 µm).
 | Column | Use |
 |---|---|
 | `qupath_object_id` | object UUID; fixes the order of the objects and breaks ties |
-| `case_id`, `donor_status` | donor and disease state (ND, Aab+ or T1D) |
+| `case_id`, `donor_status` | subject and disease state (ND, Aab+ or T1D) |
 | `object_class` | copied to the object table |
-| `eligible_pair_current` | true for the eligible objects; the donor table counts them as `n_eligible_objects` |
+| `eligible_pair_current` | true for the eligible objects; the subject table counts them as `n_eligible_objects` |
 | `n_endocrine_core` | typed intra endocrine cells; denominator of the endocrine inputs |
 | `total_cells_core`, `total_cells_peri` | cells in intra and in peri (0–20 µm); their sum is the denominator of the immune inputs |
 | `core_area_um2` | intra area, second coordinate of the size planes |
@@ -302,11 +302,11 @@ sorted by `qupath_object_id`. There is no minimum cell count. The script refuses
 (`ValueError`) when
 
 - an object UUID repeats;
-- a donor has more than one disease state, or a state other than ND, Aab+ and T1D;
+- a subject has more than one disease state, or a state other than ND, Aab+ and T1D;
 - `n_endocrine_core` differs from the sum of the four endocrine classes;
 - a fitted object has no endocrine cell, no peri cell or no positive finite intra area;
 - no reference object exists, an immune denominator is empty, an object has no reference object of
-  another donor to be compared with, or a half of the score does not vary.
+  another subject to be compared with, or a half of the score does not vary.
 
 ### Output
 
@@ -315,7 +315,7 @@ Four files in `--out`. The three tables are written with 17 significant digits.
 | File | Rows | Columns or keys |
 |---|---|---|
 | `balanced_object_scores.csv` | one per fitted object | `object_uuid`, `case_id`, `donor_status`, `object_class`, `n_endocrine`, `n_cells`, `area_um2`, `donor_weight`, the nine normal scores `z_beta` to `z_macrophage_gal3_neg`, `score_endocrine`, `score_immune`, `score`, `pseudotime`, `one_cell_shift`, `few_endocrine_cells`, `outside_nd_size_range`; with `--graph` also `paga_x`, `paga_y`, `paga_cluster` |
-| `balanced_donors.csv` | one per donor | `n_objects`, `n_eligible_objects`, `retained_share`, median and quartiles of the pseudotime, medians of the score and of the two half-scores |
+| `balanced_donors.csv` | one per subject | `n_objects`, `n_eligible_objects`, `retained_share`, median and quartiles of the pseudotime, medians of the score and of the two half-scores |
 | `balanced_features.csv` | 30: seven applicable classes in three regions, then the nine inputs | the feature tests: `median_partial_r`, `n_donors`, `n_donors_same_sign`, `p_value`, `q_value`, `estimable`, `reason_not_estimable` |
 | `balanced_ready.json` | | `method`, `passed`, `guards`, `settings`, the measurements, `display_graph`, and the sha256 of the feature table, of the script and of the three tables |
 
@@ -337,12 +337,12 @@ QC-passing endocrine cell.
 
 | Guard | Limit | Measured on |
 |---|---:|---|
-| `leave_one_donor_out_min_spearman` | ≥ 0.98 | refits with one donor left out |
+| `leave_one_donor_out_min_spearman` | ≥ 0.98 | refits with one subject left out |
 | `leave_one_donor_out_max_object_change` | ≤ 0.20 | the same refits |
 | `leave_one_donor_out_max_p95_change` | ≤ 0.08 | the same refits |
 | `leave_one_input_out_min_spearman` | ≥ 0.90 | the score with one input left out |
 | `largest_input_share` | ≤ 0.25 | the inputs' shares of the score variance |
-| `reference_donor_size_spearman_abs_mean` | ≤ 0.10 | score against endocrine cell count inside each ND donor |
+| `reference_donor_size_spearman_abs_mean` | ≤ 0.10 | score against endocrine cell count inside each ND subject |
 | `no_effect_rejection_rate` | ≤ 0.08 | the no-effect simulation |
 | `no_effect_status_median_min` | ≥ 0.47 | the same simulation |
 | `no_effect_status_median_max` | ≤ 0.53 | the same simulation |
@@ -361,7 +361,7 @@ The files are written before the guards are reported.
 | 1 | the table is refused (`ValueError` with a traceback) | none written; files of an earlier run in `--out` stay as they were |
 | 2 | a required option is missing or an option is unknown | none written |
 
-Progress lines of a run with `--graph`: `fitted <n> objects from <d> donors; <r> reference
+Progress lines of a run with `--graph`: `fitted <n> objects from <d> subjects; <r> reference
 objects`, `leave-one-out refits done`, `setting variants done`, `no-effect simulation done`,
 `relabelling test done`, `display graph done: <k> clusters`.
 
@@ -369,8 +369,8 @@ objects`, `leave-one-out refits done`, `setting variants done`, `no-effect simul
 
 - The score, the pseudotime, the flags, the one-cell shift, the feature tests, the leave-one-out
   refits and the setting variants use no random numbers.
-- Rank statistics between donors (Kruskal-Wallis H, the status-order Spearman, the exact
-  Mann-Whitney tests) use the donor medians rounded to the score's `DECIMALS` = 9 (`ranked()`), so
+- Rank statistics between subjects (Kruskal-Wallis H, the status-order Spearman, the exact
+  Mann-Whitney tests) use the subject medians rounded to the score's `DECIMALS` = 9 (`ranked()`), so
   medians equal at the score's precision tie (2026-12-07). The reconstruction does the same.
 - The relabelling test and the no-effect simulation use `SEED = 20261204`. Each splits its draws
   into `CHUNKS = 40` chunks with one seed stream per chunk
@@ -390,7 +390,7 @@ objects`, `leave-one-out refits done`, `setting variants done`, `no-effect simul
 
 `scripts/uniform/reconstruct_balanced_pseudotime.R` recomputes the score from the feature table
 with the written method and compares the result with the registered tables by object UUID and by
-donor. It shares no code with the producer. It needs base R and jsonlite only.
+subject. It shares no code with the producer. It needs base R and jsonlite only.
 
 ```bash
 Rscript scripts/uniform/reconstruct_balanced_pseudotime.R \
@@ -403,14 +403,14 @@ Rscript scripts/uniform/reconstruct_balanced_pseudotime.R \
 
 | | Quantities |
 |---|---|
-| Compared | the fitted objects, the nine normal scores, their ND means, the two half scales, the half-scores, the score, the pseudotime, the donor weights, the two flags, the donor table, the one-cell shift, the feature tests, the measurements and guards of the ready file that follow from the fit without random draws, and with `--model` the donor-level model table |
-| Not compared | the display graph, the composition embedding, the unchanged tables, the donor metadata, and the measurements that rest on random draws or on other settings |
+| Compared | the fitted objects, the nine normal scores, their ND means, the two half scales, the half-scores, the score, the pseudotime, the subject weights, the two flags, the subject table, the one-cell shift, the feature tests, the measurements and guards of the ready file that follow from the fit without random draws, and with `--model` the subject-level model table |
+| Not compared | the display graph, the composition embedding, the unchanged tables, the subject metadata, and the measurements that rest on random draws or on other settings |
 
 A numeric comparison passes when the largest absolute difference is at most `TOLERANCE`, 1e-9.
 The script prints one line per comparison, marked `[pass]` or `[FAIL]`, then the list of what was
 not compared, then `PASSED` or `FAILED` with the number of comparisons. The one-cell shift, the
 feature tests, the measurements and the model table are reconstructed only when the comparisons
-of the registration, the objects and the donors all pass.
+of the registration, the objects and the subjects all pass.
 
 | Exit status | Case | Receipt |
 |---:|---|---|

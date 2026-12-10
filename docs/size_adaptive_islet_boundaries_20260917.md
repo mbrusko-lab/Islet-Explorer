@@ -3,7 +3,7 @@
 # Size-adaptive endocrine boundaries
 
 **18 September update:** the owner approved the 1,431 HPAP-078 conservative
-objects. See the [approved-boundary rebuild and five-donor rollout](endocrine_boundary_rollout_20260918.md)
+objects. See the [approved-boundary rebuild and five-subject rollout](endocrine_boundary_rollout_20260918.md)
 for the current project and measurements. The comparison below records the
 17 September delivery and retains its original, then-unreviewed status.
 
@@ -82,10 +82,10 @@ candidates, rather than an accepted replacement for downstream analysis.
 The classifier's prior weak-reference validation limits still apply.
 
 The identical geometry helper was also exercised on all **5,382** preserved
-reference shapes from all **15** original donors, including small, medium and
+reference shapes from all **15** original subjects, including small, medium and
 large regions. This is a geometry check using existing reference shapes, not a
 new classifier run or manual boundary validation. Its outputs are comparisons,
-not replacements for source annotations. The other five new donors were not
+not replacements for source annotations. The other five new subjects were not
 regenerated in this correction.
 
 ## Reproduction and verification

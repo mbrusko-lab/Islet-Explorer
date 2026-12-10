@@ -1,12 +1,12 @@
 > **Historical record (2026-10-14).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-# Frozen 15-donor non-trajectory processing
+# Frozen 15-subject non-trajectory processing
 
-> **Scope (2026-10-14):** this traces the frozen 15-donor root under `data/`. Since 2026-10-03 the local app serves the protein-expanded root, whose Spatial UMAP and Leiden use Harmony on protein PCA instead of the scVI latent; see [the protein expansion record](protein_expansion_20261003.md).
+> **Scope (2026-10-14):** this traces the frozen 15-subject root under `data/`. Since 2026-10-03 the local app serves the protein-expanded root, whose Spatial UMAP and Leiden use Harmony on protein PCA instead of the scVI latent; see [the protein expansion record](protein_expansion_20261003.md).
 
 Read-only trace performed on 2026-09-29, starting from the restored app's actual
-files. This describes the original 15 donors under `data/`, not the isolated
-21-donor experiments. It distinguishes verified numerical lineage from notebook
+files. This describes the original 15 subjects under `data/`, not the isolated
+21-subject experiments. It distinguishes verified numerical lineage from notebook
 recipes whose complete historical run cannot be recovered.
 
 The app contains two measurement branches and a separate clustering branch.
@@ -27,13 +27,13 @@ The H5AD contains 5,214 observation rows, but its embedded QuPath tables cover
 |---|---|---|
 | Plot: INS/GCG/SST-positive counts, percentages and densities | `uns/groovy_composition_*` in `data/islet_explorer.h5ad` | Direct QuPath hormone thresholds and region counts; separate from scimap phenotyping |
 | Plot: nerve, capillary and lymphatic area fractions | `uns/groovy_targets_*` | QuPath structure-polygon intersections with core/peri regions, divided by region area |
-| Core/peri cell-type proportions, counts and densities | H5AD `obs/prop_*`, `peri_prop_*`, `count_*`, `peri_count_*` | Count saved single-cell phenotypes after QC, grouping by donor and QuPath `Parent` |
+| Core/peri cell-type proportions, counts and densities | H5AD `obs/prop_*`, `peri_prop_*`, `count_*`, `peri_count_*` | Count saved single-cell phenotypes after QC, grouping by subject and QuPath `Parent` |
 | Drill-down phenotype colors and 31 protein-marker colors | `data/cells/{donor}_Islet_{N}.csv` | Selected canonical cells; markers copied from scimap-rescaled `X` |
 | Spatial whole-section cells | `data/donors/{donor}.csv` | All QC-retained canonical cells; copy centroids and phenotype, parse `Parent` into core/peri/tissue |
 | Spatial enrichment and nearest-cell distances | H5AD neighborhood columns, merged from `data/neighborhood_metrics.csv` | Phenotype counts and cell coordinates; formulas below |
 | Spatial signed distances to islet edge | `data/cell_distance.csv`, `data/signed_distance_kde.csv` | Carry forward QuPath signed distance and canonical phenotype |
 | Spatial UMAP coordinates | H5AD `obs/leiden_umap_1/2`, copied from `islets_core_clustered.h5ad` | PCA and UMAP of mean scimap-rescaled protein values |
-| Spatial Leiden cluster identities and cluster composition | H5AD `obs/leiden_0.3/0.5/0.8/1.0` | Mean single-cell scVI latent per core, donor Harmony correction, neighbor graph, Leiden |
+| Spatial Leiden cluster identities and cluster composition | H5AD `obs/leiden_0.3/0.5/0.8/1.0` | Mean single-cell scVI latent per core, subject Harmony correction, neighbor graph, Leiden |
 | Boundary overlays and image viewer | GeoJSON under `data/gson`/`data/json`; pyramidal OME-TIFFs | QuPath annotation export and image conversion; separate from the numerical cell-analysis branches |
 
 The regional CD3e/CD163/CD68/LGALS3 positivity tables are also embedded and loaded
@@ -44,7 +44,7 @@ in the H5AD does not mean it defines the single-cell phenotype calls.
 ## 1. Direct QuPath summaries
 
 `scripts/build_h5ad_for_app.py` reads
-`/data/panc_CODEX/results/groovy_exports/`, joins donor metadata, and stores the
+`/data/panc_CODEX/results/groovy_exports/`, joins subject metadata, and stores the
 source columns in H5AD `uns`. It does not apply scVI, CLR, or scimap to those
 measurements. The current embedded source fields match all 60 source TSVs:
 
@@ -64,7 +64,7 @@ The original QuPath scripts remain under
   co-positive cells; the single-positive categories, `Multi_Pos`, and
   `Triple_Neg` form a mutually exclusive partition. All 45 stored donor/hormone
   thresholds reconstruct from the original rounded cell export within
-  **4.28 × 10^-7 raw MFI**. Thresholds are constant within each donor's TSV.
+  **4.28 × 10^-7 raw MFI**. Thresholds are constant within each subject's TSV.
 - `4_Islet_Cells.groovy` and `Old/4_Islet_Cells_addMac2.groovy`: for CD3e,
   CD163, CD68 and LGALS3, calculate **mean + 1.5 × sample SD separately within
   each region**, then count cells with MFI at or above that threshold. All
@@ -77,7 +77,7 @@ The original QuPath scripts remain under
   Core/peri/union geometry is handled by the exporter, including its documented
   band-resolution fallbacks.
 
-At runtime `prep_data()` joins by donor and islet name, calculates equivalent
+At runtime `prep_data()` joins by subject and islet name, calculates equivalent
 core diameter as `2 * sqrt(core_area / pi)`, and synthesizes missing combined
 rows from core and band components. Plot percentages are count/appropriate cell
 total × 100; densities are count/QuPath area in µm² × 10^6. Combined phenotype
@@ -96,7 +96,7 @@ The original cell export is
    median), epCAM and KRT8-18 are absent from this analysis matrix. The imported
    values remain raw whole-cell MFI. Every one of **82,968,989** retained marker
    measurements matches the TSV exactly, with zero absolute numerical
-   difference. Object IDs, donor IDs, parents and both centroid coordinates
+   difference. Object IDs, subject IDs, parents and both centroid coordinates
    also match across every retained row.
 3. `single_cell_analysis/SCVI_CODEX_v2.ipynb`, cells 8–9, calculates QC on raw
    MFI before transformation: require at least **2** positive markers and total
@@ -131,8 +131,8 @@ The saved source confirms these representations:
   image's observed endpoints determine its two linear scales. This is not
   scVI-decoded expression. Numerical reconstruction matched 31,000 sampled
   saved values within 8.89 × 10^-16.
-- `uns['gates']`: 31 markers × 15 donors. All donor columns carry the same
-  manual thresholds; provenance records manual adjustment on donor 6450.
+- `uns['gates']`: 31 markers × 15 subjects. All subject columns carry the same
+  manual thresholds; provenance records manual adjustment on subject 6450.
   Examples in log1p-MFI units: INS 5.3, GCG 7.75, ECAD 9.2, CD45 6.9, CK19 8.25.
 - `obs['phenotype']`: 21 saved labels, consumed directly by aggregation.
 - `obsm['X_scVI']`: a separate, ten-dimensional saved latent representation.
@@ -175,15 +175,15 @@ labels should be interchanged. For example, `6505_Islet_284` has:
 - Canonical phenotyped H5AD: 245 core cells, of which 48 are labeled Beta cell.
 
 `scripts/extract_per_islet_cells.py` copies `X`, labels, centroids and morphology
-into 5,214 per-islet CSVs. Samples covering the largest islet in every donor
+into 5,214 per-islet CSVs. Samples covering the largest islet in every subject
 (13,065 cells) match the canonical marker values, labels and centroids.
-`scripts/extract_per_donor_tissue.py` copies all 2,649,654 cells into 15 donor
+`scripts/extract_per_donor_tissue.py` copies all 2,649,654 cells into 15 subject
 CSVs; all five output fields were checked across every row and match.
 
 `scripts/compute_neighborhood_metrics.py` computes peri phenotype counts and
 proportions. Its enrichment score is `(observed - expected) / sqrt(expected)`,
 where expected is peri cell total × phenotype fraction **pooled across all
-2,649,654 cells in the 15-donor cohort**. All 20 served enrichment columns
+2,649,654 cells in the 15-subject cohort**. All 20 served enrichment columns
 reproduce from this pooled baseline. Nearest-cell distances use the mean core
 cell centroid and the nearest peri cell of the selected phenotype. The separate
 signed-distance tables inherit QuPath's distance to the islet boundary, with
@@ -192,7 +192,7 @@ exporter's float32 distance cast.
 
 ## 5. scVI's live non-trajectory dependency
 
-In the frozen 15-donor root, the Spatial Leiden assignments use scVI:
+In the frozen 15-subject root, the Spatial Leiden assignments use scVI:
 
 `saved single-cell X_scVI -> mean over each core -> Harmony(imageid, theta=2)
 -> 15-neighbor cosine graph -> Leiden at 0.3, 0.5, 0.8 and 1.0`.
@@ -202,7 +202,7 @@ This is Step 8 of `scripts/reaggregate_islets.py`.
 cluster assignment matches that file. The notebook recipe for the earlier
 cell-level fit uses raw MFI in a `counts` layer, a negative-binomial likelihood,
 ten latent dimensions, and categorical Age/Gender covariates. Its executable
-setup omits a donor `batch_key`, despite comments claiming one. Saved encoder
+setup omits a subject `batch_key`, despite comments claiming one. Saved encoder
 weights and a complete executed training record were not recovered, so those
 notebook settings should not be presented as independently verified historical
 fit parameters.
@@ -217,10 +217,10 @@ UMAP coordinates come from different feature representations.
 
 ## Other inputs and evidence
 
-Donor status, age, sex and autoantibody flags enter through metadata attached to
+Subject status, age, sex and autoantibody flags enter through metadata attached to
 the canonical H5AD; they are not QuPath intensity measurements. The app builder
 uses that H5AD metadata, not the currently present `CODEX_Pancreas_Donors.xlsx`
-(which now lists a different donor set). Additional nPOD clinical fields come
+(which now lists a different subject set). Additional nPOD clinical fields come
 from `data/donor_metadata.csv` through `scripts/build_donor_metadata.py`.
 
 The measurement comparisons are saved in

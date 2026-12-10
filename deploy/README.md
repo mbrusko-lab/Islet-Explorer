@@ -63,7 +63,7 @@ the data artifact of the current production descriptor. Verification, parity,
 image and deployment evidence of every release are recorded in
 [the readiness record](../docs/ufrc_readiness.md) and `docs/evidence/`. No legacy
 single-image release remains on the VM as a rollback target; the legacy images were
-archived on 2026-12-09. Schema ids 2-4 belonged to the earlier all-donor
+archived on 2026-12-09. Schema ids 2-4 belonged to the earlier all-subject
 experiments, whose runtimes and capacity figures are historical evidence only; see
 [the phase-2 contract](../docs/donor_expansion_phase2.md).
 
@@ -465,7 +465,7 @@ writes `MANIFEST_VERSION=2` and `EXPECTED_IMAGES` into the hashed `release.env`.
 The earlier frozen runtime used data schema `1`; the uniform 20-subject root
 uses schema `5`, and `verify-release.sh` checks that a schema-5 data manifest
 declares the same image count and every uniform-root artifact. Schema ids 2-4
-were the retired all-donor experiments and never an accepted contract. The
+were the retired all-subject experiments and never an accepted contract. The
 explicit image declaration here binds the selected cohort; omitting the count
 retains the generator's original default of 15.
 
@@ -778,7 +778,7 @@ round trip), the time until its last output message arrived (server compute plus
 transfer), the bytes that crossed the WebSocket, and the browser's own draw. The
 scenario is: page load until the Plot tab's two cards are drawn, two changes of the
 plotted measure, a drill-down click, the Trajectory tab and its PAGA layout, the
-Spatial tab and a donor change, and the Viewer's first tiles. Each cold run uses a
+Spatial tab and a subject change, and the Viewer's first tiles. Each cold run uses a
 fresh browser context (empty cache); two warm visits follow. `--throttle home`
 (40 ms, 25/5 Mbps) and `--throttle slow` (120 ms, 8/2 Mbps) add emulated link
 conditions on top of the real path. Reports hold timings and byte counts only.

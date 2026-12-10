@@ -1,6 +1,6 @@
 > **Historical record (2026-09-18).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-# Owner-approved HPAP boundaries and five-donor rollout
+# Owner-approved HPAP boundaries and five-subject rollout
 
 On 18 September 2026 the owner confirmed the `Endocrine pixel candidate`
 objects in the HPAP-078 QuPath project as visually good and instructed us to
@@ -8,20 +8,20 @@ proceed. The approval is bound to the saved native object file, SHA-256
 `d342f3105a5727c3dde42bb4517e4ecbe5e0fa652d37b8f2fd1f778b94f6af75`.
 The reviewed project remains unchanged.
 
-Open the independent [six-donor QuPath project](../data/reviews/qupath-endocrine-rollout-20260918/project.qpproj)
+Open the independent [six-subject QuPath project](../data/reviews/qupath-endocrine-rollout-20260918/project.qpproj)
 with **File → Project → Open project**. Each image already has its objects;
 no import or segmentation rerun is needed. The [offline gallery](../data/reviews/endocrine-rollout-20260918/index.html)
 provides full-field overlays, deterministic small/medium/large examples, and
 PNG/PDF plots. Research results remain outside the application.
 
-| Donor | Current boundaries | Original cells retained | Boundary status |
+| Subject | Current boundaries | Original cells retained | Boundary status |
 |---|---:|---:|---|
 | HPAP-078 | 1,431 | 267,993 | Owner approved; membership and measurements rebuilt |
-| 6090 | 474 | 170,566 | Awaiting donor-specific visual review |
-| 6232 | 139 | 92,012 | Awaiting donor-specific visual review |
-| 6520 | 480 | 102,526 | Awaiting donor-specific visual review |
-| 6539, recovered acquisition | 227 | 160,837 | Awaiting donor-specific visual review |
-| 6558 | 710 | 149,134 | Awaiting donor-specific visual review |
+| 6090 | 474 | 170,566 | Awaiting subject-specific visual review |
+| 6232 | 139 | 92,012 | Awaiting subject-specific visual review |
+| 6520 | 480 | 102,526 | Awaiting subject-specific visual review |
+| 6539, recovered acquisition | 227 | 160,837 | Awaiting subject-specific visual review |
+| 6558 | 710 | 149,134 | Awaiting subject-specific visual review |
 | Total | 3,461 | 943,068 | HPAP approved; 2,030 new candidates for review |
 
 In HPAP, cyan `Islet` objects retain the exact approved IDs, names and outlines.
@@ -31,10 +31,10 @@ the two islet-distance measurements are recalculated. Tissue-clipped
 `IsletExpanded` objects provide 20-µm context. Gray `Previous segmentation`
 objects retain the older geometry.
 
-The other five donors have cyan `Endocrine pixel candidate` objects. Their
+The other five subjects have cyan `Endocrine pixel candidate` objects. Their
 existing cell parents and regional measurements still refer to the gray
 previous segmentation and must not be used as measurements of the new outlines.
-HPAP approval does not automatically approve these donors or any cell phenotype
+HPAP approval does not automatically approve these subjects or any cell phenotype
 thresholds. Each candidate remains editable in the new project.
 
 ## Fixed method and source preservation
@@ -52,7 +52,7 @@ Predictions, unfiltered foreground, excluded fragments, geometry audits,
 source fingerprints, logs and copied method sources are under
 `data/development/endocrine-rollout-20260918/`. The corrected, distinct 6539
 acquisition is retained. Original projects and previous review edits are
-preserved. The original application release and all-donor preview are not
+preserved. The original application release and all-subject preview are not
 replaced by this review delivery.
 
 ## Native coordinate precision and verification
@@ -93,13 +93,13 @@ as acceptance of these new files.
 
 The fresh checks passed: 32 Python regression tests, 10 native morphology cases,
 four import-stage cases, all six native object round trips, and all five new
-donors' independent geometry checks. HPAP's 31 core marker summaries and every
+subjects' independent geometry checks. HPAP's 31 core marker summaries and every
 core membership agree between the native project and offline tables.
 
 Measured delivery storage is 3.55 GiB for the native project, 0.81 GiB for
 analysis/diagnostics, and 0.043 GiB for the gallery, excluding linked source
-images. Fixed-model prediction took 241–261 seconds per new donor; adaptive
-geometry took 7.8–35.1 seconds per donor. HPAP regional calculation took 117.2
+images. Fixed-model prediction took 241–261 seconds per new subject; adaptive
+geometry took 7.8–35.1 seconds per subject. HPAP regional calculation took 117.2
 seconds. These phase timings exclude native loading, object hashing, rendering
 and development time. Peak RSS was not measured; heap limits are recorded below.
 
@@ -108,7 +108,7 @@ and development time. Peak RSS was not measured; heap limits are recorded below.
 Use explicit fresh roots with these scripts, in dependency order:
 
 1. `stage_adaptive_rollout.py`: snapshot the saved approved HPAP review and stage
-   independent copies of all six donors. Record the owner's exact approval text.
+   independent copies of all six subjects. Record the owner's exact approval text.
 2. `promote_reviewed_islets.groovy`: promote only that hash-bound HPAP snapshot;
    rebuild native membership, core marker summaries, expansions and distances.
 3. `refine_endocrine_pixel_classifier.py predict --minimum-votes 160`: predict
@@ -117,9 +117,9 @@ Use explicit fresh roots with these scripts, in dependency order:
    `build_size_adaptive_islets.groovy`: trace foreground and apply IO60 rules.
    Verify each output with `verify_size_adaptive_output.py`.
 5. `import_endocrine_pixel_review.groovy PROJECT CANDIDATES CASE`: import each
-   selected donor. Independent native files may run concurrently; a file lock
+   selected subject. Independent native files may run concurrently; a file lock
    serializes the shared project/palette metadata updates. Do not run two
-   imports for the same donor or edit the project during import.
+   imports for the same subject or edit the project during import.
 6. `export_exact_reviewed_geometry.groovy`: export approved native coordinates
    with ROI type provenance. `rebuild_reviewed_islet_regions.py` takes that
    explicit export plus cohort, gate registry and fresh output root.

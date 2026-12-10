@@ -138,7 +138,7 @@ and from the served app tables: census, densities, denominators, class table, gr
 cell files. It is not reclassified. The scientific tables keep its December 4 class, name,
 outline, cells and peri band, and `rule_class` records the class its cells would give. Its cells are whole cells (the
 5 µm inset already removes truncated ones), so they stay in the app's tissue tables, whose whole-tissue counts are the
-registered donor denominators; the app shows them with served objects only (their served core, else the nearest
+registered subject denominators; the app shows them with served objects only (their served core, else the nearest
 served band, else tissue). A cell inside a cut Islet or Cluster has no signed distance in the app's distance tables
 (nor, inside a cut Islet, one to the Islets): its depth in an object the image does not hold whole is not measured.
 Every other cell keeps its distance to the physical objects, cut ones included.
@@ -184,11 +184,11 @@ Counted classes; objects cut by the acquisition edge keep their December 4 class
 
 Objects whose class changed: 796, all renamed by the crosswalk rule; objects without a QC-passing endocrine intra cell: 623; objects cut by the acquisition edge: 304 (by the class their cells give: Single 143, Cluster 84, Islet 77); Singles that took their cell's whole-cell outline: 798 (served as Cluster 788, Single 6, Islet 4); objects that changed in any of these ways: 1,729.
 
-### Census by donor (Plot tab, Endocrine Objects Per Donor)
+### Census by subject (Plot tab, Endocrine Objects Per Subject)
 
 Islets, Clusters and Singles before → after; the Singles of the new census by the type of their endocrine cell; Singles whose endocrine cell lies outside the 5 µm edge inset (the census's eligibility split; zero, because such a Single is cut by the acquisition edge and not counted); objects cut by the acquisition edge and objects with no QC-passing endocrine intra cell (neither counted nor served).
 
-| Donor | State | Islets | Clusters | Singles | Single: Beta | Single: Alpha | Single: Delta | Single: CHGA⁺ | Single: outside the inset | Cut by the edge | No class |
+| Subject | State | Islets | Clusters | Singles | Single: Beta | Single: Alpha | Single: Delta | Single: CHGA⁺ | Single: outside the inset | Cut by the edge | No class |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 112 | ND | 123 → 114 | 265 → 212 | 214 → 233 | 110 | 69 | 51 | 3 | 0 | 0 | 0 |
 | 6232 | ND | 45 → 43 | 105 → 83 | 134 → 145 | 37 | 48 | 44 | 16 | 0 | 6 | 7 |
@@ -225,7 +225,7 @@ Of the 4,635 eligible pairs of December 4, 790 are no longer analysis objects (7
 
 Newly eligible objects:
 
-| Donor | Object | Name | Class | Physically eligible peri cells |
+| Subject | Object | Name | Class | Physically eligible peri cells |
 |---|---|---|---|---:|
 | Aab_6450 | `29df91ba` | Single_206 → Cluster_230 | Single → Cluster | — → 21 |
 | T1D_6534 | `3b75d669` | Single_207 → Cluster_438 | Single → Cluster | — → 38 |
@@ -237,7 +237,7 @@ Newly eligible objects:
 
 Islets that lose their class and Singles that become Clusters.
 
-| Donor | Object UUID | Served name | Served class | Final class | Final name | Core area (µm²) | Intra cell outlines | QC-passing endocrine intra cells |
+| Subject | Object UUID | Served name | Served class | Final class | Final name | Core area (µm²) | Intra cell outlines | QC-passing endocrine intra cells |
 |---|---|---|---|---|---|---:|---:|---:|
 | Aab_6450 | `bc50b02b-d672-4a72-958d-f5bce7528753` | Islet_58 | Islet | Single | Single_362 | 1,285.0 | 4 | 1 |
 | Aab_6521 | `2a81e069-bca3-4b09-9c3c-97ecd4303359` | Islet_22 | Islet | no class | — | 1,235.8 | 23 | 0 |
@@ -267,24 +267,24 @@ Embedding objects: 4,635 → 3,850 in generation4 (historical) (the eligible pai
 | Resolution | Perturbation | Mean ARI, before | Mean ARI, after | Lowest ARI, before | Lowest ARI, after | Median clusters, before | Median clusters, after | Selected, before | Selected, after |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | 0.3 | seed | 0.947 | 0.973 | 0.904 | 0.930 | 15 | 14 |  |  |
-| 0.3 | donor omission | 0.919 | 0.905 | 0.843 | 0.790 | 14 | 14 |  |  |
+| 0.3 | subject omission | 0.919 | 0.905 | 0.843 | 0.790 | 14 | 14 |  |  |
 | 0.5 | seed | 0.950 | 0.990 | 0.894 | 0.960 | 17 | 16 |  | yes |
-| 0.5 | donor omission | 0.931 | 0.934 | 0.864 | 0.790 | 16 | 16 |  | yes |
+| 0.5 | subject omission | 0.931 | 0.934 | 0.864 | 0.790 | 16 | 16 |  | yes |
 | 0.8 | seed | 0.957 | 0.943 | 0.925 | 0.868 | 19 | 20 | yes |  |
-| 0.8 | donor omission | 0.944 | 0.915 | 0.885 | 0.826 | 18 | 20 | yes |  |
+| 0.8 | subject omission | 0.944 | 0.915 | 0.885 | 0.826 | 18 | 20 | yes |  |
 | 1.0 | seed | 0.941 | 0.940 | 0.908 | 0.875 | 19 | 22 |  |  |
-| 1.0 | donor omission | 0.960 | 0.926 | 0.914 | 0.849 | 20 | 20 |  |  |
+| 1.0 | subject omission | 0.960 | 0.926 | 0.914 | 0.849 | 20 | 20 |  |  |
 
-### Registered donor endpoints (`workbook_endpoints.csv`)
+### Registered subject endpoints (`workbook_endpoints.csv`)
 
-| Endpoint | Numerators / denominators summed over donors, before | After | Donors whose counts changed |
+| Endpoint | Numerators / denominators summed over subjects, before | After | Subjects whose counts changed |
 |---|---:|---:|---:|
 | `chga_hormone_negative` | 1,662 / 105,433 | 1,544 / 94,331 | 20 |
 | `unclassified` | 375,392 / 3,151,781 | 375,392 / 3,151,781 | 0 |
 
 ### Registered contrasts (`workbook_contrasts.csv`)
 
-Mean donor percentage of group a minus group b, percentage points, with the Welch 95% interval; BH-adjusted p over the six pre-specified tests.
+Mean subject percentage of group a minus group b, percentage points, with the Welch 95% interval; BH-adjusted p over the six pre-specified tests.
 
 | Endpoint | Contrast | Before (95% CI) | After (95% CI) | Adjusted p, before | Adjusted p, after |
 |---|---|---:|---:|---:|---:|

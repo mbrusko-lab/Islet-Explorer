@@ -24,7 +24,7 @@ this package.
 ## joint-scvi-retrain-superseded-20261003/
 
 `retrain_joint_scvi.py` and its HiPerGator `retrain_joint_scvi_hpg.sbatch` staged
-a joint 21-donor scVI retrain (September 29). Only the `prepare` step ran
+a joint 21-subject scVI retrain (September 29). Only the `prepare` step ran
 (`tmp/joint-scvi-20260929/preparation.json`, status `prepared_not_trained`);
 no model was trained. The 2026-10-03 owner decision replaced scVI with Harmony
 on protein PCA. The script's `original_qc()` first derived the QC cutoff now

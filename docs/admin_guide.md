@@ -139,7 +139,7 @@ frozen v19/v20 manifests explicitly record `scvi_required: false`.
 ### Local development app fails to load
 
 1. Confirm the explicit `ISLET_DATA_ROOT` and its manifest/provenance.
-2. Check required H5AD, summary, geometry, donor and cell artifacts against that root's
+2. Check required H5AD, summary, geometry, subject and cell artifacts against that root's
    inventory. Historical fixed file sizes are not a completeness check.
 3. Check the pinned R/Python environment and the error log.
 4. The Excel loader is historical development compatibility only; production must not
@@ -179,7 +179,7 @@ development, its historical module uses the Plot sidebar. Ensure:
 
 ### Spatial tab tissue scatter is empty
 
-Check the selected donor, current filters and root-specific donor/spatial inventory.
+Check the selected subject, current filters and root-specific donor/spatial inventory.
 The current comparison cohort has 20 subjects. If Leiden data are missing, inspect the
 recorded embedding cohort and artifacts before rebuilding through the uniform workflow.
 

@@ -8,11 +8,11 @@ cell objects and independently reproduce all 2,989 islet-core counts. The
 6090/6539 source mix-up is resolved from the local raw acquisitions. The original
 phenotype method remains unrecovered; the revised task instead audits retained
 labels and their upstream gates under the retirement policy. A separate
-21-donor runtime and fixed outcome-blind trajectory have now been built, with
+21-subject runtime and fixed outcome-blind trajectory have now been built, with
 six provisional primary results and four unavailable endpoints. The local
 preview is http://127.0.0.1:3839/islet-explorer/. It contains 20 nPOD and one
-HPAP donor, retaining the frozen 15-image `5809be4` release. See the
-[all-donor delivery record](all_donor_delivery.md) for complete counts,
+HPAP subject, retaining the frozen 15-image `5809be4` release. See the
+[all-subject delivery record](all_donor_delivery.md) for complete counts,
 checksums, validation, restart commands and remaining scientific work.
 The preparation history below remains evidence for its named processing stages.
 
@@ -127,7 +127,7 @@ and records that the original ECAD-positive/Structural rules were unavailable.
 Other local rule files use different panels or methods.
 
 Two candidate marker-based transfer models were screened against frozen labels
-using five donor-disjoint folds, 5,000 held-out cells per donor, and capped
+using five subject-disjoint folds, 5,000 held-out cells per subject, and capped
 training samples per donor/label. No new-cell labels were written.
 
 | Marker feature space | Accuracy | Macro F1 | Automatic integration screen |

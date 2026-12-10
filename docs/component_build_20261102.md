@@ -21,7 +21,7 @@ The input selection is explicit:
 - The instructed v20 structure-only neural/endothelial rules, whole-cell
   positivity with membrane differentiation, and nuclear Ki67 state.
 - The verified DG Lymphatic geometry and unchanged common geometry, raw cell
-  measurements, QC and donor inventory.
+  measurements, QC and subject inventory.
 
 The component builder records the natural mixed-calibration classifier result
 before applying the selected endocrine component. It checks the archived named
@@ -49,7 +49,7 @@ to create an identity.
 
 `component_selection.json` and `component_selection_audit.json` accompany the
 review root and are hash-bound in `uniform_release.json`. The release builder
-checks their hashes, donor inventory, per-image sums, preservation of the selected
+checks their hashes, subject inventory, per-image sums, preservation of the selected
 source and assembly census. Nonzero unresolved assignments or boundary conflicts
 fail even if someone changes the displayed group list. The owner has authorized
 the current live build: an older `diagnostic_pending_review` status by itself is
@@ -74,7 +74,7 @@ stage commands are copied into the fresh report root. The [workflow guide,
 sections 6–7](workflow_user_guide.md#6-reconcile-selected-components-and-inspect-them-in-qupath)
 describes the full sequence and config keys.
 
-Pre-build validation passed across all 20 donors: 3,199,606 eligible UUIDs,
+Pre-build validation passed across all 20 subjects: 3,199,606 eligible UUIDs,
 110,721 selected named endocrine calls, exact archived endocrine
 positivity/canary/fold fields, and both source coverage receipts for every image.
 The Ki67 export checks also pass over all eligible UUIDs. The updated isolation
@@ -106,15 +106,15 @@ identity, Lymphatic invariance, app assembly, and export-state verification.
 
 The control and candidate retain all 3,199,606 eligible UUIDs and the exact
 110,721 selected named v19 endocrine calls. The mixed-control→DG comparison
-passes for all 20 donors: **351 label changes**, all involving Lymphatic identity
+passes for all 20 subjects: **351 label changes**, all involving Lymphatic identity
 inside the changed Lymphatic footprint; zero unrelated label changes. All nine
 calibration tables, marker positivity/canary/fold fields, Ki67, raw/REDSEA inputs,
 QC and non-Lymphatic context are unchanged. This is distinct from the earlier
 initial-v20 diagnostic's 352 changes and 113,134 named endocrine cells.
 
-App export checks pass for all 20 donors, 3,199,606 cells, 4,848 object CSVs
+App export checks pass for all 20 subjects, 3,199,606 cells, 4,848 object CSVs
 (357,658 rows), and 78,680 Ki67-positive cells. UUID/label/state associations,
-donor-coordinate exports, distance exports and measurement/level provenance
+subject-coordinate exports, distance exports and measurement/level provenance
 agree with the candidate. The embedding input remains 31 markers. Five geometry
 lookup objects without paired analysis observations correctly have no object
 CSV; the inventory follows the H5AD's analysis-object IDs.

@@ -18,7 +18,7 @@ Public dev and production are outside this update's scope.
   layer and plot type. Both plot titles identify the selected measure, with count
   or density wording when those metrics are selected.
 
-- **Composition By Donor:** a compact Region / Order Donors By / Phenotype Colors
+- **Composition By Subject:** a compact Region / Order Subjects By / Phenotype Colors
   toolbar and collapsed **Include Phenotypes** panel replace Leave Out. The grouped
   checkboxes match Spatial. Existing region defaults are preserved by inversion;
   an empty selection remains empty. The subtitle is removed, and the y-axis reads
@@ -28,7 +28,7 @@ Public dev and production are outside this update's scope.
   `proportion` and adding `proportion_selected` and `shown_cells`.
 - **PAGA Force-Directed Layout:** two equally sized, independently colored plots
   share one fitted graph. Each offers Pseudotime, Donor Status, Leiden Cluster,
-  Donor and Selected Feature. They retain linked hover/click selection and CSV
+  Subject and Selected Feature. They retain linked hover/click selection and CSV
   export. The shared guide placement uses coordinates supported by the pinned
   Plotly runtime and reserves equal space below both panels.
 - **Tissue Scatter Plot:** responsive legend columns sit below a map that uses
@@ -36,9 +36,9 @@ Public dev and production are outside this update's scope.
   legend dimensions plus the current spatial aspect, including fixed-aspect zoom
   limits. The cache uses the exact output dimensions. Zoom/reset and downloads
   retain their existing controls.
-- **Spatial donor:** **Donor For Tissue And Immune Gradient** is visible above
-  Data Controls. It selects the tissue donor and dotted line in Cell Distribution
-  Around Islets. Other cohort summaries retain their own donor-status controls.
+- **Spatial subject:** **Subject For Tissue And Immune Gradient** is visible above
+  Data Controls. It selects the tissue subject and dotted line in Cell Distribution
+  Around Islets. Other cohort summaries retain their own subject-status controls.
 - **Distance-To-Islet Profile:** titled groups separate distance target, plot
   type, disease status, grouping, y-axis and displayed population. Marker-grid
   styling is limited to marker mode so it cannot override phenotype subgroups.
@@ -70,7 +70,7 @@ The first integrated implementation is `2fba122`, comprising grouped commits:
 | `6e00d8a` | Composition Include controls, palette and selected CSV |
 | `62ad81a` | Paired PAGA views and shared guide placement |
 | `79225a5` | Shared macrophage controls, palette synchronization and headings |
-| `f98a682` | Spatial width, legend, donor and distance controls |
+| `f98a682` | Spatial width, legend, subject and distance controls |
 | `2fba122` | Measured fixed-aspect zoom sizing |
 
 Targeted R checks cover selected-composition normalization and original denominators,
@@ -125,7 +125,7 @@ The final native `3c81075` / `eb6f3c32…` build passes the strict security gate
 with **zero High/Critical findings**, **49/49 standard browser checks**, **12/12
 Composition checks** and **12/12 Spatial checks**. Composition validates the
 actual selected colors through first detail creation and Plot/Spatial remounts.
-Spatial validates default and dense legends, brush/reset, the shared donor
+Spatial validates default and dense legends, brush/reset, the shared subject
 selector's exact scope and compact Distance controls at both widths. A prior
 concurrent Spatial attempt timed out waiting for raster stability; its cause
 was not established. The final isolated run passes the unchanged stability

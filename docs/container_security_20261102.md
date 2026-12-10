@@ -73,7 +73,7 @@ SHA-256 is `d68761c53f9b0d90678640e63b31cc3e6dac9d080b6c937f22a00f3859f85992`.
 The data builder uses the same clean source. Scientific HPG job `49168359`
 uses `67ee6c9`; the later app-only change preserves dynamic phenotype names in
 plot legends. Full-byte data verification, release parity, inventory and the
-host's full release verification passed. All 20 donors and 3,199,606 eligible
+host's full release verification passed. All 20 subjects and 3,199,606 eligible
 cells are deployed. A query inside the running production container matches
 **every** accepted phenotype count: 7,398 cells are Unclassified (0.23%), no
 previously named nonendocrine identities are lost, and all 110,721 selected

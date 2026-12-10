@@ -48,12 +48,12 @@ Rscript tests/manual/stats_audit.R
 
 Recorded on the frozen data (2026-08-14; historical, not reproducible without it): **26 checks, 0 failures**, reproducing the
 audit's own numbers — min-cells sweeping 5382 → 4246 → 689 islets, pairwise
-`df ≈ 12.1` (Satterthwaite, not `Inf`), and the donor-level AAb test at
+`df ≈ 12.1` (Satterthwaite, not `Inf`), and the subject-level AAb test at
 `p = 0.6703` against the islet-level `1.6e-15` it replaced.
 
 ### Testing the Plot and Statistics modules
 
-- With the antibody checkboxes clear, every donor in the selected disease groups is eligible. The audit checks that all three groups reach Statistics.
+- With the antibody checkboxes clear, every subject in the selected disease groups is eligible. The audit checks that all three groups reach Statistics.
 - **The two modules are chained**, so one `testServer` call cannot drive both:
   `statistics_server` consumes `plot_returns$raw_df_prezero`. Stage 1 drives
   `plot_server` and grabs `session$returned$raw_df_prezero()` as a plain data

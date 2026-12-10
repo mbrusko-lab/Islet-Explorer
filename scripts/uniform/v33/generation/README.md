@@ -73,7 +73,7 @@ The run also imports modules of this repository, unchanged, from three checkouts
 after the exclusion freeze. It writes one log per step to
 `V33_RUN/logs`. The run takes about 35 minutes on the workstation. Two features of that order matter:
 
-- The donor app producer runs concurrently with the geometry steps, because it polls for the component counts
+- The subject app producer runs concurrently with the geometry steps, because it polls for the component counts
   they write.
 - The source-and-workbook verification runs before the workbook read-back, because it stages the tables the
   read-back reads.
@@ -165,7 +165,7 @@ on every image. Tissue areas (the density denominators) stay the reviewed Tissue
 `generation/image_edges.py` is how the steps read it. The sealed tables carry the audit's eligibilities, so every step
 that reads them takes the run's (`image_edges.refresh`): the spatial delta (cells, memberships, and every peri band
 that reached past the new analysis Tissue, rebuilt within it), the anatomy step (inventories, memberships, figure
-calls), the donor tables (spatial cells, object edge flags, the 20, 100 and 250 µm neighbourhoods of objects reaching
+calls), the subject tables (spatial cells, object edge flags, the 20, 100 and 250 µm neighbourhoods of objects reaching
 the removed margin, measured again by the audit's method), the final checks, the label census (which accepts exactly
 the changes the registered record makes; every step imports this checkout's `scripts/uniform/verified_label_counts.py`
 through `roots.checkout_module`, never the older copy in the sealed app-src folder), the workbook cell profiles and the
@@ -187,7 +187,7 @@ none to the Islets): its depth in an object the image does not hold whole is not
 3. `register.py` writes the eight workbook tables and their record; three change and five are copied.
 4. `verify_fit.py` reopens them and checks them against the source table without the producer's code.
 5. `scripts/uniform/reconstruct_balanced_pseudotime.R` recomputes the fit in base R and compares it by object and
-   donor.
+   subject.
 
 The release serves the generation's sources with the four registered files (`workbook_object_scores.csv`,
 `workbook_donor_scores.csv`, `workbook_model.csv`, `workbook_ready.json`) in place of the generation's.
@@ -206,7 +206,7 @@ run after `run_generation.sh`, with the generation's variables, `V33_QUPATH` (th
    path names now. A hierarchy with a changed byte hash is accepted only after read-only equality against the
    certificate, including object relationships, normalized cell/nucleus ROIs and measurements. Display-only settings
    in the open project are not carried into the new stage; `promote` refuses if its files changed after staging.
-2. `inputs` prepares each donor's edits: the call for every object, the cell parent changes, and the display
+2. `inputs` prepares each subject's edits: the call for every object, the cell parent changes, and the display
    polygons and measurements from the generation's scientific tables.
 3. `apply` edits each hierarchy in QuPath (`apply.groovy`), reopens it to check the call, shapes, measurements and
    distances, reopens it again to list its cells and objects and sample the image (`reopen.groovy`), and compares

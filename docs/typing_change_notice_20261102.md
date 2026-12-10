@@ -40,7 +40,7 @@ helper reads an immutable original frame and retains all five destination
 families. Regression checks cover proportions, counts, enrichment, distance,
 missingness, idempotence and marker-split residual preservation. The accepted
 CODEX cohort is profile-only; all 16 marker selections remain bit-identical,
-and all 48 donor-composition scenarios pass. This is a generic helper repair,
+and all 48 subject-composition scenarios pass. This is a generic helper repair,
 not a new biological selection or permission to relabel recipient data.
 
 Senior received and read the final source and documentation and independently

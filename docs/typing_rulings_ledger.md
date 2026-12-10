@@ -1,6 +1,6 @@
 # Cell-typing rulings ledger
 
-Every owner ruling on cell typing for the uniform 20-donor CODEX run, from this repository's sessions and the
+Every owner ruling on cell typing for the uniform 20-subject CODEX run, from this repository's sessions and the
 Islet-Explorer-Senior sessions, verbatim with dates. **Read this before any typing work and before asking the owner
 anything about typing**; ask only what no ruling here covers, and name the ruling you applied. A later ruling supersedes
 an earlier one on the same point. Started 2026-10-28 with the final typing plan (`docs/final_typing_plan_20261028.txt`).
@@ -107,8 +107,8 @@ The first two rows above were implemented on 2026-10-30 in `2075d31`. See the ne
 
 | Date | Ruling (verbatim) | Status |
 |---|---|---|
-| 09-15 [Senior] | "We don't pool donors, the cell typing is per donor unless you can find evidence to the contrary." | in force (one image per donor here) |
-| 10-19 [Senior] | "We will never make a comparison or do an analysis based on high or low levels of a marker; the vastly more important aspect is to have clear background determination to set binary positivity thresholds. Therefore actual max and min values don't matter between donors." | in force |
+| 09-15 [Senior] | "We don't pool subjects, the cell typing is per subject unless you can find evidence to the contrary." | in force (one image per subject here) |
+| 10-19 [Senior] | "We will never make a comparison or do an analysis based on high or low levels of a marker; the vastly more important aspect is to have clear background determination to set binary positivity thresholds. Therefore actual max and min values don't matter between subjects." | in force |
 | 10-19 [Senior] | "the problem with your method is that one rule doesn't fit all situations." / "why would you take the densest point as the background peak? why are you treating all markers regardless of expression density the same?" | in force |
 | 10-19 [Senior] | "Why are you using the typing's labels? This is supposed to be done before typing so the typing is more accurate" / "You need to use the values from after REDSEA." | in force |
 | 10-26 [Senior] | "There can be no acceptance based on these outputs. Marker acceptance is tied to it's affects on object and cell type positivity." | in force |

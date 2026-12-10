@@ -41,7 +41,7 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/balanced_trajectory.R](../app/shiny_app/R/balanced_trajectory.R) | Trajectory: pure functions between the registered balanced score and the module (subject-weighted axis bins, cell-type fractions, labels, statistics text, provenance lines); fits nothing. |
 | [app/shiny_app/R/barlow_pseudotime.R](../app/shiny_app/R/barlow_pseudotime.R) | Composition feature table (`barlow_features()`) and cell-type ratio values; its diffusion fit is unreachable since 2026-12-04. |
 | [app/shiny_app/R/data_loading.R](../app/shiny_app/R/data_loading.R) | Development H5AD/Excel loading, scientific preparation, and production prepared-release loading/cache. |
-| [app/shiny_app/R/donor_composition.R](../app/shiny_app/R/donor_composition.R) | Plot: helpers for the composition-by-donor card (each donor's phenotype proportions among the cells of its selected objects, by region). |
+| [app/shiny_app/R/donor_composition.R](../app/shiny_app/R/donor_composition.R) | Plot: helpers for the composition-by-subject card (each subject's phenotype proportions among the cells of its selected objects, by region). |
 | [app/shiny_app/R/drilldown_helpers.R](../app/shiny_app/R/drilldown_helpers.R) | Per-islet cell CSV lookup, caching, and cell-level plotting/summaries. |
 | [app/shiny_app/R/macrophage_reportability.R](../app/shiny_app/R/macrophage_reportability.R) | Intra macrophage composition selectors and the separate, directly counted QC endpoint. |
 | [app/shiny_app/R/microenvironment.R](../app/shiny_app/R/microenvironment.R) | Presentation labels for the microenvironment structure sources (Capillary/CD31, CD34 sensitive/CD34, Lymphatic/Podoplanin, Nerve/βIII-tubulin) and their measurements. |
@@ -51,7 +51,7 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/mod_inflammation_ui.R](../app/shiny_app/R/mod_inflammation_ui.R) | Inflammation (disabled): UI controls, labels, and output locations. |
 | [app/shiny_app/R/mod_plot_server.R](../app/shiny_app/R/mod_plot_server.R) | Plot: reactive logic for filtering, size/marker/composition plots, exports, and selected-islet events. |
 | [app/shiny_app/R/mod_plot_ui.R](../app/shiny_app/R/mod_plot_ui.R) | Plot: UI controls, labels, and output locations. |
-| [app/shiny_app/R/mod_spatial_server.R](../app/shiny_app/R/mod_spatial_server.R) | Spatial: reactive logic for neighborhood, donor tissue, cell distance/density/composition views, and exports. |
+| [app/shiny_app/R/mod_spatial_server.R](../app/shiny_app/R/mod_spatial_server.R) | Spatial: reactive logic for neighborhood, subject tissue, cell distance/density/composition views, and exports. |
 | [app/shiny_app/R/mod_spatial_ui.R](../app/shiny_app/R/mod_spatial_ui.R) | Spatial: UI controls, labels, and output locations. |
 | [app/shiny_app/R/mod_statistics_server.R](../app/shiny_app/R/mod_statistics_server.R) | Statistics (disabled): reactive logic for retained statistical comparisons and exports. |
 | [app/shiny_app/R/mod_statistics_ui.R](../app/shiny_app/R/mod_statistics_ui.R) | Statistics (disabled): UI controls, labels, and output locations. |
@@ -60,7 +60,7 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/mod_viewer_server.R](../app/shiny_app/R/mod_viewer_server.R) | Viewer: reactive logic for approved image selection and local Avivator embedding. |
 | [app/shiny_app/R/mod_viewer_ui.R](../app/shiny_app/R/mod_viewer_ui.R) | Viewer: UI controls, labels, and output locations. |
 | [app/shiny_app/R/object_class_rule.R](../app/shiny_app/R/object_class_rule.R) | Endocrine object class rule (owner, 2026-12-07): class from the QC-passing intra endocrine cells; none means no class and the object is not served, one is a Single, two or more are an Islet at a calibrated core area of at least 962 µm² and otherwise a Cluster. |
-| [app/shiny_app/R/object_counts.R](../app/shiny_app/R/object_counts.R) | Plot: endocrine objects per donor and class card, the only place Singles enter the app. |
+| [app/shiny_app/R/object_counts.R](../app/shiny_app/R/object_counts.R) | Plot: endocrine objects per subject and class card, the only place Singles enter the app. |
 | [app/shiny_app/R/paga_layout.R](../app/shiny_app/R/paga_layout.R) | R reticulate bridge to the Python PAGA/layout module and cached results. |
 | [app/shiny_app/R/plot_figures.R](../app/shiny_app/R/plot_figures.R) | Direct plotly figure builders for the Plot cards and the Trajectory scatter, replacing ggplotly conversion. |
 | [app/shiny_app/R/plot_helpers.R](../app/shiny_app/R/plot_helpers.R) | Helpers shared by the Plot tab and its data-independent tests, including Cell Populations choices and the non-zero measure filter. |
@@ -68,15 +68,15 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/public_cell_labels.R](../app/shiny_app/R/public_cell_labels.R) | Detects uniform roots on the v33 cell vocabulary and serves its public labels (with `app/shiny_app/config/v33_cell_labels.json`). |
 | [app/shiny_app/R/region_terminology.R](../app/shiny_app/R/region_terminology.R) | Translates legacy analytical region names at the presentation and download boundaries. |
 | [app/shiny_app/R/segmentation_helpers.R](../app/shiny_app/R/segmentation_helpers.R) | Segmentation lookup, production indexed GeoPackage access, geometry/coordinate handling, and plotting support. |
-| [app/shiny_app/R/spatial_helpers.R](../app/shiny_app/R/spatial_helpers.R) | Spatial distance, donor-tissue, and related queries; production Parquet/DuckDB paths and development alternatives. |
+| [app/shiny_app/R/spatial_helpers.R](../app/shiny_app/R/spatial_helpers.R) | Spatial distance, subject-tissue, and related queries; production Parquet/DuckDB paths and development alternatives. |
 | [app/shiny_app/R/spatial_islet_immune.R](../app/shiny_app/R/spatial_islet_immune.R) | Spatial: islet-level immune measures computed for the Spatial cards (owner review, 2026-10-20). |
-| [app/shiny_app/R/trajectory_donor_metadata.R](../app/shiny_app/R/trajectory_donor_metadata.R) | Curated donor fields already shown by the Spatial or Inflammation tab, offered to the Trajectory tab; the trajectory graph uses none of them. |
+| [app/shiny_app/R/trajectory_donor_metadata.R](../app/shiny_app/R/trajectory_donor_metadata.R) | Curated subject fields already shown by the Spatial or Inflammation tab, offered to the Trajectory tab; the trajectory graph uses none of them. |
 | [app/shiny_app/R/trajectory_links.R](../app/shiny_app/R/trajectory_links.R) | Stable islet identity shared by linked plots (the Trajectory scatter, both UMAPs, and the Plot size and distribution plots). |
 | [app/shiny_app/R/unclassified_help.R](../app/shiny_app/R/unclassified_help.R) | Shared help note for phenotype controls and summaries. |
 | [app/shiny_app/R/utils_safe_join.R](../app/shiny_app/R/utils_safe_join.R) | Join helpers preserving the intended scientific identifiers and compatibility behavior. |
 | [app/shiny_app/R/utils_stats.R](../app/shiny_app/R/utils_stats.R) | Reusable statistical/summary helpers; individual helper use spans modules, including retained optional analyses. |
 | [app/shiny_app/R/viewer_helpers.R](../app/shiny_app/R/viewer_helpers.R) | Local image discovery, safe file/URL handling, and viewer configuration. |
-| [app/shiny_app/R/workbook_analysis.R](../app/shiny_app/R/workbook_analysis.R) | Registered cohort analyses for the object embedding and donor-level summaries: method id `nd_reference_balanced_percentile`, workbook column contracts and table readers. |
+| [app/shiny_app/R/workbook_analysis.R](../app/shiny_app/R/workbook_analysis.R) | Registered cohort analyses for the object embedding and subject-level summaries: method id `nd_reference_balanced_percentile`, workbook column contracts and table readers. |
 | [app/shiny_app/README.md](../app/shiny_app/README.md) | Short pointer file (3 lines) to [app/shiny_app/CLAUDE.md](../app/shiny_app/CLAUDE.md) and [deploy/README.md](../deploy/README.md); the older introduction was removed. |
 | [app/shiny_app/app.R](../app/shiny_app/app.R) | Live Shiny entrypoint: top-level UI, process-wide prepared data, per-session reactives, module wiring, and common drilldown/export handlers. |
 | [app/shiny_app/docs/spatial.md](../app/shiny_app/docs/spatial.md) | Scientific and UI explanation for Spatial analyses. |
@@ -213,12 +213,12 @@ A separate review register records candidate assistant references and AI-feature
 | [scripts/annotate_ome_tiff_channels.py](../scripts/annotate_ome_tiff_channels.py) | Preparation tool that changes OME-XML channel names/colors in-place; use on source/staging, not a frozen release. |
 | [scripts/auto_color_ome_tiff_channels.py](../scripts/auto_color_ome_tiff_channels.py) | Preparation tool that assigns channel colors in TIFF metadata; can change files in-place. |
 | [scripts/build_barlow_features.py](../scripts/build_barlow_features.py) | Builds core/peri-islet composition features consumed by runtime diffusion/PAGA analysis. |
-| [scripts/build_donor_metadata.py](../scripts/build_donor_metadata.py) | Builds curated donor metadata for downstream application/data preparation. |
-| [scripts/build_h5ad_for_app.py](../scripts/build_h5ad_for_app.py) | Assembles the development app H5AD from scientific, annotation, donor, neighborhood, and clustering inputs. |
+| [scripts/build_donor_metadata.py](../scripts/build_donor_metadata.py) | Builds curated subject metadata for downstream application/data preparation. |
+| [scripts/build_h5ad_for_app.py](../scripts/build_h5ad_for_app.py) | Assembles the development app H5AD from scientific, annotation, subject, neighborhood, and clustering inputs. |
 | [scripts/build_master_excel.py](../scripts/build_master_excel.py) | Builds the legacy/development summary workbook from upstream exported tables. |
 | [scripts/build_release_data.R](../scripts/build_release_data.R) | Creates the immutable runtime bundle: prepared Parquet summaries, partitioned tissue, indexed geometry, selected copied files, images, and manifest. |
 | [scripts/clear_shiny_cache.sh](../scripts/clear_shiny_cache.sh) | Legacy local cache/restart helper; not the current release activation procedure. |
-| [scripts/compile_donors.py](../scripts/compile_donors.py) | Compiles donor-level source metadata/tables for upstream preparation. |
+| [scripts/compile_donors.py](../scripts/compile_donors.py) | Compiles subject-level source metadata/tables for upstream preparation. |
 | [scripts/compute_neighborhood_metrics.py](../scripts/compute_neighborhood_metrics.py) | Computes peri-islet composition, enrichment, immune/spatial metrics, and distance tables from single-cell inputs. |
 | [scripts/compute_pseudotime.R](../scripts/compute_pseudotime.R) | Older workbook-based pseudotime analysis script; not the active runtime PAGA entrypoint. |
 | [scripts/compute_split_pseudotime.py](../scripts/compute_split_pseudotime.py) | Historical count-stratified pseudotime preparation that writes H5AD data; the served trajectory is the registered balanced pseudotime (`scripts/uniform/balanced_pseudotime.py`). |
@@ -228,13 +228,13 @@ A separate review register records candidate assistant references and AI-feature
 | [scripts/diagnose_islets.R](../scripts/diagnose_islets.R) | Inspects workbook/islet preparation and count/key behavior. |
 | [scripts/diagnose_marker_regions.R](../scripts/diagnose_marker_regions.R) | Inspects marker-region tables and data-preparation assumptions. |
 | [scripts/extract_browser_scripts.R](../scripts/extract_browser_scripts.R) | Parses literal browser programs embedded in R without evaluating the R source; supplies SAST inputs. |
-| [scripts/extract_per_donor_tissue.py](../scripts/extract_per_donor_tissue.py) | Builds per-donor all-cell tissue CSVs for later release conversion/spatial lookup. |
+| [scripts/extract_per_donor_tissue.py](../scripts/extract_per_donor_tissue.py) | Builds per-subject all-cell tissue CSVs for later release conversion/spatial lookup. |
 | [scripts/extract_per_islet_cells.py](../scripts/extract_per_islet_cells.py) | Builds per-islet cell CSVs for cell-level drilldown; old header count/filter examples are historical. |
 | [scripts/fix_tcell_subtypes.py](../scripts/fix_tcell_subtypes.py) | Scientific correction of CD4/CD8 subtype assignments in canonical single-cell data; changes scientific inputs. |
 | [scripts/get_bioformats2raw.sh](../scripts/get_bioformats2raw.sh) | Downloads upstream conversion JARs for preparation workflows. |
 | [scripts/install_avivator.sh](../scripts/install_avivator.sh) | Legacy viewer installation/mirroring helper with an old shiny/www path; not the current reviewed/pinned vendor update procedure. |
 | [scripts/install_shiny_deps.R](../scripts/install_shiny_deps.R) | Main R dependency installer/manifest used by development and wrapped by the production installer. |
-| [scripts/inventory_release_data.py](../scripts/inventory_release_data.py) | Produces sanitized schema/count/asset inventory without serializing donor rows or embedded text; supports disclosure review but cannot establish classification alone. |
+| [scripts/inventory_release_data.py](../scripts/inventory_release_data.py) | Produces sanitized schema/count/asset inventory without serializing subject rows or embedded text; supports disclosure review but cannot establish classification alone. |
 | [scripts/make_offsets_json.py](../scripts/make_offsets_json.py) | Creates TIFF offset sidecars for efficient browser access. |
 | [scripts/na_audit.R](../scripts/na_audit.R) | Legacy/development missing-value audit for workbook tables. |
 | [scripts/plot_scvi_comparison.py](../scripts/plot_scvi_comparison.py) | Generates supplemental comparison figures for original and retrained single-cell models. |
@@ -286,7 +286,7 @@ A separate review register records candidate assistant references and AI-feature
 | File | Role |
 |---|---|
 | [data/DATA_PROVENANCE.md](../data/DATA_PROVENANCE.md) | Canonical scientific lineage and historical validation, with a current prepared-table count correction. |
-| [data/donor_metadata.csv](../data/donor_metadata.csv) | Curated donor clinical/demographic metadata consumed by the application and release builder; Git-tracked exception to bulk-data ignores. |
+| [data/donor_metadata.csv](../data/donor_metadata.csv) | Curated subject clinical/demographic metadata consumed by the application and release builder; Git-tracked exception to bulk-data ignores. |
 | [data/phenotype_gates_per_image.csv](../data/phenotype_gates_per_image.csv) | Per-image marker gate values used in scientific preparation/provenance. |
 | [data/phenotype_gates_provenance.csv](../data/phenotype_gates_provenance.csv) | Provenance for the per-image marker gates. |
 | [islet_analysis/CLAUDE.md](../islet_analysis/CLAUDE.md) | Short pointer file (3 lines): the legacy 15-subject analysis lives in /data/panc_CODEX/Islet-Explorer/islet_analysis/; points to [docs/history/CLAUDE_history.md](history/CLAUDE_history.md). Still the only top-level Git-tracked entry within that otherwise ignored analysis directory. |
@@ -315,12 +315,12 @@ A separate review register records candidate assistant references and AI-feature
 
 | Family | Role and relationship to production |
 |---|---|
-| `*.ome.tiff` in `www/local_images/` | Full-resolution/pyramidal tissue image, one per donor in the selected cohort. |
+| `*.ome.tiff` in `www/local_images/` | Full-resolution/pyramidal tissue image, one per subject in the selected cohort. |
 | `*.ome.xml` | Image/channel metadata sidecar; included in the authorized image disclosure and authenticated routes. |
 | `*.ome.tiff.offsets.json`, `*.offsets.json` | TIFF offset indexes and compatibility symlinks for browser random access. |
 | `.Renviron`, `.Rprofile`, `.Rhistory`, `.RData` | Local environment/startup/history/workspace state; not the reviewer runtime configuration authority. The production worker disables user startup files. |
 | `APP_LOADED_FLAG` files | Local historical runtime markers; excluded from production build context. |
-| Root donor workbook and `CellCompartments.tsv` | Source clinical metadata and large QuPath export; not a reason to transfer the entire repository to PubApps. |
+| Root subject workbook and `CellCompartments.tsv` | Source clinical metadata and large QuPath export; not a reason to transfer the entire repository to PubApps. |
 | `islet_analysis/` H5AD/TSV/CSV/PNG/notebooks | Research aggregations, validation, figures, and intermediate artifacts. |
 | `single_cell_analysis/` H5AD/TSV | Upstream single-cell data/model inputs and products; not runtime training on PubApps. |
 | Executed notebooks and generated figures | Research execution records/outputs, distinct from versioned notebook source. |

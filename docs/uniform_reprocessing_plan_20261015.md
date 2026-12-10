@@ -1,15 +1,15 @@
 > **Historical record (2026-10-15).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-# Uniform reprocessing plan — all 20 donors — 2026-10-15
+# Uniform reprocessing plan — all 20 subjects — 2026-10-15
 
 **Why.** The owner requires every dataset to come from a reproducible
 workflow. The [file search](owner_directive_20261015.md#original-15-donor-files)
-found that the phenotype rule file behind the original 15 donors' saved labels
+found that the phenotype rule file behind the original 15 subjects' saved labels
 and the trained scVI model behind their latent are lost. The original
 islet-boundary recipe also cannot be rerun as it was. As directed, the original
-15 donors will be reanalyzed the same way as the five additions, so all 20
-donors pass through one scripted workflow from their saved cell detections to
-the app root. Cell segmentation is already complete for every donor and is
+15 subjects will be reanalyzed the same way as the five additions, so all 20
+subjects pass through one scripted workflow from their saved cell detections to
+the app root. Cell segmentation is already complete for every subject and is
 reused, not rerun.
 
 **Status (updated 2026-10-15):** owner directives later the same day decided D1 and D2: every image is re-segmented with InstanSeg 0.1.1 on a 9-channel Senior-style set, and Senior's newest (v3) islet method is applied to every image, reusing the existing Tissue outlines. That work runs through [`scripts/uniform/`](../scripts/uniform/README.md). D6 is decided (the app stays offline); D3–D5 remain open.
@@ -33,7 +33,7 @@ all 20 images is in `$OUT/typing/`; see [the README](../scripts/uniform/README.m
 
 **App root, 2026-10-16 (P4 built, awaiting review).** `scripts/uniform/assemble_uniform.py` builds the whole
 cohort from the uniform run, with nothing appended to the frozen release. The current build is
-`data/development/uniform-20donor-20261019-v7/` (v1-v6 are superseded by the fixes below). It holds 20 donors
+`data/development/uniform-20donor-20261019-v7/` (v1-v6 are superseded by the fixes below). It holds 20 subjects
 and 10,113 endocrine objects (1,491 islets, 3,415 clusters and 5,207 singles). Islets and clusters with analyzed
 cells in both core and 20 um band are the 4,763 analysis rows on v5 (1,487 islets, 3,276 clusters). Singles are only
 counted (v4, below). That is 3.07 million analyzed cells, with 33,843 Excluded (11,095 for an unresolved hormone, v5) and
@@ -48,11 +48,11 @@ cannot, so the four Viewer checks fail there. The PAGA and Plot vocabulary check
 not, so PAGA silently fell back to Fruchterman-Reingold). The build report is `tmp/uniform-20donor-20261018-v5/`; on v5 the harness again passes 45 of 45.
 
 **Owner ruling, 2026-10-19 (v6).** The UMAPs separated disease poorly. The investigation found the original
-15-donor UMAP's separation was donor batch (72 % same-donor neighbors; same disease among other-donor neighbors at
-chance; donor explained 86 % of HLADR variance, disease 1 %), while v5's protein + Harmony layout lost much of the
-real disease difference, T1D beta-cell loss, because Harmony on donor also removes donor-level disease shifts. On
+15-subject UMAP's separation was subject batch (72 % same-subject neighbors; same disease among other-subject neighbors at
+chance; subject explained 86 % of HLADR variance, disease 1 %), while v5's protein + Harmony layout lost much of the
+real disease difference, T1D beta-cell loss, because Harmony on subject also removes subject-level disease shifts. On
 the owner's choice ("ten-cell cutoff", composition refit), the UMAP and Leiden are now the endocrine composition of
-the 1,215 objects with ten or more core cells, with no donor correction (`scripts/uniform/composition_embedding.py`;
+the 1,215 objects with ten or more core cells, with no subject correction (`scripts/uniform/composition_embedding.py`;
 measurements in [the README](../scripts/uniform/README.md)). v6 was rebuilt by the assembler from the same run
 (report `tmp/uniform-20donor-20261019-v6/`) and is identical to v5 apart from the embedding: every other table and
 boundary file has the same content, and the protein record differs only by Harmony's run-to-run rounding (at most
@@ -60,7 +60,7 @@ boundary file has the same content, and the protein record differs only by Harmo
 
 **v7, 2026-10-19.** The v6 composition UMAP was one dense blob with two detached islands. The islands are real
 objects (31 all-beta small islets, mostly ND and Aab+; 21 all-alpha insulin-deficient islets, mostly T1D; each far
-above chance from the donors' pooled make-up, spread over 10-12 donors, not fragments of one islet and not a typing
+above chance from the subjects' pooled make-up, spread over 10-12 subjects, not fragments of one islet and not a typing
 artifact) but their detachment came from identical features: tied points pull together in a 30-neighbor graph. On
 the owner's direction (adjust min_dist and spread; points must not appear to overlap), the UMAP is refitted at
 min_dist 3, spread 3 on the same graph, so those objects are the ends of the cloud and on-screen overlap falls from 42 %
@@ -94,8 +94,8 @@ selector is hidden on that tab.
 in any islet-level analysis except for quantifying or showing how many there are since a single cell cannot also
 include immune cells or vessels/nerves/lymphatics." Singles are no longer rows, cores, bands or signed-distance
 targets; their typed cell is an ordinary tissue cell (1,264 of them lie in an islet's or cluster's 20 um band and
-count there). `endocrine_objects_by_donor.csv` counts every class per donor and per mm2 of tissue (median Singles
-per mm2: ND 10.0, Aab+ 19.0, T1D 32.7), shown in the Plot tab's "Endocrine objects per donor" card; the
+count there). `endocrine_objects_by_donor.csv` counts every class per subject and per mm2 of tissue (median Singles
+per mm2: ND 10.0, Aab+ 19.0, T1D 32.7), shown in the Plot tab's "Endocrine objects per subject" card; the
 segmentation map draws them. Of the 5,207 Singles, 4,720 cells are typed (1,081 Beta, 2,533 Alpha, 1,106 Delta),
 472 are Excluded and 15 have no nucleus. The trajectory still fits 1,265 objects (rho -0.69, ND 0.30 < Aab+ 0.38
 < T1D 0.74).
@@ -116,15 +116,15 @@ trajectory fits 1,215 objects (rho -0.67; ND 0.29 < Aab+ 0.36 < T1D 0.73).
 | Aab+ | 6450, 6505, 6521, 6538, 6549 | 6090 (recovered), 6558 |
 | T1D | 6533, 6534, 6550, 6551, 6563 | 6520 |
 
-Donor 78 (HDL078 / HPAP-078) is excluded (`scripts/excluded_donors.csv`). The
-T1D group has six donors; the others have seven. The input list is
-`scripts/protein_expansion_cohort.csv`, extended with each donor's QuPath
+Subject 78 (HDL078 / HPAP-078) is excluded (`scripts/excluded_donors.csv`). The
+T1D group has six subjects; the others have seven. The input list is
+`scripts/protein_expansion_cohort.csv`, extended with each subject's QuPath
 source acquisition path and SHA-256.
 
 ## The workflow
 
 This is the scripted workflow already used for the five additions, run the same
-way for every donor:
+way for every subject:
 
 1. **Image intake.** Verify each source acquisition's channels (31 analysis
    markers plus DAPI and the unused channels) and the 0.3774 µm calibration;
@@ -145,23 +145,23 @@ way for every donor:
 4. **Raw import.** `prepare_analysis.py --retain-unmeasured`: raw mean intensity,
    `log1p`, centroids, and a census of every object.
 5. **Preparation.** Fixed QC (at least 2 detected markers; total raw MFI ≥
-   5234.796272, the original cohort's 1st percentile), `log1p`, and per-donor
+   5234.796272, the original cohort's 1st percentile), `log1p`, and per-subject
    rescaling against the 31 recovered gates
    (`prepare_protein_expansion.py`).
 6. **Typing.** `protein_phenotyping.py` with the accepted
    `protein_phenotype_rules.csv`.
 7. **Assembly.** Regions (tissue minus exclusions; a 20 µm peri band that
    excludes all cores), cell membership, hormone positivity (mean + 1.5 SD of
-   raw INS/GCG/SST per donor), regional CD3e/CD163/CD68/LGALS3 positivity
+   raw INS/GCG/SST per subject), regional CD3e/CD163/CD68/LGALS3 positivity
    (mean + 1.5 SD per region), composition, neighborhood and distance tables,
-   per-islet and per-donor cell files, Harmony protein PCA (θ 2, seed 0) with
+   per-islet and per-subject cell files, Harmony protein PCA (θ 2, seed 0) with
    UMAP and Leiden (kept for the record), the served UMAP and Leiden on the
    endocrine composition of objects with ten or more core cells (2026-10-19),
    and the trajectory composition features.
 8. **Validation.** Release validator, browser check, and a rerun to confirm
    reproducibility.
 
-## What changes for the original 15 donors
+## What changes for the original 15 subjects
 
 Every value currently shown for them is regenerated:
 
@@ -169,14 +169,14 @@ Every value currently shown for them is regenerated:
 - New islet boundaries and `Islet_N` names. The count will differ from 5,214.
 - Cell types come from the accepted rule table, not the saved scimap labels.
   That table does not assign Acinar, ECAD+ or Structural (see D3).
-- Marker values use per-donor gate rescaling instead of scimap's per-image
+- Marker values use per-subject gate rescaling instead of scimap's per-image
   scaling. Hormone and regional immune positivity are recomputed in Python
   rather than taken from the historical QuPath exports.
 - Spatial and Trajectory UMAP and Leiden come from endocrine composition of the
   objects with ten or more core cells (owner, 2026-10-19; Harmony protein PCA
   before that); scVI is not used.
 
-The frozen 15-donor release and the protein-expanded roots stay on disk as
+The frozen 15-subject release and the protein-expanded roots stay on disk as
 comparison baselines. They are not deleted and are not served once the new root
 is accepted.
 
@@ -187,7 +187,7 @@ is accepted.
 | D1 | Cell segmentation | **Decided 2026-10-15:** InstanSeg 0.1.1 on 9 channels for all 20 images; the additions are re-run too, since they used 22 channels. |
 | D2 | Islet boundaries | **Decided 2026-10-15:** Senior's v3 islet method on all 20 images, CHGA in CD99's role, existing Tissue outlines reused; owner review of all 20. |
 | D3 | Cell-type rules | **Decided 2026-10-16:** use Islet-Explorer-Senior's cell typing as far as this panel allows. Earlier recommendation: freeze one table before typing. Either keep `protein_phenotype_rules.csv` as accepted on 2026-10-03, or revise it once (for example explicit Acinar, ECAD+ and Structural rules, or the deferred CHGA/CD45/VIM/LGALS3/CD44/PGP9.5/GAP43/CD35/NaKATPase enhancement) and accept it again. |
-| D4 | Hormone and regional immune positivity | **Decided 2026-10-16:** as in Senior's typing. Earlier options: keep mean + 1.5 SD for every donor, which preserves the current definitions, or switch to gate-based positivity with the recovered gates so these measures match typing. |
+| D4 | Hormone and regional immune positivity | **Decided 2026-10-16:** as in Senior's typing. Earlier options: keep mean + 1.5 SD for every subject, which preserves the current definitions, or switch to gate-based positivity with the recovered gates so these measures match typing. |
 | D5 | Marker gates | **Decided 2026-10-16:** as in Senior's typing. Earlier recommendation: keep the 31 recovered thresholds as fixed parameters. They were set interactively in November 2025; re-gating would add a new manual step. |
 | D6 | What the app serves meanwhile | **Decided 2026-10-15: offline** until the reprocessed root is accepted (P6). |
 | A3 | Endocrine object categories | **Decided 2026-10-16: keep** EndocrineSingle = one cell; EndocrineCluster = two or more cells, mean diameter under 35 µm; Islet = two or more cells, 35 µm or more. |
@@ -198,9 +198,9 @@ is accepted.
 
 - **E1 Manifest-driven runners.** Replace the hard-coded case maps in
   `run_qupath.py`, `convert_images.py`, `prepare_qupath.py` and `resume_gpu.py`
-  with the cohort manifest, so the original donors take exactly the same path.
+  with the cohort manifest, so the original subjects take exactly the same path.
 - **E2 Whole-cohort assembly.** Have preparation and assembly build all 20
-  donors from prepared inputs instead of appending additions to the frozen
+  subjects from prepared inputs instead of appending additions to the frozen
   root. The parity audit against the frozen root becomes a comparison report.
 - **E3 Run records.** Each stage writes to a fresh directory and records input
   SHA-256 values, the git commit, parameters, software versions and output
@@ -208,7 +208,7 @@ is accepted.
 - **E4 Environment lock.** Lock the Python environment and record the QuPath
   0.7.0 build, extension versions, and InstanSeg and SAM checkpoint checksums.
 - **E5 Determinism.** Fix seeds and thread counts. If D1 re-segments the five
-  additions, measure rerun differences on one donor, GPU against CPU
+  additions, measure rerun differences on one subject, GPU against CPU
   (`--device cpu` exists), and use CPU segmentation if exact reruns are
   required.
 - **E6 Tests.** Cover the manifest-driven path and exclusion guard on synthetic
@@ -219,41 +219,41 @@ is accepted.
 | Phase | Work | Gate |
 |---|---|---|
 | P0 Freeze | Manifest with checksums, D1–D6 recorded, environment lock | Owner sign-off |
-| P1 Pilot | Full workflow for one original donor (6505) and one addition (6232), plus a rerun; compare 6505 with the frozen release | Owner reviews the pilot |
-| P2 Re-export and regions | Re-export saved cells and measurements for the remaining 18 donors and run the region and boundary stages, one at a time (the project lock is per run); re-segment the five additions only if D1 requires it | Each export manifest complete; original-donor values identical to `all_data.tsv` |
-| P3 Boundary review | Owner reviews all 20 donors; reviewed geometry exported; acceptance record written | Owner acceptance |
+| P1 Pilot | Full workflow for one original subject (6505) and one addition (6232), plus a rerun; compare 6505 with the frozen release | Owner reviews the pilot |
+| P2 Re-export and regions | Re-export saved cells and measurements for the remaining 18 subjects and run the region and boundary stages, one at a time (the project lock is per run); re-segment the five additions only if D1 requires it | Each export manifest complete; original-subject values identical to `all_data.tsv` |
+| P3 Boundary review | Owner reviews all 20 subjects; reviewed geometry exported; acceptance record written | Owner acceptance |
 | P4 Build | Import, preparation, typing and assembly into a new root such as `data/development/uniform-20donor-<date>-v1` | Validator passes |
 | P5 Validation | Rebuild from the accepted P3 outputs and compare hashes; browser check; comparison report against the frozen release and v3 | All checks pass |
 | P6 Acceptance | Owner scientific review; switch the app; mark the older roots historical; update docs | Owner acceptance |
 
 ## Acceptance criteria
 
-- All 20 donors and no excluded donor appear in every app table, file and image
+- All 20 subjects and no excluded subject appear in every app table, file and image
   list.
-- Each donor's census reconciles every exported object as included, below QC or
+- Each subject's census reconciles every exported object as included, below QC or
   unmeasured.
 - Rebuilding P4 from the accepted P3 outputs reproduces every app artifact's
   SHA-256, or matches within a documented tolerance where GPU arithmetic is
   involved.
 - Every stage has a run record naming code commit, inputs, parameters, software
   and outputs.
-- Boundaries for all 20 donors and the rule table are accepted by the owner.
-- Differences from the frozen release are reported per donor (cells, islets,
+- Boundaries for all 20 subjects and the rule table are accepted by the owner.
+- Differences from the frozen release are reported per subject (cells, islets,
   label composition) for information; matching the old values is not required.
 
 ## Effort
 
 - Engineering E1–E6: about 3–5 working days.
 - Compute: segmentation is not rerun for the original 15. The additions'
-  automated QuPath stages took about 15–40 minutes per donor, of which
-  segmentation was 5–11, so re-export and boundary stages for 20 donors should
+  automated QuPath stages took about 15–40 minutes per subject, of which
+  segmentation was 5–11, so re-export and boundary stages for 20 subjects should
   fit in about a day. Import through assembly takes under an hour.
-- Owner review of 20 donors' boundaries is the longest step and depends on the
+- Owner review of 20 subjects' boundaries is the longest step and depends on the
   reviewer's time.
 
 ## Risks
 
-- Original-donor cells and raw measurements are kept, but islet boundaries
+- Original-subject cells and raw measurements are kept, but islet boundaries
   (D2), cell types and every derived value change. Figures, statistics or
   manuscripts based on the frozen data would need regenerating.
 - Without Acinar, ECAD+ and Structural rules, exocrine composition is coarser

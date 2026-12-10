@@ -9,7 +9,7 @@ withdrawn; the original processing workflow below is historical evidence.
 
 ## Existing classifiers
 
-The project's `Islet.json`, used before SAM in the six-donor run, takes all 35
+The project's `Islet.json`, used before SAM in the six-subject run, takes all 35
 channels at 3.0192 µm/pixel. A second existing classifier, `Jesus.json`, takes
 only SST, GCG and INS at 0.7548516 µm/pixel. It uses 18 local features (Gaussian,
 Laplacian and weighted standard deviation at two scales) and an OpenCV ANN with
@@ -62,7 +62,7 @@ foreground and background annotations. Samples should cover INS-dominant,
 GCG-dominant and SST-dominant regions, mixed/weak staining, sparse foci, dense
 islets, exocrine tissue, ducts, stroma and staining artifacts. CHGA can be
 evaluated as an additional input rather than silently introduced as a mandatory
-gate. The owner subsequently authorized using the original 15-donor project's
+gate. The owner subsequently authorized using the original 15-subject project's
 annotations. The [reference refinement record](endocrine_reference_refinement_20260917.md)
 documents the new training, source SAM provenance and held-out evaluation.
 This does not recover the unknown training history of the old `Jesus.json`.
@@ -73,7 +73,7 @@ separated endocrine foci should not acquire a shared background enclosure.
 The separate geometric-envelope experiment has five passing regression tests
 but has not been selected as the final boundary method. Reference masks and
 reviewed training material are still needed for biological validation and
-transfer across donors. The 110 HPAP proximity flags are not a complete count
+transfer across subjects. The 110 HPAP proximity flags are not a complete count
 of segmentation errors.
 
 QuPath supports training from small, diverse annotations and restricting the

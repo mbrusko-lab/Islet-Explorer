@@ -2,22 +2,22 @@
 
 # Owner directives — 2026-10-15
 
-> Donor HDL078 needs to be removed completely from the app and all analysis.
-> Then the files used to generate the data for the first 15 donors needs to be
+> Subject HDL078 needs to be removed completely from the app and all analysis.
+> Then the files used to generate the data for the first 15 subjects needs to be
 > located to process the additional 5 in the same way. If the files cannot be
 > located, a plan to reanalyze the first 15 in the same way as the additional 5
 > needs to be generated since we cannot have data without a reproducible
 > workflow/pipeline.
 
-Outcome: donor 78 is removed and the app serves a rebuilt 20-donor root. The
-files behind the original 15 donors were only partly located. The phenotype
+Outcome: subject 78 is removed and the app serves a rebuilt 20-subject root. The
+files behind the original 15 subjects were only partly located. The phenotype
 rule file and the trained scVI model are lost, so the five additions cannot be
 processed by the original method. The plan is in
 [the uniform reprocessing plan](uniform_reprocessing_plan_20261015.md).
 
-## Donor 78 removal
+## Subject 78 removal
 
-**Identity.** The repository's case 78 is the only donor matching HDL078. Its
+**Identity.** The repository's case 78 is the only subject matching HDL078. Its
 acquisition file is `CX_PANT-HPAP-078-T1D_test28_34p_16LED50.tif` and its
 staging records call it HPAP-078, T1D, female, age 1.21. The nPOD export
 (`All-Download_From_nPOD_2026-07-27_163844.xlsx`) lists case HDL078 as No
@@ -29,29 +29,29 @@ correct; the discrepancy is recorded in `scripts/excluded_donors.csv`.
 - `scripts/excluded_donors.csv` is the single record and
   `scripts/excluded_donors.py` the shared guard. IDs compare after dropping an
   HPAP/HDL prefix and leading zeros, so 78, 0078, HPAP-078 and HDL078 all match.
-  A loader that meets an excluded donor stops; it does not filter silently.
+  A loader that meets an excluded subject stops; it does not filter silently.
 - Protein pipeline: `stage_original_gate_calls.DONORS` lists 6090, 6232, 6520,
   6539 and 6558. Preparation, assembly and the release validator reject
-  excluded donors and no longer assume six additions or 21 donors. The 20-donor
+  excluded subjects and no longer assume six additions or 21 subjects. The 20-subject
   manifest is `scripts/protein_expansion_cohort.csv`.
-- Other cohort loaders: `research/common.read_cohort()` rejects excluded donors,
-  so the historical 21-donor `research/cohort-v1.csv` and the schema-4/phase-2
+- Other cohort loaders: `research/common.read_cohort()` rejects excluded subjects,
+  so the historical 21-subject `research/cohort-v1.csv` and the schema-4/phase-2
   tools built on it no longer load. `cohort_expansion/cohort.csv` marks 78
   `excluded` and its reader requires that marking; the importer already refuses
   non-selected cases. `build_donor_metadata.py` rejects it. The completed QuPath
   runners (`run_qupath.py`, `convert_images.py`, `prepare_qupath.py`,
   `resume_gpu.py`) no longer offer `0078`.
 - App: `ISLET_EXCLUDED_DONORS` in `00_globals.R` makes
-  `load_shared_prepared_data()` refuse a data root that contains donor 78, and
-  the Viewer never lists its image. Cohort notes now read 20 donors (7 ND, 7
+  `load_shared_prepared_data()` refuse a data root that contains subject 78, and
+  the Viewer never lists its image. Cohort notes now read 20 subjects (7 ND, 7
   Aab+, 6 T1D) and five additions.
-- Browser check (`deploy/browser/check-app.mjs`): expects 20 donors and the five
-  additions and fails if 78 appears in the donor selector or image inventory.
+- Browser check (`deploy/browser/check-app.mjs`): expects 20 subjects and the five
+  additions and fails if 78 appears in the subject selector or image inventory.
 - Tests: `scripts/tests/test_excluded_donors.py` covers the registry, every
   guard and the app constant. Synthetic fixtures that used case 78 now use other
   IDs. Python: 264 passed. R app suite: 233 of 233 assertions passed.
 
-**Rebuild and verification.** The 20-donor root
+**Rebuild and verification.** The 20-subject root
 `data/development/protein-expanded-20261015-v3/` (7,028 islets) was assembled
 with the existing pipeline; commands and results are in
 [the protein expansion record](protein_expansion_20261003.md#five-addition-rebuild--2026-10-15).
@@ -59,10 +59,10 @@ The release validator passed, and a scan of every table, H5AD, workbook, file
 name, image link and acceptance record found no donor-78 entry. The local app
 served v3 (selected in `tmp/local-app.env`; previous file
 `tmp/local-app.env.before-20261015`) until it was taken offline later the same
-day. The browser check passed 41 of 45; the four failures do not involve donor
+day. The browser check passed 41 of 45; the four failures do not involve subject
 78 and are explained in the expansion record.
 
-**Kept, unused.** Source and historical material for donor 78 is still on disk
+**Kept, unused.** Source and historical material for subject 78 is still on disk
 and is no longer read by any current pipeline or by the app:
 
 | Material | Location | Size |
@@ -79,8 +79,8 @@ projects under `data/reviews/` and the original QuPath project were not edited.
 
 ## Follow-up decisions — 2026-10-15
 
-1. **Donor 78's files are kept, unused.** Nothing listed above is deleted; the
-   current pipelines and the app refuse the donor.
+1. **Subject 78's files are kept, unused.** Nothing listed above is deleted; the
+   current pipelines and the app refuse the subject.
 2. **The local app is offline until the reprocessed root is accepted.**
    - `islet-explorer-local.service` is stopped and disabled
      (`systemctl --user disable --now`). Nothing listens on port 3840 and the
@@ -101,7 +101,7 @@ projects under `data/reviews/` and the original QuPath project were not edited.
      `systemctl --user enable --now islet-explorer-local.service`, and retarget
      the nginx alias (or `chmod o+rx` the old folder if it is still wanted).
 
-## Original 15-donor files
+## Original 15-subject files
 
 Each stage is listed with what was found. "Located" means the file or the exact
 executed code exists now.
@@ -113,7 +113,7 @@ executed code exists now.
 | Tissue, islet and structure annotations | QuPath pixel classifiers (Tissue, Islets, Nerve, Capillary, Lymphatics), refinement, 20 µm expansion | Partly located; not regenerable | Classifier JSONs exist, but `Islets.json` and `Tissue.json` were re-saved on 2025-09-03 during the export run and earlier versions were not kept. Manual edits are unrecorded. The saved boundaries exist as GeoJSON. |
 | Regional QuPath summaries | `3_Islet_Counter`, `4_Islet_Cells`, `5_Islet_Objects` | Scripts present but edited later | `3_Islet_Counter.groovy` changed 2026-03-09 and `1_Panc_Objects.groovy` 2026-07-30, after the Aug–Sep 2025 exports. Stored thresholds reproduce from the cell export ([trace](current_nontrajectory_processing.md)). |
 | Whole-cell export | QuPath export to `all_data.tsv` (2,676,466 objects) | Output located; export step unrecorded | `/data/panc_CODEX/results/old_data_plots/all_data.tsv` |
-| Import to `panc_CODEX.h5ad` | Mean columns; drop DAPI, epCAM, KRT8-18 and unmeasured rows; merge donor sheet | Code located | HiPerGator home IPython session 89 (2025-09-16) and the executed `/blue/maigan/smith6jt/KINTSUGI_old/notebooks/Pancreas_CODEX.ipynb` |
+| Import to `panc_CODEX.h5ad` | Mean columns; drop DAPI, epCAM, KRT8-18 and unmeasured rows; merge subject sheet | Code located | HiPerGator home IPython session 89 (2025-09-16) and the executed `/blue/maigan/smith6jt/KINTSUGI_old/notebooks/Pancreas_CODEX.ipynb` |
 | QC | At least 2 markers; total MFI at or above the pooled 1st percentile (5234.796272) | Located | HiPerGator session 79; reproduces the 2,649,654 retained cells |
 | scVI latent (`X_scVI`) | scvi-tools 1.4.0; NB likelihood; 10 latent dimensions; Age/Gender covariates; seed 0 | Training code located; **trained model lost** | `/orange/maigan/smith6jt/Xenium/scratch/tmp/ipython/profile_default/history.sqlite`, session 79 (2025-11-13), saved the model to `/blue/clive/smith6jt/KINTSUGI/notebooks/CODEX_scvi_model_v2/`. That folder no longer exists; it appears to have been dropped in the 2026-03-23 `/blue/clive` to `/orange` move. A retrain would be a new fit, not the saved latent. |
 | Gating | Interactive napari gates (set on 6450), 31 thresholds applied to every image | Located (values) | `uns['gates']` in the gated and phenotyped H5ADs; local IPython sessions of 2025-11-16 and 17 |
@@ -137,7 +137,7 @@ the saved latent are gone.
 An exact-replay reconstruction of the rules from the saved labels and rescaled
 values was considered and is not recommended. It would be a reverse-engineered
 table rather than the original file, it cannot be shown to behave identically on
-new donors, and it would leave the other differing stages unchanged.
+new subjects, and it would leave the other differing stages unchanged.
 
 **Search coverage.** Workstation: name searches of `/home`, `/data` and `/tmp`;
 the IPython history database (18,750 inputs, Nov 2024 to Oct 2026); VS Code local

@@ -13,7 +13,7 @@
 ## Part 1: Islet Explorer Feature Inventory
 
 ### Data Foundation
-- **1,015 pancreatic islets** from nPOD donors across 3 disease stages (ND, Aab+, T1D)
+- **1,015 pancreatic islets** from nPOD subjects across 3 disease stages (ND, Aab+, T1D)
 - **54 CODEX protein markers** aggregated to islet level via scVI batch-corrected pipeline
 - **Dual data source**: H5AD primary (47 MB, full features) with Excel fallback (graceful feature degradation)
 - **Canonical lineage**: single-cell h5ad → fixed islet aggregation → trajectory rebuild → app-ready h5ad
@@ -23,14 +23,14 @@
 | Feature | Details |
 |---------|---------|
 | 3 analysis modes | Composition (24 features: 3 hormone fractions + 21 cell-type proportions), Markers (% positive or counts), Targets (density or counts) |
-| Islet size scatter | X = diameter (um), Y = metric, binned with user-controlled width (1–75 um), summary lines + error bars per donor group |
-| Distribution plot | Violin or box plot by donor status, with optional individual points |
+| Islet size scatter | X = diameter (um), Y = metric, binned with user-controlled width (1–75 um), summary lines + error bars per subject group |
+| Distribution plot | Violin or box plot by subject status, with optional individual points |
 | Trend overlay | LOESS smoothing (overall or per-group) |
 | Outlier detection | >3 SD flagged, displayed at 1.2x size, optional summary table |
 | Scale options | Pseudo-log Y (zeros preserved at 0), log2 X, exclude-zeros toggle |
 | Click-to-segmentation | Click any point → embedded QuPath GeoJSON segmentation map with islet/peri-islet/nerve/capillary/lymphatic polygons |
-| Filtering | Donor status, autoantibody subtype (GADA/IA2A/ZnT8A/IAA/mIAA), diameter range, age slider, sex checkboxes |
-| Color modes | By donor status (fixed palette) or by individual donor ID |
+| Filtering | Subject status, autoantibody subtype (GADA/IA2A/ZnT8A/IAA/mIAA), diameter range, age slider, sex checkboxes |
+| Color modes | By subject status (fixed palette) or by individual subject ID |
 | Summary statistics | Mean±SE, Mean±SD, or Median+IQR |
 | Export | Annotated CSV with full filter state metadata |
 
@@ -39,8 +39,8 @@
 | Feature | Details |
 |---------|---------|
 | Pseudotime scatter | X = DPT pseudotime (INS-rooted, 0→1 = healthy→diseased), Y = any of 31 protein features |
-| Donor status heatmap | 25-bin color bar showing ND→Aab+→T1D progression along pseudotime |
-| UMAP pair | Donor status coloring + selected feature coloring (viridis inferno) |
+| Subject status heatmap | 25-bin color bar showing ND→Aab+→T1D progression along pseudotime |
+| UMAP pair | Subject status coloring + selected feature coloring (viridis inferno) |
 | Multi-feature heatmap | Z-scored expression across pseudotime bins for user-selected markers (8 defaults: INS, GCG, SST, CD3e, CD8a, CD68, CD45, HLADR), blue-white-red diverging, clamped [-2.5, 2.5] |
 | Feature categories | Grouped selector: Hormone (3), Immune (8), Vascular (4), Neural (3), Other |
 | Point sizing | Uniform or scaled by islet diameter |
@@ -65,7 +65,7 @@
 | Per-bin heatmap | Plotly heatmap of -log10(p) across diameter bins x test type, with significance stars |
 | Trend analysis | Kendall tau per bin, color-coded significance, overall direction statement |
 | Demographics | Age scatter with per-group regression, sex-stratified tests, covariate-adjusted model (conditional on H5AD data) |
-| AUC analysis | Trapezoidal AUC by donor group with % change interpretation |
+| AUC analysis | Trapezoidal AUC by subject group with % change interpretation |
 | Methods | Dynamic text describing all tests, corrections, and assumptions used |
 | Export | Full annotated CSV with all statistical results |
 
@@ -102,7 +102,7 @@
 | **HPAP PANC-DB** | scRNA-seq, CyTOF, IMC | No | No | No | Yes (mostly open) |
 | **PanKBase** | Multi-modal (planned) | Planned | Planned | Planned | Under development |
 | **Islet Regulome Browser** | Epigenomics, GWAS | No | No | No | Yes (open) |
-| **Islet Gene View** | RNA-seq (188 donors) | No | T2D only | No | Yes (registration) |
+| **Islet Gene View** | RNA-seq (188 subjects) | No | T2D only | No | Yes (registration) |
 | **TIGER** | RNA-seq eQTL (500+ samples) | No | T2D only | No | Yes (open) |
 | **Islet eQTL Explorer** | eQTL variants | No | No | No | Yes (open) |
 
@@ -135,7 +135,7 @@
 | Tool | Access | Key Gap |
 |------|--------|---------|
 | **Akoya MAV** | Commercial (ImageJ plugin) | Desktop-only, no web, no disease-stage stats |
-| **NanoString Spatial Atlas** | Minerva viewer for pancreas | Spatial transcriptomics (not protein), healthy only, 4 donors |
+| **NanoString Spatial Atlas** | Minerva viewer for pancreas | Spatial transcriptomics (not protein), healthy only, 4 subjects |
 
 ### Tier 5: Raw Datasets (No Interactive Tool)
 
@@ -169,7 +169,7 @@ No other tool in the surveyed landscape combines all of the following in one int
 | **Single-cell resolution** | CellxGene, scProAtlas, cytoviewer | Our data is islet-aggregated; cell-level drill-down not available |
 | **Multi-organ comparison** | HuBMAP, scProAtlas, HPA | We are pancreas-only (by design) |
 | **Genomics/eQTL integration** | TIGER, Islet Regulome, IGW | We have protein data, not genomic |
-| **Large donor cohorts** | TIGER (500+), IGW (188), nPOD (560+) | We have 1,015 islets but fewer unique donors |
+| **Large subject cohorts** | TIGER (500+), IGW (188), nPOD (560+) | We have 1,015 islets but fewer unique subjects |
 | **Public open access** | Most tools above | Historical build was internal; reviewer URL provisioning is pending UFRC confirmation |
 | **Spatial neighborhood analysis** | scProAtlas, scimap | We show segmentation but don't quantify cell-cell spatial relationships |
 | **Multi-dataset harmonization** | PanKBase (planned), HCA | We serve one CODEX dataset |

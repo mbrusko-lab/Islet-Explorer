@@ -11,7 +11,7 @@ positivity is not substituted for that classifier.
 
 The candidate is `data/development/all-donor-20260920`. The independent output
 `positivity_restore_v1/` contains 630 fresh donor/pair computations for all 21
-donors, using 180,120 sampled QC-eligible native cells.
+subjects, using 180,120 sampled QC-eligible native cells.
 
 `scripts/research/restore_positivity.py` calls the vendored locked v8 scorer
 without replacing its negative-control maximum. It requires:
@@ -42,7 +42,7 @@ biological reference acceptance, 75 reference-review-pending comparisons and
 41 failed or unresolved computations. All retain a separate current calibration
 review status. These counts do **not** report 514 newly image-validated gates.
 
-Current application of calls requires an explicit donor-by-marker review,
+Current application of calls requires an explicit subject-by-marker review,
 matching evaluation hash, current image evidence and unchanged corrected input.
 Numerically failed pairs cannot be promoted by an image-review switch. Missing
 calls remain nullable, including in empty compartments. BActin, NaKATPase,
@@ -54,17 +54,17 @@ unavailable. No reference pair is invented for them.
 
 The first-pass CSV documents accepted ECAD←CD31, CD31←ECAD, CD45←ECAD,
 PGP9.5←panCK, VIM←ECAD and CHGA←CD31 biological reference choices for the original
-15 donors. The later user review recorded in
+15 subjects. The later user review recorded in
 `scripts/codex_phenocycler/docs/HANDOFF.md` accepted the level-2 baseline pair web,
 with named cautions about CD20 interpretation, sparse targets and problematic
-donor channels; PDPN's clipped recheck remained pending. The archived level-2
+subject channels; PDPN's clipped recheck remained pending. The archived level-2
 CSV status still says pending, so the handoff must be read alongside the CSV.
 The old immune-only counterpart set was superseded. Hormone/panCK pairs remain
 comparators rather than silently replacing the approved hormone references.
 
 Biological pair acceptance is retained as reference evidence. It is neither a
 copied numerical threshold nor proof of appropriate current controls in the six
-added donors. CD20 positivity is an assay measurement; it is not presented as a
+added subjects. CD20 positivity is an assay measurement; it is not presented as a
 B-cell identity outside the validated immune context.
 
 ## A consequential historical numerical provenance mismatch
@@ -102,7 +102,7 @@ assuming all historical generations share the same defect.
 
 ## Current image evidence and limits
 
-The endocrine audit contains all21 donor strips and seven-donor pages for INS,
+The endocrine audit contains all21 subject strips and seven-subject pages for INS,
 GCG, SST and CHGA in `positivity_restore_v1/endocrine_audit/`. The immune audit
 similarly covers CD45, CD3e, CD8a, CD4, CD20, CD68, CD163, HLADR, CD35, CD44 and
 LGALS3. Each strip shows the brightest inferred reference control, a cell just

@@ -29,9 +29,9 @@ Lymphatic geometry (historical).
 The [component build](../../docs/component_build_20261102.md) is complete on HPG: job
 `49141854`, source `b15f0fc`, app root
 `data/development/uniform-20donor-20261102-component-app-v1`. All 110,721 named v19
-endocrine cells are preserved across 20 donors and 3,199,606 eligible cells. The control-to-DG
+endocrine cells are preserved across 20 subjects and 3,199,606 eligible cells. The control-to-DG
 audit passes with 351 Lymphatic-related label changes and no unrelated changes. Existing-output
-QA passes for Ki67 in all cell, donor, object and distance exports; its measurement/level
+QA passes for Ki67 in all cell, subject, object and distance exports; its measurement/level
 provenance is retained and it remains outside the 31-marker embedding panel.
 
 The diagnostic root retains 8,629 unresolved endocrine cells and 2,472 boundary conflicts.
@@ -55,7 +55,7 @@ This path verifies change isolation; it does not select components or accept unr
 
 Owner directives of 2026-10-15: every cell and nucleus segmentation comes from the most recent InstanSeg model
 with a small channel set, as in Islet-Explorer-Senior, and the newest islet method is applied to every image.
-Donor 78 is excluded (`../excluded_donors.csv`). This folder applies one scripted chain to all 20 images;
+Subject 78 is excluded (`../excluded_donors.csv`). This folder applies one scripted chain to all 20 images;
 it replaces both the original 15 subjects' 2025 segmentation (InstanSeg 0.1.0) and the additions' 22-channel
 segmentation.
 
@@ -240,7 +240,7 @@ What Senior's method means here:
   ordinary-tissue background against the image's hormone level (a departure, below); an EndocrineSingle's cell is named by its highest hormone. Exocrine
   inside an endocrine object is Excluded (`exocrine_inside_islet_border`). The CHGA route (Senior's CD99) needs 500
   hormone-confirmed cells per islet-size stratum and fired in no stratum, so admission is the hormone route, as on
-  96 of Senior's 100 donor strata.
+  96 of Senior's 100 subject strata.
 - **Gates (D5)**: no fixed gates. UniFORM aligns each marker per image; one cohort floor/top scale puts it on
   [0, 1]; structure levels are each image's p99 of ordinary tissue, the hormone level that p99 lowered inside the
   objects to a local FDR of 10 % (below); immune rules use scaled >= 0.10.
@@ -255,7 +255,7 @@ Departures, all for this panel (`typing/codex_typing.py`):
 - Compartments for this panel's own markers by analogy (granule and cytoskeletal markers Cytoplasm, surface
   markers Membrane).
 - KRT8-18 and epCAM (absent from 7 images) and Ghrelin (4) are left out of the typing on every image: Senior's
-  rule test reads an unmeasured negative as unknown, so no immune rule could fire on those seven donors.
+  rule test reads an unmeasured negative as unknown, so no immune rule could fire on those seven subjects.
 - Rule terms on markers this panel never acquired are removed and recorded
   (`typing/immune_rules_on_this_panel.json`); a rule that loses a required positive is unavailable. Available:
   Imm-T-cell, Imm-macrophage; T-CD4-helper, T-CD8, Mac-M2-like (LGALS3 is Senior's M2Gal3). Unavailable: NK,
@@ -264,7 +264,7 @@ Departures, all for this panel (`typing/codex_typing.py`):
   CD79a is not on this panel. CD20 alone at scaled 0.10 called 1,392-34,773 per image (CD20's background stays
   11-fold apart between images after UniFORM). The rule asked here (`codex_typing.SUBSTITUTED_RULES`) takes CD45
   as the second required positive and requires CD3e, CD68, E-cadherin and panCK absent: 2-795 B cells per image,
-  the T1D donors highest (T1D_6534 795, T1D_6533 716, T1D_6520 393), against 0-1,182 in the earlier typing
+  the T1D subjects highest (T1D_6534 795, T1D_6533 716, T1D_6520 393), against 0-1,182 in the earlier typing
   (1,182, 651, 357). Reading CD20 over each image's epithelial background instead left 0-10 on 11 of the 15.
 - **Mutually exclusive hormones and CHGA+ hormone-negative cells (owner, 2026-10-18).** "These hormones are
   mutually exclusive so there needs to be resolution or exclusion based on the approved islet cell typing methods.
@@ -302,14 +302,14 @@ Departures, all for this panel (`typing/codex_typing.py`):
   p99 holds false positives among exocrine cells to 1 %, which inside the objects is a global FDR of 0.1-0.2 % on
   every image, and on a weak stain it cuts through the endocrine population. Aab_6558 is that case: its INS stain
   is weak (in the objects INS reaches 2.4x its tissue p99, against 15-86x on the other ND and Aab+ images; the
-  donor is GADA+ only with C-peptide 8 ng/mL), a distinct INS-high / GCG-low cluster sits below the p99, and 35 %
+  subject is GADA+ only with C-peptide 8 ng/mL), a distinct INS-high / GCG-low cluster sits below the p99, and 35 %
   of its object cells were Excluded, 1,284 of them with INS their top hormone. The per-hormone division alone
   changed little (6,876 -> 6,888 endocrine cells); the local-FDR level lowers its level from 1.71 to 0.83 and
   admits 1,474 more (Beta 722 -> 1,769; Excluded 35 % -> 21 %). Well-stained images gain 0.2-3 %; the weak-stain
   images T1D_6533 19 %, T1D_6534 9 %, T1D_6563, T1D_6520 and ND_6232 5-7 %. The subtype winner stays Senior's
   (highest scaled hormone): ranking the hormones by their folds instead would change 0.4-7 % of calls and none
   from Alpha to Beta on Aab_6558, whose alpha-rich make-up (5,899 Alpha, 1,769 Beta) is what its stains show.
-- No reference donor is pinned for UniFORM (Senior pinned its own); no hormone is masked (step 1b makes no
+- No reference subject is pinned for UniFORM (Senior pinned its own); no hormone is masked (step 1b makes no
   fragments); Senior's unshifted-CD8 refinement exception is not ported.
 
 Owner rulings later on 2026-10-16, applied:
@@ -363,10 +363,10 @@ Excluded and its three kinds, Immune by definition, structure calls, Exocrine, r
 
 ## Additions' Tissue redrawn (owner, 2026-10-27)
 
-The additions' Tissue outlines, reused from the six-donor review project's `Tissue` pixel classifier, were never
+The additions' Tissue outlines, reused from the six-subject review project's `Tissue` pixel classifier, were never
 compared with the images until the owner found ND_6232's "horribly inaccurate" (2026-10-26; standing rule in the root
 CLAUDE.md). Measured against DAPI (`tissue_qc.py`): ND_6232's outline held 39 % of the nucleated tissue (the original
-15: 93.9-98.9 %), half the other donors' cells per mm2, and 89 % of its endocrine objects touched it; ND_6539, Aab_6558,
+15: 93.9-98.9 %), half the other subjects' cells per mm2, and 89 % of its endocrine objects touched it; ND_6539, Aab_6558,
 Aab_6090 and T1D_6520 held 289-3,525 holes under 500 um2 each (the 15: none). Cell detection, islet objects and
 structures run only inside Tissue.
 
@@ -593,7 +593,7 @@ centroid it contains (the v33 membership rule differs; see the [generation READM
 (Single_N) are not rows (owner, 2026-10-18: "Singles should not be included in any islet-level analysis except
 for quantifying or showing how many there are"): they have no core or band, signed distances ignore them, and
 their typed cell is an ordinary tissue cell, so it counts in a neighbouring object's band when it lies there.
-They are counted in `census.csv` and `endocrine_objects_by_donor.csv` (per donor: tissue area, Islets, Clusters,
+They are counted in `census.csv` and `endocrine_objects_by_donor.csv` (per subject: tissue area, Islets, Clusters,
 Singles, Singles by cell type, each class per mm2 of tissue) and drawn in `gson/` as `EndocrineSingle`. Cells are
 shown under the app's labels: Beta / Alpha / Delta cell; Endocrine; CD8a Tcell and CD4 Tcell (Senior's
 T-CD8 / T-CD4-helper); T cell; B cell; Macrophage; Immune (CD45-only or supporting tier); and the new
@@ -604,23 +604,23 @@ kept out of every table. Hormone positivity is the image's hormone level on each
 times that hormone's own tissue p99, `levels.hormone_scaled` in the calls audit), and the
 regional and per-cell `_pos` flags are scaled >= 0.10.
 
-Two things are carried from v3 because they were never computed from cells: donor demographics and
+Two things are carried from v3 because they were never computed from cells: subject demographics and
 autoantibodies, and the viewer image links. In v33 generation9 the UMAP and Leiden cover all 3,713 eligible pairs with no cell minimum (`leiden_ready.json`, `shared_objects` 3713). In the October releases the served UMAP and Leiden clusters were the endocrine composition of the objects with ten or more core cells (the Beta, Alpha, Delta and CHGA+ hormone-negative shares of each core's endocrine cells; `scripts/uniform/composition_embedding.py`): one
-30-neighbour graph for both, no donor correction, and no point or cluster for smaller objects (owner, 2026-10-19,
+30-neighbour graph for both, no subject correction, and no point or cluster for smaller objects (owner, 2026-10-19,
 from v6). The Harmony protein PCA, UMAP and Leiden (`build_protein_embedding.fit_embedding`) are still fitted and
 kept in the H5AD for the record (`X_protein_pca`, `X_pca`, `X_umap_protein`, `protein_leiden_<r>`). Seven objects
 made only of cells whose nucleus fills the cell have no cytoplasmic mean; X keeps the NaN, and the protein
 embedding is fitted with the marker's cohort mean in its place (`embedding_imputation.json`). The composition
 diagnostics are `composition_embedding.json` in the report root.
 
-Why composition (measured on v5, 2026-10-19). Disease is a donor property, so only neighbours from *other* donors
-test whether an embedding places objects by disease. Among each object's 30 nearest neighbours from other donors,
-same disease exceeded chance by +0.098 on composition (17 % same-donor neighbours, 6.5 % by chance), +0.081 on the
-v5 protein + Harmony layout, +0.068 on protein PCA without Harmony (45 % same donor) and +0.025 on protein + Harmony
-refitted on the same objects. Harmony removes donor shifts and, with them, much of the disease difference; the
-original 15-subject UMAP's apparent disease separation was donor separation (72 % same-donor neighbours; other-donor
-same disease at chance). Trained on the other donors, endocrine composition names a held-out donor's disease for
-14 of 20 donors (T1D 6 of 6, ND 6 of 7, Aab+ 2 of 7), the 31 markers for 10 of 20. Objects under ten core cells
+Why composition (measured on v5, 2026-10-19). Disease is a subject property, so only neighbours from *other* subjects
+test whether an embedding places objects by disease. Among each object's 30 nearest neighbours from other subjects,
+same disease exceeded chance by +0.098 on composition (17 % same-subject neighbours, 6.5 % by chance), +0.081 on the
+v5 protein + Harmony layout, +0.068 on protein PCA without Harmony (45 % same subject) and +0.025 on protein + Harmony
+refitted on the same objects. Harmony removes subject shifts and, with them, much of the disease difference; the
+original 15-subject UMAP's apparent disease separation was subject separation (72 % same-subject neighbours; other-subject
+same disease at chance). Trained on the other subjects, endocrine composition names a held-out subject's disease for
+14 of 20 subjects (T1D 6 of 6, ND 6 of 7, Aab+ 2 of 7), the 31 markers for 10 of 20. Objects under ten core cells
 take only a few composition values and carried no more disease signal (+0.13 at two cells, as discrete blobs).
 Composition Leiden is less seed-stable than the protein Leiden (adjusted Rand 0.53-0.78 against 0.81-0.99): its
 clusters cut a continuum of beta-cell share.
@@ -628,15 +628,15 @@ clusters cut a continuum of beta-cell share.
 From v7 the UMAP uses min_dist 3, spread 3 (owner, 2026-10-19), and the fit runs on one thread. At v6's 0.5 / 2,
 80 % of points lay within one 4-pixel marker of a neighbour in the app's plot (42 % at 3 / 3), and the 31 all-beta
 and 21 all-alpha objects, which have identical features, drew as islands detached from the cloud; they are real
-(small beta-only islets in ND and Aab+ donors, 31 against 0.2 expected from each donor's pooled make-up; alpha-only,
-insulin-deficient islets, 12 of the 21 in T1D donors, against 3.8 expected) but sit at the ends of the composition
+(small beta-only islets in ND and Aab+ subjects, 31 against 0.2 expected from each subject's pooled make-up; alpha-only,
+insulin-deficient islets, 12 of the 21 in T1D subjects, against 3.8 expected) but sit at the ends of the composition
 continuum, not apart from it. The neighbour graph and Leiden do not use min_dist or spread. With the BLAS and numba
 thread counts left to the machine, the same input gave a different layout and Leiden adjusted Rand 0.63 against a
 one-thread run, so v6's layout cannot be reproduced exactly; v7's can.
 
 v8 (2026-10-20, test version only; the live app stays on v7) differs from v7 only in `cell_distance.csv`: its
 `<marker>_pos` flags cover all 31 panel markers instead of 18 (owner: the distance profile "needs to have all markers
-that are common to all donors"; every marker is measured in every image, and `build_image` stops if one is not).
+that are common to all subjects"; every marker is measured in every image, and `build_image` stops if one is not).
 The flag is unchanged: the marker at or above 0.10 on the cohort scale.
 
 v9 (2026-10-20, test version only) adds `signed_dist_islet` to `cell_distance.csv`: each cell's signed distance to the
@@ -646,11 +646,11 @@ Cluster (median tissue-cell distance 133 um to any object, 204 um to an Islet), 
 Islets (T1D CD3e+ at 0-5 um: 5.0 % by any object, 6.1 % by Islet). The distance-to-islet profile lets the reviewer
 choose. Nothing else changes from v8.
 
-v10 (2026-10-22, test version only) takes every donor field from the nPOD export (owner: "All data can be found in
+v10 (2026-10-22, test version only) takes every subject field from the nPOD export (owner: "All data can be found in
 All-Download_From_nPOD_2026-07-27_163844.xlsx"): `scripts/build_donor_metadata.py --uniform-cohort` writes
-`scripts/uniform/donor_metadata.csv`, which `--donor-metadata` serves and from which each donor's age is taken. The one
-change to v9's values is donor 112's age, 3.72 years as nPOD records it instead of the 3.00 carried from v3 (age group
-unchanged); status, sex and autoantibodies are checked against the donor source and agree for all 20 donors. The
+`scripts/uniform/donor_metadata.csv`, which `--donor-metadata` serves and from which each subject's age is taken. The one
+change to v9's values is subject 112's age, 3.72 years as nPOD records it instead of the 3.00 carried from v3 (age group
+unchanged); status, sex and autoantibodies are checked against the subject source and agree for all 20 subjects. The
 table adds height, weight, BMI percentile, pancreas weight, admission and peak glucose, ICU days, organ transit time,
 RIN, race/ethnicity, recovery type (DCD or not), cause of death and ABO group. nPOD's 0.0 HbA1c (6090, 6232) is
 written as missing, and 6534's transit time (-1034 min) is left out as impossible.

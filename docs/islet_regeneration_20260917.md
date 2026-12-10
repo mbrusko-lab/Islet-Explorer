@@ -17,11 +17,11 @@ describes file integrity, not successful segmentation quality.
 
 The [failure audit and comparison plots](../data/reviews/islet-sam-failure-20260917/signal-audit/index.html)
 now cover all 1,162 R5 boundaries. The diagnostic smooths raw hormone pixels with
-a 0.6-µm Gaussian and applies the existing donor cell-mean thresholds as
+a 0.6-µm Gaussian and applies the existing subject cell-mean thresholds as
 **provisional pixel cutoffs**. It flags a mask if less than 80% of its area is
 within 3 µm of signal. These are review flags, not validated biological labels.
 
-| Donor | R5 masks | Proximity flags | Flags among previously green masks |
+| Subject | R5 masks | Proximity flags | Flags among previously green masks |
 |---|---:|---:|---:|
 | HPAP-078 | 437 | 110 | 89 |
 | 6090 | 221 | 1 | 1 |
@@ -65,7 +65,7 @@ in QuPath 0.7. The [raw-channel gallery](../data/development/islet-regeneration-
 contains INS/GCG/SST/CHGA comparisons. Green and yellow outlines are newly
 generated candidates; gray outlines are the previous segmentation.
 
-| Donor | New boundary candidates | Green | Yellow: extra review | Separate point foci |
+| Subject | New boundary candidates | Green | Yellow: extra review | Separate point foci |
 |---|---:|---:|---:|---:|
 | HPAP-078 | 437 | 271 | 166 | 860 |
 | 6090 | 221 | 136 | 85 | 405 |
@@ -84,7 +84,7 @@ HPAP-078 circles have zero overlap with the delivered new boundaries. These
 checks establish file and geometry integrity; all candidates still require
 biological review. Seven targeted mask/coordinate and support-point tests passed.
 
-The original six-donor SAM masks matched the saved QuPath geometry. The problem
+The original six-subject SAM masks matched the saved QuPath geometry. The problem
 was upstream candidate identity, rather than an import displacement. The six
 HPAP-078 examples `Islet_130`, `206`, `1148`, `124`, `161` and `179` have no
 INS/GCG/SST-threshold-positive core cells, and raw-channel review showed little
@@ -94,12 +94,12 @@ hormone-negative region is biologically non-endocrine.
 ## Candidate definition
 
 `prepare_endocrine_candidates.py` uses the explicit candidate source manifest,
-the six-donor native review manifest, source TIFF channel names and measured
+the six-subject native review manifest, source TIFF channel names and measured
 pixel calibration. Corrected 6539 is required through the selected source
 project. Original cells and source images are retained.
 
 1. A cell is an operational endocrine seed if INS, GCG and SST measurements
-   are finite and at least one exceeds its literal exported donor threshold.
+   are finite and at least one exceeds its literal exported subject threshold.
    Its centroid must lie in the existing tissue mask minus exclusions.
    These thresholds are **not validated phenotype gates**.
 2. Seed centroids are grouped with 20-µm connected-neighbor clustering
@@ -141,10 +141,10 @@ The first GPU attempt stopped at an unsupported deterministic CUDA `cumsum`
 operation. That attempt and its log are preserved. The successful candidate
 uses fixed inputs and seed 20260917, with deterministic algorithms requested
 in warning mode. Strict GPU determinism is not claimed. An initial preparation
-attempt on the remaining donors also stopped safely at acquisition-prefixed
+attempt on the remaining subjects also stopped safely at acquisition-prefixed
 channel names; the retry uses the existing canonical channel mapping.
 
-The 10-µm grouping pilots were not accepted for delivery. In donor 6520,
+The 10-µm grouping pilots were not accepted for delivery. In subject 6520,
 549 operationally positive cells within the clearly hormone-positive old
 `Islet_2` split into 204 groups at 10 µm; all 549 form one group at 20 µm.
 Changing point placement alone did not resolve that fragmentation. The selected
@@ -173,7 +173,7 @@ The independently copied native project is
 The original delivery record is preserved in
 `data/reviews/islet-sam-failure-20260917/`.
 `regeneration-verification/native-summary.json` has
-`status=passed` for all six donors. The original `review_manifest.json` records the initial copies
+`status=passed` for all six subjects. The original `review_manifest.json` records the initial copies
 before overlays were added; it is preserved rather than rewritten.
 
 Native verification compares every cell UUID, cell/nuclear geometry,
@@ -224,7 +224,7 @@ These commands record the withdrawn R5 run; they are not a current boundary
 recipe. The R5-only scripts are retained in
 [`archive/sam-r5-withdrawn-20260917/`](../archive/sam-r5-withdrawn-20260917/README.md).
 Use new output directories if reproducing historical evidence; the scripts
-reject overwriting completed donor artifacts or delivered native data. The
+reject overwriting completed subject artifacts or delivered native data. The
 analysis interpreter is the existing `scvi-env`; inference and mask tests use
 the existing `samapi` environment.
 

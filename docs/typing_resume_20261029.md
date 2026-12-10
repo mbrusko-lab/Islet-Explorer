@@ -141,7 +141,7 @@ waits for all 20 reviewed records and exact checks. All 79 focused tests pass.
 
 The all-tissue Collagen IV candidate is a common local nuclear-reference rule: log1p median plus one
 lower-side robust scale, with a two-native-pixel nuclear erosion and 200 µm blocks. Missing/degenerate block
-references borrow within the same image; no donor pooling or phenotype labels are used. A bounded two-scale
+references borrow within the same image; no subject pooling or phenotype labels are used. A bounded two-scale
 comparison lost visible mesh and walls without removing all weak fringe in T1D_6563, so one scale is retained
 with explicit reference-contamination/unsupported-block diagnostics, not a specificity claim. Final masks
 and all-image visual acceptance are still pending. Freshness checks cover current Tissue, nucleus geometry,
@@ -219,12 +219,12 @@ whole/native renders, reviews and release records are required in addition to th
 
 ## Filtered cohort checkpoint (21:40 Eastern)
 
-All 20 donors have complete per-object review decisions, verified native filtering, exact original-object
+All 20 subjects have complete per-object review decisions, verified native filtering, exact original-object
 preservation and established-structure reuse certificates. The 3,300 new positive-nucleus proposals comprise
 2,279 accepted supported profiles, 420 rejected artifacts and 601 uncertain profiles deferred from this
 candidate. Another 826 missing-nucleus additions remain in the raw inventory under the existing exclusion
 from analysis and spillover. Thus 3,105 additions join the unchanged 3,522,872 original cells, giving a filtered
-raw census of 3,525,977. The native source/display equality certificates cover all 20 donors and all three
+raw census of 3,525,977. The native source/display equality certificates cover all 20 subjects and all three
 review channels exactly, across 7,121,654,784 pixels.
 
 All 20 filtered whole/native cell reviews are recorded. Seventeen have been explicitly released and have
@@ -247,7 +247,7 @@ this visual review. Two directional wording corrections for ND_6232 Nerve and ND
 as hash-linked amendments alongside unchanged primary reviews. The ND_6232 Nerve profile loss is largely
 outside final Tissue; the cited ND_6539 Capillary crop is unchanged. Final reporting must include amendments.
 
-The v18 baseline comparison preflight has passed for all 20 donors, including published identity hashes,
+The v18 baseline comparison preflight has passed for all 20 subjects, including published identity hashes,
 assembled labels and original census. Final typing, current coverage/structure metrics, the descriptive v18
 transition audit, fresh 256-case prediction-blind diagnostic, v19 assembly and both native review projects
 remain outstanding. A separate native blinded-project audit is prepared and tested; its private key cannot
@@ -260,7 +260,7 @@ The T1D_6563 reader mismatch is resolved by an explicit, minimal validator corre
 `final_reconciliation.py` is archived in `validator_schema_correction_v1/`; the new reader accepts lists
 and keyed records while rejecting malformed entries, duplicate object IDs and mismatched keys. All
 existing geometry, verdict, viewed-evidence and hash checks remain. Twelve self-tests, the real 701-row
-T1D_6563 preflight and all 17 previously published donor gates passed. All 836 checked prior evidence
+T1D_6563 preflight and all 17 previously published subject gates passed. All 836 checked prior evidence
 files and canonical/filter seals are unchanged. Root reviewed the diff and recorded a provenance
 amendment after stopping both orchestration watchers while idle.
 
@@ -294,7 +294,7 @@ diagnostic or native private key has been read, and no final v19 candidate or pr
 
 ## Scope clarification after the owner's regeneration question
 
-The earlier proposal to accept the uniform lymphatic outputs by flagging two donors, and the associated
+The earlier proposal to accept the uniform lymphatic outputs by flagging two subjects, and the associated
 request for a new scientific choice, are withdrawn. The recovered owner instruction is explicit:
 "Don't flag the images or markers, flag the methods you are using so they will work with the images and
 markers" (transcript line 584, October 28). The unresolved issue is method work under existing instructions.

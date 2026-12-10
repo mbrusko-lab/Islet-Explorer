@@ -1,6 +1,6 @@
 > **Historical record (2026-11-04).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-# Composition-by-donor phenotype colors — 2026-11-04
+# Composition-by-subject phenotype colors — 2026-11-04
 
 The production PubApps container inspected on November 4 was image
 `sha256:16c4979fff4d7e8d72befbaade013ce668153dc6161f938c8bc6a49a60e5ae24`,
@@ -9,7 +9,7 @@ that source and its shared `phenotype_palette_for()` function is present in
 the running container. The issue was not a lost commit or a stale image.
 
 That change wired the shared resolver into Spatial and the single-cell views,
-but did not change `donor_composition_figure()`. The donor chart still looked
+but did not change `donor_composition_figure()`. The subject chart still looked
 up names directly and used `#8f8f8f` for every missing color. The deployed
 phenotype inventory contains `Endothelium Blood Vessel`,
 `Endothelium Lymphatic` and `Stromal`, none of which had explicit entries in
@@ -23,7 +23,7 @@ both contained the same three gray values. That report predates `e2b514e` and
 is evidence of the test gap, not evidence of a run on the later release.
 
 This correction assigns explicit colors to the three deployed labels in all
-four palettes and routes donor bars through the shared resolver. The resolver
+four palettes and routes subject bars through the shared resolver. The resolver
 also spaces fallback hues for new labels around the color wheel. The browser
 acceptance now checks for repeated colors and the gray fallback, and compares
 the affected colors with the Spatial cluster chart. Unit coverage checks all

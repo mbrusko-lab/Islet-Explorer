@@ -15,7 +15,7 @@ in the historical comparison below.
 
 ## Comparison contract
 
-* Compare frozen `uniform-20donor-20261029-v19` with frozen `uniform-20donor-20261030-v20` by exact cell UUID, donor, geometry and source hashes.
+* Compare frozen `uniform-20donor-20261029-v19` with frozen `uniform-20donor-20261030-v20` by exact cell UUID, subject, geometry and source hashes.
 * V19's matching typing is archived in `uniform-20donor-20261027/superseded/typing-v19-20261030`. Final v20 processing is authoritative on HPG. The local working `v19-qc-work` directory is a stale intermediate and must not stand in for final v20.
 * A label-count increase, fewer conflicts, or a passing assertion does not independently prove better cell identity. Distinguish compliance with an explicit owner rule, quantitative consistency and image-supported accuracy.
 * Preserve v19 endocrine as the owner's selection; compare its actual calls and measurements rather than presuming every discrepancy is fixed. No arbitrary new labels, positivity thresholds or geometric changes follow from selecting a version.
@@ -25,7 +25,7 @@ Evidence is being assembled under `output/v19_v20_component_comparison_20261102/
 
 ## Verified starting point
 
-Both frozen roots contain the same 3,199,606 eligible UUIDs and 20 donors, with donor 78 absent. Exactly 509,408 cell labels differ. The two versions retain the same endocrine-object geometry. V19 contains 7,151 unresolved cells in the Islet/EndocrineCluster/EndocrineSingle labels; v20 contains 7,800. These figures are cells, not counts of negative islets. V19 has 953 fully negative populated objects (915 singles and 38 clusters), and v20 has 948 (910 singles and 38 clusters); all 1,468 islets in each version contain positive member cells. These measurements do not establish which individual changed call is correct.
+Both frozen roots contain the same 3,199,606 eligible UUIDs and 20 subjects, with subject 78 absent. Exactly 509,408 cell labels differ. The two versions retain the same endocrine-object geometry. V19 contains 7,151 unresolved cells in the Islet/EndocrineCluster/EndocrineSingle labels; v20 contains 7,800. These figures are cells, not counts of negative islets. V19 has 953 fully negative populated objects (915 singles and 38 clusters), and v20 has 948 (910 singles and 38 clusters); all 1,468 islets in each version contain positive member cells. These measurements do not establish which individual changed call is correct.
 
 ## Component findings
 
@@ -52,7 +52,7 @@ The frozen v19→v20 comparison includes deliberate typing-policy changes as wel
 
 Across all 3,199,606 matched eligible UUIDs, this controlled contrast found:
 
-* 205 of 540 positivity thresholds changed, across 15 markers. INS, GCG, SST, CHGA, CD31, CD34, LGALS3 and VIM changed in every donor.
+* 205 of 540 positivity thresholds changed, across 15 markers. INS, GCG, SST, CHGA, CD31, CD34, LGALS3 and VIM changed in every subject.
 * 265 of 520 canary thresholds changed. Some immune thresholds changed even where plain positivity thresholds stayed fixed. The 80 differentiation rows, 80 display rows and Ki67 flags did not change.
 * 3,341 cells changed at least one positivity/canary flag; 715 changed their cell label.
 * 352 label changes involved a Lymphatic label; 363 did not. Of all label changes, **303 were outside both old and new Lymphatic centroid/positive-overlap footprints**. Forty-three involved a named endocrine label.
@@ -70,7 +70,7 @@ The cause is shared reference selection. `levels.load()` derived `ordinary` and 
 
 The audit script `scripts/uniform/audit_structure_update.py` checks every marker's positivity, canary and fold fields, coordinates/QC, non-Lymphatic context and calibration, as well as changes outside the old/new Lymphatic footprint. Changed labels must have a Lymphatic label on one side. The identity CLI automatically runs this audit and fails if it fails. A passing isolation audit is necessary for the correction; it is not scientific release acceptance.
 
-The final all-donor diagnostic replay **passed** in `methods/lymphatic_isolated_replay_v2`, with the automatic report in `methods/audit_isolated_replay_v2/summary.json`. It uses initial-v20 calibration with verified DG live context to test isolation:
+The final all-subject diagnostic replay **passed** in `methods/lymphatic_isolated_replay_v2`, with the automatic report in `methods/audit_isolated_replay_v2/summary.json`. It uses initial-v20 calibration with verified DG live context to test isolation:
 
 * All 20 REDSEA Parquets and all nine calibration/selection/options/null CSVs are byte-identical to the baseline; 3,525,977 detections and 3,199,606 eligible UUIDs are preserved.
 * Every marker positivity, canary and fold field, Ki67 state and non-Lymphatic context field is unchanged.

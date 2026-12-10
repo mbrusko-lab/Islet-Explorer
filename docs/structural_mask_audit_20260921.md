@@ -3,7 +3,7 @@
 # Structural image audit, 2026-09-21
 
 The schema-4 candidate contains explicit structural-mask dispositions for all
-21 donors. Availability differs by measurement; a donor remains discoverable
+21 subjects. Availability differs by measurement; a subject remains discoverable
 in the app even when one structural endpoint is unavailable. These are current
 source-image audits, not reused acceptance from the original release.
 
@@ -35,7 +35,7 @@ area. Pixel polygonization preserves holes and exact pixel area. QuPath
 annotations contain names and classification colors.
 
 The inherited Nerve, Capillary and Lymphatic outlines were retained as proposals
-and reviewed against the current correctly named channels. Every donor received
+and reviewed against the current correctly named channels. Every subject received
 four source-tissue review fields per structure, selected without disease labels
 across sampled intensity quantiles. Companion panels show:
 
@@ -51,21 +51,21 @@ The three inherited structures also received median, 90th-percentile and largest
 assessable object-area review fields. These object-targeted fields complement
 the tissue samples, where rare structures can be absent. All fields were
 actually inspected. Reference locations, source identities and image hashes
-remain in each donor's proposal record. Additional exact-cell source-image
+remain in each subject's proposal record. Additional exact-cell source-image
 reviews can withdraw an earlier acceptance, as happened for Nerve/6533.
 
 ## Current availability
 
-| Measurement | Accepted donors | Held donors and reason |
+| Measurement | Accepted subjects | Held subjects and reason |
 | --- | ---: | --- |
-| ColIV positive pixels | 0/21 | All donors: proposed threshold masks either captured diffuse speckle or missed substantial visible matrix. No ColIV classifier or H7 endpoint is released. |
+| ColIV positive pixels | 0/21 | All subjects: proposed threshold masks either captured diffuse speckle or missed substantial visible matrix. No ColIV classifier or H7 endpoint is released. |
 | Duct positive pixels | 18/21 | 6533, 6538, 6550: substantial CK19/panCK-positive structures are missed. |
-| Duct envelope for distance | 18/21 | Same three donors; an incomplete positive mask cannot certify its derived envelope. |
+| Duct envelope for distance | 18/21 | Same three subjects; an incomplete positive mask cannot certify its derived envelope. |
 | Nerve area | 18/21 | 6505, 6520, 6533: inherited outlines include conspicuous technical signal. |
 | Capillary area | 11/21 | 112, 6450, 6479, 6505, 6516, 6521, 6533, 6534, 6548, 6551: selected masks include walls of large SMA-coated vessels and are not certified as capillary-specific area. |
 | Lymphatic area | 1/21 | Only 6520 has accepted sampled continuous PDPN vessel profiles; the remaining masks mix plausible vessels with puncta, diffuse signal or nonspecific bright objects. |
 
-The large SMA-ring vessel in donor 6090 was inspected at full resolution and is
+The large SMA-ring vessel in subject 6090 was inspected at full resolution and is
 excluded from its selected Capillary mask; adjacent narrow CD31 profiles are
 selected. Its capillary acceptance is retained.
 
@@ -89,16 +89,16 @@ and structural-mask specificity are separate decisions.
 ## Independent marker-positivity review
 
 `positivity_restore_v1/nonimmune_review_20260921.json` contains 252 explicit
-donor-marker decisions for CD31, CD34, ECAD, panCK, CK19, KRT14, SMA, VIM,
+subject-marker decisions for CD31, CD34, ECAD, panCK, CK19, KRT14, SMA, VIM,
 PGP9.5, B3TUBB, GAP43 and PDPN. All 36 source-image pages were reviewed, each
-showing seven donor strips with reference-control, threshold-adjacent and
-high-target examples. Five additional epithelial donor strips were reopened.
+showing seven subject strips with reference-control, threshold-adjacent and
+high-target examples. Five additional epithelial subject strips were reopened.
 The calls are bound to current fresh RESTORE evaluations, native cell UUIDs,
 source panels and their hashes. A computational failure cannot be overruled
 by visual review. This partial registry must be merged with all remaining
 marker dispositions before producing the complete 31-marker call tables.
 
-Accepted donor counts are CD31 21, CD34 21, ECAD 20, B3TUBB 16, CK19 15,
+Accepted subject counts are CD31 21, CD34 21, ECAD 20, B3TUBB 16, CK19 15,
 SMA 14, VIM 14, PGP9.5 12, panCK 11, GAP43 10, PDPN 5 and KRT14 2.
 Dim or poorly attributed examples remain unresolved; this is not a negative
 biological call. These sampled operational decisions do not establish
@@ -109,6 +109,6 @@ independent sensitivity or specificity, or assign a lineage by one marker.
 Focused tests check exact pixel area and holes, the distinction between duct
 positive area and envelope, degenerate-marker handling, missing companion
 evidence, modified masks and modified source review images. The acceptance
-tool validates all decisions before writing any donor registry. Current
+tool validates all decisions before writing any subject registry. Current
 structural and schema-4 Python checks pass (12 tests). App-specific schema-4
 tests and isolated browser evidence are separate from scientific acceptance.

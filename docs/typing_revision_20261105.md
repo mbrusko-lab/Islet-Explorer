@@ -242,7 +242,7 @@ QuPath project the profile is each detection's `modifier_profile` metadata.
 
 ### ND T-level adjustment — the no-DN/DP basis (owner, 2026-11-06)
 
-"Use the basis of no DN or DP to adjust the thresholds for CD8 and CD4 T Cells in the normal donors", refined the
+"Use the basis of no DN or DP to adjust the thresholds for CD8 and CD4 T Cells in the normal subjects", refined the
 same day: "the technique needs to incorporate that there are no double positives since the highest marker wins for
 those, and the thresholding adjustment is done three ways with CD3e."
 
@@ -275,7 +275,7 @@ the higher marker, 2.5%), and 555 ND DN cells rerouted (2,006 across all 20 imag
 CD45⁺ with the `T_dn_regular_workflow` record; ND_0112 carries the most, 138). Image-wide consequences (levels are
 per image, not per cell type): CD4⁺ counts tighten several-fold on every ND image (11,900 → 651 on ND_6356), which
 flips macrophage CD4± profile signs there; CD8a⁺ and CD3e⁺ counts mostly tighten too (CD8a gains only on ND_6479,
-1,082 → 1,315). Aab+/T1D levels are untouched: the no-DN/DP basis holds only for normal donors (DN T cells are an
+1,082 → 1,315). Aab+/T1D levels are untouched: the no-DN/DP basis holds only for normal subjects (DN T cells are an
 autoimmune-setting population in the cited literature); their DN cells still reroute, carrying the record.
 
 Pipeline: `scripts/uniform/typing/adjust_t_levels.py`, registry/labels-driven (every `higher`-rule lineage with two

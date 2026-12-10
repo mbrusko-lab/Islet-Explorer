@@ -8,7 +8,7 @@
 
 ## Central question
 
-Which local tissue configurations explain why comparable inflammation accompanies different degrees of immune access to endocrine cells, and how do these relationships differ among ND, Aab-positive, and recent-onset T1D donors?
+Which local tissue configurations explain why comparable inflammation accompanies different degrees of immune access to endocrine cells, and how do these relationships differ among ND, Aab-positive, and recent-onset T1D subjects?
 
 The proposed advance is to resolve the macrophage populations and physical interfaces associated with those differences. Barlow-style composition states, pseudotime, and neighborhood maps provide the common reference. Rediscovering an inflammation/beta-cell-depletion gradient would establish context; it would not be the main discovery claim.
 
@@ -28,12 +28,12 @@ Useful openings are narrower:
 | Matrix, vessels, and lymphatics | CollIV, CD31, podoplanin and alphaSMA were acquired; vessels and lymphatics were included in tissue analyses. | Compare local boundary coverage, discontinuities, vascular intersections and lymphatic proximity with immune position at the same physical sites. The distinction is analytical use and geometry, not acquisition of previously absent markers. |
 | Neural measurements | Nerves were already identified and related to lobular patterning; PD-L1 staining was useful for nerve identification. | B3TUBB, GAP43 and PGP9.5 are absent from the listed standard panel. These offer a more specific investigation of neural morphology and GAP43-associated neural configurations. PGP9.5 also labels endocrine cells in this dataset, so it cannot define nerves by itself. |
 | Small endocrine objects | The islet analysis excluded connected components with fewer than ten total cells. | Use the full accepted small-object census, including objects outside the app embedding. A 2-9-endocrine-cell definition and a fewer-than-ten-total-cell definition are different and must both be recorded. |
-| Earlier clinical context | Three ND, two Aab-positive and eight T1D donors; T1D durations 0-6 years; disease cases were selected for evidence of islet/peri-islet CD3 staining. | Seven ND, seven Aab-positive and six T1D donors, all T1D durations 0-0.58 years. This supports more Aab-positive comparisons and a focused recent-onset question, not longitudinal progression or an assumption of unbiased sampling. |
+| Earlier clinical context | Three ND, two Aab-positive and eight T1D subjects; T1D durations 0-6 years; disease cases were selected for evidence of islet/peri-islet CD3 staining. | Seven ND, seven Aab-positive and six T1D subjects, all T1D durations 0-0.58 years. This supports more Aab-positive comparisons and a focused recent-onset question, not longitudinal progression or an assumption of unbiased sampling. |
 | Cellular organization | Neighborhoods, adjacency and regional abundance were already analyzed. | Whole-cell geometry enables specific questions about endocrine-cell interfaces and immune access at fixed composition. The gain is the question and measurement, not simply using spatial analysis. |
 
 Table 2's label “Unused” means not used for cell-type clustering; its footnote says these markers were used elsewhere. It is not evidence that CollIV, Ki67 or other listed markers were unused throughout the study. LGALS3, CD68, CD163, CD4, HLADR and Ki67 were present in Barlow's panel.
 
-The cohorts share nPOD donor 6520. Any direct validation against Barlow must account for that overlap and establish section/acquisition relationships. This is not an entirely independent donor cohort. Barlow also acquired about seven million cells; this project's advantage is not a larger cell count.
+The cohorts share nPOD subject 6520. Any direct validation against Barlow must account for that overlap and establish section/acquisition relationships. This is not an entirely independent subject cohort. Barlow also acquired about seven million cells; this project's advantage is not a larger cell count.
 
 ## Proposed core hypotheses
 
@@ -45,11 +45,11 @@ These six questions form a linked program. R1-R2 concern local immune access; R3
 
 **Why this extends the literature.** This directly addresses Barlow's unresolved myeloid heterogeneity. Macrophage-T-cell interactions themselves are not new: Steenbuck et al. 2026 already report such interactions in early disease. The increment is a specified marker profile, its position relative to a physical interface, and its association with access after accounting for the number of macrophages available.
 
-**Discriminating comparison.** Within donors, compare endocrine objects or boundary segments with similar T-cell exposure, beta-cell availability and size. Measure macrophage-profile density separately in the core, immediate peri region and a defined outer field. Test core T-cell localization against the local macrophage profile, with absolute densities accompanying fractions. Preselect LGALS3 status as the first contrast; CD4 and CD68/CD163 combinations are refinements, not twelve simultaneous primary discoveries. Keep macrophage identities exclusive.
+**Discriminating comparison.** Within subjects, compare endocrine objects or boundary segments with similar T-cell exposure, beta-cell availability and size. Measure macrophage-profile density separately in the core, immediate peri region and a defined outer field. Test core T-cell localization against the local macrophage profile, with absolute densities accompanying fractions. Preselect LGALS3 status as the first contrast; CD4 and CD68/CD163 combinations are refinements, not twelve simultaneous primary discoveries. Keep macrophage identities exclusive.
 
 **Useful outcomes.** A profile-specific relationship would support information lost by pooling myeloid cells. A sufficiently precise absence would favor total burden or measured anatomy over these particular profiles. An opposite relationship would motivate testing preferential localization around retained endocrine tissue. None establishes macrophage function, M1/M2 polarization, antigen presentation, or causality.
 
-**Clear figure.** Matched tissue examples followed by actual macrophage and T-cell densities across the boundary, with donor comparisons separated by disease.
+**Clear figure.** Matched tissue examples followed by actual macrophage and T-cell densities across the boundary, with subject comparisons separated by disease.
 
 ### R2. The location and anatomical context of ColIV discontinuities matter more than average ColIV coverage
 
@@ -101,7 +101,7 @@ These six questions form a linked program. R1-R2 concern local immune access; R3
 
 ### R6. Small beta-bearing clusters show a different relationship to their local tissue setting than larger islets
 
-**Hypothesis.** The density of small beta-bearing clusters changes more strongly with adverse local immune/interface configurations than the density of larger endocrine objects, with different relationships across ND, Aab-positive and recent-onset T1D donors.
+**Hypothesis.** The density of small beta-bearing clusters changes more strongly with adverse local immune/interface configurations than the density of larger endocrine objects, with different relationships across ND, Aab-positive and recent-onset T1D subjects.
 
 **Why this extends the literature.** Barlow's ten-total-cell threshold left this part of the census outside its islet analysis. Murrall et al. 2025 already demonstrated scarcity of small beta-rich objects in T1D. The new question is which local configurations distinguish the distribution of small objects from that of larger objects, rather than another small-object count comparison.
 
@@ -109,13 +109,13 @@ These six questions form a linked program. R1-R2 concern local immune access; R3
 
 **Useful outcomes.** A size-dependent local relationship would identify a niche association that a conventional islet analysis misses. A similar relationship across sizes would favor a broader field effect. Comparable small-cluster scarcity across measured settings would weaken the proposed niche specificity. Cross-sectional scarcity cannot distinguish prior destruction from developmental differences, sectioning or failure to detect an object.
 
-**Clear figure.** Whole-section maps including small clusters, plus donor-level small- and large-object densities across the same measured tissue settings.
+**Clear figure.** Whole-section maps including small clusters, plus subject-level small- and large-object densities across the same measured tissue settings.
 
 ## Two focused extensions, not additional headline claims
 
 **Lineage-specific cycling.** Once the corrected binary Ki67 calls are available, ask whether Ki67-positive cells in each proposed niche are predominantly immune, endocrine or other cells, using each lineage's callable cells as its denominator. Barlow acquired Ki67, so marker availability is not the novelty. The extension is the relationship of cycling to the specific structural/myeloid configurations above. Immune cycling and endocrine cycling answer different questions; neither demonstrates replacement of lost beta cells or antigen-specific clonal expansion. Sparse endocrine events may support only descriptive reporting.
 
-**Clinical relevance.** Relate one or two prespecified donor summaries from the core hypotheses to recorded C-peptide, with beta-cell quantity and relevant clinical context shown. Treat this as exploratory because there are 20 donors and a censored value. Do not manufacture a composite “support score” to obtain an association, select features on all donors before a validation split, or substitute quantitative CODEX INS for clinical C-peptide.
+**Clinical relevance.** Relate one or two prespecified subject summaries from the core hypotheses to recorded C-peptide, with beta-cell quantity and relevant clinical context shown. Treat this as exploratory because there are 20 subjects and a censored value. Do not manufacture a composite “support score” to obtain an association, select features on all subjects before a validation split, or substitute quantitative CODEX INS for clinical C-peptide.
 
 ## Physiological interpretation of the four-marker macrophage profiles
 
@@ -136,8 +136,8 @@ Candidate competing explanations for an interface-associated LGALS3-positive pop
 2. For R1-R4, compare measured structural/myeloid configurations among objects with similar composition where that comparison is appropriate. This asks what the composition map leaves unexplained.
 3. Also examine nearby objects in the same tissue region that differ in immune localization. They share more local context than distant objects, making their measured interface differences informative. Do not call unannotated regions anatomical lobules.
 4. Show the underlying physical relationship in ordinary image panels, scatterplots or distance profiles before showing model summaries. State separately which comparisons use core, immediate peri and outer tissue. A covariate is not a displayed relationship.
-5. Show ND, Aab-positive and T1D directly in each hypothesis. Prespecify actual between-group contrasts when testing differences; “significant in one group but not another” is not a group-difference test. Donors remain the biological replicates.
-6. The seven Aab-positive donors are useful for asking whether a configuration is present without diagnosed diabetes. They do not demonstrate that a donor will progress, assign clinical stage 1/2, or establish a temporal sequence. Single- versus multiple-autoantibody comparisons remain secondary with only three and four donors.
+5. Show ND, Aab-positive and T1D directly in each hypothesis. Prespecify actual between-group contrasts when testing differences; “significant in one group but not another” is not a group-difference test. Subjects remain the biological replicates.
+6. The seven Aab-positive subjects are useful for asking whether a configuration is present without diagnosed diabetes. They do not demonstrate that a subject will progress, assign clinical stage 1/2, or establish a temporal sequence. Single- versus multiple-autoantibody comparisons remain secondary with only three and four subjects.
 7. Pseudotime incorporates composition and is not elapsed time. A beta-defined composition cluster cannot independently validate a beta-quantity result. For independent tests, use the measured endpoint directly and account for shared inputs; do not indiscriminately adjust beta outcomes for beta-defined clusters.
 8. Quantitative INS intensity remains excluded. Structural area, structural-cell identity, passthrough fractions and cell counts remain distinct measurements. Hormone-negative CHGA-positive cells do not establish former beta cells. No new exhausted-T-cell, Treg, IDO or antigen-specific mechanism is inferred from markers this panel lacks.
 
@@ -158,7 +158,7 @@ Candidate competing explanations for an interface-associated LGALS3-positive pop
 
 Suggested first conceptual priorities are R1, R2 and R3: they most directly exploit an explicit unresolved problem, more specific interface measurements, and additional neural markers. R4-R6 broaden the resulting biological account. This is a prioritization proposal, not an instruction to begin analyses or a judgment about existing results.
 
-An informative null requires adequate precision. A nonsignificant result alone cannot select an alternative mechanism. Effect sizes, donor support and uncertainty should be shown without inventing a meaningful-effect threshold after seeing the results.
+An informative null requires adequate precision. A nonsignificant result alone cannot select an alternative mechanism. Effect sizes, subject support and uncertainty should be shown without inventing a meaningful-effect threshold after seeing the results.
 
 ## Sources and scope of the comparison
 

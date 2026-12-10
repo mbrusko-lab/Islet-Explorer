@@ -84,6 +84,4 @@ a reader could easily mistake 5,400 lines of dead code for live code.
 - **`app/docs/logo.png`** — looks like a stray doc asset, but `app/shiny_app/www/logo.png`
   is a **symlink** to it, and `mod_ai_assistant_ui.R` serves it as `src = "logo.png"`.
   Moving it breaks the AI Assistant panel's logo in production.
-- **`scripts/codex_phenocycler/docs/HANDOFF.md`** — active handoff for the in-flight
-  CODEX Phenocycler port, with an open blocker and a pending image-review gate. Read
-  it before touching that workstream's gates, floors, or pairs.
+- **`scripts/codex_phenocycler/docs/HANDOFF.md`** — historical (2026-07-23); the submodule was removed 2026-12-08 (see the top section of this README) and typing is `scripts/uniform/typing`.

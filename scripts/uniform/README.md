@@ -6,28 +6,25 @@ It assigns two types by LGALS3 positivity, Macrophage Gal3⁺ and Macrophage
 Gal3⁻. Historical macrophage labels pool by the same LGALS3 sign.
 See the [typing rulings](../../docs/typing_rulings_ledger.md).
 
-**Current selected-component v2 release:** production `pubapps-2026-11-components-v1`
-is live and verified as of 2026-11-03 02:42 UTC (November 2 local), with all
-15 authenticated-access and 49 browser checks passing. The separate strict-DuckDB
-[dev release](../../docs/evidence/dev_duckdb_deployment_20261103.json) is also live and verified
-as of 2026-11-03 12:42 UTC, from source `378843e`, image `e704ac2a…`. Read [the current build](../../docs/component_build_v2_20261102.md) and
-[resolution contract](../../docs/component_resolution_20261102.md): exact named v19 endocrine membership,
-evidence-preserving Unclassified outcomes, the four-type denominator, and
-classifier-lineage proof with unchanged geometry. Scientific source is
-`67ee6c9`; the matching image/release source is `e5689f6`. The security session
-owns [actual deployment status](../../docs/container_security_20261102.md). The earlier v1 build counts,
-pending-decision language and service snapshots below are historical.
+Current release and state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
 
-## Current entry point — 2026-11-03
+Production `split-v33-prod-bd4db94dec53-9b9d8ebd` serves the v33 generation9 data (`v33-data-20261209-bd4db94dec53`). The dev instance is stopped and masked (last release `split-v33-dev-be0395ca0987-a3c48fe1`). The October and November component-v2 notes below (builds, counts, service snapshots) are historical.
 
-Read the [workflow user guide](../../docs/workflow_user_guide.md),
-[typing rulings](../../docs/typing_rulings_ledger.md), and
-[component comparison/correction](../../docs/v19_v20_component_comparison_20261102.md) first.
-The chronological methods below preserve earlier generations; they do not override later rulings.
-Current cell measurements use despeckling and REDSEA. V19 is selected for endocrine cells;
-v20 DG is the instructed Lymphatic geometry, with common non-Lymphatic geometry retained.
+## Current entry point — v33
 
-### Historical first component build — superseded by the v2 release above
+The served data are made by the v33 chain: [structures, approved 2026-12-02](v33/README.txt), then
+[the v33 generation](v33/generation/README.md) (`run_generation.sh`: object call, image edge, generation9 hole
+closure), then the balanced pseudotime (`v33/generation/pseudotime/run_pseudotime.sh`), then
+`scripts/build_release_data.R --schema 5`. The owner's endocrine object rule is in
+[the object call record](../../docs/v33_endocrine_object_call_20261207.md) and the cell rule in
+[cell eligibility](../../docs/cell_eligibility_and_type_resolution_20261202.md). See also the
+[typing rulings](../../docs/typing_rulings_ledger.md).
+
+The chronological methods below (Oct 15 to Nov 3, generations v3 to v20) preserve earlier generations; they do not
+override later rulings. In the November 3 selection, v19 was selected for endocrine cells and v20 DG for the
+Lymphatic geometry (historical).
+
+### Historical first component build — superseded by v33
 
 The [component build](../../docs/component_build_20261102.md) is complete on HPG: job
 `49141854`, source `b15f0fc`, app root
@@ -41,9 +38,9 @@ The diagnostic root retains 8,629 unresolved endocrine cells and 2,472 boundary 
 Its corrected-cell object audit fails on 953 populated objects (915 singles and 38 clusters,
 no islets) lacking a positive eligible member, plus three single-membership anomalies.
 These failures do not contradict the exact replay of the original pixel masks. The complete
-QuPath review is `data/development/qupath-review-20261102-components-v1/project.qpproj`.
+QuPath review is `data/development/qupath-review-20261102-components-v1/project.qpproj` (historical).
 Image `41e62a97…` is built from the same source. The owner authorized production after actual
-data/release/runtime checks; DuckDB is deferred through 2026-11-10 UTC, while these data
+data/release/runtime checks; DuckDB is deferred through 2026-11-10 UTC (historical), while these data
 failures remain unresolved. No service restart occurred. Use the [workflow guide](../../docs/workflow_user_guide.md)
 for review and release steps.
 
@@ -59,7 +56,7 @@ This path verifies change isolation; it does not select components or accept unr
 Owner directives of 2026-10-15: every cell and nucleus segmentation comes from the most recent InstanSeg model
 with a small channel set, as in Islet-Explorer-Senior, and the newest islet method is applied to every image.
 Donor 78 is excluded (`../excluded_donors.csv`). This folder applies one scripted chain to all 20 images;
-it replaces both the original 15 donors' 2025 segmentation (InstanSeg 0.1.0) and the additions' 22-channel
+it replaces both the original 15 subjects' 2025 segmentation (InstanSeg 0.1.0) and the additions' 22-channel
 segmentation.
 
 ## Decisions
@@ -68,10 +65,10 @@ segmentation.
 |---|---|---|
 | Model | InstanSeg `fluorescence_nuclei_and_cells` 0.1.1, the newest cell+nucleus model (v0.1.2 added only a DAPI nuclei model) | owner, 2026-10-15 |
 | InstanSeg channels | DAPI, CD68, CD44, VIM, ECAD, LGALS3, panCK, CD3e, BActin: Senior's 13 with a CODEX counterpart; CD99, HLA-A, CD79a and Iba1 are not in this panel and are dropped, as IO60pLN dropped CD99 | owner, 2026-10-15 |
-| Islet method | Senior v3: per-image islet pixel classifier (`islet_classifier_fit.py`), script 1 (size-adaptive erode/dilate, 50 µm² minimum), step 1b (objects made of whole cell segmentations; Islet / EndocrineCluster / EndocrineSingle) | owner, 2026-10-15; step 1b rule 2026-10-16 |
+| Islet method | Senior v3: per-image islet pixel classifier (`islet_classifier_fit.py`), script 1 (size-adaptive erode/dilate, 50 µm² minimum), step 1b (objects made of whole cell segmentations; Islet / EndocrineCluster / EndocrineSingle; in the served v33 data the class is set by the object call instead: QC-passing endocrine intra cells, 962 µm², owner 2026-12-07, `v33/endocrine_object_call.py`) | owner, 2026-10-15; step 1b rule 2026-10-16 |
 | CD99's role in the islet classifier | CHGA | owner, 2026-10-15 |
 | Tissue outlines | The original project's Tissue for the original 15, reused unchanged; for the five additions, redrawn from the image (`redraw_tissue.py`, every hole filled) after the review project's outlines were found defective (below) | owner, 2026-10-15; additions 2026-10-27 |
-| Peri-islet bands | None in QuPath, as in Senior v3 (per-cell signed distances instead); the app's 20 µm peri regions are computed downstream | Senior v3 |
+| Peri-islet bands | None in QuPath, as in Senior v3 (per-cell signed distances instead); the app's 20 µm peri regions are computed downstream. Since 2026-12-08 (owner) every Islet and Cluster shows exactly one 20 µm band in QuPath; Singles, unclassed and edge-cut objects have none | Senior v3 |
 
 For new Step 1 runs, the receipt lists a unique directory under
 `$OUT/script1_classifier/<image tag>/`. Its `classifier_annotations.tsv.gz` records the UUID,
@@ -317,7 +314,7 @@ Departures, all for this panel (`typing/codex_typing.py`):
 
 Owner rulings later on 2026-10-16, applied:
 
-- **Cell quality**: only cells without a nucleus (and the technical failures that leave no measurement: empty
+- **Cell quality** (2026-10-16; replaced by the 2026-12-02 rule: area at least 10 µm² inclusive, a missing nucleus allowed, a 5 µm image-edge inset; see [cell eligibility](../../docs/cell_eligibility_and_type_resolution_20261202.md)): only cells without a nucleus (and the technical failures that leave no measurement: empty
   raster, invalid centroid or area, duplicates) are excluded; size and solidity are recorded in `qc_flags` and
   exclude nothing. 86-94 % of cells are kept. Dropping the nucleus-less cells does not remove most small cells:
   of 302,619 cells under 20 um2, 23,602 have no nucleus, so 278,794 small cells (9 % of kept cells) stay.
@@ -501,7 +498,7 @@ structures run only inside Tissue.
   (`rule_evidence`, `immune_subtype.evaluate`), the macrophage profile, the Exocrine rule, the top-marker step (the
   marker furthest above its own level, in background widths) and assembly's `<marker>_pos` / `pos_frac` fields read.
   The cohort scale stays for display, refinement and the app's marker values.
-- **Measured and rejected on these values**: scimap's two-component mixture gate (the original 15-donor method)
+- **Measured and rejected on these values**: scimap's two-component mixture gate (the original 15-subject method)
   splits the background, with or without the clamped zeros (20-90 % of cells positive) except on bimodal markers such
   as CD31; the mirrored lower-half spread is inflated by the subtraction tail (20-50x); the empty-slide null is far
   below tissue background for immune markers (44 % CD20+); another lineage's p99 as the reference is too clean for
@@ -592,7 +589,7 @@ $PY scripts/uniform/assemble_uniform.py --run $OUT --donor-source data/developme
 ```
 
 Every Islet and Cluster (Islet_N, Cluster_N) is a row with `object_class`. Its core is the cells whose
-centroid it contains. Its peri band is the 20 um ring inside Tissue, minus every Islet and Cluster. Singles
+centroid it contains (the v33 membership rule differs; see the [generation README](v33/generation/README.md)). Its peri band is the 20 um ring inside Tissue, minus every Islet and Cluster. Singles
 (Single_N) are not rows (owner, 2026-10-18: "Singles should not be included in any islet-level analysis except
 for quantifying or showing how many there are"): they have no core or band, signed distances ignore them, and
 their typed cell is an ordinary tissue cell, so it counts in a neighbouring object's band when it lies there.
@@ -600,7 +597,7 @@ They are counted in `census.csv` and `endocrine_objects_by_donor.csv` (per donor
 Singles, Singles by cell type, each class per mm2 of tissue) and drawn in `gson/` as `EndocrineSingle`. Cells are
 shown under the app's labels: Beta / Alpha / Delta cell; Endocrine; CD8a Tcell and CD4 Tcell (Senior's
 T-CD8 / T-CD4-helper); T cell; B cell; Macrophage; Immune (CD45-only or supporting tier); and the new
-Exocrine (the residual). Since 2026-10-17 there are no Blood Vessel, Neural or Lymphatic cells. Endocrine, T cell and Immune hold the cells left without a subtype; the app
+Exocrine (the residual). Since 2026-10-17 there are no Blood Vessel, Neural or Lymphatic cells (in those releases; v33 typing has a broad Vascular class of 45,698 cells and Neural labels, and by owner ruling of 2026-12-08 there is no Vascular class: its 82 fallback cells are unclassified, `typing/verified_label_counts.json` of generation9). Endocrine, T cell and Immune hold the cells left without a subtype; the app
 does not offer them beside their subtypes (`PHENOTYPE_RETIRED`, owner 2026-10-17), though their cells stay in every
 denominator. Excluded cells and cells without a nucleus are counted in `census.csv` and
 kept out of every table. Hormone positivity is the image's hormone level on each scaled hormone (D4; the level
@@ -608,7 +605,7 @@ times that hormone's own tissue p99, `levels.hormone_scaled` in the calls audit)
 regional and per-cell `_pos` flags are scaled >= 0.10.
 
 Two things are carried from v3 because they were never computed from cells: donor demographics and
-autoantibodies, and the viewer image links. The served UMAP and Leiden clusters are the endocrine composition of the objects with ten or more core cells (the Beta, Alpha, Delta and CHGA+ hormone-negative shares of each core's endocrine cells; `scripts/uniform/composition_embedding.py`): one
+autoantibodies, and the viewer image links. In v33 generation9 the UMAP and Leiden cover all 3,713 eligible pairs with no cell minimum (`leiden_ready.json`, `shared_objects` 3713). In the October releases the served UMAP and Leiden clusters were the endocrine composition of the objects with ten or more core cells (the Beta, Alpha, Delta and CHGA+ hormone-negative shares of each core's endocrine cells; `scripts/uniform/composition_embedding.py`): one
 30-neighbour graph for both, no donor correction, and no point or cluster for smaller objects (owner, 2026-10-19,
 from v6). The Harmony protein PCA, UMAP and Leiden (`build_protein_embedding.fit_embedding`) are still fitted and
 kept in the H5AD for the record (`X_protein_pca`, `X_pca`, `X_umap_protein`, `protein_leiden_<r>`). Seven objects
@@ -621,7 +618,7 @@ test whether an embedding places objects by disease. Among each object's 30 near
 same disease exceeded chance by +0.098 on composition (17 % same-donor neighbours, 6.5 % by chance), +0.081 on the
 v5 protein + Harmony layout, +0.068 on protein PCA without Harmony (45 % same donor) and +0.025 on protein + Harmony
 refitted on the same objects. Harmony removes donor shifts and, with them, much of the disease difference; the
-original 15-donor UMAP's apparent disease separation was donor separation (72 % same-donor neighbours; other-donor
+original 15-subject UMAP's apparent disease separation was donor separation (72 % same-donor neighbours; other-donor
 same disease at chance). Trained on the other donors, endocrine composition names a held-out donor's disease for
 14 of 20 donors (T1D 6 of 6, ND 6 of 7, Aab+ 2 of 7), the 31 markers for 10 of 20. Objects under ten core cells
 take only a few composition values and carried no more disease signal (+0.13 at two cells, as discrete blobs).
@@ -667,27 +664,27 @@ $PY scripts/uniform/assemble_uniform.py --run $OUT --donor-source data/developme
 ```
 
 The app reads `object_class` through an app-wide "Endocrine objects" selector (Islet / Cluster). The
-Trajectory tab does not use it: it fits every object with ten or more core cells (`total_cells_core` in
-`barlow_islet_features.csv`), whatever its class. `barlow_islet_features.csv` carries every label's ratio and count
+Trajectory tab does not use it: it shows the registered balanced axis over the objects with at least one typed intra β cell, whatever their class (the October fit used every object with ten or more core cells, `total_cells_core` in
+`barlow_islet_features.csv`). `barlow_islet_features.csv` carries every label's ratio and count
 in both regions; which of them feed the pseudotime graph is decided when the app fits it (owner, 2026-11-18: the
 endocrine classes in the core only, exocrine in the peri-islet band only, macrophages by Gal3, no QC class;
 `app/shiny_app/docs/trajectory.md`, "Current graph inputs"). That fit is historical: since 2026-12-04 the Trajectory tab
 reads the registered ND-referenced balanced pseudotime of the objects with a typed intra β cell: 2,039 on
-2026-12-04, 1,897 since the 2026-12-07 refit under the endocrine object class rule
+2026-12-04 (historical); generation9 has 1,876 objects from 19 subjects
 (`scripts/uniform/balanced_pseudotime.py`; `app/shiny_app/docs/trajectory.md`, sections 13 and 14).
 
-### Production release (data schema 5), 2026-10-22
+### Production release (data schema 5)
 
-A uniform root is packaged for PubApps by `scripts/build_release_data.R --schema 5` (`deploy/README.md` § 2):
+From 2026-10-22 a uniform root is packaged for PubApps by `scripts/build_release_data.R --schema 5` (`deploy/README.md` § 2):
 the five prepared tables as Parquet, the spatial tables as Parquet, the geometry as GeoPackage, `cells/`, the
-images with their XML and offsets sidecars resolved beside each linked TIFF, the passthrough files
-(`adata_ins_root.h5ad`, `barlow_islet_features.csv`, `islet_spatial_lookup.csv`, `donor_metadata.csv`,
+images with their XML and offsets sidecars resolved beside each linked TIFF, the passthrough files of the 2026-10-22 build
+(`adata_ins_root.h5ad` (historical), `barlow_islet_features.csv`, `islet_spatial_lookup.csv`, `donor_metadata.csv`,
 `uniform_release.json`, `endocrine_objects_by_donor.csv`, `protein_phenotype_rules.csv`) and the H5AD's
 `composition_embedding` / `protein_embedding` records as `summary/embedding_metadata.json`. `census.csv`,
 `cell_types/`, `image_sources.json` and `neighborhood_metrics.csv` are provenance of the root and are not
 served. The builder refuses `--schema 1` for a uniform root; the runtime (`ISLET_DATA_SCHEMA=5`) refuses a
-release that lacks any of the uniform files. The first candidate is built from v10 at commit `d55680a`
-(`tmp/ufrc-release-20261022/`; evidence in `docs/ufrc_readiness.md`).
+release that lacks any of the uniform files. The first candidate was built from v10 at commit `d55680a`
+(`tmp/ufrc-release-20261022/`; evidence in `docs/ufrc_readiness.md`). The current release data are `v33-data-20261209-bd4db94dec53`, built by the same builder from the generation9 chain above.
 
 ## Canary, 2026-10-15
 
@@ -734,6 +731,8 @@ script 1's outlines and inside the final objects).
   T1D_6551 (alpha 58 % and 52 %; T1D_6551 uses neither insulin nor somatostatin).
 
 ## Run
+
+The commands below are the October 15 chain (the output folder exists only in `/data/panc_CODEX/Islet-Explorer`); the served data are not made this way, see [the v33 generation](v33/generation/README.md).
 
 ```bash
 PY=/home/smith6jt/miniconda3/envs/scvi-env/bin/python

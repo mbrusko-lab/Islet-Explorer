@@ -1,11 +1,13 @@
 # Cell eligibility and type resolution
 
-The December 2 decision applies to all 3,525,977 segmented cells from the 20-donor v33 inventory. The cell-area minimum is inclusive at **10 µm²**. Missing nuclear outlines permit counting and typing from cell and membrane measurements. A nucleus-dependent measurement, including Ki67 status, requires a usable nuclear outline. Geometry rules for a supplied nucleus that fills the cell or rasterizes to zero still apply.
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state). The rule below is current; the status lines marked 2026-12-02 are the state of that day.
+
+The December 2 decision applies to all 3,525,977 segmented cells from the 20-donor v33 inventory (generation9 holds 3,525,894 cell outlines). The cell-area minimum is inclusive at **10 µm²**. Missing nuclear outlines permit counting and typing from cell and membrane measurements. A nucleus-dependent measurement, including Ki67 status, requires a usable nuclear outline. Geometry rules for a supplied nucleus that fills the cell or rasterizes to zero still apply.
 
 | Cohort | Cells | Use |
 |---|---:|---|
 | Previously analyzed | 2,683,540 | Carry forward the reviewed phenotype or panel-undetected label |
-| Additional cells eligible for typing | 486,190 | Count as physical cells and record the phenotype as Unresolved identity pending resolution |
+| Additional cells eligible for typing | 486,190 | Count as physical cells and record the phenotype as Unresolved identity pending resolution (2026-12-02; generation9 still records 308,512 Unresolved identity cells, `typing/verified_label_counts.json`; how many of the 486,190 were resolved is not determined here) |
 | All eligible for counting and typing | 3,169,730 | Denominator for physical-cell density and typing coverage |
 | Eligible for nucleus-required analysis | 2,850,033 | Starting denominator for nuclear endpoints, subject to endpoint-specific measurement availability |
 | Remaining geometry exclusions | 356,247 | Preserve the UUID and its failed rules in the inventory |
@@ -35,4 +37,4 @@ Open the development QuPath project to inspect registered image pixels, native c
 
 All 3,525,977 measurement rows matched the eligibility ledger by donor and UUID. Across all 319,697 eligible cells without an outline, each acquired channel had finite whole-cell and membrane values and missing nuclear and cytoplasm-specific values. The lowest per-donor, per-channel correlation between the uncompensated whole-cell raster mean and its matched QuPath reference was 0.984. [Measurement verification by donor](../data/development/cell-eligibility-20261202/measurement_verification.csv)
 
-The current deliverables implement eligibility and provide the worklist. Named-type assignments for the reopened cells are the next analysis. [Eligibility graph](../data/development/cell-eligibility-20261202/eligibility_change.png) · [Donor counts](../data/development/cell-eligibility-20261202/donor_counts.csv) · [Native project verification](../data/development/cell-eligibility-20261202/review_verification.json) · [Source audit and image evidence](../output/cell_exclusion_audit_20261202/REPORT.md)
+The current deliverables implement eligibility and provide the worklist. As of 2026-12-02, named-type assignments for the reopened cells were the next analysis (see the generation9 count above). [Eligibility graph](../data/development/cell-eligibility-20261202/eligibility_change.png) · [Donor counts](../data/development/cell-eligibility-20261202/donor_counts.csv) · [Native project verification](../data/development/cell-eligibility-20261202/review_verification.json) · [Source audit and image evidence](../output/cell_exclusion_audit_20261202/REPORT.md)

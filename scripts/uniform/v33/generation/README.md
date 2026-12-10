@@ -1,12 +1,28 @@
 # v33 generation code
 
-This folder holds the code that built the served v33 data generation, as it ran. The generation is
-`output/v33_recompute_20261204` in the data checkout. It ran on 2026-12-04 and was released as data schema 5 by
-producer commit `51daed7`. Until it was committed here, the code existed only in output folders and working
-trees.
+Current release and state: [CLAUDE.md § Current state](../../../../CLAUDE.md#current-state).
+
+This folder holds the code that built the v33 data generations, as it ran. Production serves generation9: the
+candidate is `output/v33-generation9-candidate-955321d` and the balanced pseudotime refit is
+`output/v33-generation9-balanced-955321d` (commit `955321d`; data `v33-data-20261209-bd4db94dec53`). The December 4
+generation is `output/v33_recompute_20261204` in the data checkout. It ran on 2026-12-04 and was released as data
+schema 5 by producer commit `51daed7`; it is no longer served. Until it was committed here, the code existed only in
+output folders and working trees.
 
 Since 2026-12-07 the run also takes an object call, which sets each endocrine object's class (see "Object call"
-below). Under `V33_OBJECT_RULE=served` the code reproduces the served generation.
+below). Under `V33_OBJECT_RULE=served` the code reproduces the December 4 generation, not what is served now.
+
+## Generations
+
+- **December 4 generation**: the first served v33 data (above). In this file "the December 4 generation" is the
+  generation that `V33_OBJECT_RULE=served` reproduces.
+- **Generation8** (`4b8cdc5`): the reviewed geometry and merge lineage (`dc94d4f`, `49eff87`, `dc49da0`). Its
+  balanced pseudotime covers 1,876 objects from 19 subjects.
+- **Generation9** (served): generation8 plus the hole closure `close_core` (owner, 2026-12-09; `f78d30a`, `955321d`)
+  and the 2026-12-08 label rules, released app-side in generation9 (`012f4ac`). It serves 1,137 Islets / 2,577
+  Clusters / 4,563 Singles (8,277 objects); the scientific tables hold 8,556 including 279 edge-cut objects that are
+  not served. The balanced refit covers 1,876 objects from 19 subjects.
+- **Generation10**: a candidate in progress (`output/v33-generation10-*`).
 
 ## Contents
 
@@ -74,7 +90,7 @@ does not authorize publishing.
 
 **Run on the CPU only.** harmonypy 0.2.0 moves the protein Harmony fit to CUDA whenever torch sees a GPU. The GPU
 result differs from the CPU result, by up to 5.1 in `X_protein_pca`, which changes the protein UMAP and Leiden. The
-served generation was fitted on the CPU, so the driver exports `CUDA_VISIBLE_DEVICES=` (empty). The composition
+December 4 generation was fitted on the CPU, so the driver exports `CUDA_VISIBLE_DEVICES=` (empty). The composition
 UMAP and Leiden used by the app do not depend on it.
 
 ## Object call
@@ -83,7 +99,7 @@ UMAP and Leiden used by the app do not depend on it.
 12 exclusions, with its served and final class and name, its counts and its disposition. `object_calls.py` is how
 the later steps read it.
 
-- **`served`** keeps every served class and name. The run must reproduce the served generation (see "Replay
+- **`served`** keeps every class and name of the December 4 generation. The run must reproduce that generation (see "Replay
   check").
 - **`qc-endocrine`** is the owner's rule of 2026-12-07. An object's class counts only its intra whole cells that
   pass cell QC and are Beta, Alpha, Delta or CHGA+ hormone-negative, before the edge inset. With no such cell the
@@ -91,8 +107,13 @@ the later steps read it.
   table. One cell makes a Single. Two or more make an Islet at a core area of at least 962 µm², otherwise a
   Cluster. A changed class gets a new name after the highest number of that class in the image; UUIDs never
   change. No cell is retyped.
-- Before this class call, interior rings are filled per object only within the analysis Tissue and outside every
-  other core. Edge-cut objects retain their scientific geometry; protected ring area is recorded, not filled.
+- Before this class call, the cores are closed by `close_core` (owner, 2026-12-09, generation9). It removes
+  zero-area rings, fills every interior ring including Tissue holes, and fills grid-closed bays. It refuses closures
+  that join parts, reach another core or change edge reach. The served geometry and the QuPath apply and verify
+  steps refuse any ring (`f78d30a`, `955321d`). Generation9 recorded 593 zero-area rings removed in 22 objects, 2,392
+  rings in 911 cores filled and 184 edge-cut rings preserved. (Before generation9, interior rings were filled per
+  object only within the analysis Tissue and outside every other core, and protected ring area was recorded, not
+  filled.)
   The certified QuPath export is scoped to the complete core geometry and includes pre-QC cell ROIs, so newly
   covered cells are reassociated only when at least half of their whole-cell area overlaps the filled core. Existing
   assignments and ties are not changed silently. The call binds the per-ring audit, core WKB/area edits and cell
@@ -104,7 +125,7 @@ the later steps read it.
   table and its cells are released (`object_calls.unclassed()`); `rule_class` records what its cells give.
 - **A Single holds one cell.** A counted Single whose outline holds other detections takes the whole-cell outline of
   its one qualifying cell (`outline = single_cell`), and the other detections leave it. `qupath/cell_outlines.py`
-  exports these outlines from the served generation's certified QuPath project, read without saving, before the
+  exports these outlines from the December 4 generation's certified QuPath project, read without saving, before the
   object call; the run therefore needs `V33_QUPATH`. Where the qualifying cell rings a QC-failed detection that was
   the former core, the new outline surrounds the former core instead of lying inside it.
 - **An object cut by the acquisition edge** (disposition `acquisition_edge_cut`) is excluded from all counts and is
@@ -171,7 +192,7 @@ none to the Islets): its depth in an object the image does not hold whole is not
 The release serves the generation's sources with the four registered files (`workbook_object_scores.csv`,
 `workbook_donor_scores.csv`, `workbook_model.csv`, `workbook_ready.json`) in place of the generation's.
 
-`compare_replay.py` checks a replay on the served generation against the approved fit: the starting tables, the fit,
+`compare_replay.py` checks a replay on the December 4 generation against the approved fit: the starting tables, the fit,
 the eight tables and their record must match it (see its docstring for what may differ).
 
 ## QuPath review project
@@ -180,7 +201,7 @@ the eight tables and their record must match it (see its docstring for what may 
 run after `run_generation.sh`, with the generation's variables, `V33_QUPATH` (the QuPath launcher) and
 `V33_OWNER_PROJECT` (the path the owner opens, a symbolic link), and writes `V33_RUN/qupath/`:
 
-1. `stage` copies the project the served generation's QuPath step certified (`output/v33_recompute_20261204/qupath`)
+1. `stage` copies the project the December 4 generation's QuPath step certified (`output/v33_recompute_20261204/qupath`; the current owner project is `output/v33-generation9-candidate-955321d/qupath/owner-working-project`, the symbolic link `data/development/qupath-review-v33-native`; which project generation9 staged from is not verified here)
    after checking it is unchanged, adds the three exclusion classes to its class list, and records the project the owner's
    path names now. A hierarchy with a changed byte hash is accepted only after read-only equality against the
    certificate, including object relationships, normalized cell/nucleus ROIs and measurements. Display-only settings
@@ -213,7 +234,7 @@ retired clusters; the other QuPath files are vendored (see `AS_RUN.json`).
 ## Replay check
 
 `compare_generations.py REFERENCE CANDIDATE --report OUT.json` compares every produced file of a run with the
-served generation. A file passes in one of three ways:
+December 4 generation. A file passes in one of three ways:
 
 - It is byte-identical.
 - It is equal by content after normalisation: roots, the digests of files that already passed, and timing fields.
@@ -230,7 +251,7 @@ Two kinds of reference file have no counterpart in a run, and the comparator acc
 
 ## Replay record
 
-On 2026-12-07 this code was run into a new directory on the served generation's sealed inputs, and the run reproduced
+On 2026-12-07 this code was run into a new directory on the December 4 generation's sealed inputs, and the run reproduced
 the generation:
 
 | Outcome | Files |

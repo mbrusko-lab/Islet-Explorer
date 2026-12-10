@@ -146,7 +146,7 @@ A reviewer release is pinned to one Git commit, OCI image digest, and checksumme
 release for the duration of a review round. The project will document any emergency
 security update that changes reviewer-visible behavior.
 
-If an action fails, contact the support contact given in the journal's reviewer instructions with:
+If an action fails, contact `[SUPPORT NAME / EMAIL]` with:
 
 1. Date, time, and time zone.
 2. Browser and version.

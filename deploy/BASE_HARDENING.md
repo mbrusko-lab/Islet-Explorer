@@ -1,23 +1,13 @@
 # Shiny Server base remediation
 
-**Current production status, 2026-11-04:** the display changes are active in
-`pubapps-2026-11-ui-refresh-1659c9d` at
-[Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/). The image
-security gate passed with 0 High / 0 Critical; data parity passed 25/25; full
-host hashes, the in-container schema check, and authenticated public access
-(15/15) passed. The exact deployment binding is in the
-[live receipt](../docs/evidence/pubapps_live_20261104_ui_refresh.json). The
-local review preview has been stopped, and dev remains on its separate
-strict-DuckDB release. The clean off-campus acceptance run and VM reboot test
-remain pending.
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
-**Production decision, 2026-11-02:** the owner directed the then-current build to the live production PubApp after its actual data/release/runtime checks passed. The known DuckDB finding is nonblocking through the notice's **2026-11-10 UTC** patch deadline; the owner directed development/testing of our DuckDB fix separately for dev. See [the dated release decision](../docs/duckdb_remediation_window_20261102.md). This superseded the earlier strict DuckDB hold and no-activation directions below for that release. Historical failed reports remain unchanged; data checks and other security findings still apply.
+**Current runtime:** `split-runtime-20261207-v1` (image `sha256:919eafe3…`, Node 24.22.3), live in production `split-v33-prod-bd4db94dec53-9b9d8ebd` at
+[Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/) since 2026-12-09. Its image gate passed with no High or Critical findings on 2026-12-07 and again on 2026-12-09 (see the 2026-12-07 section below). The development instance is stopped and masked (since 2026-12-09), and only production runs. The off-campus acceptance run and VM reboot test are not recorded since early November. The dated sections below are remediation records.
 
-**Earlier outcome, 2026-11-03:** production and the separate strict-DuckDB dev
-release were active and verified at that time. The production image has since
-been replaced by the November 4 UI refresh; its receipt is linked above. Dev
-remains on its strict release. The following dated base-build records document
-the security method and remain historical evidence for the source build.
+**Production decision, 2026-11-02 (historical):** the owner directed the then-current build to the live production PubApp after its actual data/release/runtime checks passed, with the known DuckDB finding treated as nonblocking through the notice's patch deadline and the fix developed separately for dev. See [the dated release decision](../docs/duckdb_remediation_window_20261102.md). Production stopped relying on that deferral on 2026-11-05 (the strict-gate runtime was promoted), and the window has expired. Failed reports from before then remain unchanged; data checks and other security findings still apply.
+
+**Earlier outcome, 2026-11-03 (historical):** production and the separate strict-DuckDB dev release were active and verified at that time. Both images have since been replaced and archived. The following dated base-build records document the security method and remain historical evidence for the source build.
 
 Historical review date: 2026-09-08, with the 2026-10-22 dependency pins below.
 These source-build records are not a substitute for each new image’s build,
@@ -205,13 +195,14 @@ Old releases are not eligible rollback targets until rebuilt and reverified.
 ## 2026-12-07: Node 24.22.3 and the WebSocket packages
 
 The image gate of `Shiny App CI` had failed since the November releases, and a
-current Grype database also fails the runtime image that dev and production run
+current Grype database also fails the runtime image that production then ran
 (`split-runtime-20261105-v2`, `sha256:e14329ba…`). Every fixable High/Critical
 finding is in the Shiny Server runtime:
 
 - Node 24.22.2 (`/opt/shiny-server/ext/node/bin/node`): seven High CVEs
   (CVE-2026-126051, -123874, -123865, -123863, -123866, -123872, -123864), fixed in
-  the November security release 24.22.3 (2026-11-10);
+  the November security release 24.22.3
+  (2026-11-10) (historical);
 - websocket-driver 0.7.5 (`/opt/shiny-server/node_modules/websocket-driver`, under
   faye-websocket 0.11.4): GHSA-v36f-rjg3-3v46 (Critical) and GHSA-c4gv-fww2-jp3r,
   GHSA-9g4r-f5gq-qjrr (High), fixed in 0.8.0; GHSA-v674-7268-hvqh and
@@ -242,7 +233,7 @@ interface.
 
 The image built from this revision on the workstation (`split-runtime-20261207-v1`,
 `sha256:919eafe3…`) passed the gate on 2026-12-07 with Syft 1.51.1, Grype 0.118.0 and
-the Grype database built that day: `RESULT=pass-no-high-or-critical`.
+the Grype database built that day: `RESULT=pass-no-high-or-critical`. The image was rescanned on 2026-12-09 with no High or Critical findings and has been the production runtime since 2026-12-09.
 
 A local container of that image then served the live dev app and data, mounted read-only
 as a split release:
@@ -257,7 +248,7 @@ as a split release:
 
 One check did not pass. A separate wait for every bound output to finish rendering timed
 out after 300 s, although the session stayed connected throughout. That wait is not part
-of the release checks, which repeat on dev before activation.
+of the release checks. For the 2026-12-09 releases (dev is masked) the checks were a loopback smoke test on the VM plus the local `check-app` runs, 37/37 standard and 54/54 expanded.
 
 ## Original base review
 
@@ -294,10 +285,11 @@ Locked inputs in [`harden-base.sh`](harden-base.sh):
 | Input | URL and SHA-256 |
 |---|---|
 | Upstream source | `https://api.github.com/repos/rstudio/shiny-server/tarball/ae268b685b234b3a97a33bf6caa28e6d395cb232`; `4a1d74aa4e2c266f4aaa04198132a017cb8b1e07ef766d163f7dec5d9dc17a62` |
-| Node v24.22.2, Linux x64 (since 2026-11-01; upstream's `.nvmrc` names v24.20.0) | `https://nodejs.org/dist/v24.22.2/node-v24.22.2-linux-x64.tar.xz`; `48cc0e21e048790e54c0cf5749c2725005313d652651c40b7a21feb9697aaf75`, verified against the [official checksum list](https://nodejs.org/dist/v24.22.2/SHASUMS256.txt) |
+| Node v24.22.3, Linux x64 (since 2026-12-07; SHA-256 `4f2b175a…66fcfb`, full value and URL in `harden-base.sh`) | see `harden-base.sh` |
+| Node v24.22.2, Linux x64 (2026-11-01 to 2026-12-07; upstream's `.nvmrc` names v24.20.0) | `https://nodejs.org/dist/v24.22.2/node-v24.22.2-linux-x64.tar.xz`; `48cc0e21e048790e54c0cf5749c2725005313d652651c40b7a21feb9697aaf75`, verified against the [official checksum list](https://nodejs.org/dist/v24.22.2/SHASUMS256.txt) |
 | Node v24.20.0, Linux x64 (until 2026-11-01) | `https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz`; `2f2c0da162318f0de47665410c7c8c2ed3d36c8f3105de4bbc61176c70a7cbf2`, verified against the [official checksum list](https://nodejs.org/dist/v24.20.0/SHASUMS256.txt) |
 
-The build uses the unmodified upstream lock, compiles TypeScript and the native
+The build uses the upstream lock plus the package pins in `deploy/shiny-server/package.json` (also body-parser 2.4.0, qs 6.16.1, follow-redirects 1.16.2, websocket-driver 0.8.3, permessage-deflate 0.2.0 and websocket-extensions 0.3.0), compiles TypeScript and the native
 POSIX addon, and requires both upstream test tiers with no skipped tests. The
 builder runs as `shiny`, matching the upstream tests' permission-denial expectations
 and the production service's unprivileged operation. It then
@@ -327,7 +319,7 @@ Local evidence before the final project commit:
   installed JavaScript tree adequately; their earlier exploratory report is not
   the remediation evidence.
 
-Reports are retained locally in `/tmp/islet-ufrc-evidence/base-remediation/`:
+Reports were retained locally in `/tmp/islet-ufrc-evidence/base-remediation/` (that path no longer exists):
 `staged-installed-sbom.json`, `staged-installed-grype.json`,
 `daily-installed-sbom.json`, `daily-installed-grype.json`, and
 `staged-build-evidence/` (test JSON, smoke result, logs, and input provenance).

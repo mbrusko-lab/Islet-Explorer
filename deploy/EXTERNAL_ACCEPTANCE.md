@@ -1,10 +1,15 @@
 # External reviewer access acceptance
 
+Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+
 Run this after UFRC configures the canonical HTTPS endpoint and whole-site Basic
 Authentication. UFRC's vhosts went live on 2026-10-23; from the campus network,
 with UFRC's temporary test account, all 15 checks passed on both hostnames that
-day (`deploy/README.md` § 4). No external pass is claimed yet: the run from a
-clean non-UF network with the real reviewer credential file is still required.
+day (`deploy/README.md` § 4). Later 15/15 runs with the project's reviewer account are
+recorded for 2026-11-04 and 2026-11-19 (production and dev); none is recorded for the
+2026-12-09 releases. No external pass is claimed: the run from a clean non-UF network
+with the real reviewer credential file is not recorded since early November and is
+still required.
 Python 3 on Linux is sufficient.
 
 Create an owner-only **0600** regular JSON file outside the checkout containing

@@ -77,7 +77,7 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/utils_stats.R](../app/shiny_app/R/utils_stats.R) | Reusable statistical/summary helpers; individual helper use spans modules, including retained optional analyses. |
 | [app/shiny_app/R/viewer_helpers.R](../app/shiny_app/R/viewer_helpers.R) | Local image discovery, safe file/URL handling, and viewer configuration. |
 | [app/shiny_app/R/workbook_analysis.R](../app/shiny_app/R/workbook_analysis.R) | Registered cohort analyses for the object embedding and donor-level summaries: method id `nd_reference_balanced_percentile`, workbook column contracts and table readers. |
-| [app/shiny_app/README.md](../app/shiny_app/README.md) | Older app introduction with stale launch/data-path examples; use root README and deploy/README for current execution. |
+| [app/shiny_app/README.md](../app/shiny_app/README.md) | Short pointer file (3 lines) to [app/shiny_app/CLAUDE.md](../app/shiny_app/CLAUDE.md) and [deploy/README.md](../deploy/README.md); the older introduction was removed. |
 | [app/shiny_app/app.R](../app/shiny_app/app.R) | Live Shiny entrypoint: top-level UI, process-wide prepared data, per-session reactives, module wiring, and common drilldown/export handlers. |
 | [app/shiny_app/docs/spatial.md](../app/shiny_app/docs/spatial.md) | Scientific and UI explanation for Spatial analyses. |
 | [app/shiny_app/docs/statistics.md](../app/shiny_app/docs/statistics.md) | Scientific explanation for the retained, disabled Statistics module. |
@@ -289,7 +289,7 @@ A separate review register records candidate assistant references and AI-feature
 | [data/donor_metadata.csv](../data/donor_metadata.csv) | Curated donor clinical/demographic metadata consumed by the application and release builder; Git-tracked exception to bulk-data ignores. |
 | [data/phenotype_gates_per_image.csv](../data/phenotype_gates_per_image.csv) | Per-image marker gate values used in scientific preparation/provenance. |
 | [data/phenotype_gates_provenance.csv](../data/phenotype_gates_provenance.csv) | Provenance for the per-image marker gates. |
-| [islet_analysis/CLAUDE.md](../islet_analysis/CLAUDE.md) | Islet aggregation/research pipeline notes; the only top-level Git-tracked entry within that otherwise ignored analysis directory. |
+| [islet_analysis/CLAUDE.md](../islet_analysis/CLAUDE.md) | Short pointer file (3 lines): the legacy 15-subject analysis lives in /data/panc_CODEX/Islet-Explorer/islet_analysis/; points to [docs/history/CLAUDE_history.md](history/CLAUDE_history.md). Still the only top-level Git-tracked entry within that otherwise ignored analysis directory. |
 | [notebooks/rebuild_trajectory.ipynb](../notebooks/rebuild_trajectory.ipynb) | Scientific trajectory rebuild/validation notebook; historical counts must be interpreted in context. |
 | [notebooks/scvi_qc_validation.ipynb](../notebooks/scvi_qc_validation.ipynb) | Single-cell latent-space and donor/cell-type QC notebook. |
 | [single_cell_analysis/CODEX_Panc_Analysis.ipynb](../single_cell_analysis/CODEX_Panc_Analysis.ipynb) | Upstream pancreatic CODEX single-cell analysis notebook. |
@@ -302,7 +302,7 @@ A separate review register records candidate assistant references and AI-feature
 
 | File | Role |
 |---|---|
-| [app/shiny_app/restart.txt](../app/shiny_app/restart.txt) | Retired shiny-server restart marker (historical); excluded from the production image context. Service lifecycle is the Quadlet unit. |
+| app/shiny_app/ (shiny-server restart marker) | Retired shiny-server restart marker file; deleted 2026-12-10 (the release-artifact filter still excludes it by name). Service lifecycle is the Quadlet unit. |
 | [archive/README.md](../archive/README.md) | Explains why archived code/notes are retained and which files remain active elsewhere. |
 | [archive/docs/HANDOFF_2026-07-25_shiny-correctness-pass.md](../archive/docs/HANDOFF_2026-07-25_shiny-correctness-pass.md) | Historical correctness-pass record, superseded by later handoffs. |
 | [archive/misc/FileReview.txt](../archive/misc/FileReview.txt) | Historical implementation summary. |

@@ -6,15 +6,16 @@
 # nearest Islet **or Cluster**. The *Distance to* control picks one; the default is the nearest Islet. The card has
 # two views:
 #
-# * **Density**: the distance distribution of the chosen cells (all cells, one phenotype or one marker's positive
-#   cells), per donor status. Bins are 160 equal steps of a symmetric-log axis T(x) = sign(x)·log10(1 + |x|/25),
+# * **Density**: the distance distribution of the chosen cells (all cells, one cell type or one marker's positive
+#   cells), per subject status. Bins are 160 equal steps of a symmetric-log axis T(x) = sign(x)·log10(1 + |x|/25),
 #   from lo = min(0.1st percentile of the chosen cells, −50 µm) to 200 µm. Each bin is smoothed with a Gaussian of
 #   sd 5 µm in physical distance, reflected at lo and 200 µm, and divided by the bin's width in µm. With
 #   *Proportion*, it is also divided by the status's total analysed cells.
 # * **Composition**: in zero-anchored 5 µm bins from lo = min(max(0.5th percentile of the chosen cells, −100), −30)
-#   to 200 µm, each chosen phenotype's (or marker's) cells as a share of **all** the bin's cells, per status.
+#   to 200 µm, each chosen cell type's (or marker's) cells as a share of **all** the bin's cells, per status.
 #
-# Cells are pooled across donors; there is no per-donor weighting. App reference: `export_spatial.R` drives
+# The cell types offered are established cell types only; the "all cells" setting and the bin totals count
+# every analysed cell, as in the app. Cells are pooled across subjects; there is no per-subject weighting. App reference: `export_spatial.R` drives
 # `dist_profile_data()` (DuckDB backend) for the ten settings listed in `sp_dist_settings.csv`.
 
 # %%
@@ -36,37 +37,45 @@ display(S[['ptype', 'mode', 'item', 'norm', 'dist_col', 'statuses', 'lo']])
 # %% [markdown]
 # ## 1. The choices offered
 #
-# *Phenotype* mode lists the data's phenotypes, less `NON_IMMUNE_LABELS` (the four endocrine classes and
-# "Exocrine") and the four hidden labels. *Marker* mode lists every `*_pos` flag.
+# *Phenotype* mode lists the data's cell labels, less `NON_IMMUNE_LABELS` (the four endocrine classes and
+# "Exocrine") and the catch-all labels the app hides. *Marker* mode lists every `*_pos` flag.
 
 # %%
-HIDDEN = {'Endocrine', 'Immune', 'Panel undetected', 'Unresolved identity'}
+HIDDEN = {l for l in set(cells.phenotype) if not is_established([l])[0]}
+check('choices', 'data labels that are not established types are all catch-alls', sorted(HIDDEN), HIDDEN <= set(CATCH_ALL_LABELS))
 NON_IMMUNE = {'Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative', 'Exocrine'}
 mine_ph = sorted(set(cells.phenotype) - HIDDEN - NON_IMMUNE)
-check('choices', 'phenotype choices = data phenotypes − hidden − NON_IMMUNE_LABELS', f'{len(mine_ph)}',
+check('choices', 'cell-type choices = data labels − catch-alls − NON_IMMUNE_LABELS', f'{len(mine_ph)}',
       mine_ph == sorted(items[items['mode'] == 'phenotype'].item))
+check('choices', 'every cell-type choice is an established type', '', is_established(items[items['mode'] == 'phenotype'].item).all())
 check('choices', 'marker choices = every *_pos flag', f'{len(POS)}',
       sorted(p[:-4] for p in POS) == sorted(items[items['mode'] == 'marker'].item))
-note('choices', 'phenotype choices that are exocrine (NON_IMMUNE_LABELS has "Exocrine", which matches no label)',
+note('choices', 'cell-type choices that are exocrine (NON_IMMUNE_LABELS has "Exocrine", which matches no label)',
      [p for p in mine_ph if p in ('Acinar cell', 'Ductal cell')])
 
 # %% [markdown]
 # ## 2. The two distances
 #
-# Measurements of the two distance columns against each cell's region (core = inside an object; peri = the 0–20 µm
-# band; tissue = the rest). Every object is an Islet or a Cluster, so the distance to the nearest Islet can only be
+# Measurements of the two distance columns against each cell's region (intra = inside an object, stored as
+# `core`; peri = the 0–20 µm band; tissue = the rest). Every object is an Islet or a Cluster, so the distance to the nearest Islet can only be
 # greater than or equal to the distance to the nearest Islet or Cluster.
 
 # %%
 check('distances', 'both distances finite for every cell', '', np.isfinite(cells[['signed_dist', 'signed_dist_islet']]).all().all())
+# The app's queries keep only cells whose chosen distance is finite (`isfinite(<distance>)`); so does every recount below.
+nf = cells.assign(**{c: ~np.isfinite(cells[c]) for c in ('signed_dist', 'signed_dist_islet')}).groupby('cell_region')[['signed_dist', 'signed_dist_islet']].sum()
+note('distances', 'cells without a finite distance, by region (signed_dist, signed_dist_islet)',
+     {('intra' if r == 'core' else r): tuple(int(v) for v in nf.loc[r]) for r in nf.index})
 d = cells.signed_dist_islet - cells.signed_dist
+d = d[np.isfinite(d)]                                     # cells with both distances finite
 note('distances', 'signed_dist_islet − signed_dist: share < 0 / = 0 / > 0',
      [round(float((d < -1e-9).mean()), 4), round(float((d.abs() <= 1e-9).mean()), 4), round(float((d > 1e-9).mean()), 4)])
 R = cells.groupby('cell_region')[['signed_dist', 'signed_dist_islet']].describe(percentiles=[.01, .5, .99]).T
-display(R.round(2))
+display(R.round(2).rename(columns={'core': 'intra'}))
+REGION_NAME = {'core': 'intra', 'peri': 'peri', 'tissue': 'tissue'}
 for reg, lo_, hi_ in (('core', -np.inf, 0), ('peri', 0, 20), ('tissue', 20, np.inf)):
     x = cells.loc[cells.cell_region == reg, 'signed_dist']
-    note('distances', f'{reg}: share of cells with signed_dist in [{lo_}, {hi_}]', round(float(((x >= lo_) & (x <= hi_)).mean()), 5))
+    note('distances', f'{REGION_NAME[reg]}: share of cells with signed_dist in [{lo_}, {hi_}]', round(float(((x >= lo_) & (x <= hi_)).mean()), 5))
 
 fig, axes = plt.subplots(1, 2, figsize=(15, 4.5))
 T = lambda x: np.sign(x) * np.log10(1 + np.abs(x) / 25)
@@ -74,7 +83,7 @@ ticks = np.array([-500, -200, -100, -50, -20, -10, 0, 10, 20, 50, 100, 200, 500,
 for ax, col in zip(axes, ('signed_dist', 'signed_dist_islet')):
     for reg, c in (('core', '#CC6633'), ('peri', '#4477AA'), ('tissue', '#999999')):
         x = cells.loc[cells.cell_region == reg, col]
-        ax.hist(T(x), bins=200, histtype='step', color=c, lw=1.4, label=f'{reg} ({len(x):,})', log=True)
+        ax.hist(T(x), bins=200, histtype='step', color=c, lw=1.4, label=f'{REGION_NAME[reg]} ({len(x):,})', log=True)
     ax.set_xticks(T(ticks), ticks); ax.axvline(0, color=INK, lw=.8); ax.axvline(T(20), color=INK, lw=.8, ls=':')
     ax.set(xlabel=f'{col} (µm, symmetric-log axis)', ylabel='cells (log)', title=col); ax.legend(fontsize=8)
 plt.tight_layout(); plt.show()
@@ -94,6 +103,7 @@ def subset(df, mode, item):
 def density(sid):
     s = S.loc[sid]; sts = s.statuses.split('|')
     base = cells[cells.donor_status.isin(sts)].rename(columns={s.dist_col: 'd'})
+    base = base[np.isfinite(base.d)]                      # the app's isfinite(<distance>) predicate
     tot = base.groupby('donor_status').size()
     sub = subset(base, s['mode'], s['item'])
     lo = min(np.quantile(sub.d, .001), -50.0)
@@ -126,7 +136,7 @@ for sid in S.index[S.ptype == 'density']:
     check('density', f'{sid}: raw and smoothed density = app', f'max rel. Δ {max(rel(m.raw_dens, m.raw_dens_app), rel(m.dens, m.dens_app)):.1e}',
           max(rel(m.raw_dens, m.raw_dens_app), rel(m.dens, m.dens_app)) < 1e-8)
     mass = (mine.dens * mine.width).groupby(mine.donor_status).sum() / (mine.n.groupby(mine.donor_status).sum() /
-                                                                    (cells[cells.donor_status.isin(mine.donor_status.unique())].groupby('donor_status').size() if S.loc[sid, 'norm'] == 'prop' else 1))
+                                                                    (cells[cells.donor_status.isin(mine.donor_status.unique()) & np.isfinite(cells[S.loc[sid, 'dist_col']])].groupby('donor_status').size() if S.loc[sid, 'norm'] == 'prop' else 1))
     note('density', f'{sid}: smoothed area / binned area per status (kernel mass kept inside the range)', mass.round(6).to_dict())
 
 # %% [markdown]
@@ -162,6 +172,7 @@ plt.tight_layout(); plt.show()
 def composition(sid):
     s = S.loc[sid]; sts = s.statuses.split('|'); its = s['item'].split('|')
     base = cells[cells.donor_status.isin(sts)].rename(columns={s.dist_col: 'd'})
+    base = base[np.isfinite(base.d)]                      # the app's isfinite(<distance>) predicate
     sel = pd.concat([subset(base, s['mode'], it) for it in its])
     sel = sel[~sel.index.duplicated()]
     lo = min(max(np.quantile(sel.d, .005), -100.0), -30.0)
@@ -189,22 +200,22 @@ for sid in S.index[S.ptype == 'composition']:
           (m.n == m.n_app).all() and (m.total == m.total_app).all() and np.allclose(m.val, m.val_app, rtol=1e-12, atol=0))
 lo, mine, base = COMP['comp_pheno_prop']
 shown = mine.groupby(['donor_status', 'binx']).n.sum() / mine.groupby(['donor_status', 'binx']).total.first()
-note('composition', 'comp_pheno_prop: share of each bin\'s cells that belongs to a listed phenotype (min / median / max over bins)',
+note('composition', 'comp_pheno_prop: share of each bin\'s cells that belongs to a listed cell type (min / median / max over bins)',
      [round(float(shown.min()), 3), round(float(shown.median()), 3), round(float(shown.max()), 3)])
 un = base.phenotype.isin(HIDDEN).groupby([base.donor_status, base.binx]).mean()
-note('composition', 'share of each bin\'s cells that are hidden labels (Panel undetected, Unresolved identity, Endocrine, Immune): min / median / max',
+note('composition', f'share of each bin\'s cells with a catch-all label ({", ".join(sorted(HIDDEN))}), not drawn: min / median / max',
      [round(float(un.min()), 3), round(float(un.median()), 3), round(float(un.max()), 3)])
+note('composition', 'cells with a catch-all label in the composition range, all statuses', f'{int(base.phenotype.isin(HIDDEN).sum()):,}')
 
 # %% [markdown]
-# ### Composition by distance, one panel per phenotype or marker
+# ### Composition by distance, one panel per cell type or marker
 #
-# The app stacks each 5 µm bin's shares; here every phenotype (or marker) has its own panel and its own
-# y-scale, with one step line per donor status, so small shares stay readable. Bins where a status has
-# no cell of the item are drawn at 0. Denominator: all cells in the bin, as in the app. For the phenotype
-# setting, two more panels show what the app does not draw: endocrine cells (any endocrine label; outside the
-# border, at positive distances, they measure proximity to other endocrine objects and are not a cell type)
-# and unclassified cells (the hidden labels plus the 82 Vascular cells: there is no Vascular class, so the
-# app's Vascular item is moved here). Solid line: the Islet border; dotted line: the 20 µm band edge.
+# The app stacks each 5 µm bin's shares; here every cell type (or marker) has its own panel and its own
+# y-scale, with one step line per subject status, so small shares stay readable. Bins where a status has
+# no cell of the item are drawn at 0. Denominator: all cells in the bin, as in the app. For the cell-type
+# setting, one more panel shows what the app does not draw: endocrine cells (any endocrine label; outside the
+# border, at positive distances, they measure proximity to other endocrine objects and are not a cell type).
+# Solid line: the Islet border; dotted line: the 20 µm band edge.
 
 # %%
 for sid in ('comp_pheno_prop', 'comp_marker_prop'):
@@ -212,8 +223,8 @@ for sid in ('comp_pheno_prop', 'comp_marker_prop'):
     is_pheno = S.loc[sid, 'mode'] != 'marker'
     bins = base.groupby('donor_status').binx.unique()
     if is_pheno:
-        its = [i for i in its if i not in NOT_A_CLASS]
-    panels = its + (['endocrine cells', 'unclassified (incl. Vascular)'] if is_pheno else [])
+        check('composition', f'{sid}: every item drawn is an established type', '', is_established(its).all())
+    panels = its + (['endocrine cells'] if is_pheno else [])
     fig, axes = panel_grid(len(panels), ncols=5, w=4.2, h=2.9)
     for ax, it in zip(axes, panels):
         for st in STATUSES:
@@ -223,8 +234,6 @@ for sid in ('comp_pheno_prop', 'comp_marker_prop'):
             bs = base[base.donor_status == st]
             if it == 'endocrine cells':
                 v = bs.phenotype.isin(ENDOCRINE_LABELS).groupby(bs.binx).mean().reindex(idx)
-            elif it.startswith('unclassified'):
-                v = bs.phenotype.isin(HIDDEN - {'Endocrine'} | set(NOT_A_CLASS)).groupby(bs.binx).mean().reindex(idx)
             else:
                 v = g[g.item == it].set_index('binx').val.reindex(idx, fill_value=0)
             ax.step((idx + .5) * 5, 100 * v.to_numpy(), where='mid', color=STATUS_COLOR[st], lw=1.4)
@@ -239,7 +248,7 @@ for sid in ('comp_pheno_prop', 'comp_marker_prop'):
     for ax in axes[::5]: ax.set_ylabel('% of the bin\'s cells' if is_pheno else '% of the bin\'s cells positive')
     for ax in axes[-5:]: ax.set_xlabel('distance to nearest Islet border (µm)')
     status_legend(fig)
-    fig.suptitle(f'{sid}: ' + ('phenotype composition by 5 µm bin' if is_pheno else 'marker-positive shares by 5 µm bin (a cell can be positive for several)')
+    fig.suptitle(f'{sid}: ' + ('cell-type composition by 5 µm bin' if is_pheno else 'marker-positive shares by 5 µm bin (a cell can be positive for several)')
                  + ' — each panel on its own scale', x=.01, ha='left', fontsize=11)
     plt.tight_layout(rect=(0, 0, 1, .96)); plt.show()
 

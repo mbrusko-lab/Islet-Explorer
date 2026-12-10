@@ -2,17 +2,17 @@
 # # 11 · Trajectory tab: the scatter, its trend lines and the status strips
 #
 # The scatter plots one value per fitted object (y) against its registered pseudotime (x).
-# The y value comes from one of three modes:
+# The Y axis offers two measures (owner, 2026-12-09: there is no cell-type fraction Y axis):
 #
-# | mode | value | source |
+# | Y axis | value | source |
 # |---|---|---|
-# | fraction (default) | 100 × numerator / denominator for one of 30 registered classes | `barlow_islet_features.csv` |
-# | ratio | log1p(cells of a type / max(typed intra endocrine cells, 1)) | `barlow_islet_features.csv` |
-# | marker | mean marker value of the intra cells (0–1) | `adata_ins_root.h5ad` X |
+# | cell-type ratio (default) | log1p(cells of a type / max(typed intra endocrine cells, 1)) | `barlow_islet_features.csv` |
+# | marker expression | mean marker value of the intra cells (0–1) | `adata_ins_root.h5ad` X |
 #
-# The trend lines are R `loess` (span 0.75, degree 2, weights = donor weight), overall and
-# per disease state. The three strips under the scatter show, per state, the share of the
-# state's donor weight that falls in each of 25 equal bins of the axis.
+# The default is the Beta cell ratio counted in the intra region. The trend lines are R `loess`
+# (span 0.75, degree 2, weights = subject weight), overall or per disease state (default: per
+# state, with the 95 % band on). The three strips under the scatter show, per state, the share
+# of the state's subject weight that falls in each of 25 equal bins of the axis.
 #
 # Every value is recomputed here in Python and compared with what the app's own R code
 # produced on this data root (`app_reference/export_trajectory.R`, run under
@@ -29,10 +29,11 @@ obj['case_id'] = obj.case_id.astype(str)
 obj['islet_id'] = obj.case_id + '_' + obj.object_key
 feat = pd.read_csv(DATA / 'barlow_islet_features.csv', low_memory=False)
 REF = app_reference('trajectory')
-app_frac = pd.read_csv(REF / 'traj_fraction_values.csv', low_memory=False)
 app_ratio = pd.read_csv(REF / 'traj_ratio_values.csv', low_memory=False)
 app_marker = pd.read_csv(REF / 'traj_marker_values.csv', low_memory=False)
-app_loess = pd.read_csv(REF / 'traj_loess_beta_input.csv')
+app_loess = pd.read_csv(REF / 'traj_loess_default.csv')
+fallback = pd.read_csv(REF / 'traj_y_mode_fallback.csv')
+REGION_TEXT = {'core': 'intra', 'peri': 'peri', 'both': 'intra + peri'}
 print(len(obj), 'fitted objects;', feat.shape, 'feature table')
 
 # %% [markdown]
@@ -54,95 +55,22 @@ check('join', 'n_endocrine_core = sum of the four typed endocrine classes', 'all
 X['pt'] = X.pseudotime_rank
 
 # %% [markdown]
-# ## 2. Fraction mode: all 30 registered classes
+# ## 2. Y-axis measures
 #
-# * **Endocrine input** (β, α, δ, CHGA⁺ hormone-negative): intra count / typed intra endocrine cells.
-# * **Immune input** (CD8a T, CD4 T, B, Macrophage Gal3⁺/⁻): (intra + peri) count / all intra + peri cells.
-# * **Applicable class** in a region (intra, peri, intra + peri): the region's count over the
-#   region's cells outside the five immune input classes.
-#
-# Value = 100 × numerator / denominator; NA where the denominator is not above 0.
+# The app offers the cell-type ratio and marker expression; a request for the retired fraction
+# measure falls back to the ratio.
 
 # %%
-IMMUNE_IN = [r['source_class'] for r in ready['inputs'] if r['half'] == 'immune']
-HALF = {r['source_class']: r['half'] for r in ready['inputs']}
-REG = {'intra': ['core'], 'peri': ['peri'], 'intra+peri': ['core', 'peri']}
-
-def fraction(row, T):
-    cls = row['source_class']
-    if row['role'] == 'input':
-        if HALF[cls] == 'endocrine':
-            num, den = T[f'n_core_{cls}'], T['n_endocrine_core']
-        else:
-            num = T[f'n_core_{cls}'] + T[f'n_peri_{cls}']
-            den = T.total_cells_core + T.total_cells_peri
-    else:
-        r = REG[row['region']]
-        num = sum(T[f'n_{x}_{cls}'] for x in r)
-        den = sum(T[f'total_cells_{x}'] for x in r) - sum(T[f'n_{x}_{c}'] for x in r for c in IMMUNE_IN)
-    num, den = num.astype(float), den.astype(float)
-    return pd.DataFrame({'value': np.where(den > 0, 100 * num / den.where(den > 0), np.nan), 'numerator': num,
-                         'denominator': den})
-
-rows = []
-fres = pd.DataFrame(ready['feature_results'])
-for _, row in fres.iterrows():
-    f = fraction(row, X)
-    a = app_frac[app_frac.feature == row['feature']].set_index('combined_islet_id')
-    mine = f.set_index(X.islet_id)
-    common = mine.index.intersection(a.index)
-    d = (mine.loc[common, 'value'] - a.loc[common, 'value']).abs()
-    rows.append(dict(feature=row['feature'], role=row['role'], n_app=len(a), n_python=int(mine.value.notna().sum()),
-                     max_abs_diff=float(d.max()), num_ok=bool(np.allclose(mine.loc[common, 'numerator'], a.loc[common, 'numerator'])),
-                     den_ok=bool(np.allclose(mine.loc[common, 'denominator'], a.loc[common, 'denominator'])),
-                     zero_den=int((mine.denominator <= 0).sum()), pct_present=float((mine.value > 0).mean() * 100),
-                     registered_pct_present=row['percent_objects_present']))
-F = pd.DataFrame(rows)
-check('fraction', 'app rows per feature = fitted objects', sorted(F.n_app.unique()), (F.n_app == len(obj)).all())
-check('fraction', 'values equal the app for all 30 features', float(F.max_abs_diff.max()), (F.max_abs_diff < 1e-9).all())
-check('fraction', 'numerators and denominators equal the app', 'all', F.num_ok.all() and F.den_ok.all())
-check('fraction', 'no zero denominator among fitted objects', int(F.zero_den.sum()), F.zero_den.sum() == 0)
-check('fraction', '% objects present = registered percent_objects_present',
-      float((F.pct_present - F.registered_pct_present).abs().max()), np.allclose(F.pct_present, F.registered_pct_present, atol=1e-9))
-
-fig, axes = plt.subplots(1, 2, figsize=(14, 7.5), sharey=True)
-y = np.arange(len(F))
-axes[0].barh(y, F.pct_present, color=[REF_COLOR if r == 'input' else INK for r in F.role])
-axes[0].set(yticks=y, yticklabels=F.feature, xlabel='% of fitted objects with the class present',
-            title='presence per feature (purple: score inputs)')
-axes[1].barh(y, np.maximum(F.max_abs_diff, 1e-18), color='#1a9850')
-axes[1].set(xscale='log', xlim=(1e-18, 1), xlabel='max |Python − app| (floor 1e-18)', title='agreement with the app')
-axes[0].invert_yaxis(); plt.tight_layout(); plt.show()
-F
+check('y axis', 'a requested fraction Y axis is drawn as the cell-type ratio', fallback.to_dict('records'),
+      (fallback.used == 'ratio').all())
 
 # %% [markdown]
-# ### Distributions of the fraction values by disease state
+# ## 3. Cell-type ratio
 #
-# One panel per feature: the per-object values of each state (objects, not donors). Many
-# values sit at exactly 0 or 100 %; the share at 0 is printed in each panel.
-
-# %%
-nf = len(fres); nc = 6; nr = int(np.ceil(nf / nc))
-fig, axes = plt.subplots(nr, nc, figsize=(18, 2.6 * nr))
-for ax, (_, row) in zip(axes.flat, fres.iterrows()):
-    v = fraction(row, X).value
-    for k, s in enumerate(STATUSES):
-        vs = v[(X.donor_status == s).to_numpy()].dropna()
-        ax.violinplot(vs, positions=[k], showextrema=False, widths=.8)['bodies'][0].set(color=STATUS_COLOR[s], alpha=.5)
-        ax.scatter(k, vs.median(), color=STATUS_COLOR[s], marker=STATUS_MARKER[s], zorder=3)
-        ax.text(k, -8, f'{(vs == 0).mean():.0%}', ha='center', fontsize=6.5, color=MUTED)
-    ax.set_title(row['feature'], fontsize=8); ax.set_xticks(range(3), STATUSES, fontsize=7); ax.set_ylim(-12, 105)
-for ax in axes.flat[nf:]:
-    ax.axis('off')
-fig.suptitle('fraction values (%) by state; marker = median, grey = share at 0', y=1.0)
-plt.tight_layout(); plt.show()
-
-# %% [markdown]
-# ## 3. Ratio mode
-#
-# value = log1p(n / max(n_endocrine_core, 1)), with n summed over the region (core, peri or
-# both) and over the members of an aggregate ("All T cells" = CD4 + CD8a; the macrophage
-# split by Gal3 stays separate while its checkbox is on).
+# value = log1p(n / max(n_endocrine_core, 1)), with n summed over the region where cells are
+# counted (intra, peri (0–20 µm) or intra + peri) and over the members of an aggregate
+# ("All T cells" = CD4 + CD8a; the macrophage split by Gal3 stays separate while its checkbox
+# is on). Every cell type the app offers is an established type or an aggregate of them.
 
 # %%
 MEMBERS = {'All T cells': ['CD4 Tcell', 'CD8a Tcell'], 'All macrophages': ['Macrophage_LGALS3+', 'Macrophage_LGALS3-']}
@@ -157,9 +85,12 @@ for (reg, ty), a in app_ratio.groupby(['region', 'type']):
     rr.append(dict(region=reg, type=ty, n=len(a), max_abs_diff=float((v.loc[a.index] - a.value).abs().max()),
                    pct_zero=float((v == 0).mean() * 100)))
 R = pd.DataFrame(rr)
+check('ratio', 'every cell type offered is an established type (or an aggregate of them)',
+      sorted(set(R.type[~is_established(R.type)])), is_established(R.type).all())
 check('ratio', 'every ratio choice equals the app', f'{len(R)} choices, max diff {R.max_abs_diff.max():.2e}',
       (R.max_abs_diff < 1e-9).all() and (R.n == len(obj)).all())
-piv = R.pivot(index='type', columns='region', values='pct_zero')
+piv = R.pivot(index='type', columns='region', values='pct_zero').reindex(columns=list(REGION_TEXT))
+piv.columns = [REGION_TEXT[c] for c in piv.columns]
 fig, ax = plt.subplots(figsize=(6, .32 * len(piv) + 1))
 im = ax.imshow(piv, cmap='Greys', vmin=0, vmax=100, aspect='auto')
 for (i, j), v in np.ndenumerate(piv.to_numpy()):
@@ -194,7 +125,7 @@ bp = ax.boxplot([Xm[c].dropna() for c in Xm.columns], showfliers=False, patch_ar
 for p in bp['boxes']:
     p.set(facecolor='#dddddd')
 ax.set_xticks(range(1, Xm.shape[1] + 1), Xm.columns, rotation=90)
-ax.set(ylabel='intra mean on the cohort scale', title='marker values of the 2,039 fitted objects')
+ax.set(ylabel='intra mean on the cohort scale', title=f'marker values of the {len(obj):,} fitted objects')
 ax2 = ax.twinx(); ax2.plot(range(1, Xm.shape[1] + 1), 100 * Xm.isna().mean(), 'o', color='#b2182b')
 ax2.set_ylabel('% NA (red)', color='#b2182b'); ax2.grid(False)
 plt.show()
@@ -202,21 +133,22 @@ plt.show()
 # %% [markdown]
 # ## 5. The default scatter and its trend lines
 #
-# Default: **Endocrine Beta [input]** against the percentile, colored by disease state, trend
-# lines per state with 95 % bands (here the band is shown; in the app it is off by default).
-# The trend is R `loess(y ~ x, weights = donor_weight, span = 0.75)` predicted at 80 points;
-# the band is ± se × t(0.975, df). `skmisc.loess` wraps the same netlib code and reproduces
-# the curve. Its standard error for a weighted fit is computed differently: it changes when
-# all weights are multiplied by a constant, whereas R's `predict.loess` standard error does
-# not (checked on this release: weights ×1, ×2039 and ×10⁶ give identical R bands, and the
-# unweighted R band is of the same size). The band drawn here is therefore the app's band
-# from the R export and is not independently recomputed; the ratio of the two is reported.
+# Default: the **Beta cell** ratio counted in the intra region against the percentile, points of
+# one size (3.7), colored by disease state, trend lines per state with their 95 % bands (the
+# band is on by default). The trend is R `loess(y ~ x, weights = donor_weight, span = 0.75)`
+# predicted at 80 points; the band is ± se × t(0.975, df). `skmisc.loess` wraps the same netlib
+# code and reproduces the curve. Its standard error for a weighted fit is computed differently:
+# it changes when all weights are multiplied by a constant, whereas R's `predict.loess`
+# standard error does not. The band drawn here is therefore the app's band from the R export
+# and is not independently recomputed; the ratio of the two is reported.
 
 # %%
 from skmisc.loess import loess as Loess
 from scipy import stats as st
-row = fres.set_index('feature').loc['Beta cell [input]'].to_dict(); row['source_class'] = 'Beta cell'
-X['beta_input'] = fraction(row, X).value.to_numpy()
+X['beta_ratio'] = np.log1p(X['n_core_Beta cell'].fillna(0) / np.maximum(X.n_endocrine_core, 1)).to_numpy()
+a0 = app_ratio[app_ratio.feature == 'core|Beta cell'].set_index('combined_islet_id')
+check('trend', 'default Y (Beta cell ratio, intra) equals the app', f"{(X.set_index('islet_id').beta_ratio.loc[a0.index] - a0.value).abs().max():.1e}",
+      np.allclose(X.set_index('islet_id').beta_ratio.loc[a0.index], a0.value))
 
 def loess_curve(x, y, w, span=.75, n=80):
     lo = Loess(x, y, weights=w, span=span, degree=2, family='gaussian')
@@ -225,22 +157,21 @@ def loess_curve(x, y, w, span=.75, n=80):
     p = lo.predict(grid, stderror=True)
     return pd.DataFrame(dict(x=grid, y=p.values, ci=p.stderr * st.t.ppf(.975, p.df)))
 
-curves = {'overall': loess_curve(X.pt.values, X.beta_input.values, X.donor_weight.values)}
+curves = {'overall': loess_curve(X.pt.values, X.beta_ratio.values, X.donor_weight.values)}
 for s in STATUSES:
     m = (X.donor_status == s).to_numpy()
-    curves[s] = loess_curve(X.pt.values[m], X.beta_input.values[m], X.donor_weight.values[m])
+    curves[s] = loess_curve(X.pt.values[m], X.beta_ratio.values[m], X.donor_weight.values[m])
 fig, axes = plt.subplots(1, 2, figsize=(15, 5), gridspec_kw=dict(width_ratios=[2, 1]))
 for s in STATUSES:
     m = X.donor_status == s
-    axes[0].scatter(X.pt[m], X.beta_input[m], s=4 + 2 * np.sqrt(X.total_cells_core[m]), alpha=.35,
-                    color=STATUS_COLOR[s], label=s, linewidths=0)
+    axes[0].scatter(X.pt[m], X.beta_ratio[m], s=3.7 ** 2, alpha=.4, color=STATUS_COLOR[s], label=s, linewidths=0)
     c = curves[s]; ab = app_loess[app_loess.group == s]
     axes[0].fill_between(ab.x, ab.y - ab.ci, ab.y + ab.ci, color=STATUS_COLOR[s], alpha=.15)
     axes[0].plot(c.x, c.y, color=STATUS_COLOR[s], lw=2)
-    a = app_loess[app_loess.group == s]
-    axes[0].plot(a.x, a.y, ls=':', color=INK, lw=1)
-axes[0].set(xlabel='pseudotime (donor-balanced percentile)', ylabel='Endocrine Beta (% of typed intra endocrine cells)',
-            title='scatter with per-state LOESS (dotted: app curve)')
+    axes[0].plot(ab.x, ab.y, ls=':', color=INK, lw=1)
+axes[0].set(xlabel='pseudotime (subject-balanced percentile)',
+            ylabel='Beta cell ratio, intra (log1p per intra endocrine cell)',
+            title='scatter with per-state LOESS and 95 % band (dotted: app curve)')
 axes[0].legend()
 for k in curves:
     a = app_loess[app_loess.group == k]
@@ -255,21 +186,23 @@ for k, c in curves.items():
     note('trend', f'LOESS {k}: app band / skmisc band (min-max)', f'{(a.ci / c.ci).min():.4f}-{(a.ci / c.ci).max():.4f}')
 
 # %% [markdown]
-# ### Per-donor view of the same values
+# ### Per-subject view of the same values
 #
-# Each donor's objects and its donor-weighted LOESS-free summary: donor median value at the
-# donor median percentile. A trend that rests on one donor shows as a single donor cloud.
+# Each subject's objects and a LOESS-free summary: the subject's median value at its median
+# percentile.
 
 # %%
 order = sorted(X.case_id.unique(), key=lambda d: (STATUSES.index(X.loc[X.case_id == d, 'donor_status'].iloc[0]), int(d)))
 fig, axes = plt.subplots(4, 5, figsize=(18, 12), sharex=True, sharey=True)
+for ax in axes.flat[len(order):]:
+    ax.axis('off')
 for ax, d in zip(axes.flat, order):
     m = X.case_id == d; s = X.loc[m, 'donor_status'].iloc[0]
-    ax.scatter(X.pt[~m], X.beta_input[~m], s=2, color='#e6e6e6')
-    ax.scatter(X.pt[m], X.beta_input[m], s=6, color=STATUS_COLOR[s], alpha=.6)
-    ax.plot(X.pt[m].median(), X.beta_input[m].median(), 'D', color=INK)
+    ax.scatter(X.pt[~m], X.beta_ratio[~m], s=2, color='#e6e6e6')
+    ax.scatter(X.pt[m], X.beta_ratio[m], s=6, color=STATUS_COLOR[s], alpha=.6)
+    ax.plot(X.pt[m].median(), X.beta_ratio[m].median(), 'D', color=INK)
     ax.set_title(f'{d} ({s}), n={m.sum()}', fontsize=9)
-fig.supxlabel('pseudotime'); fig.supylabel('Endocrine Beta (%)')
+fig.supxlabel('pseudotime'); fig.supylabel('Beta cell ratio, intra')
 plt.tight_layout(); plt.show()
 
 # %% [markdown]
@@ -288,7 +221,7 @@ check('score scale', 'x on the score scale = registered pseudotime_raw', float((
 # ## 7. Status strips
 #
 # 25 equal bins over the range of x, right-closed with the first bin closed on both sides.
-# For state s and bin b: share = Σ donor weight of s-objects in b / Σ donor weight of
+# For state s and bin b: share = Σ subject weight of s-objects in b / Σ subject weight of
 # s-objects. Fill intensity is share / max share of that state.
 
 # %%
@@ -313,18 +246,18 @@ axes[0].grid(False)
 for s in STATUSES:
     axes[1].step(mid, 100 * share[s], where='mid', color=STATUS_COLOR[s], label=s)
     axes[2].step(mid, count[s], where='mid', color=STATUS_COLOR[s], label=s)
-axes[1].set(ylabel='% of the state\'s donor weight'); axes[1].legend()
+axes[1].set(ylabel='% of the state\'s subject weight'); axes[1].legend()
 axes[2].set(ylabel='objects (unweighted)', xlabel='pseudotime (percentile)')
 plt.tight_layout(); plt.show()
 
-# donor composition of each bin: how many donors supply the weight
+# subjects of each bin: how many subjects supply the weight
 donor_bins = X.assign(bin=b).groupby(['bin', 'donor_status']).case_id.nunique().unstack(fill_value=0).reindex(columns=STATUSES)
 fig, ax = plt.subplots(figsize=(13, 3))
 for s in STATUSES:
     ax.step(mid, donor_bins[s].reindex(range(25), fill_value=0), where='mid', color=STATUS_COLOR[s], label=s)
-ax.set(ylabel='donors in bin', xlabel='pseudotime', title='number of donors contributing to each strip bin'); ax.legend()
+ax.set(ylabel='subjects in bin', xlabel='pseudotime', title='number of subjects contributing to each strip bin'); ax.legend()
 plt.show()
-share.assign(lower=brks[:-1], upper=brks[1:])
+display(share.assign(lower=brks[:-1], upper=brks[1:]))
 
 # %%
 summarize_checks('11 scatter and strips')

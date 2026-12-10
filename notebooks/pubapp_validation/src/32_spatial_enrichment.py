@@ -1,19 +1,20 @@
 # %% [markdown]
 # # 32 · Spatial tab: phenotype composition & enrichment card
 #
-# The card shows, for each phenotype it lists, **one value per donor**: the mean over the donor's served objects of
-# one object-level measure. It also shows a summary of those donor means per donor status: either the median with
-# the IQR or the mean ± SEM. The *Region / Measure* control picks the object measure:
+# The card shows, for each cell type it lists, **one value per subject**: the mean over the subject's served
+# objects of one object-level measure. It also shows a summary of those subject means per subject status: either
+# the median with the IQR or the mean ± SEM. The card lists established cell types only. The *Region / Measure*
+# control picks the object measure:
 #
 # | setting | object measure | source |
 # |---|---|---|
-# | Peri, baseline *Cohort* | enrichment z = (k − f·n) / √(f·n), with f the cohort share of the phenotype | `enrich_z_*` in `islets.parquet` |
-# | Peri, baseline *Own tissue* | the same z, with f the donor's share of the phenotype among its tissue cells | `own_tissue_enrich_z()` at run time |
-# | Core | intra proportion | `prop_*` |
+# | Peri, baseline *Cohort* | enrichment z = (k − f·n) / √(f·n), with f the cohort share of the cell type | `enrich_z_*` in `islets.parquet` |
+# | Peri, baseline *Own tissue* | the same z, with f the subject's share of the cell type among its tissue cells | `own_tissue_enrich_z()` at run time |
+# | Intra | intra proportion | `prop_*` |
 # | Peri proportion | proportion of the 0–20 µm band | `peri_prop_*` |
 #
-# Here k is the phenotype's cells in the object's band and n is all the band's cells. The card has two
-# plots: a bar chart (summary bar, interval, one point per donor) and a donors × phenotypes heatmap. The bar
+# Here k is the cell type's cells in the object's band and n is all the band's cells. The card has two
+# plots: a bar chart (summary bar, interval, one point per subject) and a subjects × cell types heatmap. The bar
 # chart's "fit 99 %" axis and the heatmap's colour limit (the 95th percentile of |value|) are display rules and
 # are checked here as well.
 #
@@ -35,42 +36,44 @@ app_es = pd.read_csv(REF / 'sp_enrich_summary.csv')
 app_lim = pd.read_csv(REF / 'sp_enrich_limits.csv')
 comp = read_parquet('summary/islets.parquet'); comp['case_id'] = comp['Case ID'].astype(str)
 CD = str(DATA / 'spatial' / 'cell_distance.parquet')
-print(f'{len(comp):,} served objects, {comp.case_id.nunique()} donors; {len(opts)} phenotype options, {len(labs)} on the card')
+print(f'{len(comp):,} served objects, {comp.case_id.nunique()} subjects; {len(opts)} cell-type options, {len(labs)} on the card')
 
 # %% [markdown]
-# ## 1. Which phenotypes the card lists
+# ## 1. Which cell types the card lists
 #
-# The options are the `enrich_z_*` columns of `islets.parquet`. The app's display filter removes Endocrine,
-# Immune, Panel undetected and Unresolved identity. The card then leaves out `NON_IMMUNE_LABELS`
+# The options are the `enrich_z_*` columns of `islets.parquet`. The app's display filter removes the
+# catch-all labels (the labels it shows as "Unclassified"). The card then leaves out `NON_IMMUNE_LABELS`
 # (Beta, Alpha, Delta, CHGA+ hormone-negative and "Exocrine").
 
 # %%
-HIDDEN = {'Endocrine', 'Immune', 'Panel undetected', 'Unresolved identity'}
 NON_IMMUNE = ['Beta cell', 'Alpha cell', 'Delta cell', 'CHGA+ hormone-negative', 'Exocrine']
 ez = [c for c in comp.columns if c.startswith('enrich_z_')]
 safe2label = {s: l for s, l in zip(opts.safe, opts.label)}
-mine = sorted(c[len('enrich_z_'):].replace('plus', '+').replace('_', ' ') for c in ez)
-mine = [m for m in mine if m not in HIDDEN]
-check('options', 'options = enrich_z_* columns minus the four hidden labels', f'{len(mine)} vs {len(opts)}',
-      sorted(mine) == sorted(opts.label.str.replace('_', ' ')))
-check('options', 'card phenotypes = options minus NON_IMMUNE_LABELS', f'{len(labs)}',
+stored = sorted(c[len('enrich_z_'):].replace('plus', '+').replace('_', ' ') for c in ez)
+stored = [{'Macrophage LGALS3+': 'Macrophage_LGALS3+', 'Macrophage LGALS3-': 'Macrophage_LGALS3-'}.get(m, m) for m in stored]
+HIDDEN = sorted(m for m in stored if not is_established([m])[0])
+check('options', 'enrich_z_* labels that are not established types are all catch-alls', HIDDEN, set(HIDDEN) <= set(CATCH_ALL_LABELS))
+mine = [m for m in stored if m not in HIDDEN]
+check('options', 'options = enrich_z_* columns minus the catch-all labels', f'{len(mine)} vs {len(opts)}',
+      sorted(mine) == sorted(opts.label))
+check('options', 'every option is an established type', '', is_established(opts.label).all())
+check('options', 'card cell types = options minus NON_IMMUNE_LABELS', f'{len(labs)}',
       sorted(set(opts.label) - set(NON_IMMUNE)) == sorted(labs))
-note('options', 'NON_IMMUNE_LABELS entries that match no phenotype', [l for l in NON_IMMUNE if l not in set(opts.label)])
-note('options', 'card phenotypes that are exocrine or stromal (not immune)',
-     [l for l in labs if l in ('Acinar cell', 'Ductal cell', 'Fibroblast', 'Stromal', 'Vascular', 'Neural',
+note('options', 'NON_IMMUNE_LABELS entries that match no cell type', [l for l in NON_IMMUNE if l not in set(opts.label)])
+note('options', 'card cell types that are exocrine or stromal (not immune)',
+     [l for l in labs if l in ('Acinar cell', 'Ductal cell', 'Fibroblast', 'Stromal', 'Neural',
                                'Endothelium Blood Vessel', 'Endothelium Lymphatic')])
-print('card phenotypes:', ', '.join(f'{l} ("{text.get(l, l)}")' for l in labs))
+print('card cell types:', ', '.join(f'{l} ("{text.get(l, l)}")' for l in labs))
 
 # %% [markdown]
 # ## 2. The stored band enrichment z and its cohort baseline
 #
-# For each phenotype, solving z = (k − f·n)/√(f·n) for f on every object recovers the f the build used.
-# The check confirms it is one constant, then compares it with the phenotype's share of (a) all analysed cells
-# (core + band + tissue) and (b) tissue cells only, both from `cell_distance.parquet`. For (a), the numerator is
+# For each cell type, solving z = (k − f·n)/√(f·n) for f on every object recovers the f the build used.
+# The check confirms it is one constant, then compares it with the cell type's share of (a) all analysed cells
+# (intra + band + tissue) and (b) tissue cells only, both from `cell_distance.parquet`. For (a), the numerator is
 # computed two ways: every cell carrying the label, and every cell except the Neural and Stromal cells whose
-# subtype is "undetermined" (`identity_resolution` = broad_lineage_only: 52 Neural, 378 Stromal). The 82 Vascular
-# cells are also broad-lineage-only and are kept in the second count. The band proportion
-# `peri_prop_*` is checked against k / n.
+# subtype is "undetermined" (`identity_resolution` = broad_lineage_only; counts printed below). The band
+# proportion `peri_prop_*` is checked against k / n.
 
 # %%
 cnt = duckdb.sql(f"select phenotype, cell_region, subtype_status, count(*) as n from '{CD}' group by 1, 2, 3").df()
@@ -78,7 +81,9 @@ N_ALL = cnt.n.sum()
 f_all = cnt.groupby('phenotype').n.sum() / N_ALL
 drop = cnt.phenotype.isin(['Neural', 'Stromal']) & (cnt.subtype_status == 'undetermined')
 f_asg = cnt[~drop].groupby('phenotype').n.sum() / N_ALL
-print('subtype-undetermined cells by label and region'); display(cnt[cnt.subtype_status == 'undetermined'].groupby(['phenotype', 'cell_region']).n.sum().unstack(fill_value=0))
+und = cnt[(cnt.subtype_status == 'undetermined') & is_established(cnt.phenotype)]
+print('subtype-undetermined cells of established labels, by label and region')
+display(und.groupby(['phenotype', 'cell_region']).n.sum().unstack(fill_value=0).rename(columns={'core': 'intra'}))
 tis = cnt[cnt.cell_region == 'tissue'].groupby('phenotype').n.sum(); f_tis = tis / tis.sum()
 n = comp.total_cells_peri.astype(float)
 rows = []
@@ -95,9 +100,9 @@ F = pd.DataFrame(rows).set_index('phenotype')
 F['rel_diff_vs_all'] = (F.f_implied_max - F.share_all_cells).abs() / F.share_all_cells
 F['rel_diff_vs_assigned'] = (F.f_implied_max - F.share_all_assigned).abs() / F.share_all_assigned
 display(F.round(6))
-check('cohort z', 'one implied cohort share per phenotype (max/min − 1 < 1e-9)', '',
+check('cohort z', 'one implied cohort share per cell type (max/min − 1 < 1e-9)', '',
       ((F.f_implied_max / F.f_implied_min - 1) < 1e-9).all())
-check('cohort z', 'cohort share = label cells, less undetermined-subtype Neural/Stromal, / all analysed cells (core + band + tissue)',
+check('cohort z', 'cohort share = label cells, less undetermined-subtype Neural/Stromal, / all analysed cells (intra + band + tissue)',
       f'max rel. Δ {F.rel_diff_vs_assigned.max():.1e}', (F.rel_diff_vs_assigned < 1e-6).all())
 note('cohort z', 'labels whose cohort share differs from (all cells carrying the label) / all cells',
      F.index[F.rel_diff_vs_all > 1e-6].tolist())
@@ -105,7 +110,7 @@ note('cohort z', 'undetermined-subtype Neural + Stromal cells: in the denominato
 check('cohort z', 'peri_prop_* = peri_count_* / total_cells_peri', f'max |Δ| {F.peri_prop_vs_k_over_n.max():.1e}',
       (F.peri_prop_vs_k_over_n < 1e-12).all())
 note('cohort z', 'objects with no band cells (z undefined)', int((n == 0).sum()))
-note('cohort z', 'baselines: cohort = share of ALL cells (incl. objects and bands); own tissue = share of the donor\'s TISSUE cells',
+note('cohort z', 'baselines: cohort = share of ALL cells (incl. objects and bands); own tissue = share of the subject\'s TISSUE cells',
      'see table: share_all_cells vs share_tissue_cells')
 
 fig, ax = plt.subplots(figsize=(7, 6))
@@ -118,10 +123,10 @@ ax.set(xscale='log', yscale='log', xlabel='share of tissue cells, cohort (%)', y
 plt.tight_layout(); plt.show()
 
 # %% [markdown]
-# ## 3. Donor means, recomputed
+# ## 3. Subject means, recomputed
 #
 # For each setting: the object measure (stored, or the own-tissue z computed here from `cell_distance.parquet`'s
-# tissue cells per donor), then the mean over each donor's objects with a finite value.
+# tissue cells per subject), then the mean over each subject's objects with a finite value.
 
 # %%
 dtis = duckdb.sql(f"select cast(case_id as varchar) as case_id, phenotype, count(*) as n from '{CD}' "
@@ -144,18 +149,18 @@ for st, kind in SETTINGS.items():
         m['cell_type'] = o.label; m['setting'] = st; mine.append(m)
 mine = pd.concat(mine)
 J = mine.merge(app_dv, on=['setting', 'cell_type', 'case_id'], how='outer', suffixes=('', '_app'), indicator=True)
-check('donor means', 'same (setting, phenotype, donor) rows as the app', J._merge.value_counts().to_dict(), (J._merge == 'both').all())
+check('subject means', 'same (setting, cell type, subject) rows as the app', J._merge.value_counts().to_dict(), (J._merge == 'both').all())
 for st in SETTINGS:
     d = J[J.setting == st]; dd = np.nanmax(np.abs(d.value - d.value_app))
-    check('donor means', f'{st}: donor means = app', f'max |Δ| {dd:.1e}, {len(d)} rows', dd < 1e-9)
-check('donor means', 'donor status = app', '', (J.donor_status == J.donor_status_app).all())
-note('donor means', 'objects per donor (min / median / max)', comp.groupby('case_id').size().describe()[['min', '50%', 'max']].tolist())
+    check('subject means', f'{st}: subject means = app', f'max |Δ| {dd:.1e}, {len(d)} rows', dd < 1e-9)
+check('subject means', 'subject status = app', '', (J.donor_status == J.donor_status_app).all())
+note('subject means', 'objects per subject (min / median / max)', comp.groupby('case_id').size().describe()[['min', '50%', 'max']].tolist())
 
 # %% [markdown]
 # ## 4. Summaries and display limits
 #
 # Median with the 25th–75th percentiles (linear interpolation, R type 7), or the mean ± SEM, of each status's
-# donor means. Bar-chart limits: `plot_axis_upper` (99th percentile, applied to both tails; ≥ 20 values,
+# subject means. Bar-chart limits: `plot_axis_upper` (99th percentile, applied to both tails; ≥ 20 values,
 # max > 1.25 × q, limit 1.1 × q or 1.05 × the largest summary). Heatmap colour limit: the 95th percentile of the values (of
 # |value| for the peri settings). Values beyond the limit are drawn at full colour.
 
@@ -214,13 +219,10 @@ for st in SETTINGS:
 # %% [markdown]
 # ## 5. The card's plots, redrawn
 #
-# Bar = median of donor means; whisker = IQR; points = donors. One panel per setting. Owner rule: there is no
-# Vascular class (its 82 cells are unclassified), so the app's Vascular entry is checked above but not drawn or
-# tested below.
+# Bar = median of subject means; whisker = IQR; points = subjects. One panel per setting.
 
 # %%
-note('owner rule', 'card entries not drawn or tested (not a cell class)', [l for l in labs if l in NOT_A_CLASS])
-labs = [l for l in labs if l not in NOT_A_CLASS]
+check('card', 'every card cell type is an established type', sorted(set(np.array(labs)[~is_established(labs)])), is_established(labs).all())
 fig, axes = plt.subplots(4, 1, figsize=(16, 17))
 ylab = {'peri_cohort': 'band enrichment z (cohort)', 'peri_own': 'band enrichment z (own tissue)',
         'core_cohort': 'intra proportion', 'peri_prop_cohort': 'band (0–20 µm) proportion'}
@@ -240,9 +242,9 @@ for ax, st in zip(axes, SETTINGS):
     if pd.notna(r.axis_upper):
         pad = .03 * (r.axis_upper - r.axis_lower); ax.set_ylim(r.axis_lower - pad, r.axis_upper + pad)
         off = ((d.value > r.axis_upper) | (d.value < r.axis_lower)).sum()
-        ax.set_title(f'{ylab[st]} — axis fitted to 99 % of donor values ({off} donor values off scale)', fontsize=10)
+        ax.set_title(f'{ylab[st]} — axis fitted to 99 % of subject values ({off} subject values off scale)', fontsize=10)
     else:
-        ax.set_title(f'{ylab[st]} — every donor value on scale', fontsize=10)
+        ax.set_title(f'{ylab[st]} — every subject value on scale', fontsize=10)
     ax.axhline(0, color=MUTED, lw=.8)
     ax.set_xticks(range(len(labs)), [text.get(l, l) for l in labs], rotation=20, ha='right', fontsize=8)
     ax.set_ylabel(ylab[st])
@@ -250,7 +252,7 @@ from matplotlib.patches import Patch
 axes[0].legend(handles=[Patch(color=STATUS_COLOR[s], alpha=.55, label=s) for s in STATUSES], ncol=3, fontsize=8, loc='upper left'); plt.tight_layout(); plt.show()
 
 # %% [markdown]
-# ### Heatmap: donors × phenotypes (band enrichment z, cohort and own tissue)
+# ### Heatmap: subjects × cell types (band enrichment z, cohort and own tissue)
 #
 # Colour limit = the app's 95th-percentile limit; values beyond it are outlined.
 
@@ -268,15 +270,15 @@ for ax, st in zip(axes, ('peri_cohort', 'peri_own')):
         ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, fill=False, ec=INK, lw=1.2))
     ax.set_xticks(range(len(labs)), [text.get(l, l) for l in labs], rotation=40, ha='right', fontsize=8)
     ax.set_yticks(range(len(M)), [f'{c} ({status_of[c]})' for c in M.index], fontsize=8); ax.grid(False)
-    plt.colorbar(im, ax=ax, shrink=.6, label=f'donor mean z (colour limit ±{lim:.3g})')
+    plt.colorbar(im, ax=ax, shrink=.6, label=f'subject mean z (colour limit ±{lim:.3g})')
     ax.set_title(f'{ylab[st]}: {int((np.abs(M.values) > lim).sum())} cells beyond the limit (outlined)', fontsize=10)
 plt.tight_layout(); plt.show()
 
 # %% [markdown]
-# ### Cohort vs own-tissue baseline, per donor
+# ### Cohort vs own-tissue baseline, per subject
 #
-# The two z values for each donor and phenotype. They differ by the baseline share only (all analysed cells of the
-# cohort vs the donor's tissue cells).
+# The two z values for each subject and cell type. They differ by the baseline share only (all analysed cells of
+# the cohort vs the subject's tissue cells).
 
 # %%
 W = mine[mine.setting.isin(['peri_cohort', 'peri_own'])].pivot_table(index=['case_id', 'donor_status', 'cell_type'],
@@ -295,10 +297,10 @@ for ax in axes[len(labs):]: ax.axis('off')
 axes[0].legend(fontsize=7); plt.tight_layout(); plt.show()
 
 # %% [markdown]
-# ## 6. Status comparison on the donor means (Kruskal–Wallis)
+# ## 6. Status comparison on the subject means (Kruskal–Wallis)
 #
-# The card itself reports no test. This is the Kruskal–Wallis p across ND / Aab+ / T1D on the donor means, per
-# setting and phenotype, with BH adjustment within each setting. Statistics only.
+# The card itself reports no test. This is the Kruskal–Wallis p across ND / Aab+ / T1D on the subject means, per
+# setting and cell type, with BH adjustment within each setting. Statistics only.
 
 # %%
 from statsmodels.stats.multitest import multipletests
@@ -312,7 +314,7 @@ for st in SETTINGS:
     KW[st, 'p_BH'] = pd.Series(multipletests(p.fillna(1), method='fdr_bh')[1], index=p.index).where(p.notna())
 KW = pd.DataFrame(KW); display(KW.round(4))
 for st in SETTINGS:
-    note('status test', f'{st}: phenotypes with KW p < 0.05 / p_BH < 0.05',
+    note('status test', f'{st}: cell types with KW p < 0.05 / p_BH < 0.05',
          f"{KW.index[KW[(st, 'p')] < .05].tolist()} / {KW.index[KW[(st, 'p_BH')] < .05].tolist()}")
 
 # %%

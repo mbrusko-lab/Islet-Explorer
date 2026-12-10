@@ -8,9 +8,13 @@
 # numeric outputs that come straight from the registered tables:
 #
 # * the status line above the scatter (`traj_status`),
-# * the **Pseudotime by donor** box plot (`traj-workbook-donors`),
-# * the feature-test line under the scatter (`traj_feature_stats`), which formats registered
-#   test results that the release does not let anyone recompute.
+# * the **Pseudotime by subject** box plot,
+# * the registered feature tests (the "Download feature tests CSV" button under the scatter),
+#   results that the release does not let anyone recompute.
+#
+# Served trajectory: the registered ND-referenced balanced pseudotime of generation 9,
+# 1,876 of the 3,713 eligible objects (those with at least one typed intra β cell) from 19
+# subjects, each subject 1/19 of the axis.
 #
 # How the producer computed the score from cell counts is reproduced step by step in
 # `../balanced_pseudotime_walkthrough.ipynb` (method `nd_reference_balanced_percentile`).
@@ -59,19 +63,20 @@ check('method', 'nine score inputs, four endocrine and five immune', inputs.half
       len(inputs) == 9 and (inputs.half == 'endocrine').sum() == 4)
 display(inputs)
 guards = pd.json_normalize(ready['guards']) if isinstance(ready['guards'], list) else pd.DataFrame([ready['guards']])
-guards.T.head(40)
+display(guards.T.head(40))
 
 # %% [markdown]
-# ## 3. Donor weights
+# ## 3. Subject weights
 #
-# Each donor carries 1/20 of the axis: every fitted object of a donor has the same weight
-# and a donor's weights sum to 1/20.
+# Each subject carries 1/n of the axis (n = subjects with a fitted object; 19 here): every
+# fitted object of a subject has the same weight (`donor_weight`) and a subject's weights sum
+# to 1/n.
 
 # %%
 wsum = obj.groupby('case_id').donor_weight.agg(['sum', 'nunique', 'size'])
 n_d = obj.case_id.nunique()
-check('weights', 'one weight value per donor', int(wsum['nunique'].max()), (wsum['nunique'] == 1).all())
-check('weights', 'every donor sums to 1/n_donors', float((wsum['sum'] - 1 / n_d).abs().max()),
+check('weights', 'one weight value per subject', int(wsum['nunique'].max()), (wsum['nunique'] == 1).all())
+check('weights', 'every subject sums to 1/n subjects', float((wsum['sum'] - 1 / n_d).abs().max()),
       np.allclose(wsum['sum'], 1 / n_d, atol=1e-12))
 STATUS_OF = obj.groupby('case_id').donor_status.first().to_dict()
 ORDER = sorted(STATUS_OF, key=lambda d: (STATUSES.index(STATUS_OF[d]), int(d)))
@@ -79,10 +84,10 @@ wsum = wsum.loc[ORDER]
 fig, axes = plt.subplots(1, 2, figsize=(13, 3.6))
 cols = [STATUS_COLOR[STATUS_OF[d]] for d in ORDER]
 axes[0].bar(range(n_d), wsum['size'], color=cols)
-axes[0].set(title='fitted objects per donor', ylabel='objects', xticks=range(n_d))
+axes[0].set(title='fitted objects per subject', ylabel='objects', xticks=range(n_d))
 axes[0].set_xticklabels(ORDER, rotation=90)
 axes[1].bar(range(n_d), wsum['sum'], color=cols); axes[1].axhline(1 / n_d, color=INK, ls='--', lw=1)
-axes[1].set(title='sum of donor weights (dashed: 1/20)', xticks=range(n_d), ylim=(0, 1.3 / n_d))
+axes[1].set(title=f'sum of subject weights (dashed: 1/{n_d})', xticks=range(n_d), ylim=(0, 1.3 / n_d))
 axes[1].set_xticklabels(ORDER, rotation=90)
 plt.tight_layout(); plt.show()
 
@@ -91,7 +96,7 @@ plt.tight_layout(); plt.show()
 #
 # * `pseudotime_raw` (the score) is the mean of the endocrine and immune half-scores, rounded
 #   to 9 decimals.
-# * `pseudotime_rank` (the percentile on the x axis) is the donor-weighted mid-rank
+# * `pseudotime_rank` (the percentile on the x axis) is the subject-weighted mid-rank
 #   percentile of the score: the weight of the objects with a smaller score plus half the
 #   weight of the objects with the same score.
 
@@ -107,7 +112,7 @@ def weighted_percentile(score, weight):
 
 pct = weighted_percentile(obj.pseudotime_raw.to_numpy(), obj.donor_weight.to_numpy())
 resid = pct - obj.pseudotime_rank.to_numpy()
-check('score', 'pseudotime_rank = donor-weighted mid-rank percentile', float(np.abs(resid).max()),
+check('score', 'pseudotime_rank = subject-weighted mid-rank percentile', float(np.abs(resid).max()),
       np.abs(resid).max() <= 1e-9 * 1.001)
 ties = obj.pseudotime_raw.duplicated(keep=False).sum()
 note('score', 'objects sharing a score with another object', int(ties))
@@ -163,7 +168,7 @@ note('flags', 'objects outside the ND size range', int(obj.outside_nd_size_range
 # ## 6. Status line (`traj_status`)
 #
 # The app prints: eligible objects (`ready$n_composition_objects`) | objects on the axis
-# (finite registered pseudotime among the H5AD objects) | donors, each 1/n of the axis.
+# (finite registered pseudotime among the H5AD objects) | subjects, each 1/n of the axis.
 
 # %%
 import anndata
@@ -175,36 +180,36 @@ check('status line', 'every registered object is among the H5AD objects', len(m)
 check('status line', 'H5AD qupath_object_id = registered object_uuid', 'all matched rows',
       (m.qupath_object_id.astype(str) == m.object_uuid.astype(str)).all())
 expected = (f"{ready['n_composition_objects']:,} eligible objects | {len(m):,} on the axis "
-            f"(at least one typed intra β cell) | {n_d} donors, each 1/{n_d} of the axis")
+            f"(at least one typed intra β cell) | {n_d} subjects, each 1/{n_d} of the axis")
 ref = app_reference('trajectory')
 app_text = (ref / 'traj_texts.txt').read_text()
 print(expected)
 check('status line', 'recomputed text appears in the app output', 'match', expected in app_text)
 
 # %% [markdown]
-# ## 7. Pseudotime by donor
+# ## 7. Pseudotime by subject
 #
-# One box per donor over its fitted objects' percentiles. Quartiles and whiskers are drawn by
+# One box per subject over its fitted objects' percentiles. Quartiles and whiskers are drawn by
 # plotly.js in the browser; here they are numpy linear quartiles. The overlaid marker is the
-# registered donor median, and the tick label carries the share of the donor's composition
+# registered subject median, and the tick label carries the share of the subject's composition
 # objects that are on the axis.
 
 # %%
 per = obj.groupby('case_id').pseudotime_rank.agg(n='size', median='median', q25=lambda v: v.quantile(.25),
                                                 q75=lambda v: v.quantile(.75))
 dr = donors_reg.set_index('case_id').loc[per.index]
-check('donors', 'n_objects per donor = registered', int((per.n - dr.n_objects).abs().sum()), (per.n == dr.n_objects).all())
-check('donors', 'median percentile per donor = registered', float((per['median'] - dr.median_pseudotime).abs().max()),
+check('subjects', 'n_objects per subject = registered', int((per.n - dr.n_objects).abs().sum()), (per.n == dr.n_objects).all())
+check('subjects', 'median percentile per subject = registered', float((per['median'] - dr.median_pseudotime).abs().max()),
       np.allclose(per['median'], dr.median_pseudotime, atol=1e-12))
-check('donors', 'q25/q75 per donor = registered', float(max((per.q25 - dr.q25_pseudotime).abs().max(),
+check('subjects', 'q25/q75 per subject = registered', float(max((per.q25 - dr.q25_pseudotime).abs().max(),
       (per.q75 - dr.q75_pseudotime).abs().max())),
       np.allclose(per.q25, dr.q25_pseudotime, atol=1e-9) and np.allclose(per.q75, dr.q75_pseudotime, atol=1e-9))
 comp_n = obj_all.assign(case_id=obj_all.case_id.astype(str)).groupby('case_id').size()
 share = per.n / comp_n.loc[per.index]
-check('donors', 'retained_share = fitted / composition objects', float((share - dr.retained_share).abs().max()),
+check('subjects', 'retained_share = fitted / composition objects', float((share - dr.retained_share).abs().max()),
       np.allclose(share, dr.retained_share))
 sc = obj.groupby('case_id').pseudotime_raw.median()
-check('donors', 'median score per donor = registered', float((sc - dr.median_score).abs().max()),
+check('subjects', 'median score per subject = registered', float((sc - dr.median_score).abs().max()),
       np.allclose(sc, dr.median_score, atol=1e-9))
 
 fig, ax = plt.subplots(figsize=(13, 4.3))
@@ -213,22 +218,25 @@ bp = ax.boxplot(data, positions=range(n_d), widths=.6, patch_artist=True, showfl
 for patch, d in zip(bp['boxes'], ORDER):
     patch.set(facecolor=STATUS_COLOR[STATUS_OF[d]] + '44', edgecolor=STATUS_COLOR[STATUS_OF[d]])
 ax.scatter(range(n_d), donors_reg.set_index('case_id').loc[ORDER, 'median_pseudotime'], marker='D', color=INK, zorder=3,
-           label='registered donor median')
+           label='registered subject median')
 ax.set_xticks(range(n_d), [f'{d}\n{round(100 * share[d])}%' for d in ORDER])
-ax.set(ylim=(0, 1), ylabel='pseudotime (donor-balanced percentile)', title='Pseudotime by donor (fitted objects)')
+ax.set(ylim=(0, 1), ylabel='pseudotime (subject-balanced percentile)', title='Pseudotime by subject (fitted objects)')
 ax.legend(loc='upper left'); plt.show()
 
 
 # %% [markdown]
-# ## 8. Registered feature tests (`traj_feature_stats`)
+# ## 8. Registered feature tests (the feature tests CSV)
 #
-# The line under the scatter formats `ready$feature_results`. Within each donor with at least
+# The Y axis offers the cell-type ratio (default) and marker expression; neither is tested
+# against the score, and the line under the scatter says so. The "Download feature tests CSV"
+# button under the scatter writes `ready$feature_results`. Within each subject with at least
 # 15 objects (5 with the class present), the producer computed the partial correlation of the
 # class fraction's size-matched normal score with the score, controlling for log cell count
-# and log intra area. Across donors it applied a Wilcoxon signed-rank test and
-# Benjamini–Hochberg over the estimable features. The per-donor correlations are not in the
-# release, so the tests cannot be recomputed here. The plot shows what the app reports, and
-# the BH step is re-applied to the registered p values.
+# and log intra area. Across subjects it applied a Wilcoxon signed-rank test and
+# Benjamini–Hochberg over the estimable features. The per-subject correlations are not in the
+# release, so the tests cannot be recomputed here. The plot shows what the CSV reports, and
+# the BH step is re-applied to the registered p values. Every tested class is an established
+# cell type.
 
 # %%
 fres = pd.DataFrame(ready['feature_results'])
@@ -238,18 +246,21 @@ q = multipletests(est.p_value, method='fdr_bh')[1]
 check('feature tests', 'BH q recomputed from the registered p values', float(np.abs(q - est.q_value).max()),
       np.allclose(q, est.q_value, atol=1e-12))
 note('feature tests', 'features not estimable', fres.loc[~fres.estimable.astype(bool), 'feature'].tolist())
+tested = fres.feature.str.replace(r' \[[^]]+\]$', '', regex=True)
+check('feature tests', 'every tested class is an established cell type', sorted(set(tested[~is_established(tested)])),
+      is_established(tested).all())
 est = est.sort_values('median_partial_r')
 fig, axes = plt.subplots(1, 2, figsize=(14, .28 * len(est) + 1.5), sharey=True)
 y = np.arange(len(est))
 axes[0].barh(y, est.median_partial_r, color=['#b2182b' if v > 0 else '#2166ac' for v in est.median_partial_r])
-axes[0].set(yticks=y, yticklabels=est.feature, xlabel='median within-donor partial r', title='registered effect')
+axes[0].set(yticks=y, yticklabels=est.feature, xlabel='median within-subject partial r', title='registered effect')
 axes[0].axvline(0, color=INK, lw=.8)
 axes[1].scatter(-np.log10(est.p_value), y, color=INK, label='p')
 axes[1].scatter(-np.log10(est.q_value), y, marker='|', s=120, color=REF_COLOR, label='BH q')
 axes[1].axvline(-np.log10(.05), color=MUTED, ls='--', lw=1)
 axes[1].set(xlabel='−log10 value', title='registered p and q (dashed: 0.05)'); axes[1].legend()
 plt.tight_layout(); plt.show()
-fres
+display(fres)
 
 # %%
 summarize_checks('10 registered axis')

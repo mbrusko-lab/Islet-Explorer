@@ -21,9 +21,12 @@ pd <- load_shared_prepared_data()
 all_markers <- NULL
 
 testServer(trajectory_server, args = list(prepared = reactive(pd), selected_islet = reactiveVal(NULL),
-  forced_image = reactiveVal(NULL), active_tab = reactive("Trajectory")), {
-  session$setInputs(traj_y_mode = "fraction", traj_fraction_feature = "Beta cell [input]", pt_scale = "percentile",
-                    traj_show_trend = "by_donor", traj_trend_ci = TRUE)
+  forced_image = reactiveVal(NULL), active_tab = reactive("Trajectory"),
+  macrophage_markers = reactiveVal("LGALS3")), {   # app.R: macrophage_markers <- reactiveVal("LGALS3")
+  # The app's defaults (owner, 2026-12-09): Y axis = cell-type ratio (Beta cell, intra), trends by subject
+  # status with the 95% CI band on. There is no cell-type fraction Y axis.
+  session$setInputs(traj_y_mode = "ratio", traj_ratio_region = "core", traj_ratio_type = "Beta cell",
+                    pt_scale = "percentile", traj_show_trend = "by_donor", traj_trend_ci = TRUE)
   ready <- workbook_analysis()$ready
   keep <- c("combined_islet_id", "case_id", "islet_key", "donor_status", "pt", "value", "numerator",
             "denominator", "total_cells", "islet_diam_um", "donor_weight", "leiden_0.3", "leiden_0.5",
@@ -34,28 +37,27 @@ testServer(trajectory_server, args = list(prepared = reactive(pd), selected_isle
     d <- as.data.frame(d)
     d <- d[, intersect(keep, names(d)), drop = FALSE]; d$feature <- tag; d
   }
-  # every fraction feature
-  feats <- unlist(balanced_feature_choices(ready), use.names = FALSE)
-  frac <- do.call(rbind, lapply(feats, function(f) { session$setInputs(traj_fraction_feature = f); grab(f) }))
-  w(frac, "traj_fraction_values.csv")
-  # LOESS trends for the default feature, overall and per status
-  session$setInputs(traj_fraction_feature = "Beta cell [input]")
-  d <- as.data.frame(traj_data_clean())
-  tr <- list(overall = plot_loess_curve(d$pt, d$value, d$donor_weight, se = TRUE))
-  for (s in c("ND", "Aab+", "T1D")) { m <- d$donor_status == s
-    tr[[s]] <- plot_loess_curve(d$pt[m], d$value[m], d$donor_weight[m], se = TRUE) }
-  w(do.call(rbind, lapply(names(tr), function(k) cbind(group = k, tr[[k]]))), "traj_loess_beta_input.csv")
-  # score scale
-  session$setInputs(pt_scale = "score"); w(grab("Beta cell [input]"), "traj_score_scale.csv")
-  session$setInputs(pt_scale = "percentile")
-  # ratio mode, every region and type
+  # A requested "fraction" Y axis (no longer offered) and the mode the server uses for it
+  session$setInputs(traj_y_mode = "fraction")
+  w(data.frame(requested = "fraction", used = y_mode()), "traj_y_mode_fallback.csv")
   session$setInputs(traj_y_mode = "ratio")
+  # ratio mode, every region and type
   rat <- list()
   for (reg in c("core", "peri", "both")) for (ty in phenotype_selectable(barlow_ratio_types("LGALS3", reg))) {
     session$setInputs(traj_ratio_region = reg, traj_ratio_type = ty)
     rat[[paste(reg, ty)]] <- grab(paste0(reg, "|", ty))
   }
   w(do.call(rbind, rat), "traj_ratio_values.csv")
+  # LOESS trends of the default Y (Beta cell ratio, intra), overall and per status, with the 95% band
+  session$setInputs(traj_ratio_region = "core", traj_ratio_type = "Beta cell")
+  d <- as.data.frame(traj_data_clean())
+  tr <- list(overall = plot_loess_curve(d$pt, d$value, d$donor_weight, se = TRUE))
+  for (s in c("ND", "Aab+", "T1D")) { m <- d$donor_status == s
+    tr[[s]] <- plot_loess_curve(d$pt[m], d$value[m], d$donor_weight[m], se = TRUE) }
+  w(do.call(rbind, lapply(names(tr), function(k) cbind(group = k, tr[[k]]))), "traj_loess_default.csv")
+  # score scale
+  session$setInputs(pt_scale = "score"); w(grab("core|Beta cell"), "traj_score_scale.csv")
+  session$setInputs(pt_scale = "percentile")
   # marker mode, every marker
   session$setInputs(traj_y_mode = "marker")
   all_markers <<- traj()$var_names
@@ -66,11 +68,13 @@ testServer(trajectory_server, args = list(prepared = reactive(pd), selected_isle
     session$setInputs(multi_heatmap_markers = all_markers, multi_heatmap_nbins = nb)
     mm <- traj_multi_heatmap_matrix(); w(as.data.frame(mm$hm), sprintf("traj_multi_heatmap_%dbins.csv", nb))
   }
+  session$setInputs(traj_y_mode = "ratio", traj_ratio_region = "core", traj_ratio_type = "Beta cell")
   # registered UMAP rows
   w(as.data.frame(registered_left()$data), "traj_umap_rows.csv")
-  # PAGA display positions
+  # PAGA display positions and the colourings the two PAGA panels offer
   session$setInputs(paga_show_layout = TRUE)
   w(as.data.frame(paga_data()), "traj_paga_positions.csv")
+  w(data.frame(label = names(PAGA_COLOR_CHOICES), value = unname(PAGA_COLOR_CHOICES)), "traj_paga_color_choices.csv")
   writeLines(c(as.character(output$traj_status$html %||% output$traj_status), output$traj_umap_coverage),
              file.path(out, "traj_texts.txt"))
 })

@@ -4,6 +4,8 @@
 #
 # Sources the app's R/ files, builds the per-session data as app.R does (both object classes,
 # macrophages split by Gal3) and runs plot_server under shiny::testServer. Writes CSV only.
+# Objects are measured by area (owner, 2026-12-09): the bin width is in µm² (default
+# PLOT_AREA_BIN_DEFAULT) and the binned summary's diam_bin / diam_mid columns hold areas.
 args <- commandArgs(trailingOnly = TRUE)
 app <- normalizePath(args[1]); data_root <- normalizePath(args[2]); out <- args[3]
 dir.create(out, recursive = TRUE, showWarnings = FALSE); out <- normalizePath(out)
@@ -28,20 +30,24 @@ micro <- unlist(microenvironment_selection_choices(pd), use.names = FALSE)
 age <- range(pd$comp$age, na.rm = TRUE)
 
 testServer(plot_server, args = list(prepared = reactive(pd), selected_islet = reactiveVal(NULL),
-  active_tab = reactive("Plot"), prepared_all = reactive(pd0)), {
+  active_tab = reactive("Plot"), prepared_all = reactive(pd0), macrophage_markers = reactiveVal("LGALS3")), {
   session$setInputs(mode = "Cell Populations", which = "prop_Beta cell", metric = "Percentage",
                     groups = c("ND", "Aab+", "T1D"), age_range = c(floor(age[1]), ceiling(age[2])),
-                    gender_filter = sort(unique(pd$comp$gender)), binwidth = 50, stat = "mean_se",
+                    gender_filter = sort(unique(pd$comp$gender)), binwidth = PLOT_AREA_BIN_DEFAULT, stat = "mean_se",
                     left_type = "diameter", right_type = "status", composition_region = "core")
   session$flushReact()
   grab <- function(tag) {
     r <- tryCatch(as.data.frame(raw_df_base()), error = function(e) NULL)
     if (is.null(r) || !nrow(r)) { message("no rows for ", tag); return(NULL) }
     data.frame(selection = tag, case_id = r$`Case ID`, islet_key = r$islet_key, donor_status = r$donor_status,
-               islet_diam_um = r$islet_diam_um, value = r$value)
+               islet_diam_um = r$islet_diam_um,
+               islet_area_um2 = if (is.null(r$islet_area_um2)) object_area_um2(r$islet_diam_um) else r$islet_area_um2,
+               value = r$value)
   }
   rows <- list()
+  # Intra measures offer no Counts metric (owner, 2026-12-09: no "Cells per object, intra").
   for (m in c("Percentage", "Counts", "Density")) for (v in ch$value) {
+    if (m == "Counts" && !startsWith(v, "peri_prop_") && !startsWith(v, "combined_prop_")) next
     session$setInputs(metric = m, which = v); session$flushReact()
     rows[[paste(m, v)]] <- transform(grab(v), metric = m)
   }
@@ -52,7 +58,7 @@ testServer(plot_server, args = list(prepared = reactive(pd), selected_islet = re
   # binned summaries of the default measure for three statistics and two bin widths
   session$setInputs(mode = "Cell Populations", which = "prop_Beta cell", metric = "Percentage"); session$flushReact()
   sm <- list()
-  for (st in c("mean_se", "mean_sd", "median_iqr")) for (bw in c(50, 25)) {
+  for (st in c("mean_se", "mean_sd", "median_iqr")) for (bw in c(PLOT_AREA_BIN_DEFAULT, PLOT_AREA_BIN_DEFAULT / 2)) {
     session$setInputs(stat = st, binwidth = bw); session$flushReact()
     sm[[paste(st, bw)]] <- transform(as.data.frame(summary_df()), stat = st, binwidth = bw)
   }
@@ -60,7 +66,7 @@ testServer(plot_server, args = list(prepared = reactive(pd), selected_islet = re
                                                  "median", "q1", "q3", "y", "ymin", "ymax", "stat", "binwidth")])),
     "binned_summary_beta.csv")
   # donor medians and Kruskal-Wallis as the donor_medians card computes them
-  session$setInputs(stat = "mean_se", binwidth = 50); session$flushReact()
+  session$setInputs(stat = "mean_se", binwidth = PLOT_AREA_BIN_DEFAULT); session$flushReact()
   r <- as.data.frame(raw_df_base()); med <- donor_median_table(r)
   w(as.data.frame(med), "donor_medians_beta.csv")
   # composition by donor, three regions

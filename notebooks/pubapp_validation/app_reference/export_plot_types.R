@@ -23,17 +23,18 @@ pd <- collapse_prepared_macrophages(filter_prepared_by_object_class(pd0, unname(
 age <- range(pd$comp$age, na.rm = TRUE)
 
 testServer(plot_server, args = list(prepared = reactive(pd), selected_islet = reactiveVal(NULL),
-  active_tab = reactive("Plot"), prepared_all = reactive(pd0)), {
+  active_tab = reactive("Plot"), prepared_all = reactive(pd0), macrophage_markers = reactiveVal("LGALS3")), {
   session$setInputs(mode = "Cell Populations", which = "prop_Beta cell", metric = "Percentage",
                     groups = c("ND", "Aab+", "T1D"), age_range = c(floor(age[1]), ceiling(age[2])),
-                    gender_filter = sort(unique(pd$comp$gender)), binwidth = 50, stat = "mean_se",
+                    gender_filter = sort(unique(pd$comp$gender)), binwidth = PLOT_AREA_BIN_DEFAULT, stat = "mean_se",
                     left_type = "donor_medians", right_type = "status", composition_region = "core",
                     axis_range = "bulk")
   session$flushReact()
   kept <- as.data.frame(card_kept_rows(card_rows("left")))
   cl <- clinical_choices()
+  if (is.null(kept$islet_area_um2)) kept$islet_area_um2 <- object_area_um2(kept$islet_diam_um)
   base <- data.frame(case_id = kept$`Case ID`, islet_key = kept$islet_key, donor_status = kept$donor_status,
-                     islet_diam_um = kept$islet_diam_um, value = kept$value)
+                     islet_diam_um = kept$islet_diam_um, islet_area_um2 = kept$islet_area_um2, value = kept$value)
   for (k in unname(cl)) base[[paste0("clin_", k)]] <- plot_clinical_values(kept, k)
   w(base, "types_kept_rows.csv")
   w(data.frame(label = names(cl), column = unname(cl)), "types_clinical_choices.csv")
@@ -75,19 +76,19 @@ testServer(plot_server, args = list(prepared = reactive(pd), selected_islet = re
   w(do.call(rbind, xres), "types_xy_spearman.csv")
   w(do.call(rbind, xval), "types_xy_values.csv")
 
-  # Density against diameter: the grid and HDR thresholds plot_density_figure uses (linear axes, Axis range
-  # "Fit 99% of objects"), and the drawn contour lines from the built figure
-  rows <- kept[is.finite(kept$value) & is.finite(kept$islet_diam_um), , drop = FALSE]
-  x_up <- plot_axis_upper(rows$islet_diam_um); y_up <- plot_axis_upper(rows$value)
-  xl <- c(min(rows$islet_diam_um), if (is.null(x_up)) max(rows$islet_diam_um) else x_up)
+  # Density against area: the grid and HDR thresholds plot_density_figure uses (linear axes, Axis range
+  # "Fit 99% of objects"), on the object area in µm² (owner, 2026-12-09)
+  rows <- kept[is.finite(kept$value) & is.finite(kept$islet_area_um2), , drop = FALSE]
+  x_up <- plot_axis_upper(rows$islet_area_um2); y_up <- plot_axis_upper(rows$value)
+  xl <- c(min(rows$islet_area_um2), if (is.null(x_up)) max(rows$islet_area_um2) else x_up)
   yl <- c(min(rows$value), if (is.null(y_up)) max(rows$value) else y_up)
   gx <- seq(xl[1], xl[2], length.out = 120); gy <- seq(yl[1], yl[2], length.out = 120)
   th <- list(); zz <- list()
   for (s in intersect(PLOT_STATUS_LEVELS, rows$donor_status)) {
     k <- rows$donor_status == s
-    est <- plot_kde2d_hdr(rows$islet_diam_um[k], rows$value[k], gx, gy)
+    est <- plot_kde2d_hdr(rows$islet_area_um2[k], rows$value[k], gx, gy)
     th[[s]] <- data.frame(donor_status = s, n = sum(k), level = PLOT_DENSITY_LEVELS, threshold = est$thresholds,
-                          bw_x = plot_kde_bandwidth(rows$islet_diam_um[k]), bw_y = plot_kde_bandwidth(rows$value[k]))
+                          bw_x = plot_kde_bandwidth(rows$islet_area_um2[k]), bw_y = plot_kde_bandwidth(rows$value[k]))
     zz[[s]] <- data.frame(donor_status = s, gx = rep(gx, times = length(gy)), gy = rep(gy, each = length(gx)),
                           z = as.vector(est$z))
   }
@@ -95,7 +96,7 @@ testServer(plot_server, args = list(prepared = reactive(pd), selected_islet = re
   w(do.call(rbind, zz), "types_density_grid.csv")
   w(data.frame(x_lo = xl[1], x_hi = xl[2], y_lo = yl[1], y_hi = yl[2]), "types_density_limits.csv")
   # Axis-range fits of the main measure
-  w(data.frame(value_upper = if (is.null(y_up)) NA else y_up, diam_upper = if (is.null(x_up)) NA else x_up,
+  w(data.frame(value_upper = if (is.null(y_up)) NA else y_up, area_upper = if (is.null(x_up)) NA else x_up,
                n_value_beyond = sum(rows$value > (if (is.null(y_up)) Inf else y_up * 1.02))),
     "types_axis_upper.csv")
 })

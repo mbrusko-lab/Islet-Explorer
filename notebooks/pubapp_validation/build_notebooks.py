@@ -6,7 +6,8 @@
 
 Sources live in src/NN_name.py. A line `# %% [markdown]` starts a markdown cell whose lines
 are written as `# text`; a line `# %%` starts a code cell.
-Run with the scvi-env interpreter (pandas, pyarrow, scanpy, geopandas, nbclient).
+Run with the pubapp-validation environment (environment.yml): pandas, pyarrow, anndata, geopandas, nbclient.
+The release root is set in pubapp_common.py (PUBAPP_RELEASE_ROOT overrides it).
 """
 from __future__ import annotations
 

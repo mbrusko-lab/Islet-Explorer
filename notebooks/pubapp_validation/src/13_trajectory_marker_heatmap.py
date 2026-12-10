@@ -1,15 +1,15 @@
 # %% [markdown]
 # # 13 · Trajectory tab: multi-feature expression along pseudotime
 #
-# `traj_multi_heatmap` bins the 2,039 fitted objects into equal-width bins of the pseudotime
-# range (20 by default, 10–40 selectable). For each selected marker it computes the
-# donor-weighted mean of the objects' intra marker means in each bin, z-scores the bin
+# `traj_multi_heatmap` bins the fitted objects (1,876 on this release) into equal-width bins of
+# the pseudotime range (20 by default, 10–40 selectable). For each selected marker it computes
+# the subject-weighted mean of the objects' intra marker means in each bin, z-scores the bin
 # means across bins (sample SD) and clamps z to ±2.5. Rows: INS, GCG, SST, then immune
 # markers, then the rest in panel order. No clustering.
 #
 # Here: the binning, every bin mean and z for all 31 markers at 20 and 10 bins, against the
-# app's own output, plus the intermediate plots — objects and donors per bin, raw per-object
-# values behind each row, and how much each row depends on single donors.
+# app's own output, plus the intermediate plots — objects and subjects per bin, raw per-object
+# values behind each row, and how much each row depends on single subjects.
 
 # %%
 import sys; sys.path.insert(0, '.')
@@ -73,7 +73,7 @@ fig, ax = plt.subplots(figsize=(13, .32 * len(order) + 1.2))
 im = ax.imshow(Z, cmap=plt.matplotlib.colors.LinearSegmentedColormap.from_list('d', ['#2166ac', '#f7f7f7', '#b2182b']),
                vmin=-2.5, vmax=2.5, aspect='auto', extent=[brks[0], brks[-1], len(order) - .5, -.5])
 ax.set(yticks=range(len(order)), yticklabels=order, xlabel='pseudotime (percentile)',
-       title='Multi-Feature Expression Along Pseudotime (z of donor-weighted bin means, clamped ±2.5)')
+       title='Multi-Feature Expression Along Pseudotime (z of subject-weighted bin means, clamped ±2.5)')
 ax.grid(False); plt.colorbar(im, ax=ax, shrink=.6); plt.show()
 clamped = (H20.z.abs() >= 2.5 - 1e-12).groupby(H20.marker).sum()
 note('heatmap', 'bins clamped at ±2.5 (marker: count)', clamped[clamped > 0].to_dict())
@@ -81,8 +81,7 @@ note('heatmap', 'bins clamped at ±2.5 (marker: count)', clamped[clamped > 0].to
 # %% [markdown]
 # ## 3. What each bin rests on
 #
-# Objects and donors per bin, and the largest single donor's share of the bin's weight.
-# The z of a bin with few donors reflects those donors.
+# Objects and subjects per bin, and the largest single subject's share of the bin's weight.
 
 # %%
 dfb = obj.assign(bin=b)
@@ -92,23 +91,23 @@ topw = dfb.groupby(['bin', 'case_id']).donor_weight.sum().groupby('bin').apply(l
 mid = (brks[:-1] + brks[1:]) / 2
 fig, axes = plt.subplots(1, 3, figsize=(16, 3.6))
 axes[0].bar(mid, nobj, width=.045, color=INK); axes[0].set(title='objects per bin', xlabel='pseudotime')
-axes[1].bar(mid, ndon, width=.045, color=INK); axes[1].set(title='donors per bin', xlabel='pseudotime')
-axes[2].bar(mid, topw, width=.045, color=REF_COLOR); axes[2].set(title='largest donor share of bin weight', xlabel='pseudotime', ylim=(0, 1))
+axes[1].bar(mid, ndon, width=.045, color=INK); axes[1].set(title='subjects per bin', xlabel='pseudotime')
+axes[2].bar(mid, topw, width=.045, color=REF_COLOR); axes[2].set(title='largest subject share of bin weight', xlabel='pseudotime', ylim=(0, 1))
 plt.tight_layout(); plt.show()
 st_bins = dfb.groupby(['bin', 'donor_status']).donor_weight.sum().unstack(fill_value=0).reindex(columns=STATUSES)
 st_bins = st_bins.div(st_bins.sum(1), axis=0)
 fig, ax = plt.subplots(figsize=(13, 2.8)); bottom = np.zeros(len(st_bins))
 for s in STATUSES:
     ax.bar(mid[st_bins.index], st_bins[s], bottom=bottom, width=.045, color=STATUS_COLOR[s], label=s); bottom += st_bins[s].to_numpy()
-ax.set(title='disease-state share of each bin\'s donor weight', xlabel='pseudotime', ylabel='share'); ax.legend(ncols=3)
+ax.set(title='disease-state share of each bin\'s subject weight', xlabel='pseudotime', ylabel='share'); ax.legend(ncols=3)
 plt.show()
 
 # %% [markdown]
 # ## 4. Per-object values behind the default rows
 #
 # Default selection: INS, GCG, SST, CHGA, CD45, CD31, panCK, B3TUBB. Grey dots are objects,
-# the black line the donor-weighted bin mean, thin colored lines per-donor bin means (unweighted
-# within the donor). The z-scored row hides the scale; this view shows it.
+# the black line the subject-weighted bin mean, thin colored lines per-subject bin means
+# (unweighted within the subject). The z-scored row hides the scale; this view shows it.
 
 # %%
 default = ['INS', 'GCG', 'SST', 'CD45', 'CD31', 'panCK', 'B3TUBB', 'CHGA']
@@ -128,11 +127,11 @@ for ax, m in zip(axes.flat, row_order(default)):
 fig.supxlabel('pseudotime (percentile)'); plt.tight_layout(); plt.show()
 
 # %% [markdown]
-# ## 5. Leave-one-donor-out sensitivity of the default rows
+# ## 5. Leave-one-subject-out sensitivity of the default rows
 #
-# For each donor left out, the bin means and z are recomputed (other donors keep their
+# For each subject left out, the bin means and z are recomputed (other subjects keep their
 # weights; the app's weighting is per object and does not renormalise). The band is the
-# range of z over the 20 leave-one-out runs; the line is the full-data z.
+# range of z over the leave-one-out runs (one per subject); the line is the full-data z.
 
 # %%
 fig, axes = plt.subplots(2, 4, figsize=(18, 7), sharex=True, sharey=True)
@@ -154,7 +153,7 @@ fig.supxlabel('pseudotime'); fig.supylabel('z (clamped)'); plt.tight_layout(); p
 # ## 6. Single-object influence on each bin
 #
 # A bin mean is Σ w·v / Σ w. An object's influence is its share w·v / Σ w·v of the bin's
-# weighted sum. Objects of donors with few fitted objects carry large weights, so one object
+# weighted sum. Objects of subjects with few fitted objects carry large weights, so one object
 # can dominate a bin. The map shows the largest single-object share per marker and bin; the
 # table lists, for every clamped cell of the heatmap, the object contributing most.
 
@@ -172,7 +171,7 @@ for i, m in enumerate(order):
     zrow = H20[H20.marker == m].reset_index(drop=True)
     for _, t in top.iterrows():
         if abs(zrow.z[t.bin]) >= 2.5 - 1e-12:
-            rows.append(dict(marker=m, bin=int(t.bin), z=zrow.z[t.bin], top_object=t.key, donor=t.case,
+            rows.append(dict(marker=m, bin=int(t.bin), z=zrow.z[t.bin], top_object=t.key, subject=t.case,
                              object_value=t.v, object_weight=t.w, share_of_bin_sum=t.share))
 fig, ax = plt.subplots(figsize=(13, .32 * len(order) + 1.2))
 im = ax.imshow(infl, cmap='Purples', vmin=0, vmax=1, aspect='auto', extent=[brks[0], brks[-1], len(order) - .5, -.5])
@@ -180,8 +179,8 @@ ax.set(yticks=range(len(order)), yticklabels=order, xlabel='pseudotime', title='
 ax.grid(False); plt.colorbar(im, ax=ax, shrink=.6); plt.show()
 TOP = pd.DataFrame(rows).sort_values(['bin', 'share_of_bin_sum'], ascending=[True, False])
 note('influence', 'clamped cells whose top object supplies > 50 % of the bin sum', int((TOP.share_of_bin_sum > .5).sum()))
-note('influence', 'objects that top a clamped cell (object: cells)', TOP.groupby(['donor', 'top_object']).size().sort_values(ascending=False).head(8).to_dict())
-TOP
+note('influence', 'objects that top a clamped cell ((subject, object): cells)', TOP.groupby(['subject', 'top_object']).size().sort_values(ascending=False).head(8).to_dict())
+display(TOP)
 
 # %%
 summarize_checks('13 marker heatmap')

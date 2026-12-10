@@ -1,22 +1,24 @@
 # %% [markdown]
 # # 12 · Trajectory tab: composition UMAPs and the PAGA layout panels
 #
-# **Composition UMAPs** (`traj_umap_donor`, `traj_umap_feature`). Both panels draw the 2,039
-# fitted objects at the registered composition-UMAP coordinates (`umap1`, `umap2` in
-# `workbook_object_scores.csv`), colored by disease state, donor, final Leiden cluster
-# (resolution 0.8), intra area or one of the four endocrine fractions. The UMAP and Leiden
-# graph were fitted upstream on the 4,635 composition objects' endocrine proportions, with
-# no donor correction (`summary/embedding_metadata.json`).
+# **Composition UMAPs** (upper and lower UMAP). Both panels draw the fitted objects (1,876 on
+# this release) at the registered composition-UMAP coordinates (`umap1`, `umap2` in
+# `workbook_object_scores.csv`), colored by disease group, subject, final Leiden cluster
+# (the registered selected resolution), intra area (µm², on a log10 scale, as the app draws a
+# skewed measure) or one of the four endocrine fractions. The UMAP and Leiden graph were
+# fitted upstream on the composition objects' endocrine proportions (3,713 on this release),
+# with no subject correction (`summary/embedding_metadata.json`).
 #
-# **PAGA layout** (`paga_layout`, `paga_layout_right`, off until "Show layout" is checked).
-# Registered ForceAtlas2 positions (`paga_x`, `paga_y`) of a 15-nearest-neighbour graph on
-# the two half-scores, with 26 Leiden clusters at resolution 1.0. The app moves overlapping
-# markers apart for display only (at most 2 % of the longer axis span). Its donor fields come
-# from `donor_metadata.csv`.
+# **PAGA layout** (off until "Show PAGA layout" is checked). Registered ForceAtlas2 positions
+# (`paga_x`, `paga_y`) of a 15-nearest-neighbour graph on the two half-scores, with the Leiden
+# clusters of `ready.display_graph`. The app moves overlapping markers apart for display only
+# (at most 2 % of the longer axis span). The two panels color by pseudotime, score, the two
+# half-scores, subject status, Leiden cluster, subject or the selected feature; they offer
+# no clinical fields (owner, 2026-12-09).
 #
 # Checks: coordinates against the H5AD, cluster labels against the H5AD Leiden columns,
-# the Leiden stability record, and the display displacement re-implemented and compared with
-# the app's own output.
+# the Leiden stability record, the display displacement re-implemented and compared with
+# the app's own output, and the PAGA colorings the app offers.
 
 # %%
 import sys; sys.path.insert(0, '.')
@@ -50,10 +52,11 @@ d = np.hypot(o.umap1.to_numpy() - obj_all.umap1.to_numpy(), o.umap2.to_numpy() -
 check('embedding', 'registered umap1/umap2 = H5AD X_umap', f'{d.max():.1e}', d.max() < 1e-6)
 d2 = np.hypot(o.leiden_umap_1.to_numpy(float) - obj_all.umap1.to_numpy(), o.leiden_umap_2.to_numpy(float) - obj_all.umap2.to_numpy())
 check('embedding', 'registered UMAP = H5AD obs leiden_umap_1/2', f'{d2.max():.1e}', d2.max() < 1e-6)
-lc = o['leiden_0.8'].astype(str).to_numpy() == obj_all.leiden_cluster.astype(str).to_numpy()
-check('embedding', 'registered leiden_cluster = H5AD leiden_0.8', f'{lc.mean():.1%}', lc.all())
+RES_COL = f"leiden_{float(ready['selected_resolution']):.1f}"
+lc = o[RES_COL].astype(str).to_numpy() == obj_all.leiden_cluster.astype(str).to_numpy()
+check('embedding', f'registered leiden_cluster = H5AD {RES_COL} (the selected resolution)', f'{lc.mean():.1%}', lc.all())
 au = app_umap.assign(case_id=app_umap.case_id.astype(str)).set_index('object_uuid').loc[obj.object_uuid]
-check('embedding', 'app UMAP rows = the 2,039 fitted objects, same coordinates', len(au),
+check('embedding', f'app UMAP rows = the {len(obj):,} fitted objects, same coordinates', len(au),
       len(au) == len(obj) and np.allclose(au.umap1, obj.umap1) and np.allclose(au.umap2, obj.umap2))
 
 fig, axes = plt.subplots(1, 3, figsize=(17, 5.2))
@@ -68,7 +71,7 @@ levels = sorted(obj_all.leiden_cluster.astype(int).unique())
 for k in levels:
     m = obj.leiden_cluster.astype(int) == k
     axes[1].scatter(obj.umap1[m], obj.umap2[m], s=4, color=LEIDEN[levels.index(k) % 20], label=str(k))
-axes[1].set(title='final Leiden cluster (resolution 0.8)', aspect='equal'); axes[1].legend(fontsize=6, ncols=2, markerscale=3)
+axes[1].set(title=f"final Leiden cluster (resolution {ready['selected_resolution']})", aspect='equal'); axes[1].legend(fontsize=6, ncols=2, markerscale=3)
 sc = axes[2].scatter(obj.umap1, obj.umap2, s=4, c=obj.frac_beta, cmap='inferno', vmin=0, vmax=1)
 axes[2].set(title='β share (frac_beta, default right panel)', aspect='equal'); plt.colorbar(sc, ax=axes[2])
 plt.tight_layout(); plt.show()
@@ -77,7 +80,8 @@ plt.tight_layout(); plt.show()
 # ### Each color field the panels offer
 #
 # `frac_*` are fractions (0–1) of the typed intra endocrine cells; `area_um2` is the intra
-# area. The 11-stop inferno scale runs over [0, 1] for fractions and the data range for area.
+# area in µm². The 11-stop inferno scale runs over [0, 1] for fractions and over the log10 data
+# range for area (the app puts skewed positive measures on a log10 scale).
 
 # %%
 fields = ['frac_alpha', 'frac_beta', 'frac_delta', 'frac_chga', 'area_um2']
@@ -85,15 +89,17 @@ fig, axes = plt.subplots(1, 5, figsize=(22, 4.4))
 for ax, f in zip(axes, fields):
     v = np.log10(obj[f]) if f == 'area_um2' else obj[f]
     sc = ax.scatter(obj.umap1, obj.umap2, s=3, c=v, cmap='inferno', vmin=None if f == 'area_um2' else 0, vmax=None if f == 'area_um2' else 1)
-    ax.set(title=f + (' (log10, display here only)' if f == 'area_um2' else ''), aspect='equal', xticks=[], yticks=[])
+    ax.set(title=('intra area, µm² (log10)' if f == 'area_um2' else f), aspect='equal', xticks=[], yticks=[])
     plt.colorbar(sc, ax=ax, shrink=.8)
 plt.tight_layout(); plt.show()
 check('fields', 'four endocrine fractions in [0, 1]', 'all', ((obj[fields[:4]] >= 0) & (obj[fields[:4]] <= 1)).all().all())
 check('fields', 'area_um2 positive', float(obj.area_um2.min()), (obj.area_um2 > 0).all())
 
-# donors per UMAP region: how the 20 donors spread over the embedding
+# each subject's fitted objects on the embedding
 fig, axes = plt.subplots(4, 5, figsize=(18, 13), sharex=True, sharey=True)
 order = sorted(obj.case_id.unique(), key=lambda d: (STATUSES.index(obj.loc[obj.case_id == d, 'donor_status'].iloc[0]), int(d)))
+for ax in axes.flat[len(order):]:
+    ax.axis('off')
 for ax, dnr in zip(axes.flat, order):
     m = obj.case_id == dnr; s = obj.loc[m, 'donor_status'].iloc[0]
     ax.scatter(obj.umap1, obj.umap2, s=1, color='#e6e6e6')
@@ -106,8 +112,7 @@ plt.tight_layout(); plt.show()
 #
 # `workbook_leiden_stability.csv` records adjusted Rand indices between the selected
 # clustering and perturbed refits at each resolution; the selected resolution is flagged.
-# Each cluster's donor count and state mix are shown for the fitted objects and for all
-# composition objects.
+# Each cluster's subject count and state mix are shown for all composition objects.
 
 # %%
 stab = pd.read_csv(DATA / 'workbook_leiden_stability.csv')
@@ -127,8 +132,9 @@ nd = obj_all.groupby('leiden_cluster').case_id.nunique().loc[tab.index]
 top = obj_all.groupby('leiden_cluster').case_id.agg(lambda s: s.value_counts(normalize=True).iloc[0]).loc[tab.index]
 axes[1].bar(range(len(tab)), tab.sum(1), color=INK)
 for i, (n_, t_) in enumerate(zip(nd, top)):
-    axes[1].text(i, tab.sum(1).iloc[i], f'{n_}d\n{t_:.0%}', ha='center', va='bottom', fontsize=6)
-axes[1].set(xticks=range(len(tab)), xticklabels=tab.index, ylabel='objects', title='objects per cluster (donors; top-donor share)')
+    axes[1].text(i, tab.sum(1).iloc[i], f'{n_}s\n{t_:.0%}', ha='center', va='bottom', fontsize=6)
+axes[1].set(xticks=range(len(tab)), xticklabels=tab.index, ylabel='objects',
+            title='objects per cluster (subjects, s; largest single-subject share)')
 plt.tight_layout(); plt.show()
 # State mix per cluster, one panel per status (own scale), instead of stacked shares. Dashed line: the
 # status's share of all composition objects.
@@ -204,7 +210,7 @@ pal = plt.get_cmap('tab20')
 for k, c in enumerate(sorted(obj.paga_cluster.astype(int).unique())):
     m = obj.paga_cluster.astype(int) == c
     axes[0].scatter(obj.paga_x[m], obj.paga_y[m], s=3, color=pal(k % 20))
-axes[0].set(title='registered positions by PAGA cluster (26)', aspect='equal', xticks=[], yticks=[])
+axes[0].set(title=f'registered positions by PAGA cluster ({obj.paga_cluster.nunique()})', aspect='equal', xticks=[], yticks=[])
 sc = axes[1].scatter(pos[:, 0], pos[:, 1], s=3, c=obj.pseudotime_rank, cmap='inferno')
 axes[1].set(title='display positions, colored by pseudotime (default left)', aspect='equal', xticks=[], yticks=[])
 plt.colorbar(sc, ax=axes[1], shrink=.8)
@@ -223,31 +229,20 @@ for ax, f in zip(axes[1:], ['score_endocrine', 'score_immune']):
 plt.tight_layout(); plt.show()
 
 # %% [markdown]
-# ## 4. Donor fields on the PAGA panels
+# ## 4. Colorings of the PAGA panels
 #
-# The panels can color by donor demographics and clinical history from `donor_metadata.csv`.
-# The app sets HbA1c ≤ 0 to NA, draws censored C-peptide and missing values in a separate grey
-# trace, and shows T1D duration as "Not applicable" for ND and Aab+ donors.
+# The two PAGA panels color by the registered scores, subject status, Leiden cluster, subject
+# or the selected feature. They offer no clinical field (owner, 2026-12-09): none of the
+# subject metadata columns (`donor_metadata.csv`) is a choice.
 
 # %%
-meta = donor_metadata(); meta['case_id'] = meta.case_id.astype(str)
-check('donor fields', 'every fitted donor has a metadata row', obj.case_id.nunique(), set(obj.case_id) <= set(meta.case_id))
-num = ['age_years_npod', 'height_cm', 'weight_kg', 'BMI', 'BMI_percentile', 'HbA1c_percent', 'C_peptide_ng_mL',
-       't1d_duration_years', 'admission_glucose_mg_dL', 'peak_glucose_mg_dL', 'n_aab']
-mm = meta.set_index('case_id')
-st_of = obj.groupby('case_id').donor_status.first()
-mm = mm.loc[st_of.index]
-avail = pd.DataFrame({c: mm[c].notna() for c in num}).T
-note('donor fields', 'HbA1c values ≤ 0 (shown as NA)', int((mm.HbA1c_percent <= 0).sum()))
-note('donor fields', 'censored C-peptide donors', mm.index[mm.C_peptide_censored.astype(str).str.lower().eq('true')].tolist())
-fig, ax = plt.subplots(figsize=(12, 4))
-order = sorted(mm.index, key=lambda d: (STATUSES.index(st_of[d]), int(d)))
-ax.imshow(avail[order].astype(float), cmap=plt.matplotlib.colors.ListedColormap(['#f0f0f0', '#4d4d4d']), aspect='auto')
-ax.set(xticks=range(len(order)), xticklabels=order, yticks=range(len(num)), yticklabels=num,
-       title='donor field available (dark) per donor')
-for t, d in zip(ax.get_xticklabels(), order):
-    t.set_color(STATUS_COLOR[st_of[d]]); t.set_rotation(90)
-ax.grid(False); plt.show()
+pc = pd.read_csv(REF / 'traj_paga_color_choices.csv')
+display(pc)
+meta_cols = set(donor_metadata().columns) - {'case_id'}
+check('paga colors', 'no clinical or demographic field among the PAGA colorings',
+      sorted(set(pc.value) & meta_cols), not (set(pc.value) & meta_cols))
+check('paga colors', 'every PAGA coloring is a registered score, status, cluster, subject or the feature', pc.value.tolist(),
+      set(pc.value) <= {'pseudotime', 'score', 'score_endocrine', 'score_immune', 'donor_status', 'leiden', 'case_id', 'feature'})
 
 # %%
 summarize_checks('12 UMAP and PAGA')

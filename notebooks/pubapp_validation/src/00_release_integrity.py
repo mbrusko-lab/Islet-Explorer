@@ -3,24 +3,29 @@
 #
 # Every other notebook in this folder reads the files checked here. This notebook confirms
 # that those files are the ones the release lists, and that the tables agree with each other
-# on donors, objects and cells before any plot is recomputed.
+# on subjects, objects and cells before any plot is recomputed.
 #
-# 1. Release identity (release.env, manifest.json, uniform_release.json).
+# 1. Release identity (release.env, manifest.json, uniform_release.json) and the app tree
+#    production serves (app.json, the app's MANIFEST.sha256, production_activated.json).
 # 2. sha256 of every served non-image file against `MANIFEST.sha256`. The 20 OME-TIFF image
 #    stacks (about 145 GB) are checked for presence and size; set `HASH_IMAGES = True` to hash
 #    them too (slow).
 # 3. Each manifest artifact: bytes, sha256, row count, columns, tree file counts, geometry
 #    feature counts.
-# 4. Cross-table agreement: donors, disease states, endocrine objects and cells.
+# 4. Cross-table agreement: subjects, disease states, endocrine objects and cells; the cell
+#    labels, split into established cell types and the catch-all labels left out of cell-type
+#    displays.
 #
 # The notebook reports measurements only.
 
 # %%
 # ---- configuration -------------------------------------------------------------------------
 import sys; sys.path.insert(0, '.')
-from pubapp_common import *            # DATA, RELEASE_DIR, check(), note(), colors, loaders
+from pubapp_common import *            # RELEASE_ROOT, DATA, APP, check(), note(), colors, loaders
 HASH_IMAGES = False
+print('release root:', RELEASE_ROOT)
 print('data root:', DATA)
+print('app tree:', APP)
 
 # %% [markdown]
 # ## 1. Release identity
@@ -33,7 +38,7 @@ uni = json.loads((DATA / 'uniform_release.json').read_text())
 print(json.dumps(env, indent=1))
 print({k: man[k] for k in ('schema_version', 'created_at_utc', 'builder', 'git_commit',
                            'git_dirty', 'expected_images')})
-print({k: uni.get(k) for k in ('status', 'review_schema', 'donors', 'objects')})
+print({subject_text(k): uni.get(k) for k in ('status', 'review_schema', 'donors', 'objects')})
 check('identity', 'release.env DATA_SCHEMA equals manifest schema_version',
       (env.get('DATA_SCHEMA'), man['schema_version']), env.get('DATA_SCHEMA') == man['schema_version'] == '5')
 check('identity', 'release.env GIT_COMMIT equals manifest git_commit', env.get('GIT_COMMIT', '')[:12],
@@ -42,15 +47,26 @@ check('identity', 'manifest built from a clean tree', f"git_dirty={man['git_dirt
 note('identity', 'uniform release status', uni.get('status'))
 
 # The notebooks target what the production PubApp serves. The app's own R code (run by the
-# app_reference exporters) must be that commit with no local edits to the served app files.
-import subprocess
-git = lambda *a: subprocess.run(['git', '-C', str(APP), *a], capture_output=True, text=True).stdout.strip()
-head = git('rev-parse', '--short=7', 'HEAD')
-dirty = git('status', '--porcelain', '--', 'R', 'app.R', 'www', 'python')
-note('identity', 'production PubApp release', SERVED_RELEASE)
-check('identity', 'app source commit = the production release\'s app commit', f'{head} vs {SERVED_APP_COMMIT}', head == SERVED_APP_COMMIT)
-check('identity', 'no local edits to the served app files', dirty or 'clean', dirty == '')
-check('identity', 'data root = the production release\'s data', f'{data_id()} vs {SERVED_DATA_ID}', data_id() == SERVED_DATA_ID)
+# app_reference exporters) is the app tree of the release root: its app.json names the commit and its
+# MANIFEST.sha256 lists every app file; production_activated.json records the commit and the sha256 of
+# that manifest for the release production serves.
+app_json = json.loads((APP_DIR / 'app.json').read_text())
+app_listed = [line.split(maxsplit=1) for line in (APP_DIR / 'MANIFEST.sha256').read_text().splitlines() if line.strip()]
+app_bad = [rel for sha, rel in app_listed if file_hash(APP_DIR / rel) != sha]
+note('identity', 'release root', str(RELEASE_ROOT))
+note('identity', 'production PubApp release (production_activated.json)', SERVED_RELEASE)
+check('identity', 'every app file listed in the app MANIFEST.sha256 matches (no local edits)',
+      f'{len(app_listed) - len(app_bad)} of {len(app_listed)}', not app_bad)
+if ACTIVATION:
+    check('identity', 'app.json git_commit = the activated app commit',
+          f"{app_json['git_commit'][:7]} vs {ACTIVATION['app_commit'][:7]}", app_json['git_commit'] == ACTIVATION['app_commit'])
+    check('identity', 'app MANIFEST.sha256 = the activated app manifest (sha256)',
+          file_hash(APP_DIR / 'MANIFEST.sha256')[:12], file_hash(APP_DIR / 'MANIFEST.sha256') == ACTIVATION['app_manifest_sha256'])
+    check('identity', 'data root = the activated data id', f"{data_id()} vs {ACTIVATION['data_id']}",
+          ACTIVATION['data_id'].endswith(data_id()))
+    note('identity', 'rollback release', ACTIVATION.get('rollback_release'))
+else:
+    note('identity', 'release root has no production_activated.json (not the served release)', RELEASE_ROOT.name)
 
 # %% [markdown]
 # ## 2. Served files against MANIFEST.sha256
@@ -150,20 +166,21 @@ ax.set(xticks=range(len(flag_cols)), xticklabels=flag_cols, yticks=range(len(art
        title='manifest artifact checks (green pass, red fail, blank not declared)')
 ax.grid(False); plt.show()
 
-# geometry feature counts declared per donor
+# geometry feature counts declared per subject
 import pyogrio
 geo = man['artifacts']['geometry']['feature_counts']
 got = {p.stem: pyogrio.read_info(p)['features'] for p in sorted((DATA / 'geometry').glob('*.gpkg'))}
-check('manifest', 'geometry feature count per donor equals the manifest',
+check('manifest', 'geometry feature count per subject equals the manifest',
       sum(got.values()), got == {k: int(v) for k, v in geo.items()})
 arts
 
 # %% [markdown]
 # ## 4. Cross-table agreement
 #
-# The app reads donors, objects and cells from several tables. They must describe the same
-# 20 donors, the same disease state per donor, the same 5,011 endocrine objects and the same
-# 3,151,781 cells. Donor HDL078 (case 78) is excluded from the app and all analysis.
+# The app reads subjects, objects and cells from several tables. They must describe the same
+# 20 subjects (the count in uniform_release.json), the same disease state per subject, the same
+# islets and clusters (the object count in uniform_release.json) and the same cells (the manifest's
+# cell_distance row count). Subject HDL078 (case 78) is excluded from the app and all analysis.
 
 # %%
 comp = read_parquet('summary/islets.parquet')
@@ -191,12 +208,13 @@ pres = pd.DataFrame({k: [d in v for d in all_donors] for k, v in donor_sets.item
 fig, ax = plt.subplots(figsize=(10, 3.2))
 ax.imshow(pres.T.astype(float), cmap=plt.matplotlib.colors.ListedColormap(['#b2182b', '#1a9850']), vmin=0, vmax=1, aspect='auto')
 ax.set(xticks=range(len(all_donors)), xticklabels=all_donors, yticks=range(pres.shape[1]), yticklabels=pres.columns,
-       title='donor present in each served table (green)')
+       title='subject present in each served table (green)')
 plt.setp(ax.get_xticklabels(), rotation=90); ax.grid(False); plt.show()
-check('cross-table', 'every table holds the same 20 donors', len(all_donors), pres.all().all() and len(all_donors) == 20)
-check('cross-table', 'excluded donor 78 absent everywhere', 'absent' if '78' not in all_donors else 'PRESENT', '78' not in all_donors)
+check('cross-table', f"every table holds the same {uni['donors']} subjects", len(all_donors),
+      pres.all().all() and len(all_donors) == uni['donors'])
+check('cross-table', 'excluded subject 78 absent everywhere', 'absent' if '78' not in all_donors else 'PRESENT', '78' not in all_donors)
 
-# disease state per donor in each table that carries one
+# disease state per subject in each table that carries one
 status_tables = {
     'islets.parquet': comp.groupby('Case ID')['Donor Status'].agg(set),
     'core_area.parquet': core_area.groupby('Case ID')['Donor Status'].agg(set),
@@ -205,12 +223,12 @@ status_tables = {
 }
 st = pd.DataFrame({k: {str(i): (sorted(v)[0] if len(v) == 1 else 'MIXED') for i, v in s.items()}
                    for k, s in status_tables.items()})
-check('cross-table', 'one disease state per donor, identical across tables',
+check('cross-table', 'one disease state per subject, identical across tables',
       st.iloc[:, 0].value_counts().to_dict(), (st.nunique(axis=1) == 1).all() and not st.isin(['MIXED']).any().any())
 meta_status = meta.set_index(meta.case_id.astype(str)).donor_type.map(
     {'No Diabetes': 'ND', 'Autoantibody Positive': 'Aab+', 'Type 1 Diabetes': 'T1D'})
 STATUS_OF = st.iloc[:, 0].to_dict()
-check('cross-table', 'donor_metadata donor_type maps to the same state', meta_status.value_counts().to_dict(),
+check('cross-table', 'subject metadata (donor_metadata.csv) type maps to the same state', meta_status.value_counts().to_dict(),
       meta_status.notna().all() and meta_status.to_dict() == STATUS_OF)
 DONOR_ORDER = sorted(STATUS_OF, key=lambda d: (STATUSES.index(STATUS_OF[d]), int(d)))
 pd.Series(STATUS_OF).value_counts()
@@ -220,15 +238,17 @@ pd.Series(STATUS_OF).value_counts()
 #
 # `islets.parquet`, `core_area.parquet`, `islet_spatial_lookup.csv` and the per-object cell
 # files `cells/*.csv` each hold one row or file per endocrine object. The figure compares
-# per-donor object counts by class across sources, and `endocrine_objects_by_donor.csv`
-# (the per-donor census shown on the Plot tab's object-count card).
+# per-subject object counts by class across sources, and `endocrine_objects_by_donor.csv`
+# (the per-subject census shown on the Plot tab's object-count card; singles are counted there
+# and not served as objects).
 
 # %%
 key = lambda df, c, k: set(df[c].astype(str) + '|' + df[k].astype(str))
 k_comp = key(comp, 'Case ID', 'islet_key'); k_area = key(core_area, 'Case ID', 'islet_key')
 k_look = key(lookup, 'case_id', 'islet_key')
 k_cells = {f.stem.split('_', 1)[0] + '|' + f.stem.split('_', 1)[1] for f in cell_files}
-check('objects', 'islets.parquet rows', len(comp), len(comp) == len(k_comp) == 5011)
+check('objects', 'islets.parquet rows = uniform_release objects = manifest row count', len(comp),
+      len(comp) == len(k_comp) == uni['objects'] == man['artifacts']['comp']['row_count'])
 check('objects', 'same object keys in islets, core_area, lookup and cells/*.csv', len(k_comp),
       k_comp == k_area == k_look == k_cells)
 check('objects', 'object class agrees between islets.parquet and the lookup', 'all objects',
@@ -244,7 +264,7 @@ x = np.arange(len(DONOR_ORDER)); bottom = np.zeros(len(x))
 palette = ['#4477AA', '#EE6677', '#228833', '#CCBB44', '#66CCEE', '#AA3377']
 for c, col in zip(cls.columns, palette):
     axes[0].bar(x, cls[c], bottom=bottom, label=c, color=col); bottom += cls[c].to_numpy()
-axes[0].set(xticks=x, title='objects per donor in islets.parquet, by object_class', ylabel='objects')
+axes[0].set(xticks=x, title='objects per subject in islets.parquet, by object_class', ylabel='objects')
 axes[0].set_xticklabels(DONOR_ORDER, rotation=90); axes[0].legend(fontsize=8)
 for lab, col in (('islets', '#4477AA'), ('clusters', '#EE6677'), ('singles', '#228833')):
     axes[1].plot(x, census[lab], 'o-', label=f'{lab} (census)', color=col)
@@ -261,7 +281,7 @@ cls_std = cls.rename(columns=name_map).T.groupby(level=0).sum().T
 for lab in ('islets', 'clusters', 'singles'):
     if lab in cls_std:
         diff = (cls_std[lab] - census[lab]).abs()
-        check('objects', f'{lab} per donor: islets.parquet equals the census', int(diff.sum()), diff.sum() == 0)
+        check('objects', f'{lab} per subject: islets.parquet equals the census', int(diff.sum()), diff.sum() == 0)
     else:
         note('objects', f'{lab}: not present in islets.parquet; census total', int(census[lab].sum()))
 pd.concat({'islets.parquet': cls_std, 'census': census[['islets', 'clusters', 'singles']]}, axis=1)
@@ -269,15 +289,21 @@ pd.concat({'islets.parquet': cls_std, 'census': census[['islets', 'clusters', 's
 # %% [markdown]
 # ### Cells
 #
-# `spatial/cell_distance.parquet` and the per-donor tissue tables `spatial/tissue` each hold
+# `spatial/cell_distance.parquet` and the per-subject tissue tables `spatial/tissue` each hold
 # one row per cell. The per-object cell files hold the cells inside and around each object.
+#
+# Cell labels: the established cell types are the terminal labels of the app's
+# `config/v33_cell_labels.json` (`ESTABLISHED_TYPES`). Every other served label is a catch-all
+# (a lineage without a subtype, a typing disposition): the app shows those cells as
+# "Unclassified", and these notebooks leave them out of cell-type displays and comparisons.
+# There is no Vascular class.
 
 # %%
 cd_n = cd.assign(d=cd.case_id.astype(str)).groupby('d').n.sum().reindex(DONOR_ORDER)
 tis_n = tis.assign(d=tis.case_id.astype(str)).groupby('d').n.sum().reindex(DONOR_ORDER)
 check('cells', 'cell_distance rows equal the manifest', int(cd_n.sum()),
       cd_n.sum() == man['artifacts']['cell_distance']['row_count'])
-check('cells', 'tissue rows equal cell_distance rows per donor', int(tis_n.sum()), (cd_n == tis_n).all())
+check('cells', 'tissue rows equal cell_distance rows per subject', int(tis_n.sum()), (cd_n == tis_n).all())
 uuid_dup = con.execute(f"select count(*) - count(distinct cell_uuid) from read_parquet('{DATA}/spatial/cell_distance.parquet')").fetchone()[0]
 check('cells', 'cell_uuid unique in cell_distance', uuid_dup, uuid_dup == 0)
 same = con.execute(f"""select count(*) from read_parquet('{DATA}/spatial/cell_distance.parquet') a
@@ -285,7 +311,7 @@ same = con.execute(f"""select count(*) from read_parquet('{DATA}/spatial/cell_di
 check('cells', 'cell_uuid sets of cell_distance and tissue coincide', same, same == cd_n.sum())
 fig, ax = plt.subplots(figsize=(12, 3.6))
 ax.bar(np.arange(len(DONOR_ORDER)), cd_n / 1e3, color=[STATUS_COLOR[STATUS_OF[d]] for d in DONOR_ORDER])
-ax.set(xticks=range(len(DONOR_ORDER)), ylabel='cells (thousands)', title='cells per donor (cell_distance = tissue)')
+ax.set(xticks=range(len(DONOR_ORDER)), ylabel='cells (thousands)', title='cells per subject (cell_distance = tissue)')
 ax.set_xticklabels(DONOR_ORDER, rotation=90); plt.show()
 
 # phenotype labels: served labels are exactly the release's label set
@@ -299,16 +325,29 @@ nc = con.execute(f"""select phenotype, subtype_status, count(*) n from read_parq
 display(nc)
 check('labels', f'cells labelled {", ".join(NOT_A_CLASS)} are all subtype-undetermined fallbacks (no such class is assigned)',
       nc.groupby('subtype_status').n.sum().to_dict(), (nc.subtype_status == 'undetermined').all())
+labels['established'] = is_established(labels.phenotype)
+catch = labels[~labels.established]
+check('labels', 'every served label is an established cell type or a known catch-all label',
+      sorted(set(catch.phenotype) - set(CATCH_ALL_LABELS)), set(catch.phenotype) <= set(CATCH_ALL_LABELS))
 for tab, f in (('plot_types', 'types_label_rules.csv'), ('spatial', 'sp_label_rules.csv')):
     r = pd.read_csv(app_reference(tab) / f)
     r = r.set_index('phenotype')
     flag = r.unclassified if 'unclassified' in r else (r.collapsed == 'Unclassified')
-    flag = flag.reindex(list(NOT_A_CLASS))
-    check('labels', f'app counts {", ".join(NOT_A_CLASS)} as unclassified ({f})', flag.to_dict(), bool(flag.fillna(False).all()))
+    flag = flag.reindex(list(catch.phenotype))
+    check('labels', f'app counts every catch-all label as unclassified ({f})', flag.to_dict(), bool(flag.fillna(False).all()))
+    est = r.reindex([l for l in labels.phenotype if l in ESTABLISHED_TYPES])
+    est_flag = est.unclassified if 'unclassified' in est else (est.collapsed == 'Unclassified')
+    check('labels', f'app keeps every established cell type as its own label ({f})',
+          int(est_flag.fillna(False).astype(bool).sum()), not est_flag.fillna(False).astype(bool).any())
+note('labels', 'catch-all labels left out of cell-type displays: cells', catch.set_index('phenotype').n.to_dict())
+note('labels', 'cells with a catch-all label (% of all cells)',
+     f"{int(catch.n.sum()):,} ({100 * catch.n.sum() / labels.n.sum():.1f} %)")
+est_labels = labels[labels.established]
 fig, ax = plt.subplots(figsize=(10, 4.5))
-ax.barh(labels.phenotype, labels.n, color=INK); ax.set(xscale='log', xlabel='cells (log)', title='cells per served phenotype label')
+ax.barh(est_labels.phenotype, est_labels.n, color=INK)
+ax.set(xscale='log', xlabel='cells (log)', title='cells per established cell type')
 ax.invert_yaxis(); plt.show()
-labels
+est_labels
 
 # %%
 summarize_checks('00 release integrity')

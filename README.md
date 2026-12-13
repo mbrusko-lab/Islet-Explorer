@@ -1,8 +1,6 @@
 # Islet Explorer
 
-Interactive R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD subjects. Compares ND, autoantibody-positive and T1D subject groups using cross-sectional measurements; autoantibody positivity is not treated as a clinical disease stage.
-
-Current release and state: [CLAUDE.md § Current state](CLAUDE.md#current-state).
+Interactive R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD subjects. Compares ND, autoantibody-positive and T1D subject groups using cross-sectional measurements.
 
 ## Current state — 2026-12-09
 

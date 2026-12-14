@@ -317,10 +317,14 @@ jobs:
             Rscript scripts/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-release-gates" 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/${suite}-tests.log"
           done
 
-      - name: Install pinned release-inventory test tools
+      - name: Install pinned release-data test tools
         run: |
           python3 -m pip install --report "${RUNNER_TEMP}/islet-release-gates/python-install.json" \
-            h5py==3.15.1 tifffile==2025.10.16 pyarrow==22.0.0
+            numpy==2.2.6 h5py==3.15.1 tifffile==2025.10.16 \
+            pandas==2.3.3 anndata==0.12.4 scipy==1.16.3 \
+            openpyxl==3.1.5 imagecodecs==2026.6.6 shapely==2.1.2 \
+            scikit-learn==1.7.2 statsmodels==0.14.5 pyarrow==22.0.0 \
+            joblib==1.5.2 threadpoolctl==3.6.0 matplotlib==3.10.7
           python3 -m pip freeze --all > "${RUNNER_TEMP}/islet-release-gates/python-tools.txt"
 
       - name: Test sanitized data inventory with zero skips

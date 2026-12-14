@@ -1,8 +1,6 @@
 # Islet Explorer
 
-Islet Explorer is a read-only R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD donors. It compares ND, autoantibody-positive (Aab+), and T1D donor groups using cross-sectional measurements; Aab+ is not treated as a clinical disease stage.
-
-## Current state
+Islet Explorer is a read‑only R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD donors. It compares ND, autoantibody‑positive (Aab+) and T1D donor groups using cross‑sectional measurements; Aab+ is not treated as a clinical disease stage.
 
 Production is live as `split-v33-prod-bd4db94dec53-9b9d8ebd` (activated 2026-12-09 23:24 UTC), serving v33 generation9 data (`v33-data-20261209-bd4db94dec53`, schema 5) with runtime `split-runtime-20261207-v1`. Rollback: `split-v33-prod-bd4db94dec53-f144c8f4`. The development instance is stopped and masked.
 
@@ -16,8 +14,8 @@ See [docs/index.md](docs/index.md) for documentation, [docs/data-reference.md](d
 - **Single-cell drill-down** for selected islets/objects.
 - **Trajectory view** of precomputed registered ND-referenced, donor-balanced pseudotime (no trajectory fitted in the app).
 - **Spatial views** for neighborhood composition/enrichment and distance profiles.
-- **OME-TIFF viewer** for approved image assets.
-- **CSV/PNG downloads** generated per session; source data is read-only.
+- **OME‑TIFF viewer** for approved image assets.
+- **CSV/PNG downloads** generated per session; source data is read‑only.
 
 ## Run locally
 
@@ -29,7 +27,7 @@ ISLET_RUNTIME_MODE=production ISLET_DATA_SCHEMA=5 ISLET_DATA_ROOT=/absolute/path
   Rscript -e 'shiny::runApp(".", port = 7777)'
 ```
 
-See [docs/workflow.md](docs/workflow.md) for full setup, validation, and data-generation commands.
+See [docs/workflow.md](docs/workflow.md) for full setup, validation, and data‑generation commands.
 
 ## Data generation
 

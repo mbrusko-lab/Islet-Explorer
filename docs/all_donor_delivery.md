@@ -1,4 +1,4 @@
-> **Historical record (2026-09-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-09-29).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # All-subject local delivery
 
@@ -315,7 +315,7 @@ not replace manual screen-reader, zoom or scientific-plot review. A clean
 release revision, matching OCI image/SBOM/scan, production source parity,
 UFRC host/auth/proxy verification, concurrency measurements and institutional
 acceptance remain outstanding. Existing UFRC request/assessment identifiers
-and ownership requirements remain in the [handoff](../PUBAPPS_UFRC_HANDOFF.md).
+and ownership requirements are held by the authors/maintainers.
 
 Key machine-readable records are `evidence/local-acceptance.json`,
 `evidence/source-and-manifest-identity.json`, `candidate_validation.json`,

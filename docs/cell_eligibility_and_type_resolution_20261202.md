@@ -1,6 +1,6 @@
 # Cell eligibility and type resolution
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state). The rule below is current; the status lines marked 2026-12-02 are the state of that day.
+Current release and state: [README.md § Current state](../README.md#current-state). The rule below is current; the status lines marked 2026-12-02 are the state of that day.
 
 The December 2 decision applies to all 3,525,977 segmented cells from the 20-subject v33 inventory (generation9 holds 3,525,894 cell outlines). The cell-area minimum is inclusive at **10 µm²**. Missing nuclear outlines permit counting and typing from cell and membrane measurements. A nucleus-dependent measurement, including Ki67 status, requires a usable nuclear outline. Geometry rules for a supplied nucleus that fills the cell or rasterizes to zero still apply.
 

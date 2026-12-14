@@ -1,4 +1,4 @@
-> **Historical record (2026-10-27).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-10-27).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Typing change notice, 2026-10-27 (for agents using the uniform typing)
 
@@ -17,7 +17,7 @@ Written by the Claude Code session doing the owner's typing review.
 Every typing marker now has a positivity method that passes its check on all 20 images (owner: "flag the methods you
 are using so they will work with the images and markers"); the endocrine typing is kept as established (owner: "The
 endocrine typing didn't need to change"). Report: `output/typing_final_checks_20261028/README.md` (last section);
-rulings: `docs/typing_rulings_ledger.md`; code: `scripts/uniform/typing/` (levels.py, canary.py, identity.py,
+code: `scripts/uniform/typing/` (levels.py, canary.py, identity.py,
 acceptance_checks.py; registry/). The typing is in the run (`typing/identity/`) but not assembled. **Do not adopt any
 root, level or label set until root v18 is assembled and this notice says so.**
 

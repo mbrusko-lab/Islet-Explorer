@@ -1,6 +1,6 @@
 # Islet Explorer UFRC readiness and evidence index
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 **Latest owner directions, 2026-12-09:** send the generation9 release to production, and stop the dev app and work only with production. The earlier 2026-11-04 direction (transfer and activate the complete UI release after its data parity and host checks pass) and the dated DuckDB decision ([the dated release decision](duckdb_remediation_window_20261102.md)) are recorded history. Failed reports from before then remain unchanged; data checks and other security findings still apply.
 
@@ -55,9 +55,8 @@ release blocker. Actual data, release and runtime checks remain required. No ser
 restart occurred; at that time dev and production remained stopped and masked. The
 [security record](container_security_20261102.md) owns the full image/build evidence.
 
-Originally updated 2026-10-22 for the uniform 20-subject release candidate (data schema 5); the 2026-10-16 update covered UFRC comment 13 and the owner-directed processing reset. This is the review index for the supplied
-[`UFIT_PubApps_Instance_Request.docx`](../UFIT_PubApps_Instance_Request.docx),
-including its hosting policy, project plan, and development standards. It records
+Originally updated 2026-10-22 for the uniform 20-subject release candidate (data schema 5); the 2026-10-16 update covered UFRC comment 13 and the owner-directed processing reset. This is the review index for the supplied instance request, including its hosting
+policy, project plan, and development standards held by the authors/maintainers. It records
 implementation separately from acceptance. It is not a signed attestation or
 production approval.
 
@@ -237,7 +236,7 @@ before it was staged. This candidate goes to staging first.
 
 The owner asked to "use the v20 data to rebuild the data for the app, then deploy to the dev
 site". The data root is `data/development/uniform-20donor-20261030-v20`, produced on HiPerGator
-and returned on 2026-11-01 (`docs/hpg_processing_20261031.md`, `docs/typing_handoff_20261031.md`);
+and returned on 2026-11-01 (`docs/hpg_processing_20261031.md`);
 the app code is the main branch with the phenotype-label work done since `cc5cf8f`. Release name
 `pubapps-2026-11-uniform-v20`, for the staging instance only. VM state as found: both instances have
 been stopped since 2026-10-26 21:31 UTC (their units, rendered before `18981c5`, show the container's
@@ -309,7 +308,7 @@ UFRC approval gates.
 
 | Supplied requirement | Current implementation or document | Evidence still needed to close it |
 |---|---|---|
-| Project plan 1: purpose, audience, complete data-flow map, data categories | Instance request form submitted with ticket `83810` on 2026-08-31 (owner-confirmed); [handoff](../PUBAPPS_UFRC_HANDOFF.md); [SVG](pubapps_architecture.svg)/[PNG](pubapps_architecture.png) describe the planned profile | Confirm form linkage to the master assessment; ask UFRC whether it wants an amendment after the final inventory; verify actual PI acknowledgment and assigned configuration |
+| Project plan 1: purpose, audience, complete data-flow map, data categories | Instance request form submitted with ticket `83810` on 2026-08-31 (owner-confirmed); instance-request documentation held by the authors/maintainers; [SVG](pubapps_architecture.svg)/[PNG](pubapps_architecture.png) describe the planned profile | Confirm form linkage to the master assessment; ask UFRC whether it wants an amendment after the final inventory; verify actual PI acknowledgment and assigned configuration |
 | Project plan 3–4: controls appropriate to the data and lawful data handling | Sensitive profile; whole-site proxy authentication request; read-only releases; production rejects AI credentials/debugging | Owner review of the retained asset/field inventory, authorized classification and disclosure approval, applicable IRB/DUA/MTA disposition; no Restricted asset may enter the reviewer release |
 | Project plan 2: UF branding and accessibility | App skip link/landmarks and UF accessibility footer; the browser viewer URL input is disabled | Record automated and manual checks across all four tabs, keyboard/focus, labels, contrast/zoom, plots and viewer alternatives; fix defects before claiming conformance |
 | Development standards: input validation and minimal, appropriate output | Allowlisted browser inputs and asset basenames; centralized fixed-field JSON events; viewer bootstrap rejects external/missing/traversal URLs before vendor import | Source CI and native production-profile negative-input/log evidence retained; final deployed runtime and UFRC log-collection checks remain |

@@ -1,38 +1,28 @@
 # Islet Explorer: file-by-file reference
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
-Regenerated 2026-12-10 against Git `0acb6f7` (`main`, the code state of production). That commit holds **1,151 tracked entries**, counted with `git -C /home/smith6jt/panc_CODEX/Islet-Explorer ls-tree -r --name-only 0acb6f7 | wc -l`. This catalog lists the application, deploy, test, script and selected documentation files individually, and gives the 129 files under `scripts/uniform/v33/` one entry; it is not a complete inventory of every tracked file. It supplements [the maintainer walkthrough](maintainer_walkthrough.md) and [the workflow user guide](workflow_user_guide.md).
+Regenerated 2026-12-14 against the current `main` tree, which holds **709 tracked entries** (`git ls-files | wc -l`). This catalog lists the application, deploy, test, script and selected documentation files individually, and gives the 129 files under `scripts/uniform/v33/` one entry; it is not a complete inventory of every tracked file. It supplements [the maintainer walkthrough](maintainer_walkthrough.md) and [the workflow user guide](workflow_user_guide.md).
 
-The offline expansion workflow and its separate data staging are documented in [the expansion status](cohort_expansion_status.md) and [processing README](../scripts/cohort_expansion/README.md). Data come from the v33 generation (`scripts/uniform/v33/generation/`); the frozen-data examples in some entries below describe earlier artifacts.
+The offline expansion workflow and its separate data staging are documented in [the expansion status](cohort_expansion_status.md). Data come from the v33 generation (`scripts/uniform/v33/generation/`); the frozen-data examples in some entries below describe earlier artifacts.
 
 Runtime inclusion is controlled by the Containerfile/build-context whitelist and the release-data builder, not simply by Git tracking. Some tests/docs are packaged under the app tree without being executed. A lifecycle label identifies purpose rather than certifying exact image contents.
-
-A separate review register records candidate assistant references and AI-feature/control references with line numbers. It is a lexical aid, not a decision to edit. Your request makes removal conditional on your file review, and the precise meaning of “AI attributes” is awaiting clarification. Microscopy **CODEX** and the browser `navigator` API are not AI authorship markers.
 
 **Repository root and tooling**
 
 | File | Role |
 |---|---|
-| [.claude/hooks/session-start.sh](../.claude/hooks/session-start.sh) | Coding-assistant session initialization hook; development tooling. |
-| [.claude/settings.json](../.claude/settings.json) | Shared coding-assistant hook/tool configuration. |
-| [.github/copilot-instructions.md](../.github/copilot-instructions.md) | Repository guidance for a coding assistant. |
-| [.github/workflows/pubapps-release.yml](../.github/workflows/pubapps-release.yml) | Builds and scans the immutable OCI image, exports it, and retains evidence; does not deploy the VM. |
-| [.github/workflows/shiny-app-ci.yml](../.github/workflows/shiny-app-ci.yml) | Source parsing, R tests/lint, Python analysis, browser SAST, and deployment contract CI. |
+| [.github/workflows/pubapps-release.yml](../.github/workflows/pubapps-release.yml) | Builds and scans the immutable OCI image, runs release vocabulary/parity/inventory gates and deployment-quality checks, exports the image, and retains evidence; does not deploy the VM. |
+| [.github/workflows/shiny-app-ci.yml](../.github/workflows/shiny-app-ci.yml) | Local Shiny serving checks: R parse/lint, app and browser-extraction R suites, Python parse, Bandit, and browser SAST. |
 | [.gitignore](../.gitignore) | Excludes bulk data, local settings, environments, caches, and staging from Git; explicitly includes selected provenance/metadata files. |
-| [CLAUDE.md](../CLAUDE.md) | Broad project development instructions, scientific invariants, history, and links; contains assistant-specific framing. |
-| [Islet-Explorer.code-workspace](../Islet-Explorer.code-workspace) | VS Code workspace configuration. |
 | [LICENSE](../LICENSE) | Software license; does not authorize redistribution of research data. |
-| [PUBAPPS_UFRC_HANDOFF.md](../PUBAPPS_UFRC_HANDOFF.md) | Request facts, intended access/data profile, owner responsibilities, copy-ready form material, and go-live checklist. |
 | [README.md](../README.md) | Project overview, features, development entrypoint, data architecture, and links to current production instructions. |
-| [UFIT_PubApps_Instance_Request.docx](../UFIT_PubApps_Instance_Request.docx) | Populated UFRC request form plus supplied policy, project plan, and development standards; acknowledgment still needs the responsible person's review. |
 
 **Application entrypoint and shared runtime**
 
 | File | Role |
 |---|---|
 | [app/docs/logo.png](../app/docs/logo.png) | Application logo source asset; served through the www/logo.png link. |
-| [app/shiny_app/CLAUDE.md](../app/shiny_app/CLAUDE.md) | Detailed application development notes and scientific/UI invariants with assistant-specific framing. |
 | [app/shiny_app/Channel_names](../app/shiny_app/Channel_names) | Marker/channel naming reference. |
 | [app/shiny_app/R/00_audit.R](../app/shiny_app/R/00_audit.R) | Allowlisted one-line JSON event emission and shared validation primitives; logs fixed codes rather than raw scientific inputs. |
 | [app/shiny_app/R/00_globals.R](../app/shiny_app/R/00_globals.R) | Package loading, production debug rejection, data/Python paths, palettes, scientific constants, feature flags, and common UI helpers. |
@@ -77,7 +67,7 @@ A separate review register records candidate assistant references and AI-feature
 | [app/shiny_app/R/utils_stats.R](../app/shiny_app/R/utils_stats.R) | Reusable statistical/summary helpers; individual helper use spans modules, including retained optional analyses. |
 | [app/shiny_app/R/viewer_helpers.R](../app/shiny_app/R/viewer_helpers.R) | Local image discovery, safe file/URL handling, and viewer configuration. |
 | [app/shiny_app/R/workbook_analysis.R](../app/shiny_app/R/workbook_analysis.R) | Registered cohort analyses for the object embedding and subject-level summaries: method id `nd_reference_balanced_percentile`, workbook column contracts and table readers. |
-| [app/shiny_app/README.md](../app/shiny_app/README.md) | Short pointer file (3 lines) to [app/shiny_app/CLAUDE.md](../app/shiny_app/CLAUDE.md) and [deploy/README.md](../deploy/README.md); the older introduction was removed. |
+| [app/shiny_app/README.md](../app/shiny_app/README.md) | Pointer to the per-tab app documentation and [deploy/README.md](../deploy/README.md). |
 | [app/shiny_app/app.R](../app/shiny_app/app.R) | Live Shiny entrypoint: top-level UI, process-wide prepared data, per-session reactives, module wiring, and common drilldown/export handlers. |
 | [app/shiny_app/docs/spatial.md](../app/shiny_app/docs/spatial.md) | Scientific and UI explanation for Spatial analyses. |
 | [app/shiny_app/docs/statistics.md](../app/shiny_app/docs/statistics.md) | Scientific explanation for the retained, disabled Statistics module. |
@@ -194,7 +184,6 @@ A separate review register records candidate assistant references and AI-feature
 
 | File | Role |
 |---|---|
-| [docs/HANDOFF.md](../docs/HANDOFF.md) | Historical development and statistical-correctness handoff; old deployment instructions are superseded. |
 | [docs/admin_guide.md](../docs/admin_guide.md) | Data rebuild and administration reference; defers production authority to deploy/README and the UFRC handoff. |
 | [docs/competitive_landscape.md](../docs/competitive_landscape.md) | Research/product comparison background; not deployment configuration. |
 | [docs/pubapps_architecture.png](../docs/pubapps_architecture.png) | Rendered request architecture diagram. |
@@ -208,8 +197,6 @@ A separate review register records candidate assistant references and AI-feature
 
 | File | Role |
 |---|---|
-| [scripts/CLAUDE.md](../scripts/CLAUDE.md) | Scientific preparation scripts, execution order, known invariants, and development history. |
-| [scripts/Comb_Xen_Phen.ipynb](../scripts/Comb_Xen_Phen.ipynb) | Exploratory Xenium/PhenoCycler combination notebook; upstream research, not reviewer runtime. |
 | [scripts/annotate_ome_tiff_channels.py](../scripts/annotate_ome_tiff_channels.py) | Preparation tool that changes OME-XML channel names/colors in-place; use on source/staging, not a frozen release. |
 | [scripts/auto_color_ome_tiff_channels.py](../scripts/auto_color_ome_tiff_channels.py) | Preparation tool that assigns channel colors in TIFF metadata; can change files in-place. |
 | [scripts/build_barlow_features.py](../scripts/build_barlow_features.py) | Builds core/peri-islet composition features consumed by runtime diffusion/PAGA analysis. |
@@ -242,13 +229,6 @@ A separate review register records candidate assistant references and AI-feature
 | [scripts/recompute_viz_umap.py](../scripts/recompute_viz_umap.py) | Recomputes a visualization embedding and rebuilds affected app scientific inputs. |
 | [scripts/retrain_scvi_no_covariates.py](../scripts/retrain_scvi_no_covariates.py) | Research comparison training without age/gender covariates; not a reviewer runtime requirement. |
 | [scripts/run_ci_r_tests.R](../scripts/run_ci_r_tests.R) | Runs selected R suites, retains machine-readable outcomes, and rejects skipped/failing CI checks. |
-| [scripts/scvi_comparison_results/FigureGuide.txt](../scripts/scvi_comparison_results/FigureGuide.txt) | Interpretive guide to the supplemental model-comparison figure. |
-| [scripts/scvi_comparison_results/comparison_results.json](../scripts/scvi_comparison_results/comparison_results.json) | Recorded model-comparison metrics. |
-| [scripts/scvi_comparison_results/diagnostics_log.txt](../scripts/scvi_comparison_results/diagnostics_log.txt) | Recorded scientific model-comparison diagnostic output. |
-| [scripts/scvi_comparison_results/islet_metadata.csv](../scripts/scvi_comparison_results/islet_metadata.csv) | Islet metadata aligned with the comparison embeddings. |
-| [scripts/scvi_comparison_results/new_islet_latent.npy](../scripts/scvi_comparison_results/new_islet_latent.npy) | Numeric array of comparison-model islet latent values. |
-| [scripts/scvi_comparison_results/orig_islet_latent.npy](../scripts/scvi_comparison_results/orig_islet_latent.npy) | Numeric array of original-model islet latent values. |
-| [scripts/scvi_comparison_results/supplemental_scvi_comparison.png](../scripts/scvi_comparison_results/supplemental_scvi_comparison.png) | Rendered supplemental model-comparison figure. |
 | [scripts/test_shiny_prep.R](../scripts/test_shiny_prep.R) | Legacy/development scientific preparation smoke/audit script. |
 | [scripts/tests/test_browser_extraction.R](../scripts/tests/test_browser_extraction.R) | Tests safe extraction of browser literals without executing arbitrary R. |
 | [scripts/tests/test_inventory_release_data.py](../scripts/tests/test_inventory_release_data.py) | Tests inventory behavior/minimization with controlled fixtures. |
@@ -262,24 +242,6 @@ A separate review register records candidate assistant references and AI-feature
 
 | File | Role |
 |---|---|
-| [scripts/codex_phenocycler/build_cells_parquet.py](../scripts/codex_phenocycler/build_cells_parquet.py) | CODEX-specific QuPath TSV ingestion/partitioned Parquet preparation; adapts upstream cohort assumptions. |
-| [scripts/codex_phenocycler/codex_floors.py](../scripts/codex_phenocycler/codex_floors.py) | CODEX-specific marker floor estimation used in the research port. |
-| [scripts/codex_phenocycler/codex_lineage.py](../scripts/codex_phenocycler/codex_lineage.py) | CODEX-panel broad lineage configuration/logic. |
-| [scripts/codex_phenocycler/codex_panel.py](../scripts/codex_phenocycler/codex_panel.py) | CODEX marker/channel/cohort compatibility definitions and checks. |
-| [scripts/codex_phenocycler/codex_positivity.py](../scripts/codex_phenocycler/codex_positivity.py) | Converts reviewed normalization references into per-cell positivity and compartment comparisons. |
-| [scripts/codex_phenocycler/codex_redsea.py](../scripts/codex_phenocycler/codex_redsea.py) | CODEX adapter for upstream REDSEA lateral spillover correction. |
-| [scripts/codex_phenocycler/codex_reference_selection.py](../scripts/codex_phenocycler/codex_reference_selection.py) | Builds target-reference review dossiers; not a production phenotype writer. |
-| [scripts/codex_phenocycler/codex_restore_pair_review.py](../scripts/codex_phenocycler/codex_restore_pair_review.py) | Builds CODEX-specific RESTORE pair image-review bundles through the upstream implementation. |
-| [scripts/codex_phenocycler/codex_restore_validation.py](../scripts/codex_phenocycler/codex_restore_validation.py) | CODEX adapter for upstream RESTORE validation/scoring. |
-| [scripts/codex_phenocycler/docs/HANDOFF.md](../scripts/codex_phenocycler/docs/HANDOFF.md) | Research-port state, decisions, and unresolved scientific review work; separate from PubApps deployment. |
-| [scripts/codex_phenocycler/docs/codex_restore_pairs.md](../scripts/codex_phenocycler/docs/codex_restore_pairs.md) | Scientific pair/reference definitions and their rationale. |
-| [scripts/codex_phenocycler/docs/rejected/adaptive_restore_divisor.patch](../scripts/codex_phenocycler/docs/rejected/adaptive_restore_divisor.patch) | Rejected research implementation retained for provenance; not applied production code. |
-| [scripts/codex_phenocycler/export_cells_geojson.groovy](../scripts/codex_phenocycler/export_cells_geojson.groovy) | QuPath cell polygon export for upstream scientific preprocessing. |
-| [scripts/codex_phenocycler/export_cells_geojson.sh](../scripts/codex_phenocycler/export_cells_geojson.sh) | Wrapper for the QuPath cell-geometry export workflow. |
-| [scripts/codex_phenocycler/test_codex_panel.py](../scripts/codex_phenocycler/test_codex_panel.py) | Checks CODEX marker/channel/donor mapping against relevant scientific inputs. |
-| [scripts/codex_phenocycler/test_codex_restore_validation.py](../scripts/codex_phenocycler/test_codex_restore_validation.py) | Checks the CODEX adapter's configuration and patching contracts. |
-| [scripts/codex_phenocycler/verify_compartment_means.py](../scripts/codex_phenocycler/verify_compartment_means.py) | Checks QuPath compartment exports are complete and aligned before downstream normalization/review. |
-| [scripts/codex_phenocycler/verify_geojson.py](../scripts/codex_phenocycler/verify_geojson.py) | Checks polygon IDs, coordinates, cohort, and cell/image correspondence before spillover processing. |
 
 **Data provenance, research, and external pipeline**
 
@@ -289,27 +251,12 @@ A separate review register records candidate assistant references and AI-feature
 | [data/donor_metadata.csv](../data/donor_metadata.csv) | Curated subject clinical/demographic metadata consumed by the application and release builder; Git-tracked exception to bulk-data ignores. |
 | [data/phenotype_gates_per_image.csv](../data/phenotype_gates_per_image.csv) | Per-image marker gate values used in scientific preparation/provenance. |
 | [data/phenotype_gates_provenance.csv](../data/phenotype_gates_provenance.csv) | Provenance for the per-image marker gates. |
-| [islet_analysis/CLAUDE.md](../islet_analysis/CLAUDE.md) | Short pointer file (3 lines): the legacy 15-subject analysis lives in /data/panc_CODEX/Islet-Explorer/islet_analysis/; points to [docs/history/CLAUDE_history.md](history/CLAUDE_history.md). Still the only top-level Git-tracked entry within that otherwise ignored analysis directory. |
-| [notebooks/rebuild_trajectory.ipynb](../notebooks/rebuild_trajectory.ipynb) | Scientific trajectory rebuild/validation notebook; historical counts must be interpreted in context. |
-| [notebooks/scvi_qc_validation.ipynb](../notebooks/scvi_qc_validation.ipynb) | Single-cell latent-space and donor/cell-type QC notebook. |
-| [single_cell_analysis/CODEX_Panc_Analysis.ipynb](../single_cell_analysis/CODEX_Panc_Analysis.ipynb) | Upstream pancreatic CODEX single-cell analysis notebook. |
-| [single_cell_analysis/CODEX_Panc_scimap_Analysis.ipynb](../single_cell_analysis/CODEX_Panc_scimap_Analysis.ipynb) | Upstream single-cell phenotyping/spatial analysis notebook using scimap. |
-| [single_cell_analysis/SCVI_CODEX_copy.ipynb](../single_cell_analysis/SCVI_CODEX_copy.ipynb) | Alternate/historical scVI analysis notebook copy; not runtime. |
-| [single_cell_analysis/SCVI_CODEX_v2.ipynb](../single_cell_analysis/SCVI_CODEX_v2.ipynb) | Upstream scVI single-cell analysis/training notebook; not runtime. |
-| [single_cell_analysis/phenotype_rules1.csv](../single_cell_analysis/phenotype_rules1.csv) | Earlier single-cell phenotyping rule reference. |
 
 **Historical files**
 
 | File | Role |
 |---|---|
 | app/shiny_app/ (shiny-server restart marker) | Retired shiny-server restart marker file; deleted 2026-12-10 (the release-artifact filter still excludes it by name). Service lifecycle is the Quadlet unit. |
-| [archive/README.md](../archive/README.md) | Explains why archived code/notes are retained and which files remain active elsewhere. |
-| [archive/docs/HANDOFF_2026-07-25_shiny-correctness-pass.md](../archive/docs/HANDOFF_2026-07-25_shiny-correctness-pass.md) | Historical correctness-pass record, superseded by later handoffs. |
-| [archive/misc/FileReview.txt](../archive/misc/FileReview.txt) | Historical implementation summary. |
-| [archive/misc/shiny-Ex.R](../archive/misc/shiny-Ex.R) | Old generated Shiny package example, not application runtime code. |
-| [archive/phenotype_rules2.csv](../archive/phenotype_rules2.csv) | Superseded phenotyping rule set. |
-| [archive/shiny_app/app_modular.R](../archive/shiny_app/app_modular.R) | Historical snapshot of the modular entrypoint; not loaded. |
-| [archive/shiny_app/app_original.R](../archive/shiny_app/app_original.R) | Historical pre-modular monolithic app; not loaded. |
 
 **Ignored/local families and what their individual files mean**
 
@@ -326,7 +273,6 @@ A separate review register records candidate assistant references and AI-feature
 | Executed notebooks and generated figures | Research execution records/outputs, distinct from versioned notebook source. |
 | `scripts/Python/`, `scripts/R_files/`, `scripts/Shell_scripts/` | Ignored organizational copies and legacy experiments. Several have stale paths or mutable deployment behavior; individually review before reuse. |
 | External `notebooks/`, `scripts/groovy/`, `scripts/slurm/`, `scripts/R/`, `tests/` | Upstream research entrypoints, QuPath jobs, scheduled processing, diagnostics, and tests. Not Shiny production services. |
-| Nested `external/RESTORE/` | Removed 2026-10-15: deinitialized and excluded from recursive updates (`submodule.external/RESTORE.update none`). Nothing in this repository used it; the empty gitlink directory remains only because the pinned `8db37af` upstream still declares it. See [archive/README.md](../archive/README.md). |
 | `node_modules/`, `.venv/`, `__pycache__/` | Installed third-party dependencies and generated interpreter caches. Inventory by environment/manifest and path; these are not individually authored app modules. |
 | `literature/`, `*.pdf` | Local scientific references and outputs. |
 | `.vscode/`, local assistant settings | Workstation preferences/tooling; not reviewer configuration. |

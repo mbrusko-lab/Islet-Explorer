@@ -1,6 +1,6 @@
 # Historical browser checks
 
-Current release and state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../../../README.md#current-state).
 
 `check-reviewed-islets.mjs` checks the withdrawn September 18 schema-4
 corrected-boundary candidate. Its 21-subject counts, 1,431 HPAP rows, and

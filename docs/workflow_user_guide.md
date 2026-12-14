@@ -1,8 +1,8 @@
-> **Historical record (2026-12-04).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-12-04).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Islet Explorer: workflow user guide
 
-This guide follows the data from the source images to the reviewed app and its release. It is for the owner, analysts, and operators who need to know which inputs are being used, what each stage changes, and what must pass before the app goes online. For the app controls themselves, use the [reviewer guide](reviewer_guide.md). For scientific decisions, the [typing rulings ledger](typing_rulings_ledger.md) and latest owner directions in [CLAUDE.md](../CLAUDE.md) take precedence over historical examples.
+This guide follows the data from the source images to the reviewed app and its release. It is for the owner, analysts, and operators who need to know which inputs are being used, what each stage changes, and what must pass before the app goes online. For the app controls themselves, use the [reviewer guide](reviewer_guide.md). For scientific decisions, use the [cell eligibility record](cell_eligibility_and_type_resolution_20261202.md), the [v33 endocrine object call](v33_endocrine_object_call_20261207.md), and [data provenance](../data/DATA_PROVENANCE.md); current code and release receipts take precedence over historical examples.
 
 ## Current state — 2026-11-04
 
@@ -184,7 +184,7 @@ Use a fresh candidate run with explicitly selected baseline cell measurements, Q
 
 Writable outputs must be independent copies/directories. Do not link new context, identity or endpoint destinations into a historical root: a writer could follow the link and replace the baseline. Immutable input links are appropriate only where validation proves their content unchanged.
 
-The DG generation and its original detection/review drivers are documented in [the typing handoff](typing_handoff_20261031.md) and [HPG processing record](hpg_processing_20261031.md). Reuse the exact verified geometry and review ancestry when it is unchanged. A new geometry requires new image review and records. Do not rerun the historical `output/typing_20261030/run_v20.py` all-marker calibration path for this purpose.
+The DG generation and its original detection/review drivers are documented in the [HPG processing record](hpg_processing_20261031.md). Reuse the exact verified geometry and review ancestry when it is unchanged. A new geometry requires new image review and records. Do not rerun the historical `output/typing_20261030/run_v20.py` all-marker calibration path for this purpose.
 
 Before regenerating live context, bind the fresh run explicitly:
 

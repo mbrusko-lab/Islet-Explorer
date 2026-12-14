@@ -1,6 +1,6 @@
 # Browser acceptance
 
-Current release and state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../../README.md#current-state).
 
 ## Spatial labels regression — November 5, 2026
 

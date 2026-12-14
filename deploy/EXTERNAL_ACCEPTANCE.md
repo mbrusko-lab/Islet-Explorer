@@ -1,6 +1,6 @@
 # External reviewer access acceptance
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 Run this after UFRC configures the canonical HTTPS endpoint and whole-site Basic
 Authentication. UFRC's vhosts went live on 2026-10-23; from the campus network,

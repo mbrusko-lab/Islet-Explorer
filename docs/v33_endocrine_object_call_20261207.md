@@ -1,6 +1,6 @@
 # Endocrine object classes from QC-passing endocrine cells (v33, 2026-12-07)
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 This record covers the owner's object class rule of 2026-12-07, how the v33 generation applies it, and what it changes
 in the served data. The generated tables near the end come from the generation's files (see "Sources of these

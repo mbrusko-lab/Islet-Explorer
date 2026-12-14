@@ -2,7 +2,7 @@
 
 Interactive web application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD subjects. Compares endocrine composition, immune cells and spatial microenvironments across ND, Aab+ and T1D subject groups; these cross-sectional observations do not establish disease progression.
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 This guide covers app features. The data pipeline is described in
 [the generation README](../scripts/uniform/v33/generation/README.md) and
@@ -70,7 +70,7 @@ trajectory H5AD and composition feature table as separate immutable artifacts. T
 
 Displayed counts also depend on the current filters and available measurements. Phenotype
 choices are derived from the release rather than a fixed list of labels. The counts are stated once,
-in [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+in [README.md § Current state](../README.md#current-state).
 
 Local development retains the legacy H5AD/Excel loader for pipeline work. Production fails
 closed if a required manifest artifact or hash is missing; it does not silently fall back
@@ -92,8 +92,7 @@ Colors are configurable via the **Subject status colors** palette selector (Brig
 
 Phenotype choices, group totals and marker-profile names follow the loaded release's identity
 tables and label groups. The typing registry is
-[`scripts/uniform/typing/registry/`](../scripts/uniform/typing/registry/); the owner's typing
-rulings are recorded in [the typing rulings ledger](typing_rulings_ledger.md). Group choices such as
+[`scripts/uniform/typing/registry/`](../scripts/uniform/typing/registry/). Group choices such as
 **Endocrine (all)**, **T Cell (all)** and **Macrophage (all)** are aggregates, not additional cell
 identities.
 

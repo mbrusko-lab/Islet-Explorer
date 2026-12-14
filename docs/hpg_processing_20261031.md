@@ -1,4 +1,4 @@
-> **Historical record (2026-10-31).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-10-31).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Typing processing on HiPerGator (owner decisions of 2026-10-31)
 
@@ -21,7 +21,7 @@ regression and corrected diagnostic replay. Local replay evidence does not repla
 authoritative HPG candidate. Source synchronization uses the explicit changed-file rule below;
 sealed scientific inputs and the four protected modules are never overwritten.
 
-The remaining steps of [the 2026-10-31 typing handoff](typing_handoff_20261031.md) run on HiPerGator (HPG) from a
+The remaining 2026-10-31 typing steps ran on HiPerGator (HPG) from a
 copy of the workstation's data. Owner decisions, 2026-10-31:
 
 - **Scope.** The whole pipeline moves to HPG, not only detection.

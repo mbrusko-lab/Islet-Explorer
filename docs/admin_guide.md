@@ -2,7 +2,7 @@
 
 Developer- and maintainer-facing reference for rebuilding the app data, deploying the Shiny app, and troubleshooting. End-user feature documentation lives in [user_guide.md](user_guide.md).
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 **Current workflow:** the served data are v33 generation9 (schema 5, 20 subjects; 8,556 objects in the scientific tables, 3,525,894 cell outlines). Follow [the v33 endocrine object call](v33_endocrine_object_call_20261207.md) and `scripts/uniform/v33/` (`endocrine_object_call.py`, `generation/`).
 
@@ -11,9 +11,8 @@ Production is `split-v33-prod-bd4db94dec53-9b9d8ebd` (live since 2026-12-09 23:2
 **Live reviewer URL (authentication required):**
 `https://islet-explorer.rc.ufl.edu/islet-explorer/`
 
-> **Deployment authority:** [deploy/README.md](../deploy/README.md) and
-> [PUBAPPS_UFRC_HANDOFF.md](../PUBAPPS_UFRC_HANDOFF.md) define the reviewer
-> deployment contract and its dated history. Any older mutable-code, direct-nginx, Apptainer, or AI-key instruction in
+> **Deployment authority:** [deploy/README.md](../deploy/README.md) defines the reviewer
+> deployment contract. External ownership and approval documentation is held by the authors/maintainers. Any older mutable-code, direct-nginx, Apptainer, or AI-key instruction in
 > historical notes is not a production procedure.
 
 The receipts establish actual active services, not merely provisioned endpoints.
@@ -36,15 +35,13 @@ historical compatibility processing, not the current workflow. Subject 78 must r
 absent.
 
 The earlier v19/v20 Lymphatic-only update procedure and the selected-component v2
-counts are history; see [the admin history](history/admin_guide_history.md). Full hashes and
-source/release parity establish packaging fidelity, not biological accuracy.
+counts are history. Full hashes and source/release parity establish packaging fidelity, not biological accuracy.
 
 ### Earlier pipeline — compatibility only
 
 The earlier `scripts/reaggregate_islets.py` pipeline (H5AD rebuild, neighborhood metrics,
 per-islet cell CSVs, per-subject tissue CSVs) belonged to the first frozen release. Its
-commands, counts and lineage are described in [the admin history](history/admin_guide_history.md);
-it does not repair a current root. Use [the evidence index](ufrc_readiness.md) and the
+commands, counts and lineage are historical; it does not repair a current root. Use [the evidence index](ufrc_readiness.md) and the
 generated release manifest for current release validation.
 
 #### Earlier upstream data sources

@@ -1,4 +1,4 @@
-> **Historical record (2026-12-09).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-12-09).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Islet Explorer: maintainer walkthrough and UFRC deployment briefing
 
@@ -44,8 +44,6 @@ The existing [SVG](pubapps_architecture.svg) and [PNG](pubapps_architecture.png)
 ```text
 Islet-Explorer/
 ├── README.md                         project orientation
-├── PUBAPPS_UFRC_HANDOFF.md            request, ownership, and acceptance record
-├── UFIT_PubApps_Instance_Request.docx populated form plus supplied policy/standards
 ├── app/
 │   ├── docs/logo.png                 actual application asset
 │   └── shiny_app/

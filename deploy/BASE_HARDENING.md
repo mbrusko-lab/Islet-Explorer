@@ -1,6 +1,6 @@
 # Shiny Server base remediation
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 **Current runtime:** `split-runtime-20261207-v1` (image `sha256:919eafe3…`, Node 24.22.3), live in production `split-v33-prod-bd4db94dec53-9b9d8ebd` at
 [Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/) since 2026-12-09. Its image gate passed with no High or Critical findings on 2026-12-07 and again on 2026-12-09 (see the 2026-12-07 section below). The development instance is stopped and masked (since 2026-12-09), and only production runs. The off-campus acceptance run and VM reboot test are not recorded since early November. The dated sections below are remediation records.

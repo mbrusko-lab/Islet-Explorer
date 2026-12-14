@@ -39,7 +39,7 @@ and distances of cells to them, which a cut does not distort). The first draw dr
 
 Writes structures/Collagen IV/Collagen IV__<image>.geojson, structures/collagen_iv.json (threshold and checks per
 image) and output/structure_check_20261029/collagen_iv/ renders (whole image and zoomed tiles: ColIV with DAPI and
-the object outlines) for the image check every gating geometry needs (CLAUDE.md, 2026-10-26).
+the object outlines) for the image check every gating geometry needs (2026-10-26).
 
     python scripts/uniform/typing/collagen_structures.py --run data/development/uniform-20donor-20261029-v19-work --workers 2 --resume
 """

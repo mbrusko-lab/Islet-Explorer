@@ -1,8 +1,8 @@
-> **Historical record (2026-12-03).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
+> **Historical record (2026-12-03).** Describes the state at that date; not current. Current state: [README.md § Current state](../../../README.md#current-state).
 
 # Statistics Tab — Detailed Reference
 
-Detailed reference for the Statistics tab. Linked from `app/shiny_app/CLAUDE.md`.
+Detailed reference for the Statistics tab.
 
 ## Statistics Tab (Phase 6+14+16, Feb-Mar 2026)
 

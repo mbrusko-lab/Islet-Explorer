@@ -1,4 +1,4 @@
-> **Historical record (2026-10-26).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-10-26).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Expanded cohort preparation status
 
@@ -196,5 +196,4 @@ that local review. Comment 7 requested the
 UFRC-designated technical contact be added to the assessment; completion is not
 established. Assigned host/account/SSH/proxy details and production acceptance
 remain pending. No ticket or email was sent during this continuation. See the
-[migration handoff](../PUBAPPS_UFRC_HANDOFF.md) and
-[readiness index](ufrc_readiness.md).
+[readiness index](ufrc_readiness.md); migration documentation is held by the authors/maintainers.

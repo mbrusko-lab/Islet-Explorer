@@ -1,4 +1,4 @@
-> **Historical record (2026-10-29).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-10-29).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Revised hypotheses using the full Islet Explorer dataset
 
@@ -16,7 +16,7 @@ Barlow already examined endocrine and immune composition, core/peri trajectories
 
 - The intended cohort remains 20 subjects: 7 ND, 7 Aab-positive and 6 T1D. Subject 78 is excluded. Subjects, not cells or islets, are the biological replicates. Disease groups are compared directly; Aab positivity and pseudotime do not establish a temporal sequence or a clinical stage.
 - Use the corrected, accepted root when it becomes available. On this date, `uniform-20donor-20261029-v18/uniform_release.json` says `assembled_pending_owner_review`, and further tissue and typing work is underway. Its schema informs this plan; its cell/object counts are not adopted as validated results. Historical v10 counts, coordinates and endpoint tables cannot be joined to changed identities by assumption.
-- Follow the latest [typing rulings](typing_rulings_ledger.md): accepted exclusive identities, per-image marker positivity, retained unresolved/conflict records and structure objects. Do not reconstruct identity from an old generic gate, call CD163 a universal macrophage-specific marker, or assign M1/M2 labels.
+- Follow the current typing implementation in [`scripts/uniform/typing/`](../scripts/uniform/typing/) and [cell eligibility](cell_eligibility_and_type_resolution_20261202.md): accepted exclusive identities, per-image marker positivity, retained unresolved/conflict records and structure objects. Do not reconstruct identity from an old generic gate, call CD163 a universal macrophage-specific marker, or assign M1/M2 labels.
 - Use counts, presence, proportions, area, distances, geometry and accepted binary marker states. Cross-subject high/low marker-intensity comparisons are outside this plan. The app's scaled marker-expression display is available for inspection but is not a calibrated protein-abundance endpoint. This applies to INS and to the broader standing marker-measurement instruction.
 - Treat blood vessels, lymphatics, nerves and Collagen IV as structure objects. Endothelial, Stromal and Neural **cell identities**, where present in the accepted typing, remain separate measurements. Membership or overlap with a structure is not itself a cell identity. ColIV is neither a cell identity nor a cellular positivity endpoint.
 - Preserve the full tissue and endocrine-object census. UMAP/DPT eligibility is at least ten total core cells and does not define the whole biological population. Islets and Clusters remain distinct annotation classes. Singles contribute counts and counts per tissue area only, under the existing scope.
@@ -308,6 +308,6 @@ Current capability and measurement sources inspected for this revision:
 - [Spatial UI and composition states](../app/shiny_app/R/mod_spatial_ui.R), [neighborhood and distance definitions](../app/shiny_app/R/mod_spatial_server.R).
 - [Trajectory UI](../app/shiny_app/R/mod_trajectory_ui.R), [Python DPT/PAGA implementation](../app/shiny_app/python/paga_pseudotime.py), [R trajectory helpers](../app/shiny_app/R/barlow_pseudotime.R).
 - [Statistics](../app/shiny_app/R/mod_statistics_server.R), [Inflammation](../app/shiny_app/R/mod_inflammation_server.R), [default feature flags](../app/shiny_app/R/00_globals.R), [Viewer](../app/shiny_app/R/mod_viewer_ui.R).
-- [Panel registry](../scripts/uniform/typing/registry/codex-uniform-32__pancreas.csv), [typing rulings](typing_rulings_ledger.md), [historical app-based plan](app_based_hypothesis_plan_20261026.md).
+- [Panel registry](../scripts/uniform/typing/registry/codex-uniform-32__pancreas.csv), [current typing implementation](../scripts/uniform/typing/), [historical app-based plan](app_based_hypothesis_plan_20261026.md).
 
 The long user guide and older typing notices contain superseded details. This revision uses the current source for available analyses and the latest owner rulings for biological measurement scope; it makes no claim that the public deployment already serves the local candidate data.

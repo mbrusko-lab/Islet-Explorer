@@ -1,8 +1,8 @@
-> **Historical record (2026-12-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-12-02).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Consolidate Islet Explorer into `main`, then update the full cohort
 
-**December 2 handoff.** The owner approved the 20-subject v33 inputs. The release session can use the [approved snapshot and rebuild instructions](v33_pubapp_handoff_20261202.md).
+**December 2 handoff.** The owner approved the 20-subject v33 inputs. The release session can use [data provenance](../data/DATA_PROVENANCE.md) and the release receipts in [docs/evidence/](evidence/).
 
 **Git cleanup can proceed while v33 finishes. The cohort rebuild and PubApp rollout wait for the completed 20-subject handoff.** This session is in read-only Plan Mode. Saving the repository file, creating commits, opening PRs, and merging are pending.
 

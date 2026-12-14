@@ -3,7 +3,7 @@
 
 The additions' Tissue outlines came from the `Tissue` pixel classifier of the six-donor review project and were reused
 unchanged; ND_6232's covered 38 % of the tissue visible in DAPI, and ND_6539 / Aab_6558 held thousands of cell-sized
-holes (CLAUDE.md, 2026-10-26 standing rule). The redraw, approved by the owner "if all holes are filled":
+holes (2026-10-26 standing rule). The redraw, approved by the owner "if all holes are filled":
 
   - pyramid level 3 (3.0192 um/px, the original Tissue classifier's resolution);
   - nuclei: DAPI, Gaussian sigma 2 px, log; Otsu on the nonzero pixels, threshold moved to 0.6 of the way from the

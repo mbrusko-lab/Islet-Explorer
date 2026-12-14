@@ -1,4 +1,4 @@
-> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-11-02).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Component candidate build — 2026-11-02
 

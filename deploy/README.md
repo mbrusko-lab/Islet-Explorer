@@ -1,6 +1,6 @@
 # Islet Explorer on UFRC PubApps
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 **Split-release workflow:** use the [independent app/runtime/data procedure](#independent-app-runtime-and-data-releases) for production releases; split releases have been the production procedure since 2026-11-05. Dated evidence identifies the descriptor actually running.
 
@@ -28,7 +28,7 @@ logs are writable.
 This runbook defines the project's chosen production implementation and release
 controls. A requirement here may be a project release invariant rather than a
 separate UFRC approval gate. External ownership, provisioning, and approval are
-tracked in [`PUBAPPS_UFRC_HANDOFF.md`](../PUBAPPS_UFRC_HANDOFF.md); proportional
+held by the authors/maintainers; proportional
 logging requirements and additional hardening guidance are in
 [`docs/pubapps_log_inventory.md`](../docs/pubapps_log_inventory.md).
 

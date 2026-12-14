@@ -1,6 +1,6 @@
 # Shiny App Tests & CI
 
-Current release and state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../../../README.md#current-state).
 
 Automated checks for the R Shiny app (`app/shiny_app/`). Run in CI by
 `.github/workflows/shiny-app-ci.yml` on pushes/PRs that touch the app, release
@@ -96,28 +96,3 @@ Users get a change only through a split release (`deploy/README.md`).
 Drop `test-*.R` files in `tests/testthat/`. Dependencies and the code under test
 are loaded once by `tests/testthat/helper-setup.R` (sourced automatically before
 the test files). Keep new tests data-independent so they run in CI.
-
-## Auto-install R in Claude Code web sessions (SessionStart hook)
-
-A fresh Claude Code on the web container has **no R**, so the checks above can't run
-until R is installed. This repo ships a `SessionStart` hook that installs R + the
-test packages automatically at the start of every web session:
-
-- `.claude/hooks/session-start.sh` — installs `r-base-core` plus the precompiled
-  `r-cran-*` Debian packages (testthat, dplyr, tidyr, tibble, lme4, lmerTest). It is
-  idempotent (skips what's already present), remote-only (`$CLAUDE_CODE_REMOTE`
-  guard, so it's a no-op on local machines), and always exits 0 so it never blocks
-  session startup.
-- `.claude/settings.json` — registers the hook under `hooks.SessionStart`.
-
-The hook runs **synchronously**, so the session waits until R is ready (no race
-where the agent runs tests before the packages exist). The `r-cran-*` debs install
-fast on Ubuntu and bundle their own system dependencies (BLAS/LAPACK, gfortran
-runtime) — no compilation. The assertion count changes as coverage grows; use the
-testthat summary from the current checkout rather than a recorded count. The suite was
-verified after a clean install when this release candidate was prepared.
-
-The hook installs only 6 packages, fewer than CI requires (list above), so a zero-skip
-run is not possible in a web session. The **full app** also cannot be launched
-there — it needs a sealed release root (see above).
-To disable the hook, remove the `SessionStart` entry from `.claude/settings.json`.

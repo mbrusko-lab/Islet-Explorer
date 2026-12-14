@@ -2,8 +2,6 @@
 
 Interactive R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD subjects. Compares ND, autoantibody-positive and T1D subject groups using cross-sectional measurements; autoantibody positivity is not treated as a clinical disease stage.
 
-Current release and state: [CLAUDE.md § Current state](CLAUDE.md#current-state).
-
 ## Current state — 2026-12-09
 
 Production is live as **`split-v33-prod-bd4db94dec53-9b9d8ebd`** at
@@ -37,9 +35,7 @@ persistence test have not been recorded since early November.
 ## Earlier cohort candidates
 
 The offline 21-subject candidate and the frozen 15-subject publication-review
-baseline are superseded. Their records are in
-[docs/history/CLAUDE_history.md](docs/history/CLAUDE_history.md) and the
-[owner directive](docs/owner_directive_20261015.md).
+baseline are superseded; see the [owner directive](docs/owner_directive_20261015.md).
 
 ## Overview
 
@@ -94,7 +90,7 @@ ISLET_RUNTIME_MODE=production ISLET_DATA_SCHEMA=5 ISLET_DATA_ROOT=<sealed releas
 
 The development loaders for the H5AD and Excel inputs remain in the code, but their input files are not in this checkout. The release
 procedure is in [deploy/README.md](deploy/README.md) (§ "Independent app, runtime,
-and data releases"); [the UFRC handoff](PUBAPPS_UFRC_HANDOFF.md) has a historical body; current status is at its top.
+and data releases"); external ownership and approval documentation is held by the authors/maintainers.
 
 ## Installation
 
@@ -244,7 +240,7 @@ production.
 ### Supporting Data Files
 
 The earlier `data/` tree (H5AD, per-islet CSVs, GeoJSON) is not in this checkout; see
-[docs/history/CLAUDE_history.md](docs/history/CLAUDE_history.md).
+[data provenance](data/DATA_PROVENANCE.md).
 
 ### Data Conventions
 
@@ -317,7 +313,6 @@ Islet-Explorer/
 ├── docs/
 │   ├── user_guide.md              # End-user documentation
 │   └── competitive_landscape.md
-└── CLAUDE.md                      # Developer reference (architecture, conventions)
 ```
 
 ## Development
@@ -345,8 +340,8 @@ only bounded temp and log directories are writable.
 Do not deploy by running `git pull` in an active release. Build and scan a clean tagged
 image, build and fully verify a new data release, activate the release with
 `activate-release.sh --expected-descriptor`, and retain the previous release for rollback. The exact commands and external UFRC steps are
-in [deploy/README.md](deploy/README.md) and
-[PUBAPPS_UFRC_HANDOFF.md](PUBAPPS_UFRC_HANDOFF.md).
+in [deploy/README.md](deploy/README.md). External ownership, provisioning and
+approval documentation is held by the authors/maintainers.
 
 ### Testing & Diagnostics
 
@@ -408,7 +403,7 @@ python scripts/auto_color_ome_tiff_channels.py input.ome.tiff
 - Root-level outputs (`islet_segmentation_view`, `islet_drilldown_view`, etc.) are defined in `app.R` and shared by Plot + Trajectory modules with active-tab guards to prevent duplicate DOM IDs
 - Subject-status palette is synced across 3 non-namespaced `selectInput`s via `observeEvent` + `updateSelectInput`
 
-See [CLAUDE.md](CLAUDE.md) for full architectural documentation.
+See [app architecture](docs/app_architecture.md) for architectural documentation.
 
 ## Troubleshooting
 

@@ -4,9 +4,9 @@ The November 13 rule identifies macrophages by CD68 or CD163 positivity,
 including double-positive cells, within the established immune lineage gates.
 It assigns two types by LGALS3 positivity, Macrophage Gal3⁺ and Macrophage
 Gal3⁻. Historical macrophage labels pool by the same LGALS3 sign.
-See the [typing rulings](../../docs/typing_rulings_ledger.md).
+See [cell eligibility](../../docs/cell_eligibility_and_type_resolution_20261202.md).
 
-Current release and state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../../README.md#current-state).
 
 Production `split-v33-prod-bd4db94dec53-9b9d8ebd` serves the v33 generation9 data (`v33-data-20261209-bd4db94dec53`). The dev instance is stopped and masked (last release `split-v33-dev-be0395ca0987-a3c48fe1`). The October and November component-v2 notes below (builds, counts, service snapshots) are historical.
 
@@ -18,7 +18,7 @@ closure), then the balanced pseudotime (`v33/generation/pseudotime/run_pseudotim
 `scripts/build_release_data.R --schema 5`. The owner's endocrine object rule is in
 [the object call record](../../docs/v33_endocrine_object_call_20261207.md) and the cell rule in
 [cell eligibility](../../docs/cell_eligibility_and_type_resolution_20261202.md). See also the
-[typing rulings](../../docs/typing_rulings_ledger.md).
+[data provenance](../../data/DATA_PROVENANCE.md).
 
 The chronological methods below (Oct 15 to Nov 3, generations v3 to v20) preserve earlier generations; they do not
 override later rulings. In the November 3 selection, v19 was selected for endocrine cells and v20 DG for the
@@ -364,8 +364,7 @@ Excluded and its three kinds, Immune by definition, structure calls, Exocrine, r
 ## Additions' Tissue redrawn (owner, 2026-10-27)
 
 The additions' Tissue outlines, reused from the six-subject review project's `Tissue` pixel classifier, were never
-compared with the images until the owner found ND_6232's "horribly inaccurate" (2026-10-26; standing rule in the root
-CLAUDE.md). Measured against DAPI (`tissue_qc.py`): ND_6232's outline held 39 % of the nucleated tissue (the original
+compared with the images until the owner found ND_6232's "horribly inaccurate" (2026-10-26). Measured against DAPI (`tissue_qc.py`): ND_6232's outline held 39 % of the nucleated tissue (the original
 15: 93.9-98.9 %), half the other subjects' cells per mm2, and 89 % of its endocrine objects touched it; ND_6539, Aab_6558,
 Aab_6090 and T1D_6520 held 289-3,525 holes under 500 um2 each (the 15: none). Cell detection, islet objects and
 structures run only inside Tissue.
@@ -578,8 +577,7 @@ the spleen lane) gets its own pair of files.
   Ghrelin; owner: "Don't use markers that are not in the panel for every image").
 - One measurement per marker for every cell, REDSEA whole cell, membrane or nucleus (owner: "We can't have two ways of
   typing"); no cytoplasm compartment, no fallback.
-- The owner's typing rulings, verbatim with dates and status, are in `docs/typing_rulings_ledger.md`; the run's plan is
-  `docs/final_typing_plan_20261028.txt`. v17's typing was moved to `$OUT/superseded/typing-v17-20261028/` (README there).
+- v17's typing was moved to `$OUT/superseded/typing-v17-20261028/` (README there).
 
 ## App root (P4), 2026-10-16
 

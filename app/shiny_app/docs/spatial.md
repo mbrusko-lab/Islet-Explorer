@@ -1,8 +1,8 @@
 # Spatial Neighborhood Analysis — Detailed Reference
 
-Detailed reference for the Spatial tab. Linked from `app/shiny_app/CLAUDE.md`.
+Detailed reference for the Spatial tab.
 
-Current release and state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../../../README.md#current-state).
 
 ## Current card controls (app 9b9d8eb)
 

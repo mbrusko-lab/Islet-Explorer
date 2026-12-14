@@ -1,9 +1,9 @@
 QuPath v33 native structure methods
 
 Use the approved QuPath hierarchies and matched per-cell measurements for release
-exports. The 2026-12-02 release handoff (docs/v33_pubapp_handoff_20261202.md) is complete. The data
+exports. The 2026-12-02 release snapshot is recorded in data/development/v33-pubapp-handoff/ and data/DATA_PROVENANCE.md. The data
 generation is described in generation/README.md and docs/v33_endocrine_object_call_20261207.md;
-production serves generation9 (see CLAUDE.md, Current state).
+production serves generation9 (see README.md, Current state).
 
 The saved project contains the classifier, native polygonizer, per-donor input
 masks, calibration, Tissue geometry and reference digests in review/. The QuPath

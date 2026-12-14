@@ -1,6 +1,6 @@
 # PubApp validation notebooks
 
-Current release and state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../../README.md#current-state).
 
 Each notebook takes one group of PubApp outputs (tab, card or plot) and re-derives it from the files the app
 serves. It draws the intermediate plots along the way and compares every number with what the app itself returns.

@@ -1,4 +1,4 @@
-> **Historical record (2026-10-22).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-10-22).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Ten linked hypotheses for early type 1 diabetes in Islet Explorer
 
@@ -12,7 +12,7 @@ The strongest discovery opportunities are conditional relationships: whether a m
 
 ### The dataset that supports the proposal
 
-The live app selects `data/development/uniform-20donor-20261022-v10/`, built from the uniform processing run under `data/development/uniform-20donor-20261015/`. The latest decisions in [CLAUDE.md](../CLAUDE.md), the actual files, and the [uniform workflow](../scripts/uniform/README.md) govern this proposal. Older 15- and 21-subject research results are not current-cohort evidence. Subject 78 remains excluded.
+The live app selects `data/development/uniform-20donor-20261022-v10/`, built from the uniform processing run under `data/development/uniform-20donor-20261015/`. The [current state](../README.md#current-state), the actual files, and the [uniform workflow](../scripts/uniform/README.md) govern this proposal. Older 15- and 21-subject research results are not current-cohort evidence. Subject 78 remains excluded.
 
 | Resource | Verified scope | Consequence for inference |
 |---|---|---|
@@ -270,7 +270,7 @@ Each hypothesis should produce a subject-level effect plot, an object/tile-level
 
 ### Project source locations
 
-- [Current cohort and processing decisions](../CLAUDE.md) and [uniform workflow](../scripts/uniform/README.md).
+- [Current cohort and processing decisions](../README.md#current-state) and [uniform workflow](../scripts/uniform/README.md).
 - [Source grant](../literature/PO1-Immune%20Function%20and%20the%20Progression%20to%20Type%201%20Diabetes.docx), Project 1 aims; [progress report](../literature/P01%20Project%201%20RPPR.docx), Aim 1/Figure 2, Aim 2, and Aim 3. These provide context and known preliminary findings, not additional served assays.
 - Local literature: [Barlow](../literature/Barlow2025.pdf), [Steenbuck preprint](../literature/Bodenmiller2025.pdf), [van der Heide preprint](../literature/Heide.pdf), [Richardson](../literature/Richardson2023.pdf), and [Campbell-Thompson](../literature/Campbell-Thompson2021.pdf). Use the linked 2026 publications above when citing the final Steenbuck and van der Heide studies.
 - Current source cells: `data/development/uniform-20donor-20261015/cells/`; aligned continuous measurements: `typing/aligned/` below that run; typing calls/audits and structural objects are retained beside them.

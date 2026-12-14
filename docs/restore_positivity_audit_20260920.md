@@ -1,4 +1,4 @@
-> **Historical record (2026-09-20).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-09-20).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Fresh marker positivity and historical divisor audit
 
@@ -54,11 +54,9 @@ unavailable. No reference pair is invented for them.
 
 The first-pass CSV documents accepted ECAD←CD31, CD31←ECAD, CD45←ECAD,
 PGP9.5←panCK, VIM←ECAD and CHGA←CD31 biological reference choices for the original
-15 subjects. The later user review recorded in
-`scripts/codex_phenocycler/docs/HANDOFF.md` accepted the level-2 baseline pair web,
-with named cautions about CD20 interpretation, sparse targets and problematic
-subject channels; PDPN's clipped recheck remained pending. The archived level-2
-CSV status still says pending, so the handoff must be read alongside the CSV.
+15 subjects. The later user review accepted the level-2 baseline pair web, with named cautions
+about CD20 interpretation, sparse targets and problematic subject channels; PDPN's
+clipped recheck remained pending. The archived level-2 CSV status still says pending.
 The old immune-only counterpart set was superseded. Hormone/panCK pairs remain
 comparators rather than silently replacing the approved hormone references.
 

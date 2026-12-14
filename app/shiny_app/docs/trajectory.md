@@ -1,4 +1,4 @@
-Current release and state: [CLAUDE.md § Current state](../../../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../../../README.md#current-state).
 
 > **Current pseudotime:** the Trajectory tab shows the registered ND-referenced subject-balanced score, method id `nd_reference_balanced_percentile`. The served registration is generation9 (2026-12-09; 1,876 of 3,713 objects, 19 subjects); its values are in [section 15](#15-generation9-registration-served-2026-12-09). [Section 13](#13-nd-referenced-balanced-pseudotime-method-and-december-4-registration-2026-12-04) holds the method and the December 4 values, and section 14 the December 7 refit. Every section before section 13 that describes a root object, a diffusion graph, a cell-count minimum or the live scanpy and destiny engines is a historical record.
 
@@ -137,7 +137,7 @@ this presentation change is not a new scientific fit or revalidation of them.
 
 > **2026-10-03 implementation:** the expanded cohort preserves the original source data and uses Harmony on protein PCA for spatial UMAP and Leiden. The live trajectory uses endocrine-normalized composition features; marker expression is the mean gate-rescaled protein signal. Earlier scVI descriptions below are historical. See the [current implementation record](../../../docs/protein_expansion_20261003.md).
 
-Companion to [`statistics.md`](statistics.md). Linked from `app/shiny_app/CLAUDE.md`.
+Companion to [`statistics.md`](statistics.md).
 
 ### Retired-feature correction (2026-10-14)
 
@@ -255,7 +255,7 @@ Intra vs combined agreement: **Spearman ρ = 0.846** — the two modes are *not*
 and the Trajectory tab's "Pseudotime mode" selector is a real analytical choice, not a display
 preference.
 
-> **The committed docs were stale until 2026-08-14.** `scripts/CLAUDE.md` described "raw
+> **The committed docs were stale until 2026-08-14.** earlier agent notes described "raw
 > `X_scVI_mean` (no Harmony)" with `n_neighbors=15`, INS −0.69 and GCG 0.274 — figures from a
 > raw-scVI variant that never shipped. Verify against the file, not the prose.
 
@@ -1375,8 +1375,7 @@ reconstruction, `scripts/uniform/reconstruct_balanced_pseudotime.R`. The wrapper
    The producer writes `balanced_object_scores.csv`, `balanced_donors.csv`,
    `balanced_features.csv` and `balanced_ready.json` into `analysis/fit/`. It prints
    `guards passed` and exits 0, or prints `GUARDS OUTSIDE THEIR LIMITS:` with the guard names and
-   exits 1. The registered run took 3 min 44 s (`analysis/fit/run.log`). `scripts/CLAUDE.md`
-   describes the producer's inputs, outputs and options.
+   exits 1. The registered run took 3 min 44 s (`analysis/fit/run.log`). The producer's inputs, outputs and options are described in `scripts/balanced_pseudotime.py`.
 2. **Register.** `python scripts/register.py register nd_reference_balanced_percentile` checks the
    hashes of the inputs, of the fit files and of the producer, and requires every guard to have
    passed. It writes the eight workbook tables and `workbook_ready.json` into `analysis/`. Three
@@ -1458,7 +1457,7 @@ What it is not:
 ### What the app shows
 
 The app reads the registered values and fits nothing. The interfaces are described in
-`app/shiny_app/CLAUDE.md`, "Trajectory Tab Features". In short:
+[`statistics.md`](statistics.md). In short:
 
 - `trajectory_registered()` in `R/paga_layout.R` is the only way the app obtains pseudotime or the
   layout. It returns the table of `workbook_default_graph()` in `R/workbook_analysis.R`, or NULL

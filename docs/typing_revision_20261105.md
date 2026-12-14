@@ -7,8 +7,7 @@ CD31, B3TUBB, and GAP43, these get brought in after the centroid-in-annotations 
 identify hematopoietic cells", and the direction to "finalize typing with approved rules" after the traced
 GCG+/CHGA+ islet-core cell (`Aab_6450` `9c6b324c-a4f9-438b-a335-3749b32d67ce`) was deployed as Exocrine.
 
-The new rulings and this revision's agent choices are recorded in
-[the rulings ledger](typing_rulings_ledger.md) § "Typing revision — 2026-11-05". Nothing deployed changes until the
+This revision is a historical 2026-11-05 diagnostic; current rules are in [cell eligibility](cell_eligibility_and_type_resolution_20261202.md) and [data provenance](../data/DATA_PROVENANCE.md). Nothing deployed changes until the
 owner accepts a fresh HPG candidate; the preview below is a read-only local diagnostic under the workflow guide's
 local-analysis rule.
 

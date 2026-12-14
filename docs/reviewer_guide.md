@@ -3,7 +3,7 @@
 This guide describes the publication-profile interface. It does not describe hidden
 development modules or certify a scientific data release.
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 The [generation README](../scripts/uniform/v33/generation/README.md) explains data processing and
 the [user guide](user_guide.md) describes controls in more detail. A passing software, security or

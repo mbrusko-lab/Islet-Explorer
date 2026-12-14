@@ -1,6 +1,6 @@
 # Islet Explorer PubApps Log Inventory and Project Handling Guidance
 
-Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 Status: **application hardening recorded; log retention and Authorization-header forwarding confirmations remain open**
 Repository snapshot reviewed: **2026-09-08; institutional and host status updated 2026-12-09**

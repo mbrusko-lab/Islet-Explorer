@@ -1,4 +1,4 @@
-> **Historical record (2026-11-03).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
+> **Historical record (2026-11-03).** Describes the state at that date; not current. Current state: [README.md § Current state](../README.md#current-state).
 
 # Local DuckDB and display review — 2026-11-03
 

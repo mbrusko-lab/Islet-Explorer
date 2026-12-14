@@ -1,6 +1,6 @@
 # Islet Explorer app architecture
 
-Moved from CLAUDE.md on 2026-12-10; current reference.
+Current app architecture reference.
 
 ## App Architecture (Modular - Feb 2026)
 

@@ -23,8 +23,8 @@ median-intensity fitter after a typing job would not implement this correction.
 CHGA, CD45, VIM, LGALS3, CD44, PGP9.5, GAP43, CD35 and NaKATPase must each
 participate meaningfully in cell typing. Measurement-completeness checks,
 unused positivity thresholds, heatmap rows and generic quality flags do not
-satisfy that requirement. The machine-readable requirements are in
-[cell_typing_requirements-v1.json](../scripts/research/cell_typing_requirements-v1.json).
+satisfy that requirement. The machine-readable requirements were kept with the retired
+research workflow and are not in this checkout.
 
 All 31 markers remain available in the trajectory heatmap. Marker-specific
 summaries must identify their cell population and denominator. No raw
@@ -35,8 +35,8 @@ by the historical count-based implementation.
 
 | Reference | Cell typing | Trajectory observation and inputs | Relevant distinction |
 |---|---|---|---|
-| [Barlow2025.pdf](../literature/Barlow2025.pdf), Table 2 p.6; methods pp.20-21; Figure 2 p.8 | Subject-normalized marker profiles, hierarchical clustering and annotation, checked on original images | One islet; cell-type counts separately in the core and 20-um surround, divided by core endocrine-cell count, then log-transformed; PAGA with cosine neighbors, k=15 and Leiden resolution 1 | Direct reference for our composition measurement. Table 2 deliberately assigns different marker subsets to broad and immune/endocrine typing; some markers serve downstream functional analyses. |
-| [Bodenmiller2025.pdf](../literature/Bodenmiller2025.pdf), methods pp.27-29; Figure 1 p.40, legend pp.15-16 | Hierarchical annotation using PhenoGraph/Leiden and two normalizations; three-of-four agreement, otherwise ambiguous | One identified beta cell; 28 lineage/functional marker expression features, diffusion map followed by Slingshot | Supports typing before analysis of marker state within a cell population. This is not Barlow's islet composition trajectory or endocrine-count normalization. |
+| Barlow2025.pdf (reference held by the authors/maintainers), Table 2 p.6; methods pp.20-21; Figure 2 p.8 | Subject-normalized marker profiles, hierarchical clustering and annotation, checked on original images | One islet; cell-type counts separately in the core and 20-um surround, divided by core endocrine-cell count, then log-transformed; PAGA with cosine neighbors, k=15 and Leiden resolution 1 | Direct reference for our composition measurement. Table 2 deliberately assigns different marker subsets to broad and immune/endocrine typing; some markers serve downstream functional analyses. |
+| Bodenmiller2025.pdf (reference held by the authors/maintainers), methods pp.27-29; Figure 1 p.40, legend pp.15-16 | Hierarchical annotation using PhenoGraph/Leiden and two normalizations; three-of-four agreement, otherwise ambiguous | One identified beta cell; 28 lineage/functional marker expression features, diffusion map followed by Slingshot | Supports typing before analysis of marker state within a cell population. This is not Barlow's islet composition trajectory or endocrine-count normalization. |
 
 The Barlow file is the April 2025 version of record of *The extra-islet
 pancreas supports autoimmunity in human type 1 diabetes*. Its Figure 2 also
@@ -62,15 +62,13 @@ ProINS, PDX1 and NKX6.1. Our HLADR is not HLA-ABC.
 The active all-subject rules in `data/phenotype_rules.csv` use 15 markers. None of
 the nine newly specified markers is a biological dependency in that engine.
 
-Earlier work already provides a broader foundation. The July handoff and
-`scripts/codex_phenocycler/codex_lineage.py` describe CD45 immune, CHGA endocrine,
-VIM mesenchymal and PGP9.5 neural interpretation, with GAP43/B3TUBB neural
-refinement and CD44/LGALS3 state annotations. Actual first-pass acceptance
-records exist at
-`/data/codex_phenocycler/restore_validation/reviews/pair_reviews_first_pass.csv`.
-The associated `screen_first_pass_valid/run_manifest.json` covers the original
-15 subjects only. Accepted first-pass evidence is not a finished subtype pipeline
-and is not evidence for the six added subjects.
+Earlier work already provides a broader foundation. Retired Phenocycler notes describe
+CD45 immune, CHGA endocrine, VIM mesenchymal and PGP9.5 neural interpretation, with
+GAP43/B3TUBB neural refinement and CD44/LGALS3 state annotations. First-pass acceptance
+records were kept with that retired workstream and are not part of this repository.
+The associated first-pass manifest covered the original 15 subjects only. Accepted
+first-pass evidence is not a finished subtype pipeline and is not evidence for the six
+added subjects.
 
 The first-pass results contain 88 valid pairs out of 90; VIM remains
 computationally unstable on 6505 and 6516. The 2,676,466-row saved compartment

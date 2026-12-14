@@ -175,7 +175,7 @@ none to the Islets): its depth in an object the image does not hold whole is not
 
 ## Balanced pseudotime
 
-`pseudotime/run_pseudotime.sh` fits the pseudotime the owner approved on 2026-12-04 (method
+`pseudotime/run_pseudotime.sh` fits the registered ND-referenced balanced pseudotime defined on 2026-12-04 (method
 `nd_reference_balanced_percentile`) to a finished generation, from committed code, into `V33_PSEUDOTIME` (default
 `V33_RUN/pseudotime`, a new directory):
 

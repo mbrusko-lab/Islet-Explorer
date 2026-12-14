@@ -312,7 +312,7 @@ Departures, all for this panel (`typing/codex_typing.py`):
 - No reference subject is pinned for UniFORM (Senior pinned its own); no hormone is masked (step 1b makes no
   fragments); Senior's unshifted-CD8 refinement exception is not ported.
 
-Owner rulings later on 2026-10-16, applied:
+Later 2026-10-16 corrections, applied:
 
 - **Cell quality** (2026-10-16; replaced by the 2026-12-02 rule: area at least 10 µm² inclusive, a missing nucleus allowed, a 5 µm image-edge inset; see [cell eligibility](../../docs/cell_eligibility_and_type_resolution_20261202.md)): only cells without a nucleus (and the technical failures that leave no measurement: empty
   raster, invalid centroid or area, duplicates) are excluded; size and solidity are recorded in `qc_flags` and
@@ -371,8 +371,7 @@ structures run only inside Tissue.
 
 - `redraw_tissue.py` draws Tissue from the image: DAPI (nuclei) or ColIV / VIM / SMA (stroma) at the original
   classifier's 3.02 um, pieces under 80 um2 removed, clipped to the image less 5 um as the original Tissue was. Without
-  hole filling the same rule reproduces the original 15 outlines at Dice 0.958-0.991. The owner approved the outlines
-  "if all holes are filled", so every hole is filled. The files are `tissue_outlines/<image>.geojson` (tracked despite
+  hole filling the same rule reproduces the original 15 outlines at Dice 0.958-0.991. The current rule fills every hole. The files are `tissue_outlines/<image>.geojson` (tracked despite
   the `*.geojson` ignore rule), named in `cohort.csv`'s `tissue_outline`; `run_uniform.py`'s `tissue_export` copies
   such a file instead of exporting from the source project and records both checksums. The annotation must be unnamed:
   a named Tissue changes every cell's `Parent` from "Annotation (Tissue)", which the pipeline keys tissue cells on, and
@@ -595,7 +594,7 @@ They are counted in `census.csv` and `endocrine_objects_by_donor.csv` (per subje
 Singles, Singles by cell type, each class per mm2 of tissue) and drawn in `gson/` as `EndocrineSingle`. Cells are
 shown under the app's labels: Beta / Alpha / Delta cell; Endocrine; CD8a Tcell and CD4 Tcell (Senior's
 T-CD8 / T-CD4-helper); T cell; B cell; Macrophage; Immune (CD45-only or supporting tier); and the new
-Exocrine (the residual). Since 2026-10-17 there are no Blood Vessel, Neural or Lymphatic cells (in those releases; v33 typing has a broad Vascular class of 45,698 cells and Neural labels, and by owner ruling of 2026-12-08 there is no Vascular class: its 82 fallback cells are unclassified, `typing/verified_label_counts.json` of generation9). Endocrine, T cell and Immune hold the cells left without a subtype; the app
+Exocrine (the residual). Since 2026-10-17 there are no Blood Vessel, Neural or Lymphatic cells (in those releases; the earlier v33 typing had a broad Vascular class of 45,698 cells and Neural labels; the generation9 object call has no Vascular class and its 82 fallback cells are unclassified, `typing/verified_label_counts.json` of generation9). Endocrine, T cell and Immune hold the cells left without a subtype; the app
 does not offer them beside their subtypes (`PHENOTYPE_RETIRED`, owner 2026-10-17), though their cells stay in every
 denominator. Excluded cells and cells without a nucleus are counted in `census.csv` and
 kept out of every table. Hormone positivity is the image's hormone level on each scaled hormone (D4; the level
@@ -769,3 +768,137 @@ in place; `run_uniform.py` refuses. Move the image's outputs aside (nothing is d
 The first canary run is kept that way in `$OUT/superseded/canary-v1-20261015/`. Segmenting both canaries again
 from fresh entries gave identical cell tables (148,003 and 93,727 cells; every centroid, area and mean intensity
 equal), so InstanSeg 0.1.1 through QuPath on this GPU reruns bit for bit.
+
+## Registered pseudotime producer and reconstructor
+
+`scripts/uniform/balanced_pseudotime.py` builds the ordering the Trajectory tab shows, method id
+`nd_reference_balanced_percentile`. It is an explicit score with fixed subject and feature weights, no graph
+and no root object. The method, the registered measurements and the served generation9 registration are in
+`app/shiny_app/docs/trajectory.md`, sections 13–15; this section records how the script is run. The registered
+ready file holds the sha256 of the script (`fit.producer_sha256`), and registration compares it with the file.
+A change to the script needs a new fit, a new registration and a new reconstruction run.
+
+### Command line
+
+```bash
+python scripts/uniform/balanced_pseudotime.py \
+  --features barlow_islet_features.csv --out <dir> \
+  [--graph] [--draws 20000] [--simulations 1000] [--workers N]
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--features` | required | the feature table |
+| `--out` | required | output directory; created when absent |
+| `--graph` | off | also fit the display graph; needs scanpy |
+| `--draws` | 20000 | subject relabellings; the reference is chosen again and everything is refitted each time |
+| `--simulations` | 1000 | no-effect datasets |
+| `--workers` | CPU count minus 2, bounded to 1–16 | processes for the relabelling test and the simulation |
+
+The current registered fit is the generation9 refit (`output/v33-generation9-balanced-955321d`,
+`analysis/fit/balanced_ready.json`): 1,876 objects from 19 subjects (subject 6563 has none). The December 4 fit
+ran in a pinned, network-free image with `--graph` and 14 workers in 3 min 44 s; that timing and the run's
+wrappers are historical, not a requirement for a new build.
+
+### Input and output
+
+`barlow_islet_features.csv` of the v33 data root has one row per anatomical Islet or EndocrineCluster. This is
+not the frozen cohort's `data/barlow_islet_features.csv` from `build_barlow_features.py`. Column names keep
+`core` and `peri`; reader-facing text says intra and peri (0–20 µm).
+
+| Column | Use |
+|---|---|
+| `qupath_object_id` | object UUID; fixes object order and breaks ties |
+| `case_id`, `donor_status` | subject and disease state (ND, Aab+ or T1D) |
+| `object_class` | copied to the object table |
+| `eligible_pair_current` | true for eligible objects; counted as `n_eligible_objects` per subject |
+| `n_endocrine_core` | typed intra endocrine cells; denominator of the endocrine inputs |
+| `total_cells_core`, `total_cells_peri` | intra and peri cells; their sum is the immune-input denominator |
+| `core_area_um2` | intra area, second coordinate of the size planes |
+| `n_core_<class>`, `n_peri_<class>` | cell counts by class and region |
+
+Fitted objects are the rows with `eligible_pair_current` true and `n_core_Beta cell` above 0, sorted by
+`qupath_object_id`; there is no minimum cell count. The script refuses the table with `ValueError` when an
+object UUID repeats, a subject has more than one or an unknown disease state, `n_endocrine_core` differs from
+the sum of the four endocrine classes, a fitted object has no endocrine or peri cell or no positive finite
+intra area, or a half of the score cannot vary.
+
+Four files are written in `--out`; the three tables use 17 significant digits.
+
+| File | Rows | Content |
+|---|---|---|
+| `balanced_object_scores.csv` | one per fitted object | identity, class, counts, area, `donor_weight`, nine normal scores, two half-scores, `score`, `pseudotime`, `one_cell_shift`, two flags, and with `--graph` the `paga_*` columns |
+| `balanced_donors.csv` | one per subject | `n_objects`, `n_eligible_objects`, `retained_share`, pseudotime median and quartiles, score and half-score medians |
+| `balanced_features.csv` | 30 | the feature tests: partial r, donor counts, signs, p and q values, and estimability |
+| `balanced_ready.json` | — | `method`, `passed`, `guards`, `settings`, measurements, `display_graph` and sha256 of the feature table, script and three tables |
+
+The ready file is written as `balanced_ready.pending` and renamed last. Registration copies `score` to
+`pseudotime_raw` and `pseudotime` to `pseudotime_rank` in the workbook tables the app reads.
+
+### Guards and exit status
+
+The script measures fourteen rebuild guards against `LIMITS` and repeats each limit under
+`guards.<name>.rule` with its measured value. The size-class guards take the mean pseudotime of the no-effect
+simulation in classes of typed intra endocrine cells: 2, 3–5, 6–10, 11–30, 31–100 and more than 100; the
+one-cell class is not applicable to the v33 object rule. Files are written before the guards are reported.
+
+| Guard | Limit | Measured on |
+|---|---:|---|
+| `leave_one_donor_out_min_spearman` | ≥ 0.98 | refits with one subject left out |
+| `leave_one_donor_out_max_object_change` | ≤ 0.20 | the same refits |
+| `leave_one_donor_out_max_p95_change` | ≤ 0.08 | the same refits |
+| `leave_one_input_out_min_spearman` | ≥ 0.90 | the score with one input left out |
+| `largest_input_share` | ≤ 0.25 | the inputs' shares of score variance |
+| `reference_donor_size_spearman_abs_mean` | ≤ 0.10 | score against endocrine cell count inside each ND subject |
+| `no_effect_rejection_rate` | ≤ 0.08 | the no-effect simulation |
+| `no_effect_status_median_min` | ≥ 0.47 | the same simulation |
+| `no_effect_status_median_max` | ≤ 0.53 | the same simulation |
+| `no_effect_size_class_min` | ≥ 0.45 | the same simulation |
+| `no_effect_size_class_max` | ≤ 0.55 | the same simulation |
+| `variant_min_spearman` | ≥ 0.95 | refits of nine setting variants |
+| `tail_min_donors` | ≥ 5 | objects at pseudotime ≤ 0.05 or ≥ 0.95 |
+| `tail_max_donor_share` | ≤ 0.50 | the same tails |
+
+| Exit status | Case | Files |
+|---:|---|---|
+| 0 | every guard inside its limit; last line `guards passed` | written; `passed` is true |
+| 1 | a guard outside its limit; last line `GUARDS OUTSIDE THEIR LIMITS:` | written; `passed` is false |
+| 1 | the table is refused (`ValueError` with a traceback) | none written; earlier files in `--out` stay as they were |
+| 2 | a required option is missing or an option is unknown | none written |
+
+Progress lines with `--graph` are `fitted <n> objects from <d> subjects; <r> reference objects`,
+`leave-one-out refits done`, `setting variants done`, `no-effect simulation done`, `relabelling test done` and
+`display graph done: <k> clusters`.
+
+### Determinism
+
+- The score, pseudotime, flags, one-cell shift, feature tests, leave-one-out refits and setting variants use no random numbers.
+- Rank statistics between subjects use subject medians rounded to the score's `DECIMALS` = 9 (`ranked()`), so medians equal at that precision tie. The reconstruction does the same.
+- The relabelling test and no-effect simulation use `SEED = 20261204`. Each splits its draws into `CHUNKS = 40` streams with one seed stream per chunk (`np.random.SeedSequence([SEED, salt]).spawn(CHUNKS)`; salt 1 and 2). Chunk order is fixed, so results do not depend on `--workers`.
+- Workers are forked processes; `--workers 1` runs in the calling process. The display graph is fitted on one thread with numba and threadpool limits, and neighbours, Leiden and the layout use `random_state = 0`. The registered run also pinned the OpenMP, OpenBLAS, MKL and numba thread counts to 1.
+- The ready file records Python, numpy, pandas and scipy versions, and with `--graph` those of scanpy, anndata, igraph, leidenalg and fa2-modified.
+
+### Reconstruction
+
+`scripts/uniform/reconstruct_balanced_pseudotime.R` recomputes the score from the feature table with the
+written method and compares it with the registered tables by object UUID and by subject. It shares no code
+with the producer and needs base R and jsonlite only.
+
+```bash
+Rscript scripts/uniform/reconstruct_balanced_pseudotime.R \
+  --features barlow_islet_features.csv \
+  --objects workbook_object_scores.csv \
+  --donors workbook_donor_scores.csv \
+  --ready workbook_ready.json \
+  --out receipt.json [--model workbook_model.csv]
+```
+
+It compares fitted objects, nine normal scores and their ND means, half scales, half-scores, score, pseudotime,
+subject weights, two flags, subject table, one-cell shift, feature tests and the deterministic measurements and
+guards of the ready file; with `--model` it also checks the subject-level model table. It does not compare the
+display graph, composition embedding, unchanged tables, subject metadata or measurements that rest on random
+draws. A numeric comparison passes when the largest absolute difference is at most `TOLERANCE`, 1e-9. The
+script prints `[pass]` or `[FAIL]` per comparison, then `PASSED` or `FAILED` with counts. Exit status 0 writes
+the receipt, 1 writes it after a failed comparison or an unusable method, and 2 is a usage error. The JSON
+receipt records `passed`, `tolerance`, counts and sections, every comparison, what was not compared, and the
+sha256 of each input and of the script.

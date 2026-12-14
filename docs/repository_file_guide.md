@@ -2,7 +2,7 @@
 
 Current release and state: [README.md § Current state](../README.md#current-state).
 
-Regenerated 2026-12-14 against the current `main` tree, which holds **709 tracked entries** (`git ls-files | wc -l`). This catalog lists the application, deploy, test, script and selected documentation files individually, and gives the 129 files under `scripts/uniform/v33/` one entry; it is not a complete inventory of every tracked file. It supplements [the maintainer walkthrough](maintainer_walkthrough.md) and [the workflow user guide](workflow_user_guide.md).
+Regenerated 2026-12-14 against the current `main` tree, which holds **708 tracked entries** (`git ls-files | wc -l`). This catalog lists the application, deploy, test, script and selected documentation files individually, and gives the 129 files under `scripts/uniform/v33/` one entry; it is not a complete inventory of every tracked file. It supplements [the maintainer walkthrough](maintainer_walkthrough.md) and [the workflow user guide](workflow_user_guide.md).
 
 The offline expansion workflow and its separate data staging are documented in [the expansion status](cohort_expansion_status.md). Data come from the v33 generation (`scripts/uniform/v33/generation/`); the frozen-data examples in some entries below describe earlier artifacts.
 
@@ -72,6 +72,7 @@ Runtime inclusion is controlled by the Containerfile/build-context whitelist and
 | [app/shiny_app/docs/spatial.md](../app/shiny_app/docs/spatial.md) | Scientific and UI explanation for Spatial analyses. |
 | [app/shiny_app/docs/statistics.md](../app/shiny_app/docs/statistics.md) | Scientific explanation for the retained, disabled Statistics module. |
 | [app/shiny_app/docs/trajectory.md](../app/shiny_app/docs/trajectory.md) | Trajectory methodology. Section 13 is the current registered ND-referenced balanced pseudotime (2026-12-04); earlier sections are historical. |
+| [app/shiny_app/docs/implementation_notes.md](../app/shiny_app/docs/implementation_notes.md) | Current implementation contracts for the deployed app: registered-axis UI, Plot and Viewer behavior, theme/fonts/exports, phenotype-rule plumbing and retained hidden modules. |
 | [app/shiny_app/python/paga_pseudotime.py](../app/shiny_app/python/paga_pseudotime.py) | Retired runtime Python fit (neighbours, Leiden/PAGA, diffusion pseudotime, layout); unreachable since 2026-12-04, when the app began reading the registered pseudotime and layout. |
 
 **Application tests**
@@ -184,7 +185,7 @@ Runtime inclusion is controlled by the Containerfile/build-context whitelist and
 
 | File | Role |
 |---|---|
-| [docs/admin_guide.md](../docs/admin_guide.md) | Data rebuild and administration reference; defers production authority to deploy/README and the UFRC handoff. |
+| [docs/admin_guide.md](../docs/admin_guide.md) | Data rebuild and administration reference; production authority is the current release evidence described in [deploy/README.md](../deploy/README.md). |
 | [docs/competitive_landscape.md](../docs/competitive_landscape.md) | Research/product comparison background; not deployment configuration. |
 | [docs/pubapps_architecture.png](../docs/pubapps_architecture.png) | Rendered request architecture diagram. |
 | [docs/pubapps_architecture.svg](../docs/pubapps_architecture.svg) | Editable source for the request architecture diagram. |
@@ -281,6 +282,6 @@ Runtime inclusion is controlled by the Containerfile/build-context whitelist and
 
 Binary scientific assets and generated release evidence cannot usefully undergo a prose cleanup. Review them for their intended role and metadata; preserve approved frozen artifacts. Any later changes to runtime files or hash-bound viewer assets must become a new verified candidate.
 
-**Suggested review batches**
+**Reading order**
 
-Start with the runtime entrypoint and shared helpers, then the four visible module pairs, browser assets, data/release builders, container/startup/service files, security/acceptance tooling, documentation, and finally research/archive/tooling material. The review register starts every entry as `pending_user_review`; no AI-related deletion has been applied.
+Start with the runtime entrypoint and shared helpers, then the four visible module pairs, browser assets, data/release builders, container/startup/service files, security/acceptance tooling and normal documentation. Research and archive material is listed for completeness, not as current release input.

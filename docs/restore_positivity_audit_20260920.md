@@ -86,8 +86,7 @@ for 14/15 CD3e, 13/15 CD8a and 2/15 CD45 computations. CHGA retained the true
 maximum in all 15. The q99.5 matches occur where the preserved rejected patch's
 `max > 5*q99` condition triggers. These exact numerical matches support the
 inference that the archived level-2 artifacts were computed with the unversioned
-adaptive patch despite their v8 labels. The patch was explicitly rejected and
-preserved in `scripts/codex_phenocycler/docs/rejected/adaptive_restore_divisor.patch`.
+adaptive patch despite their v8 labels. The patch was explicitly rejected and is not present in this repository.
 The current implementation does not reinstate it.
 
 Accordingly, the archived level-2 numerical divisors are withdrawn as a source

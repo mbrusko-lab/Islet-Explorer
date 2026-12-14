@@ -1,0 +1,181 @@
+name: Shiny App CI (local serving)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/shiny_app/**'
+      - 'scripts/**'
+      - 'deploy/**'
+      - '.gitignore'
+      - 'data/phenotype_rules.csv'
+      - '.github/workflows/shiny-app-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/shiny_app/**'
+      - 'scripts/**'
+      - 'deploy/**'
+      - '.gitignore'
+      - 'data/phenotype_rules.csv'
+      - '.github/workflows/shiny-app-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  parse-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Initialize evidence directory
+        run: |
+          mkdir -p "${RUNNER_TEMP}/islet-ci-r"
+          git rev-parse HEAD > "${RUNNER_TEMP}/islet-ci-r/source-revision.txt"
+
+      - name: Configure isolated R library
+        shell: bash
+        run: |
+          set -euo pipefail
+          r_library="${RUNNER_TEMP}/islet-r-library"
+          mkdir -p "${r_library}"
+          printf 'R_LIBS_USER=%s\n' "${r_library}" >> "${GITHUB_ENV}"
+
+      # Ubuntu's precompiled r-cran-* debs bundle their system dependencies
+      # (including GDAL/GEOS for sf). DuckDB is not packaged by Ubuntu, so it is
+      # installed into an isolated runner library in the next step.
+      - name: Install R and test packages
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          mkdir -p "${R_LIBS_USER}"
+          # All requested packages come from Ubuntu. A broken third-party
+          # Chrome index stopped all three jobs on 2026-09-09 before testing.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" update -qq
+          sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends \
+            build-essential r-base-core r-base-dev \
+            r-cran-testthat r-cran-shiny r-cran-dplyr r-cran-tidyr \
+            r-cran-tibble r-cran-lme4 r-cran-lmertest \
+            r-cran-dbi r-cran-digest r-cran-jsonlite r-cran-sf r-cran-data.table \
+            r-cran-ggplot2 r-cran-plotly r-cran-ragg r-bioc-destiny \
+            r-cran-lintr bandit
+
+      # The spatial and trajectory tests use ggplot2 4 and its compatible Plotly
+      # adapter. Install these and the required ggplot2 dependencies for Noble/R 4.3.
+      - name: Install verified R plotting packages
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}"
+          repo=https://packagemanager.posit.co/cran/2026-06-01/bin/linux/noble-x86_64/4.3/src/contrib
+          while read -r checksum archive; do
+            curl --fail --location --retry 3 --output "$archive" "$repo/$archive"
+            printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check
+            R CMD INSTALL --library="${R_LIBS_USER}" "$archive"
+          done <<'PACKAGES'
+          774bafe1aa433b9be5649e6ce169287d011892a29f089f51b1273d793c011fc0  gtable_0.3.6.tar.gz
+          769bb1166b921f55caece0ede48299889fadaaf435eb1478264fb9a474d3fe16  scales_1.4.0.tar.gz
+          f81f2e8f3f4a0f1af7446f941d8d58ca61a69ffb3f9d9bec36c399f8542bed09  S7_0.2.2.tar.gz
+          4a038be98ca0ce5f9c7bfb0fb377cfeb8583d67989c8cc55fd62ad8483eb33cb  ggplot2_4.0.3.tar.gz
+          e4fe8162f6f809b2aa8aa1f89ac7604b3809586a1f11f1a50fb87e3816b45db0  plotly_4.12.0.tar.gz
+          PACKAGES
+
+      - name: Install verified DuckDB 1.5.2 test binary
+        run: Rscript deploy/install-ci-duckdb.R
+
+      - name: Verify non-optional test capabilities
+        run: |
+          Rscript - <<'RSCRIPT'
+          required <- c(
+            "testthat", "shiny", "dplyr", "tidyr", "tibble", "lme4", "lmerTest",
+            "DBI", "duckdb", "digest", "jsonlite", "sf", "lintr", "data.table",
+            "ggplot2", "plotly", "ragg", "destiny"
+          )
+          missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
+          if (length(missing)) stop("Missing required CI packages: ", paste(missing, collapse = ", "))
+          stopifnot(packageVersion("ggplot2") == "4.0.3", packageVersion("plotly") == "4.12.0")
+          if (!("GPKG" %in% sf::st_drivers()$name)) stop("sf/GDAL lacks the GPKG driver required by backend tests")
+          message("Test capabilities verified: ", paste(required, collapse = ", "))
+          RSCRIPT
+
+      - name: Parse-check application and release R sources
+        run: |
+          Rscript app/shiny_app/tests/parse_check.R
+          Rscript -e 'files <- c(list.files("scripts", pattern = "[.]R$", recursive = TRUE, full.names = TRUE), list.files("deploy", pattern = "[.]R$", recursive = TRUE, full.names = TRUE)); if (!length(files)) stop("No scripts/deploy R files found"); for (file in files) tryCatch(parse(file = file), error = function(e) stop(file, ": ", conditionMessage(e))); message("Parsed ", length(files), " scripts/deploy R files")'
+
+      - name: Lint deployed R runtime for correctness and unsafe calls
+        run: Rscript deploy/lint-runtime-r.R
+
+      - name: Parse-check Python sources
+        run: |
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+
+          files = sorted(Path("app/shiny_app/python").rglob("*.py"))
+          files += sorted(Path("scripts").rglob("*.py"))
+          files += sorted(Path("deploy").rglob("*.py"))
+          if not files:
+              raise SystemExit("No application/script Python files found")
+          for path in files:
+              ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+          print(f"Parsed {len(files)} application/script Python files")
+          PY
+
+      - name: Run Bandit on deployed Python runtime
+        run: bandit --quiet --recursive app/shiny_app/python deploy/r-worker.py
+
+      - name: Run app and browser-extraction R suites with zero skipped tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in app extraction; do
+            Rscript scripts/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-ci-r" 2>&1 | tee "${RUNNER_TEMP}/islet-ci-r/${suite}-tests.log"
+          done
+
+      - name: Install pinned browser SAST tools
+        run: |
+          python3 -m pip install --report "${RUNNER_TEMP}/islet-ci-r/python-install.json" semgrep==1.176.1
+          python3 -m pip freeze --all > "${RUNNER_TEMP}/islet-ci-r/python-tools.txt"
+          Rscript -e 'p <- as.data.frame(installed.packages()[, c("Package", "Version"), drop=FALSE]); write.table(p[order(p$Package), ], file.path(Sys.getenv("RUNNER_TEMP"), "islet-ci-r", "R-test-packages.tsv"), sep="\t", row.names=FALSE, quote=FALSE)'
+          node --version > "${RUNNER_TEMP}/islet-ci-r/node-version.txt"
+
+      - name: Verify browser harness dependencies and syntax
+        working-directory: deploy/browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Browser execution stays with the real-data acceptance harness.
+          # CI verifies this exact lockfile without downloading a browser.
+          npm ci --ignore-scripts --no-audit --no-fund 2>&1 | tee "${RUNNER_TEMP}/islet-ci-r/browser-npm-ci.log"
+          npm --version > "${RUNNER_TEMP}/islet-ci-r/npm-version.txt"
+          npm ls --all --json > "${RUNNER_TEMP}/islet-ci-r/browser-dependencies.json"
+          cp package.json package-lock.json "${RUNNER_TEMP}/islet-ci-r/"
+          node --check check-app.mjs
+          node --check historical/check-all-donor.mjs
+          npm audit --audit-level=high --json > "${RUNNER_TEMP}/islet-ci-r/browser-npm-audit.json"
+
+      - name: Scan authored and R-embedded browser code
+        run: bash deploy/scan-browser-code.sh --output "${RUNNER_TEMP}/islet-ci-r/browser-sast"
+
+      - name: Retain test and browser SAST evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r-python-browser-sast-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/islet-ci-r/
+          retention-days: 90
+          if-no-files-found: error
+

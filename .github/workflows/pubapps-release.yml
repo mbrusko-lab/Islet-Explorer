@@ -12,6 +12,9 @@ on:
       - 'scripts/build_release_data.R'
       - 'scripts/verify_release_data.R'
       - 'scripts/verify_release_parity.R'
+      - 'scripts/run_ci_r_tests.R'
+      - 'scripts/inventory_release_data.py'
+      - 'scripts/tests/**'
       - '.github/workflows/pubapps-release.yml'
 
 permissions:
@@ -214,4 +217,274 @@ jobs:
           path: ${{ runner.temp }}/pubapps-release/oci/
           compression-level: 0
           retention-days: 30
+          if-no-files-found: error
+
+
+  release-gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      EXPECTED_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Initialize release-gate evidence directory
+        run: |
+          mkdir -p "${RUNNER_TEMP}/islet-release-gates"
+          git rev-parse HEAD > "${RUNNER_TEMP}/islet-release-gates/source-revision.txt"
+
+      - name: Configure isolated R library
+        shell: bash
+        run: |
+          set -euo pipefail
+          r_library="${RUNNER_TEMP}/islet-r-library"
+          mkdir -p "${r_library}"
+          printf 'R_LIBS_USER=%s\n' "${r_library}" >> "${GITHUB_ENV}"
+
+      # Ubuntu's precompiled r-cran-* debs bundle their system dependencies
+      # (including GDAL/GEOS for sf). DuckDB is not packaged by Ubuntu, so it is
+      # installed into an isolated runner library in the next step.
+
+      - name: Install R and test packages
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          mkdir -p "${R_LIBS_USER}"
+          # All requested packages come from Ubuntu. A broken third-party
+          # Chrome index stopped all three jobs on 2026-09-09 before testing.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" update -qq
+          sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends \
+            build-essential r-base-core r-base-dev \
+            r-cran-testthat r-cran-shiny r-cran-dplyr r-cran-tidyr \
+            r-cran-tibble r-cran-lme4 r-cran-lmertest \
+            r-cran-dbi r-cran-digest r-cran-jsonlite r-cran-sf r-cran-data.table \
+            r-cran-ggplot2 r-cran-plotly r-cran-ragg r-bioc-destiny \
+            r-cran-lintr bandit
+
+      # The spatial and trajectory tests use ggplot2 4 and its compatible Plotly
+      # adapter. Install these and the required ggplot2 dependencies for Noble/R 4.3.
+
+      - name: Install verified R plotting packages
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}"
+          repo=https://packagemanager.posit.co/cran/2026-06-01/bin/linux/noble-x86_64/4.3/src/contrib
+          while read -r checksum archive; do
+            curl --fail --location --retry 3 --output "$archive" "$repo/$archive"
+            printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check
+            R CMD INSTALL --library="${R_LIBS_USER}" "$archive"
+          done <<'PACKAGES'
+          774bafe1aa433b9be5649e6ce169287d011892a29f089f51b1273d793c011fc0  gtable_0.3.6.tar.gz
+          769bb1166b921f55caece0ede48299889fadaaf435eb1478264fb9a474d3fe16  scales_1.4.0.tar.gz
+          f81f2e8f3f4a0f1af7446f941d8d58ca61a69ffb3f9d9bec36c399f8542bed09  S7_0.2.2.tar.gz
+          4a038be98ca0ce5f9c7bfb0fb377cfeb8583d67989c8cc55fd62ad8483eb33cb  ggplot2_4.0.3.tar.gz
+          e4fe8162f6f809b2aa8aa1f89ac7604b3809586a1f11f1a50fb87e3816b45db0  plotly_4.12.0.tar.gz
+          PACKAGES
+
+      - name: Install verified DuckDB 1.5.2 test binary
+        run: Rscript deploy/install-ci-duckdb.R
+
+      - name: Verify non-optional test capabilities
+        run: |
+          Rscript - <<'RSCRIPT'
+          required <- c(
+            "testthat", "shiny", "dplyr", "tidyr", "tibble", "lme4", "lmerTest",
+            "DBI", "duckdb", "digest", "jsonlite", "sf", "lintr", "data.table",
+            "ggplot2", "plotly", "ragg", "destiny"
+          )
+          missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
+          if (length(missing)) stop("Missing required CI packages: ", paste(missing, collapse = ", "))
+          stopifnot(packageVersion("ggplot2") == "4.0.3", packageVersion("plotly") == "4.12.0")
+          if (!("GPKG" %in% sf::st_drivers()$name)) stop("sf/GDAL lacks the GPKG driver required by backend tests")
+          message("Test capabilities verified: ", paste(required, collapse = ", "))
+          RSCRIPT
+
+      - name: Run release R gates with zero skipped tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          Rscript scripts/tests/test_v33_release_vocabulary.R 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/vocabulary-tests.log"
+          for suite in parity; do
+            Rscript scripts/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-release-gates" 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/${suite}-tests.log"
+          done
+
+      - name: Install pinned release-inventory test tools
+        run: |
+          python3 -m pip install --report "${RUNNER_TEMP}/islet-release-gates/python-install.json" \
+            h5py==3.15.1 tifffile==2025.10.16 pyarrow==22.0.0
+          python3 -m pip freeze --all > "${RUNNER_TEMP}/islet-release-gates/python-tools.txt"
+
+      - name: Test sanitized data inventory with zero skips
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/inventory-tests.log"
+          import importlib.util
+          import json
+          import os
+          from pathlib import Path
+          import unittest
+          spec = importlib.util.spec_from_file_location("inventory_tests", "scripts/tests/test_inventory_release_data.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromModule(module))
+          summary = {"tests": result.testsRun, "failed": len(result.failures), "errors": len(result.errors), "skipped": len(result.skipped)}
+          path = Path(os.environ["RUNNER_TEMP"]) / "islet-release-gates/inventory-tests.json"
+          path.write_text(json.dumps(summary, indent=2) + "\n")
+          raise SystemExit(0 if result.wasSuccessful() and result.testsRun and not result.skipped else 1)
+          PY
+
+      - name: Retain release-gate evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pubapps-release-gates-${{ env.EXPECTED_REVISION }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/islet-release-gates/
+          retention-days: 90
+          if-no-files-found: error
+
+  deployment-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Initialize evidence directory
+        run: |
+          mkdir -p "${RUNNER_TEMP}/islet-ci-deploy"
+          git rev-parse HEAD > "${RUNNER_TEMP}/islet-ci-deploy/source-revision.txt"
+
+      - name: Install ShellCheck
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" update -qq
+          sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends shellcheck
+
+      - name: Check deployment shell syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' scripts < <(find deploy -type f -name '*.sh' -print0)
+          if (( ${#scripts[@]} == 0 )); then
+            echo 'No deployment shell scripts found.' >&2
+            exit 1
+          fi
+          for script in "${scripts[@]}"; do
+            bash -n "${script}"
+          done
+
+      - name: Run ShellCheck on deployment scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' scripts < <(find deploy -type f -name '*.sh' -print0)
+          shellcheck --severity=warning "${scripts[@]}"
+
+      - name: Test image scan and release-evidence contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for suite in image-evidence deployment-verifier deployment-recovery; do
+            bash "deploy/tests/test-${suite}.sh" 2>&1 | tee "${RUNNER_TEMP}/islet-ci-deploy/${suite}.log"
+          done
+
+      - name: Test viewer URL boundary with zero skips
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test-reporter=tap deploy/tests/test-viewer-boundary.mjs 2>&1 | tee "${RUNNER_TEMP}/islet-ci-deploy/viewer-tests.tap"
+          grep -Fx '# skipped 0' "${RUNNER_TEMP}/islet-ci-deploy/viewer-tests.tap"
+          grep -Fx '# cancelled 0' "${RUNNER_TEMP}/islet-ci-deploy/viewer-tests.tap"
+          grep -Fx '# todo 0' "${RUNNER_TEMP}/islet-ci-deploy/viewer-tests.tap"
+          test "$(awk '/^# tests / {print $3}' "${RUNNER_TEMP}/islet-ci-deploy/viewer-tests.tap")" -ge 31
+
+      - name: Test SBOM identity correction and external authentication verifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' 2>&1 | tee "${RUNNER_TEMP}/islet-ci-deploy/reviewer-access-tests.log"
+          import json
+          import os
+          from pathlib import Path
+          import unittest
+          suite = unittest.TestSuite(unittest.defaultTestLoader.discover("deploy/tests", pattern=pattern) for pattern in ("test_reviewer_access.py", "test_sbom_correction.py"))
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          summary = {"tests": result.testsRun, "failed": len(result.failures), "errors": len(result.errors), "skipped": len(result.skipped)}
+          path = Path(os.environ["RUNNER_TEMP"]) / "islet-ci-deploy/reviewer-access-tests.json"
+          path.write_text(json.dumps(summary, indent=2) + "\n")
+          raise SystemExit(0 if result.wasSuccessful() and result.testsRun and not result.skipped else 1)
+          PY
+
+      # This is a deterministic tracked-file gate, not a replacement for GitHub
+      # secret scanning. It reports filenames only so a detected value is never
+      # copied into CI output. Minified vendored Avivator bundles are excluded
+      # from the heuristic content regex; filenames remain covered.
+      - name: Reject tracked credentials and likely secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          forbidden=()
+          while IFS= read -r -d '' path; do
+            base="${path##*/}"
+            case "${base}" in
+              .Renviron|.env|.env.*|id_rsa|id_ed25519|credentials.json|secrets.json|*.pem|*.key|*.p12|*.pfx)
+                case "${base}" in
+                  *.example|*.sample|*.template) ;;
+                  *) forbidden+=("${path}") ;;
+                esac
+                ;;
+            esac
+          done < <(git ls-files -z)
+
+          if (( ${#forbidden[@]} > 0 )); then
+            echo 'Tracked credential-like filenames are forbidden:' >&2
+            printf '  %s\n' "${forbidden[@]}" >&2
+            exit 1
+          fi
+
+          secret_pattern='-----BEGIN [A-Z ]*PRIVATE KEY-----|'
+          secret_pattern+='A''KIA[0-9A-Z]{16}|A''SIA[0-9A-Z]{16}|'
+          secret_pattern+='s''k-(proj-)?[A-Za-z0-9_-]{20,}|'
+          secret_pattern+='g''h[pousr]_[A-Za-z0-9]{30,}|'
+          secret_pattern+='x''ox[baprs]-[A-Za-z0-9-]{20,}|'
+          secret_pattern+='A''Iza[0-9A-Za-z_-]{35}|'
+          secret_pattern+='(OPENAI_API_KEY|API_KEY|PASSWORD|TOKEN|SECRET)[[:space:]]*=[[:space:]]*[A-Za-z0-9_+./=-]{20,}'
+
+          if secret_files="$(git grep -IlE -e "${secret_pattern}" -- . \
+              ':(exclude)app/shiny_app/www/avivator/assets/**')"; then
+            echo 'Likely secret material found in tracked files (contents suppressed):' >&2
+            printf '  %s\n' "${secret_files}" >&2
+            exit 1
+          else
+            grep_status=$?
+            if (( grep_status != 1 )); then
+              echo "Tracked-secret scan failed with git grep status ${grep_status}." >&2
+              exit "${grep_status}"
+            fi
+          fi
+
+      - name: Retain deployment and viewer test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-viewer-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/islet-ci-deploy/
+          retention-days: 90
           if-no-files-found: error

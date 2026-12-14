@@ -72,7 +72,7 @@ The dated build history below is preserved for provenance.
 ## All-subject candidate — completed local build 2026-09-16
 
 The separate `data/development/all-donor-20260916/` candidate uses
-[`scripts/research/cohort-v1.csv`](../scripts/research/cohort-v1.csv) as its sole
+`scripts/research/cohort-v1.csv` (historical, not in this checkout) as its sole
 21-subject input selection: seven ND, seven Aab-positive and seven T1D, including
 HPAP-078 with HPAP provenance. It combines original raw H5AD marker means,
 six corrected additions, geometry, structural masks, regional exports and

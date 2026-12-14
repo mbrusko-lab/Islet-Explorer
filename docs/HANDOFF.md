@@ -1,3 +1,5 @@
+> **Unreliable AI-derived record — pending owner review. Do not use as authority.**
+
 > **Historical record (2026-07-27).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
 # Handoff — Statistics correctness, nPOD metadata, Inflammation tab (2026-07-27/28)

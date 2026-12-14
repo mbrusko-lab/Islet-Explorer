@@ -1,3 +1,5 @@
+> **Unreliable AI-derived record — pending owner review. Do not use as authority.**
+
 # CLAUDE.md - Pipeline Scripts
 
 Current release and state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).

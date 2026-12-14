@@ -1,3 +1,5 @@
+> **Unreliable AI-derived record — pending owner review. Do not use as authority.**
+
 > **Historical record (2026-10-28).** Describes the state at that date; not current. Current state: [CLAUDE.md § Current state](../CLAUDE.md#current-state).
 
 # Final typing run: handoff (2026-10-28, end of session)

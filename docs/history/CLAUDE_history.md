@@ -1,3 +1,5 @@
+> **Unreliable AI-derived record — pending owner review. Do not use as authority.**
+
 > **Historical record.** Sections moved verbatim from CLAUDE.md on 2026-12-10. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
 
 ## Current release and completed handoffs, 2026-11-04 (CLAUDE.md lines 9-47)

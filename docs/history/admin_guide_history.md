@@ -1,3 +1,5 @@
+> **Unreliable AI-derived record — pending owner review. Do not use as authority.**
+
 > **Historical record (2026-12-10).** Historical admin procedures moved from docs/admin_guide.md; not current. Current state: [CLAUDE.md § Current state](../../CLAUDE.md#current-state).
 
 For a **Lymphatic-only update**:

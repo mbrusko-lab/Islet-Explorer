@@ -102,7 +102,7 @@ container_id="$(podman run --detach --rm \
   --health-start-period=180s --health-retries=5 \
   "${app_mounts[@]}" "${app_labels[@]}" \
   --volume "${data_dir}:/srv/islet-explorer/data:ro" \
-  --volume "${data_dir}/images:/srv/islet-explorer/app/shiny_app/www/local_images:ro" \
+  --volume "${data_dir}/images:/srv/islet-explorer/pubapp/www/local_images:ro" \
   --volume "${log_dir}:/var/log/shiny-server:rw" \
   --volume "${tmp_dir}:/tmp/islet-explorer:rw" \
   --tmpfs "/run:rw,size=16m,mode=0755,U" \
@@ -111,7 +111,7 @@ container_id="$(podman run --detach --rm \
   --env ISLET_RUNTIME_MODE=production \
   --env ISLET_DATA_ROOT=/srv/islet-explorer/data \
   --env "ISLET_DATA_SCHEMA=${data_schema}" \
-  --env LOCAL_IMAGE_ROOT=/srv/islet-explorer/app/shiny_app/www/local_images \
+  --env LOCAL_IMAGE_ROOT=/srv/islet-explorer/pubapp/www/local_images \
   --env RETICULATE_PYTHON=/opt/islet-explorer-py/bin/python \
   --env ISLET_ENABLE_AI=FALSE \
   --env SHOW_STATISTICS_TAB=0 \

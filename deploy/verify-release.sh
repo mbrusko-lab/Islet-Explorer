@@ -133,7 +133,7 @@ if [[ "${actual_images}" != "${expected_images}" ]]; then
 fi
 # Schema 5 (2026-10-22) is the uniform 20-donor contract: the schema-1 artifacts
 # plus the uniform root's own files and the embedding metadata, with the image
-# count declared in the data manifest (scripts/build_release_data.R).
+# count declared in the data manifest (data/generation/build_release_data.R).
 if [[ "${data_schema}" == 5 ]]; then
   python3 - "${release_dir}/data/manifest.json" "${expected_images}" <<'PY'
 import json

@@ -58,9 +58,9 @@ legacy <- identify(opts = list(), validator = data)
 check(identical(legacy$identity_mode, "legacy"))
 check(identical(legacy$data_producer_git_commit, data))
 reject(identify(opts = list()), "source_commit_mismatch")
-legacy_fix <- identify(opts = list(), changed = "scripts/verify_release_parity.R")
+legacy_fix <- identify(opts = list(), changed = "data/generation/verify_release_parity.R")
 check(identical(legacy_fix$identity_mode, "legacy"))
-reject(identify(opts = list(), changed = c("scripts/verify_release_parity.R", "app/shiny_app/app.R")),
+reject(identify(opts = list(), changed = c("data/generation/verify_release_parity.R", "pubapp/app.R")),
        "source_commit_mismatch")
 reject(identify(opts = list(), validator = data, dirty = TRUE), "uncommitted_source_changes")
 reject(identify(opts = list(), validator = data, producer = list(git_commit = data, git_dirty = TRUE)),

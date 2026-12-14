@@ -5,16 +5,16 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'app/shiny_app/**'
-      - 'app/docs/logo.png'
+      - 'pubapp/**'
+      - 'pubapp/assets/logo.png'
       - 'deploy/**'
-      - 'scripts/install_shiny_deps.R'
-      - 'scripts/build_release_data.R'
-      - 'scripts/verify_release_data.R'
-      - 'scripts/verify_release_parity.R'
-      - 'scripts/run_ci_r_tests.R'
-      - 'scripts/inventory_release_data.py'
-      - 'scripts/tests/**'
+      - 'data/generation/install_shiny_deps.R'
+      - 'data/generation/build_release_data.R'
+      - 'data/generation/verify_release_data.R'
+      - 'data/generation/verify_release_parity.R'
+      - 'data/generation/run_ci_r_tests.R'
+      - 'data/generation/inventory_release_data.py'
+      - 'data/generation/tests/**'
       - '.github/workflows/pubapps-release.yml'
 
 permissions:
@@ -66,7 +66,7 @@ jobs:
             deploy/shiny-server.conf deploy/container-entrypoint.sh deploy/r-worker.py \
             deploy/scan-image.sh deploy/correct-syft-vim-cpe.py deploy/verify-brotli.py \
             deploy/evaluate-brotli-report.py deploy/duckdb-remediation-window.json \
-            scripts/install_shiny_deps.R deploy/install-production-r-deps.R \
+            data/generation/install_shiny_deps.R deploy/install-production-r-deps.R \
             deploy/patch-duckdb-brotli.py deploy/patches/duckdb-brotli-CVE-2026-111497.patch \
             deploy/requirements-python.lock > "${build_root}/evidence/build-inputs.sha256"
 
@@ -312,9 +312,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          Rscript scripts/tests/test_v33_release_vocabulary.R 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/vocabulary-tests.log"
+          Rscript data/generation/tests/test_v33_release_vocabulary.R 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/vocabulary-tests.log"
           for suite in parity; do
-            Rscript scripts/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-release-gates" 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/${suite}-tests.log"
+            Rscript data/generation/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-release-gates" 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/${suite}-tests.log"
           done
 
       - name: Install pinned release-data test tools
@@ -337,7 +337,7 @@ jobs:
           import os
           from pathlib import Path
           import unittest
-          spec = importlib.util.spec_from_file_location("inventory_tests", "scripts/tests/test_inventory_release_data.py")
+          spec = importlib.util.spec_from_file_location("inventory_tests", "data/generation/tests/test_inventory_release_data.py")
           module = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(module)
           result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromModule(module))
@@ -472,7 +472,7 @@ jobs:
           secret_pattern+='(OPENAI_API_KEY|API_KEY|PASSWORD|TOKEN|SECRET)[[:space:]]*=[[:space:]]*[A-Za-z0-9_+./=-]{20,}'
 
           if secret_files="$(git grep -IlE -e "${secret_pattern}" -- . \
-              ':(exclude)app/shiny_app/www/avivator/assets/**')"; then
+              ':(exclude)pubapp/www/avivator/assets/**')"; then
             echo 'Likely secret material found in tracked files (contents suppressed):' >&2
             printf '  %s\n' "${secret_files}" >&2
             exit 1

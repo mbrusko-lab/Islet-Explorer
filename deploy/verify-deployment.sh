@@ -122,7 +122,7 @@ expected = {
   "/srv/islet-explorer/app": app,
   "/srv/islet-explorer/scripts": str(pathlib.Path(app).parent / "scripts"),
   "/srv/islet-explorer/data": data,
-  "/srv/islet-explorer/app/shiny_app/www/local_images": str(pathlib.Path(data) / "images"),
+  "/srv/islet-explorer/pubapp/www/local_images": str(pathlib.Path(data) / "images"),
 }
 if local_data:
     for tree in ("geometry", "cells", "spatial"):
@@ -133,14 +133,14 @@ for destination, source in expected.items():
     if mount.get("Source") != source or mount.get("RW") is not False:
         raise SystemExit("ERROR: running mount differs from selected read-only artifact: " + destination)
 for destination in mounts:
-    if destination.startswith(("/srv/islet-explorer/app/", "/srv/islet-explorer/scripts/", "/srv/islet-explorer/data/")) and destination not in expected:
+    if destination.startswith(("/srv/islet-explorer/app/", "/srv/islet-explorer/data/generation/", "/srv/islet-explorer/data/")) and destination not in expected:
         raise SystemExit("ERROR: unexpected mount hides app or data files: " + destination)
 if container.get("Config", {}).get("Labels", {}).get("io.islet-explorer.app-manifest-sha256") != manifest:
     raise SystemExit("ERROR: running app manifest identity differs")
 ' "${inspection}" "${expected_app}" "${expected_data}" "${expected_app_sha256}" "${expected_local_data}"
   podman exec "${container_name}" /bin/sh -ceu '
-    test -r /srv/islet-explorer/app/shiny_app/app.R
-    test ! -w /srv/islet-explorer/app/shiny_app/app.R
+    test -r /srv/islet-explorer/pubapp/app.R
+    test ! -w /srv/islet-explorer/pubapp/app.R
     test ! -w /srv/islet-explorer/app
     test ! -w /srv/islet-explorer/scripts
   '
@@ -173,8 +173,8 @@ podman exec "${container_name}" /bin/sh -ceu '
   test -z "${OPENAI_API_KEY:-}"
   test -r /srv/islet-explorer/data
   test ! -w /srv/islet-explorer/data
-  test -r /srv/islet-explorer/app/shiny_app/www/local_images
-  test ! -w /srv/islet-explorer/app/shiny_app/www/local_images
+  test -r /srv/islet-explorer/pubapp/www/local_images
+  test ! -w /srv/islet-explorer/pubapp/www/local_images
   test -w /tmp/islet-explorer
   test -w /var/log/shiny-server
 '

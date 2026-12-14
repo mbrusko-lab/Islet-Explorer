@@ -65,8 +65,8 @@ def main():
         replacements = {
             "run_as shiny;": f"run_as {pwd.getpwuid(os.getuid()).pw_name};",
             "listen 3838;": f"listen {port} 127.0.0.1;",
-            "/srv/islet-explorer/app/shiny_app/www/local_images": f"{root}/images",
-            "/srv/islet-explorer/app/shiny_app": f"{root}/app",
+            "/srv/islet-explorer/pubapp/www/local_images": f"{root}/images",
+            "/srv/islet-explorer/pubapp": f"{root}/app",
             "/var/log/shiny-server": f"{root}/logs",
         }
         for original, replacement in replacements.items():

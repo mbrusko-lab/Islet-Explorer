@@ -22,7 +22,7 @@ between runs. Evidence includes the exact rules, tool version, Git identity,
 source hashes, extracted source origins, syntax checks and complete scan JSON.
 
 The deployed authored `.js`/`.mjs` files and inline HTML script bodies are copied
-into an isolated scan tree. `scripts/extract_browser_scripts.R` parses application
+into an isolated scan tree. `data/generation/extract_browser_scripts.R` parses application
 R syntax and recursively collects literal strings with JavaScript
 function/document/window/Shiny syntax. It never sources or evaluates R code.
 Anonymous function literals receive expression wrappers and `sprintf` arguments

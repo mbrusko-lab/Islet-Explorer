@@ -200,7 +200,7 @@ def package_app(project, name, repo, revision):
     fingerprint = runtime_requirements["runtime_fingerprint"](repo, commit)
     base_image = runtime_requirements["base_image_requirement"](repo, commit)
     archive = git(repo, "archive", "--format=tar", commit, "app",
-                  "scripts/verify_release_data.R")
+                  "data/generation/verify_release_data.R")
 
     def build(stage):
         links = {}
@@ -232,9 +232,9 @@ def package_app(project, name, repo, revision):
                     f"Symlink escapes app bundle: {relative}")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.symlink_to(target)
-        (stage / "app/shiny_app/www/local_images").mkdir(parents=True, exist_ok=True)
-        regular(stage / "app/shiny_app/app.R")
-        regular(stage / "scripts/verify_release_data.R")
+        (stage / "pubapp/www/local_images").mkdir(parents=True, exist_ok=True)
+        regular(stage / "pubapp/app.R")
+        regular(stage / "data/generation/verify_release_data.R")
         write_json(stage / "app.json", {"schema": "islet.app/1", "id": name,
                    "git_commit": commit, "runtime_inputs_sha256": fingerprint, "base_image": base_image, "symlinks": links})
     return publish(project, "apps", name, build)
@@ -251,9 +251,9 @@ def verify_app(root):
             "Invalid app provenance or missing committed base-image requirement")
     actual_links = {name: os.readlink(path) for name, path in tree_files(root).items() if path.is_symlink()}
     require(actual_links == meta.get("symlinks"), "App symlink targets changed")
-    regular(root / "app/shiny_app/app.R")
-    regular(root / "scripts/verify_release_data.R")
-    require((root / "app/shiny_app/www/local_images").is_dir(), "Missing image mountpoint")
+    regular(root / "pubapp/app.R")
+    regular(root / "data/generation/verify_release_data.R")
+    require((root / "pubapp/www/local_images").is_dir(), "Missing image mountpoint")
     return meta
 
 

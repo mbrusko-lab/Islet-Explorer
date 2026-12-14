@@ -23,7 +23,7 @@ PublishPort=@@PUBLISH_ADDRESS@@:@@PORT@@:3838
 @@APP_VOLUMES@@
 Volume=@@DATA_DIR@@:/srv/islet-explorer/data:ro
 @@LOCAL_DATA_VOLUMES@@
-Volume=@@IMAGE_DIR@@:/srv/islet-explorer/app/shiny_app/www/local_images:ro
+Volume=@@IMAGE_DIR@@:/srv/islet-explorer/pubapp/www/local_images:ro
 Volume=@@LOG_DIR@@:/var/log/shiny-server:rw
 Volume=@@TMP_DIR@@:/tmp/islet-explorer:rw
 # U chowns each tmpfs to the container user (Podman 4.9 and 5.8 alike); the
@@ -40,7 +40,7 @@ Environment=ISLET_RELEASE=@@RELEASE@@
 Environment=ISLET_RUNTIME_MODE=production
 Environment=ISLET_DATA_ROOT=/srv/islet-explorer/data
 Environment=ISLET_DATA_SCHEMA=@@DATA_SCHEMA@@
-Environment=LOCAL_IMAGE_ROOT=/srv/islet-explorer/app/shiny_app/www/local_images
+Environment=LOCAL_IMAGE_ROOT=/srv/islet-explorer/pubapp/www/local_images
 Environment=RETICULATE_PYTHON=/opt/islet-explorer-py/bin/python
 Environment=ISLET_ENABLE_AI=FALSE
 Environment=SHOW_STATISTICS_TAB=0

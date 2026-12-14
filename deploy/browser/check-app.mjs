@@ -9,7 +9,7 @@ import puppeteer from 'puppeteer-core';
 
 const require = createRequire(import.meta.url);
 // Expanded cohort: the original 15 plus these additions. Donor 78 (HDL078/HPAP-078)
-// was removed on 2026-10-15 (scripts/excluded_donors.csv) and must not appear.
+// was removed on 2026-10-15 (data/generation/excluded_donors.csv) and must not appear.
 const ADDITIONS = ['6090', '6232', '6520', '6539', '6558'];
 const EXCLUDED = ['78'];
 const EXPANDED_DONORS = 15 + ADDITIONS.length;

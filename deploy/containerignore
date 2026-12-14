@@ -1,7 +1,7 @@
 **
 
-!scripts/
-!scripts/install_shiny_deps.R
+!data/generation/
+!data/generation/install_shiny_deps.R
 !deploy/
 !deploy/Containerfile
 !deploy/harden-base.sh

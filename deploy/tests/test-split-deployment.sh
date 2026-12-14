@@ -36,10 +36,10 @@ done
 (cd "${data_release}" && find data -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > MANIFEST.sha256)
 
 for release in first second broken; do
-  mkdir -p "${project}/apps/${release}/app/shiny_app/www/local_images" \
+  mkdir -p "${project}/apps/${release}/pubapp/www/local_images" \
     "${project}/apps/${release}/scripts" "${project}/releases/${release}"
   printf '{}\n' > "${project}/releases/${release}/deployment.json"
-  printf '# %s app\n' "${release}" > "${project}/apps/${release}/app/shiny_app/app.R"
+  printf '# %s app\n' "${release}" > "${project}/apps/${release}/pubapp/app.R"
 done
 
 cat > "${fixture_deploy}/release-artifacts.py" <<'PY'
@@ -188,7 +188,7 @@ assert_release() {
   for tree in geometry cells spatial; do
     grep -Fxq "Volume=${local_data}/datasets/shared-data/data/${tree}:/srv/islet-explorer/data/${tree}:ro" "${unit}" || fail 'local cache not keyed by data ID'
   done
-  grep -Fxq "Volume=${data_release}/data/images:/srv/islet-explorer/app/shiny_app/www/local_images:ro" "${unit}" || fail 'image mount changed'
+  grep -Fxq "Volume=${data_release}/data/images:/srv/islet-explorer/pubapp/www/local_images:ro" "${unit}" || fail 'image mount changed'
   cmp "${unit}" "${work_dir}/running-unit" || fail 'running and selected units differ'
   for alias in local_images images img_data; do
     [[ "$(readlink "${docroot}/islet-explorer/${alias}")" == "${data_release}/data/images" ]] || fail 'wrong image alias'

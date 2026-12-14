@@ -278,7 +278,7 @@ podman run --rm \
   "${app_mounts[@]}" \
   --volume "${data_dir}:/srv/islet-explorer/data:ro" \
   --env "ISLET_DATA_SCHEMA=${data_schema}" \
-  "${image_ref}" /srv/islet-explorer/scripts/verify_release_data.R \
+  "${image_ref}" /srv/islet-explorer/data/generation/verify_release_data.R \
   --root /srv/islet-explorer/data --mode core
 
 # A rootless CPU quota needs the cpu controller delegated to the user session

@@ -5,8 +5,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'app/shiny_app/**'
-      - 'scripts/**'
+      - 'pubapp/**'
+      - 'data/generation/**'
       - 'deploy/**'
       - '.gitignore'
       - 'data/phenotype_rules.csv'
@@ -14,8 +14,8 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'app/shiny_app/**'
-      - 'scripts/**'
+      - 'pubapp/**'
+      - 'data/generation/**'
       - 'deploy/**'
       - '.gitignore'
       - 'data/phenotype_rules.csv'
@@ -112,8 +112,8 @@ jobs:
 
       - name: Parse-check application and release R sources
         run: |
-          Rscript app/shiny_app/tests/parse_check.R
-          Rscript -e 'files <- c(list.files("scripts", pattern = "[.]R$", recursive = TRUE, full.names = TRUE), list.files("deploy", pattern = "[.]R$", recursive = TRUE, full.names = TRUE)); if (!length(files)) stop("No scripts/deploy R files found"); for (file in files) tryCatch(parse(file = file), error = function(e) stop(file, ": ", conditionMessage(e))); message("Parsed ", length(files), " scripts/deploy R files")'
+          Rscript pubapp/tests/parse_check.R
+          Rscript -e 'files <- c(list.files("scripts", pattern = "[.]R$", recursive = TRUE, full.names = TRUE), list.files("deploy", pattern = "[.]R$", recursive = TRUE, full.names = TRUE)); if (!length(files)) stop("No data/generation/deploy R files found"); for (file in files) tryCatch(parse(file = file), error = function(e) stop(file, ": ", conditionMessage(e))); message("Parsed ", length(files), " data/generation/deploy R files")'
 
       - name: Lint deployed R runtime for correctness and unsafe calls
         run: Rscript deploy/lint-runtime-r.R
@@ -124,7 +124,7 @@ jobs:
           import ast
           from pathlib import Path
 
-          files = sorted(Path("app/shiny_app/python").rglob("*.py"))
+          files = sorted(Path("pubapp/python").rglob("*.py"))
           files += sorted(Path("scripts").rglob("*.py"))
           files += sorted(Path("deploy").rglob("*.py"))
           if not files:
@@ -135,14 +135,14 @@ jobs:
           PY
 
       - name: Run Bandit on deployed Python runtime
-        run: bandit --quiet --recursive app/shiny_app/python deploy/r-worker.py
+        run: bandit --quiet --recursive pubapp/python deploy/r-worker.py
 
       - name: Run app and browser-extraction R suites with zero skipped tests
         shell: bash
         run: |
           set -euo pipefail
           for suite in app extraction; do
-            Rscript scripts/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-ci-r" 2>&1 | tee "${RUNNER_TEMP}/islet-ci-r/${suite}-tests.log"
+            Rscript data/generation/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-ci-r" 2>&1 | tee "${RUNNER_TEMP}/islet-ci-r/${suite}-tests.log"
           done
 
       - name: Install pinned browser SAST tools

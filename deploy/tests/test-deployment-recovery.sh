@@ -362,7 +362,7 @@ docroot="${case_dir}/html"
 mkdir -p "${unit_dir}" "${state}" "${docroot}"
 make_release "${project}" new "${candidate_image}" 21 2
 make_release "${project}" old "${prior_image}" 15 1
-printf '[Container]\nImage=%s\nPublishPort=127.0.0.1:3838:3838\nVolume=%s/releases/old/data/images:/srv/islet-explorer/app/shiny_app/www/local_images:ro\n' \
+printf '[Container]\nImage=%s\nPublishPort=127.0.0.1:3838:3838\nVolume=%s/releases/old/data/images:/srv/islet-explorer/pubapp/www/local_images:ro\n' \
   "${prior_image}" "${project}" > "${unit_dir}/islet-explorer.container"
 printf 'RELEASE=old\nIMAGE_REF=%s\n' "${prior_image}" > "${state}/active.state"
 printf '%s\n' "${prior_image}" > "${case_dir}/running-image"

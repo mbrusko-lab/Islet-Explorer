@@ -30,12 +30,12 @@ class Artifacts(unittest.TestCase):
         self.put(self.repo / "deploy/containerignore", "**\n!deploy/**\n")
         self.put(self.repo / "deploy/base-image.lock", "# fixture base\nexample@sha256:" + "d" * 64 + "\n")
         self.put(self.repo / "deploy/support.txt", "runtime support\n")
-        self.put(self.repo / "app/shiny_app/app.R", "shinyApp(ui, server)\n")
-        self.put(self.repo / "app/shiny_app/R/components.R", "card <- 1\n")
-        self.put(self.repo / "app/docs/logo.png", "logo\n")
-        self.put(self.repo / "scripts/verify_release_data.R", "print('verify')\n")
-        (self.repo / "app/shiny_app/www").mkdir()
-        (self.repo / "app/shiny_app/www/logo.png").symlink_to("../../docs/logo.png")
+        self.put(self.repo / "pubapp/app.R", "shinyApp(ui, server)\n")
+        self.put(self.repo / "pubapp/R/components.R", "card <- 1\n")
+        self.put(self.repo / "pubapp/assets/logo.png", "logo\n")
+        self.put(self.repo / "data/generation/verify_release_data.R", "print('verify')\n")
+        (self.repo / "pubapp/www").mkdir()
+        (self.repo / "pubapp/www/logo.png").symlink_to("../../docs/logo.png")
         self.commit = self.commit_repo()
         self.app = art.package_app(self.project, "app1", self.repo, self.commit)
         self.fingerprint = art.load_json(self.app / "app.json")["runtime_inputs_sha256"]
@@ -114,29 +114,29 @@ class Artifacts(unittest.TestCase):
         self.assertEqual(resolved["RUNTIME_COMMIT"], COMMIT)
         self.assertEqual(resolved["DATA_ID"], "data1")
         self.assertEqual(resolved["APP_DIR"], str(self.app / "app"))
-        self.assertEqual((self.app / "app/shiny_app/app.R").stat().st_mode & 0o222, 0)
-        self.assertEqual((self.app / "app/shiny_app/www/logo.png").read_text(), "logo\n")
+        self.assertEqual((self.app / "pubapp/app.R").stat().st_mode & 0o222, 0)
+        self.assertEqual((self.app / "pubapp/www/logo.png").read_text(), "logo\n")
         self.assertTrue(resolved["DESCRIPTOR_SHA256"])
 
     def test_app_package_ignores_dirty_and_untracked_work(self):
-        self.put(self.repo / "app/shiny_app/app.R", "uncommitted app\n")
-        self.put(self.repo / "scripts/research/unrelated.R", "untracked research\n")
+        self.put(self.repo / "pubapp/app.R", "uncommitted app\n")
+        self.put(self.repo / "data/generation/research/unrelated.R", "untracked research\n")
         app2 = art.package_app(self.project, "app2", self.repo, self.commit)
-        self.assertEqual((app2 / "app/shiny_app/app.R").read_text(), "shinyApp(ui, server)\n")
-        self.assertEqual((self.repo / "app/shiny_app/app.R").read_text(), "uncommitted app\n")
-        self.assertFalse((app2 / "scripts/research").exists())
+        self.assertEqual((app2 / "pubapp/app.R").read_text(), "shinyApp(ui, server)\n")
+        self.assertEqual((self.repo / "pubapp/app.R").read_text(), "uncommitted app\n")
+        self.assertFalse((app2 / "data/generation/research").exists())
 
     def test_package_excludes_credentials_and_microscopy(self):
-        self.put(self.repo / "app/shiny_app/.Renviron", "SECRET=fixture\n")
-        self.put(self.repo / "app/shiny_app/www/local_images/private.ome.tiff", "pixels")
+        self.put(self.repo / "pubapp/.Renviron", "SECRET=fixture\n")
+        self.put(self.repo / "pubapp/www/local_images/private.ome.tiff", "pixels")
         self.put(self.repo / "app/shared/.env", "SECRET=fixture\n")
         self.put(self.repo / "app/docs/local_images/private.ome.tiff", "pixels")
         commit = self.commit_repo()
         app2 = art.package_app(self.project, "app2", self.repo, commit)
-        self.assertFalse((app2 / "app/shiny_app/.Renviron").exists())
+        self.assertFalse((app2 / "pubapp/.Renviron").exists())
         self.assertFalse((app2 / "app/shared/.env").exists())
         self.assertFalse((app2 / "app/docs/local_images").exists())
-        self.assertEqual(list((app2 / "app/shiny_app/www/local_images").iterdir()), [])
+        self.assertEqual(list((app2 / "pubapp/www/local_images").iterdir()), [])
 
     def test_entire_app_tree_additions_and_removals_are_packaged(self):
         asset = "app/docs/help.svg"
@@ -161,8 +161,8 @@ class Artifacts(unittest.TestCase):
         self.assertEqual(art.resolve_candidate(self.project, "app3", "data1", "runtime1")["IMAGE_REF"], IMAGE)
 
     def test_arbitrary_app_changes_reuse_runtime(self):
-        self.put(self.repo / "app/shiny_app/R/components.R", "new_card <- 2\n")
-        self.put(self.repo / "app/shiny_app/www/behavior.js", "console.log('new behavior');\n")
+        self.put(self.repo / "pubapp/R/components.R", "new_card <- 2\n")
+        self.put(self.repo / "pubapp/www/behavior.js", "console.log('new behavior');\n")
         commit = self.commit_repo()
         app2 = art.package_app(self.project, "app2", self.repo, commit)
         self.assertEqual(art.verify_app(app2)["runtime_inputs_sha256"], self.fingerprint)
@@ -239,7 +239,7 @@ class Artifacts(unittest.TestCase):
             art.verify_data(self.project, self.data)
 
     def test_app_tamper_and_extra_file_rejected(self):
-        self.put(self.app / "app/shiny_app/app.R", "tampered\n")
+        self.put(self.app / "pubapp/app.R", "tampered\n")
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
             art.verify_app(self.app)
 
@@ -267,9 +267,9 @@ class Artifacts(unittest.TestCase):
         self.assertFalse((self.project / "runtimes/runtime2").exists())
 
     def test_symlink_escape_rejected(self):
-        self.put(self.repo / "app/shiny_app/www/escape", "placeholder")
-        (self.repo / "app/shiny_app/www/escape").unlink()
-        (self.repo / "app/shiny_app/www/escape").symlink_to("../../../../outside")
+        self.put(self.repo / "pubapp/www/escape", "placeholder")
+        (self.repo / "pubapp/www/escape").unlink()
+        (self.repo / "pubapp/www/escape").symlink_to("../../../../outside")
         commit = self.commit_repo()
         with self.assertRaisesRegex(ValueError, "escapes"):
             art.package_app(self.project, "app2", self.repo, commit)
@@ -302,7 +302,7 @@ class Artifacts(unittest.TestCase):
 
     def test_descriptor_pins_app_manifest_even_if_manifest_regenerated(self):
         release = self.assemble()
-        self.put(self.app / "app/shiny_app/app.R", "changed app\n")
+        self.put(self.app / "pubapp/app.R", "changed app\n")
         (self.app / "MANIFEST.sha256").chmod(0o644)
         art.write_manifest(self.app)
         with self.assertRaisesRegex(ValueError, "artifact identity changed"):
@@ -390,7 +390,7 @@ class Artifacts(unittest.TestCase):
     def test_recovery_app_check_rehashes_actual_contents(self):
         expected = art.digest(self.app / "MANIFEST.sha256")
         self.assertEqual(art.verify_app_identity(self.app, expected), self.app)
-        self.put(self.app / "app/shiny_app/app.R", "modified since activation\n")
+        self.put(self.app / "pubapp/app.R", "modified since activation\n")
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
             art.verify_app_identity(self.app, expected)
 

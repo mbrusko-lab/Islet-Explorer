@@ -35,7 +35,7 @@ else
 fi
 sha256sum "$output/javascript-rules.yml" | awk '{print $1}' > "$output/rules.sha256"
 mkdir -p "$output/targets"
-Rscript "$repo_root/scripts/extract_browser_scripts.R" "$repo_root/app/shiny_app" "$output/targets/embedded-r" > "$output/extraction.log" 2>&1
+Rscript "$repo_root/data/generation/extract_browser_scripts.R" "$repo_root/pubapp" "$output/targets/embedded-r" > "$output/extraction.log" 2>&1
 
 python3 - "$repo_root" "$output" "$rule_url" "$rule_acquisition" <<'PY'
 import hashlib
@@ -48,7 +48,7 @@ from datetime import datetime, timezone
 from html.parser import HTMLParser
 
 repo, evidence = map(Path, sys.argv[1:3])
-www = repo / "app/shiny_app/www"
+www = repo / "pubapp/www"
 manifest = []
 
 class InlineScripts(HTMLParser):
@@ -92,7 +92,7 @@ for source in sorted(www.rglob("*")):
             target = evidence / "targets" / relative.with_suffix(f".L{line}.{'mjs' if module else 'js'}")
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(code, encoding="utf-8")
-for source in sorted((repo / "app/shiny_app/R").glob("*.R")) + [repo / "app/shiny_app/app.R"]:
+for source in sorted((repo / "pubapp/R").glob("*.R")) + [repo / "pubapp/app.R"]:
     manifest.append({"origin": str(source.relative_to(repo)), "sha256": hashlib.sha256(source.read_bytes()).hexdigest()})
 report = {
     "schema_version": 1,

@@ -78,7 +78,7 @@ trap cleanup_temp_files EXIT
 
 # Both the build inputs and its scanner come from the selected revision. This
 # also allows releases while unrelated research changes remain in the checkout.
-git -C "${repo_root}" archive "${revision}" deploy scripts/install_shiny_deps.R | \
+git -C "${repo_root}" archive "${revision}" deploy data/generation/install_shiny_deps.R | \
   tar -x -C "${build_context}"
 build_deploy="${build_context}/deploy"
 [[ -f "${build_deploy}/runtime-inputs.py" ]] &&
@@ -141,7 +141,7 @@ podman run --rm --entrypoint Rscript "${image_id}" -e \
   'stopifnot(packageVersion("destiny")=="3.22.0", packageVersion("duckdb")=="1.5.2"); cat("R dependency probe: ok\n")'
 # The runtime must not carry a fallback app or a stale app-specific validator.
 podman run --rm --entrypoint /bin/sh "${image_id}" -ceu \
-  'test ! -e /srv/islet-explorer/app/shiny_app/app.R; test ! -e /srv/islet-explorer/scripts/verify_release_data.R'
+  'test ! -e /srv/islet-explorer/pubapp/app.R; test ! -e /srv/islet-explorer/data/generation/verify_release_data.R'
 
 "${build_deploy}/scan-image.sh" "${image_id}" "${scan_dir}"
 

@@ -141,7 +141,7 @@ mounts = [
     {"Destination": "/srv/islet-explorer/app", "Source": "/project/apps/a/app", "RW": False},
     {"Destination": "/srv/islet-explorer/scripts", "Source": "/project/apps/a/scripts", "RW": False},
     {"Destination": "/srv/islet-explorer/data", "Source": "/project/releases/data/data", "RW": False},
-    {"Destination": "/srv/islet-explorer/app/shiny_app/www/local_images", "Source": "/project/releases/data/data/images", "RW": False},
+    {"Destination": "/srv/islet-explorer/pubapp/www/local_images", "Source": "/project/releases/data/data/images", "RW": False},
 ]
 base = {"Mounts": mounts, "Config": {"Labels": {"io.islet-explorer.app-manifest-sha256": hash_value}}}
 (root / "correct.json").write_text(json.dumps([base]))
@@ -151,7 +151,7 @@ for name in ["wrong-app", "writable-app", "wrong-data", "wrong-hash", "hidden-ap
     if name == "writable-app": item["Mounts"][0]["RW"] = True
     if name == "wrong-data": item["Mounts"][2]["Source"] = "/project/releases/old/data"
     if name == "wrong-hash": item["Config"]["Labels"]["io.islet-explorer.app-manifest-sha256"] = "b" * 64
-    if name == "hidden-app": item["Mounts"].append({"Destination": "/srv/islet-explorer/app/shiny_app/R", "Source": "/old", "RW": False})
+    if name == "hidden-app": item["Mounts"].append({"Destination": "/srv/islet-explorer/pubapp/R", "Source": "/old", "RW": False})
     if name == "hidden-data": item["Mounts"].append({"Destination": "/srv/islet-explorer/data/cells", "Source": "/wrong/cells", "RW": True})
     (root / (name + ".json")).write_text(json.dumps([item]))
 PYFIXTURE

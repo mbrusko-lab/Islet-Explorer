@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 
-// Display names of phenotype labels (app/shiny_app/R/00_globals.R phenotype_text(); owner, 2026-10-27): broad name
+// Display names of phenotype labels (pubapp/R/00_globals.R phenotype_text(); owner, 2026-10-27): broad name
 // first, every marker + and - a superscript. Values (data labels) are unchanged.
 const PHENOTYPE_DISPLAY = {'Beta cell': 'Endocrine Beta', 'Alpha cell': 'Endocrine Alpha', 'Delta cell': 'Endocrine Delta',
   'CHGA+ hormone-negative': 'Endocrine CHGA+ hormone-negative', 'CD8a Tcell': 'T Cell CD8a+', 'CD4 Tcell': 'T Cell CD4+',

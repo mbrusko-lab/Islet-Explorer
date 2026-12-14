@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { removeXmlElementPrefixes, validatedImageUrl } from '../../app/shiny_app/www/avivator/url-policy.mjs';
+import { removeXmlElementPrefixes, validatedImageUrl } from '../../pubapp/www/avivator/url-policy.mjs';
 
 const viewer = 'https://islet-explorer.rc.ufl.edu/islet-explorer/avivator/index.html';
 const image = 'https://islet-explorer.rc.ufl.edu/islet-explorer/local_images/example.ome.tiff';
@@ -58,7 +58,7 @@ test('preserves the existing XML element-prefix fix without rewriting other inpu
 });
 
 test('iframe applies its own connection boundary before loading the bootstrap', async () => {
-  const html = await readFile(new URL('../../app/shiny_app/www/avivator/index.html', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../../pubapp/www/avivator/index.html', import.meta.url), 'utf8');
   assert.match(html, /http-equiv="Content-Security-Policy"/);
   assert.match(html, /connect-src 'self';/);
   assert.match(html, /script-src 'self' 'wasm-unsafe-eval';/);
@@ -69,7 +69,7 @@ test('iframe applies its own connection boundary before loading the bootstrap', 
 });
 
 test('the reviewed vendor bytes have not changed beneath the containment layer', async () => {
-  const directory = new URL('../../app/shiny_app/www/avivator/', import.meta.url);
+  const directory = new URL('../../pubapp/www/avivator/', import.meta.url);
   const manifest = await readFile(new URL('VENDOR_SHA256SUMS', directory), 'utf8');
   for (const line of manifest.trim().split('\n')) {
     const [, expected, path] = line.match(/^([0-9a-f]{64})  (assets\/[A-Za-z0-9_.-]+)$/);

@@ -136,7 +136,7 @@ case " $* " in
   *" rev-parse --verify HEAD^{commit} "*) printf '%s\n' "${MOCK_GIT_COMMIT:?}"; exit 0 ;;
   *" archive "*)
     tar -C "${MOCK_ARCHIVE_ROOT:?}" --exclude=node_modules --exclude=__pycache__ \
-      -cf - deploy scripts/install_shiny_deps.R
+      -cf - deploy data/generation/install_shiny_deps.R
     exit 0 ;;
 esac
 echo "unexpected mock git invocation: $*" >&2

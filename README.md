@@ -1,10 +1,10 @@
 # Islet Explorer
 
-Islet Explorer is a read‑only R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD donors. It compares ND, autoantibody‑positive (Aab+) and T1D donor groups using cross‑sectional measurements; Aab+ is not treated as a clinical disease stage.
+Islet Explorer is a read-only R Shiny application for exploring pancreatic islet CODEX multiplexed imaging data from nPOD subjects. It compares ND, autoantibody-positive (Aab+), and T1D subject groups using cross-sectional measurements; Aab+ is not treated as a clinical disease stage.
 
 Production is live as `split-v33-prod-bd4db94dec53-9b9d8ebd` (activated 2026-12-09 23:24 UTC), serving v33 generation9 data (`v33-data-20261209-bd4db94dec53`, schema 5) with runtime `split-runtime-20261207-v1`. Rollback: `split-v33-prod-bd4db94dec53-f144c8f4`. The development instance is stopped and masked.
 
-Current served data: 20 donors (7 ND, 7 Aab+, 6 T1D). Scientific tables contain 8,556 objects (1,209 Islets, 2,688 Clusters, 4,659 Singles) and 3,525,894 cell outlines; 8,277 objects are served (1,137 Islets, 2,577 Clusters, 4,563 Singles), and 279 edge-cut objects remain in source records but are not served. There are 3,713 eligible Islet/Cluster pairs and 3,150,934 physically eligible tissue cells.
+Current served data: 20 subjects (7 ND, 7 Aab+, 6 T1D). Scientific tables contain 8,556 objects (1,209 Islets, 2,688 Clusters, 4,659 Singles) and 3,525,894 cell outlines; 8,277 objects are served (1,137 Islets, 2,577 Clusters, 4,563 Singles), and 279 edge-cut objects remain in source records but are not served. There are 3,713 eligible Islet/Cluster pairs and 3,150,934 physically eligible tissue cells.
 
 See [docs/index.md](docs/index.md) for documentation, [docs/data-reference.md](docs/data-reference.md) for data definitions, and [docs/admin/release-records/production-activation-2026-12-09.json](docs/admin/release-records/production-activation-2026-12-09.json) for the activation record.
 
@@ -12,7 +12,7 @@ See [docs/index.md](docs/index.md) for documentation, [docs/data-reference.md](d
 
 - **Plot, Trajectory, Spatial, Viewer tabs** (publication profile). Statistics and Inflammation are hidden in the current release; no production AI endpoint is configured.
 - **Single-cell drill-down** for selected islets/objects.
-- **Trajectory view** of precomputed registered ND-referenced, donor-balanced pseudotime (no trajectory fitted in the app).
+- **Trajectory view** of precomputed registered ND-referenced, subject-balanced pseudotime (no trajectory fitted in the app).
 - **Spatial views** for neighborhood composition/enrichment and distance profiles.
 - **OME‑TIFF viewer** for approved image assets.
 - **CSV/PNG downloads** generated per session; source data is read‑only.
@@ -46,7 +46,7 @@ See [docs/data-reference.md](docs/data-reference.md) and [data/generation/unifor
 | Area | Path | Purpose |
 |---|---|---|
 | Web app | `pubapp/` | Shiny app source, tests, config, static assets |
-| Analysis | `notebook/analysis/` | Validation/analysis notebooks |
+| Analysis | `notebook/` | Validation/analysis notebooks and reproducible sources |
 | Data generation | `data/generation/` | Data prep, release build, verification scripts |
 | Data metadata | `data/metadata/` | Tracked provenance and metadata inputs |
 | Docs | `docs/` | User, workflow, data reference, admin docs |

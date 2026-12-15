@@ -9,6 +9,7 @@ import sys
 import anndata as ad
 import numpy as np
 import pandas as pd
+import roots
 from assemble_pubapp_sources import SCI, STAGE, OUT, HOME, META, PROJECT, SUMMARY, MACRO, a, ENDO, IMMUNE, prepare_cohort
 from build_scientific_inputs import digest,RETIREMENTS
 from public_vocabulary import CONTRACT,verified_labels
@@ -18,12 +19,17 @@ from verified_reference_tables import rules_entry
 from single_object_census import current_table_file, manifest_entry as single_manifest_entry
 APP=OUT.parent/'release/app-src'
 # Select the exact candidate version of the overlap builder and its PAGA phenotype parser.
-overlap_spec=importlib.util.spec_from_file_location('v33_candidate_trajectory_overlaps',APP/'data/generation/uniform/build_trajectory_overlap_inputs.py')
+uniform_source=roots.checkout_path(APP,'data/generation/uniform','scripts/uniform')
+overlap_spec=importlib.util.spec_from_file_location(
+    'v33_candidate_trajectory_overlaps',
+    uniform_source/'build_trajectory_overlap_inputs.py',
+)
 overlap=importlib.util.module_from_spec(overlap_spec);overlap_spec.loader.exec_module(overlap)
 augment=overlap.augment
 
-SOURCE=APP/'data/generation/uniform/composition_embedding.py'
-sys.path.insert(0,str(APP/'scripts'))
+SOURCE=uniform_source/'composition_embedding.py'
+generation_scripts=roots.checkout_path(APP,'data/generation','scripts')
+sys.path.insert(0,str(generation_scripts))
 spec=importlib.util.spec_from_file_location('v33_composition_embedding',SOURCE)
 composition=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(composition)

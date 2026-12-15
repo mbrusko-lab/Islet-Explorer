@@ -710,7 +710,7 @@ islet_png_filename <- function(stem) {
 # ============================================================================
 # Phenotype rules (May 2026) — marker -> celltype definitions surfaced in UI
 # ============================================================================
-# UI reference: data/phenotype_rules.csv (parsed once at startup). This is not
+# UI reference: the release-root phenotype_rules.csv (parsed once at startup). This is not
 # verified as the complete original method that produced all shipped labels.
 # Column-1 is the parent rule, column-2 the phenotype, columns 3+ are markers
 # with cell values:
@@ -1581,7 +1581,7 @@ phenotype_rules_modal_ui <- function() {
     ),
     shiny::tags$p(style = "margin-top: 10px; font-size: 12px; color: var(--islet-fg-subtle);",
       "Reference CSV: ",
-      shiny::tags$code("data/phenotype_rules.csv"),
+      shiny::tags$code("phenotype_rules.csv"),
       " (15 markers: INS, GCG, SST, SMA, CD20, CD3e, CD68, CD163, CD8a, CD4, HLADR, PDPN, CD34, CD31, B3TUBB)."
     ),
     shiny::tags$p(style = "margin-top: 6px; font-size: 12px; color: var(--islet-fg-subtle);",

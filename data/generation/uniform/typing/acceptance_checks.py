@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
+REPO = HERE.parents[3]
 sys.path.insert(0, str(HERE))
 import registry as RG  # noqa: E402
 import identity as ID  # noqa: E402

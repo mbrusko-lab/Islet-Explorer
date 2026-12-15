@@ -13,7 +13,11 @@ import numpy as np
 import pandas as pd
 import shapely
 
-BUILDER = RUN/"app-source/data/generation/build_release_data.R"
+BUILDER = roots.checkout_path(
+    RUN/"app-source",
+    "data/generation/build_release_data.R",
+    "scripts/build_release_data.R",
+)
 GP = CACHE/"geometry"
 
 

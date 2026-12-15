@@ -1,4 +1,4 @@
-Current release and state: [README.md § Current state](../../../README.md#current-state).
+Current release and state: [README.md § Current state](../../README.md#current-state).
 
 > **Current pseudotime:** the Trajectory tab shows the registered ND-referenced subject-balanced score, method id `nd_reference_balanced_percentile`. The served registration is generation9 (2026-12-09; 1,876 of 3,713 objects, 19 subjects); its values are in [section 15](#15-generation9-registration-served-2026-12-09). [Section 13](#13-nd-referenced-balanced-pseudotime-method-and-december-4-registration-2026-12-04) holds the method and the December 4 values, and section 14 the December 7 refit. Every section before section 13 that describes a root object, a diffusion graph, a cell-count minimum or the live scanpy and destiny engines is a historical record.
 
@@ -130,12 +130,12 @@ feature by object identity; it does not change the fitted cohort or coordinates.
 The CSV records both choices. Supported Plotly paper coordinates place guides
 below the plots with equal reserved margins.
 
-See the [card update and verification](../../../docs/card_controls_update_20261103.md)
-and [local runtime record](../../../docs/local_duckdb_review_20261103.md).
+See the current [user guide](../../docs/user-guide.md#trajectory-tab)
+and [admin maintenance guide](../../docs/admin/maintenance.md).
 The following dated methods reviews retain their original datasets and results;
 this presentation change is not a new scientific fit or revalidation of them.
 
-> **2026-10-03 implementation:** the expanded cohort preserves the original source data and uses Harmony on protein PCA for spatial UMAP and Leiden. The live trajectory uses endocrine-normalized composition features; marker expression is the mean gate-rescaled protein signal. Earlier scVI descriptions below are historical. See the [current implementation record](../../../docs/protein_expansion_20261003.md).
+> **2026-10-03 implementation:** the expanded cohort preserves the original source data and uses Harmony on protein PCA for spatial UMAP and Leiden. The live trajectory uses endocrine-normalized composition features; marker expression is the mean gate-rescaled protein signal. Earlier scVI descriptions below are historical. See the [data provenance and validation reference](../../docs/data-reference.md#provenance-and-validation).
 
 Companion to [`statistics.md`](statistics.md).
 
@@ -215,7 +215,7 @@ coordinates, including scatter jitter, zoom and resize. Hover events do not
 reach Shiny, recompute pseudotime, redraw the point cloud or change axis ranges.
 Clicks use one server-validated selection route; coordinate-nearest matching
 is not used. The interaction check is
-[`check-trajectory-links.mjs`](../../../deploy/browser/check-trajectory-links.mjs).
+[`check-trajectory-links.mjs`](../../deploy/browser/check-trajectory-links.mjs).
 
 This file is the in-repo record of the **pseudotime accuracy audit (2026-07-20/21)**, plus
 the follow-up measurements of 2026-08-14. Until then the audit's findings lived only in

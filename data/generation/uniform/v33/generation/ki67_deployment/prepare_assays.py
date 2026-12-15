@@ -12,7 +12,11 @@ HOME=roots.WORK_CHECKOUT
 ELIG=HOME/'data/development/cell-eligibility-20261202'
 CAND=ROOT/'output/v33_halo_review_20261203/scientific'
 LEVELS=HOME/'output/full_dataset_v33_consolidation_20261202/restored-typing/terminal-review/run/typing/levels.csv'
-sys.path.insert(0,str(CODE/'data/generation/uniform'))
+sys.path.insert(0,str(roots.checkout_path(
+    CODE,
+    'data/generation/uniform',
+    'scripts/uniform',
+)))
 import assemble_uniform as assembly
 from build_scientific_inputs import save, digest
 

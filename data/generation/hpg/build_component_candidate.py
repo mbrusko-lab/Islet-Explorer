@@ -17,7 +17,7 @@ import re
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 INPUTS = ('source_package', 'endocrine_source', 'structure_source', 'donor_source', 'donor_metadata',
           'classifier_run', 'classifier_replay', 'geometry_reference', 'geometry_provenance')
 OUTPUTS = ('initial_source_run', 'control_run', 'candidate_run', 'assembly_root', 'report_root')

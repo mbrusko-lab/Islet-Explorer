@@ -1,10 +1,18 @@
 {
+  "include": [
+    "pubapp/python",
+    "deploy",
+    "data/generation",
+    "notebook"
+  ],
   "exclude": [
     "**/node_modules",
     "**/__pycache__",
     "**/.*",
     "**/__editable__.*",
-    "data",
+    "data/development",
+    "data/metadata",
+    "notebook/app_reference/out",
     "output",
     "tmp"
   ]

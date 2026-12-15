@@ -61,10 +61,18 @@ class RemediationWindowTests(unittest.TestCase):
                 decision.evaluate(report, self.window, self.today)
 
     def test_fixed_binary_passes_after_deferral_expires(self):
-        self.report.update(result="pass", errors=[])
-        self.report["duckdb"]["error_code"] = -17
-        self.assertEqual(decision.evaluate(self.report, today=datetime.date(2026, 12, 1)),
-                         "pass-no-high-or-critical")
+        for version in ("1.5.2", "2.0.1"):
+            with self.subTest(version=version):
+                report = copy.deepcopy(self.report)
+                report.update(result="pass", errors=[])
+                report["duckdb"].update(version=version, error_code=-17)
+                self.assertEqual(decision.evaluate(report, today=datetime.date(2026, 12, 1)),
+                                 "pass-no-high-or-critical")
+
+    def test_current_version_cannot_use_historical_deferral(self):
+        self.report["duckdb"].update(version="2.0.1")
+        with self.assertRaises(ValueError):
+            decision.evaluate(self.report, self.window, self.today)
 
 
 if __name__ == "__main__":

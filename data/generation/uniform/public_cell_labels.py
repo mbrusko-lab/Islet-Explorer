@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-POLICY_PATH = Path(__file__).resolve().parents[2] / "pubapp/config/v33_cell_labels.json"
+POLICY_PATH = Path(__file__).resolve().parents[3] / "pubapp/config/v33_cell_labels.json"
 
 
 def vocabulary(path=POLICY_PATH):

@@ -4,8 +4,8 @@ set -euo pipefail
 # Install a local static Avivator under shiny/www/avivator.
 # Prefers building from a local source tree if present; otherwise mirrors the public site.
 
-APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-WWW_DIR="$APP_DIR/shiny/www"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+WWW_DIR="$REPO_ROOT/pubapp/www"
 DEST_DIR="$WWW_DIR/avivator"
 
 mkdir -p "$DEST_DIR"

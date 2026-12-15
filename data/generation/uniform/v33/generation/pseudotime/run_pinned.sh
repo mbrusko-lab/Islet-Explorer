@@ -3,7 +3,7 @@
 # V33_PSEUDOTIME is the fit's directory (run_pseudotime.sh); the producer is this checkout's committed one.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-repo=$(cd "$here/../../../../.." && pwd)
+repo=$(cd "$here/../../../../../.." && pwd)
 base=${V33_PSEUDOTIME:?V33_PSEUDOTIME is not set}
 image=e14329ba52d81dc85f65e6fd13023a8bb0ac47cbfd9ee37c04ad8681ea4068c2
 mkdir -p "$base/analysis/fit"
@@ -17,4 +17,4 @@ exec podman run --rm --network none --read-only --userns=keep-id --user "$(id -u
   --volume "$repo/data/generation/uniform/balanced_pseudotime.py:/producer/balanced_pseudotime.py:ro" \
   --volume "$here:/scripts:ro" \
   --volume "$base/analysis/fit:/results:rw" \
-  --entrypoint /bin/bash "$image" /data/generation/run_fits.sh
+  --entrypoint /bin/bash "$image" /scripts/run_fits.sh

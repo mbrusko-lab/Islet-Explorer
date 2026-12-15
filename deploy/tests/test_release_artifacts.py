@@ -35,7 +35,7 @@ class Artifacts(unittest.TestCase):
         self.put(self.repo / "pubapp/assets/logo.png", "logo\n")
         self.put(self.repo / "data/generation/verify_release_data.R", "print('verify')\n")
         (self.repo / "pubapp/www").mkdir()
-        (self.repo / "pubapp/www/logo.png").symlink_to("../../docs/logo.png")
+        (self.repo / "pubapp/www/logo.png").symlink_to("../assets/logo.png")
         self.commit = self.commit_repo()
         self.app = art.package_app(self.project, "app1", self.repo, self.commit)
         self.fingerprint = art.load_json(self.app / "app.json")["runtime_inputs_sha256"]
@@ -86,7 +86,7 @@ class Artifacts(unittest.TestCase):
                  ("PYTHON_PACKAGES_SHA256", ".python-packages.txt", "test==1\n"),
                  ("BROTLI_REPORT_SHA256", ".brotli.json", json.dumps({
                      "schema": "islet.brotli_verification/2", "cve": "CVE-2026-111497", "result": "pass", "errors": [],
-                     "duckdb": {"version": "1.5.2", "result": 0, "error_code": -17, "library_sha256": "c" * 64}}))]
+                     "duckdb": {"version": "2.0.1", "result": 0, "error_code": -17, "library_sha256": "c" * 64}}))]
         for key, suffix, contents in files:
             self.put(root / (prefix + suffix), contents)
             scan[key] = art.digest(root / (prefix + suffix))
@@ -113,10 +113,37 @@ class Artifacts(unittest.TestCase):
         self.assertEqual(resolved["DATA_COMMIT"], COMMIT)
         self.assertEqual(resolved["RUNTIME_COMMIT"], COMMIT)
         self.assertEqual(resolved["DATA_ID"], "data1")
-        self.assertEqual(resolved["APP_DIR"], str(self.app / "app"))
+        self.assertEqual(resolved["APP_LAYOUT"], "flat")
+        self.assertEqual(resolved["APP_BUNDLE_DIR"], str(self.app))
+        self.assertEqual(resolved["APP_DIR"], str(self.app / "pubapp"))
+        self.assertEqual(resolved["APP_SCRIPTS_DIR"], "")
+        self.assertEqual(
+            resolved["APP_VALIDATOR"],
+            str(self.app / "data/generation/verify_release_data.R"),
+        )
         self.assertEqual((self.app / "pubapp/app.R").stat().st_mode & 0o222, 0)
         self.assertEqual((self.app / "pubapp/www/logo.png").read_text(), "logo\n")
         self.assertTrue(resolved["DESCRIPTOR_SHA256"])
+
+    def test_legacy_app_bundle_resolves_to_the_unified_runtime_path(self):
+        legacy = self.project / "apps/legacy"
+        self.put(legacy / "app/shiny_app/app.R", "shinyApp(ui, server)\n")
+        (legacy / "app/shiny_app/www/local_images").mkdir(parents=True)
+        self.put(legacy / "scripts/verify_release_data.R", "print('verify')\n")
+        meta = art.load_json(self.app / "app.json")
+        meta["id"] = "legacy"
+        meta["symlinks"] = {}
+        art.write_json(legacy / "app.json", meta)
+        art.write_manifest(legacy)
+        verified = art.verify_app(legacy)
+        self.assertEqual(verified["_layout"], "legacy")
+        self.assertEqual(verified["_bundle_dir"], str(legacy))
+        self.assertEqual(verified["_app_dir"], str(legacy / "app"))
+        self.assertEqual(verified["_app_entry_dir"], str(legacy / "app/shiny_app"))
+        self.assertEqual(verified["_scripts_dir"], str(legacy / "scripts"))
+        self.assertEqual(
+            verified["_validator"], str(legacy / "scripts/verify_release_data.R")
+        )
 
     def test_app_package_ignores_dirty_and_untracked_work(self):
         self.put(self.repo / "pubapp/app.R", "uncommitted app\n")
@@ -129,18 +156,18 @@ class Artifacts(unittest.TestCase):
     def test_package_excludes_credentials_and_microscopy(self):
         self.put(self.repo / "pubapp/.Renviron", "SECRET=fixture\n")
         self.put(self.repo / "pubapp/www/local_images/private.ome.tiff", "pixels")
-        self.put(self.repo / "app/shared/.env", "SECRET=fixture\n")
-        self.put(self.repo / "app/docs/local_images/private.ome.tiff", "pixels")
+        self.put(self.repo / "pubapp/.env", "SECRET=fixture\n")
+        self.put(self.repo / "pubapp/docs/local_images/private.ome.tiff", "pixels")
         commit = self.commit_repo()
         app2 = art.package_app(self.project, "app2", self.repo, commit)
         self.assertFalse((app2 / "pubapp/.Renviron").exists())
-        self.assertFalse((app2 / "app/shared/.env").exists())
-        self.assertFalse((app2 / "app/docs/local_images").exists())
+        self.assertFalse((app2 / "pubapp/.env").exists())
+        self.assertFalse((app2 / "pubapp/docs/local_images").exists())
         self.assertEqual(list((app2 / "pubapp/www/local_images").iterdir()), [])
 
     def test_entire_app_tree_additions_and_removals_are_packaged(self):
-        asset = "app/docs/help.svg"
-        helper = "app/shared/helpers.R"
+        asset = "pubapp/assets/help.svg"
+        helper = "pubapp/R/helpers.R"
         self.put(self.repo / asset, "<svg><title>Component help</title></svg>\n")
         self.put(self.repo / helper, "card_title <- function(x) paste('Card', x)\n")
         added_commit = self.commit_repo()

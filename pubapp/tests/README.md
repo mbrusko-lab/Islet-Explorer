@@ -1,6 +1,6 @@
 # Shiny App Tests & CI
 
-Current release and state: [README.md § Current state](../../../README.md#current-state).
+Current release and state: [README.md § Current state](../../README.md#current-state).
 
 Automated checks for the R Shiny app (`pubapp/`). Run in CI by
 `.github/workflows/shiny-app-ci.yml` on pushes/PRs that touch the app, release

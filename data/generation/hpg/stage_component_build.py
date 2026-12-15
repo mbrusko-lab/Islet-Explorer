@@ -16,7 +16,7 @@ from pathlib import Path
 import shutil
 import sys
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 COPIED_DIRS = ('typing/context', 'typing/identity', 'typing/coverage', 'cell_structure_distances')
 COPIED_FILES = ('structure_generation.json', 'structure_metrics_manifest.json', 'structure_region_metrics.csv')
 SHARED_DIRS = ('cells', 'cell_geojson', 'context', 'qupath', 'inputs', 'islets', 'structures', 'annotations',

@@ -1,0 +1,17 @@
+{
+  "schema": "islet.duckdb_source_lock/1",
+  "cve": "CVE-2026-111497",
+  "current": {
+    "package": "duckdb",
+    "package_version": "2.0.1",
+    "source_url": "https://cran.r-project.org/src/contrib/duckdb_2.0.1.tar.gz",
+    "source_sha256": "5740d9b4e039232ce0dc8d147eef1267429ad2caae3038cb3a5b9f4b4da1a73b"
+  },
+  "legacy": {
+    "package": "duckdb",
+    "package_version": "1.5.2",
+    "source_url": "https://cran.r-project.org/src/contrib/Archive/duckdb/duckdb_1.5.2.tar.gz",
+    "source_sha256": "55f98a336513a94354f328791c8b94521b9f2e918a57d7e9fe6c0cb6b9a38db6",
+    "receipt_schema": "islet.duckdb_brotli_source_patch/1"
+  }
+}

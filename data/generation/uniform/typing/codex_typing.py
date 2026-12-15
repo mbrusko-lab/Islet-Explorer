@@ -28,7 +28,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 UNIFORM = HERE.parent
-REPO = UNIFORM.parents[1]
+REPO = UNIFORM.parents[2]
 COHORT = UNIFORM / 'cohort.csv'
 PIXEL_UM = 0.3774
 

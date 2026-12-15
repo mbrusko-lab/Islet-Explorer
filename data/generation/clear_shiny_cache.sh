@@ -2,7 +2,7 @@
 # Script to clear shiny-server cache and restart services
 # Usage: ./clear_shiny_cache.sh
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 echo "=== Clearing Shiny Server Cache ==="
 

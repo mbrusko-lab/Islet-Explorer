@@ -138,8 +138,8 @@ import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 hash_value = "a" * 64
 mounts = [
-    {"Destination": "/srv/islet-explorer/app", "Source": "/project/apps/a/app", "RW": False},
-    {"Destination": "/srv/islet-explorer/scripts", "Source": "/project/apps/a/scripts", "RW": False},
+    {"Destination": "/srv/islet-explorer/pubapp", "Source": "/project/apps/a/pubapp", "RW": False},
+    {"Destination": "/srv/islet-explorer/app-bundle", "Source": "/project/apps/a", "RW": False},
     {"Destination": "/srv/islet-explorer/data", "Source": "/project/releases/data/data", "RW": False},
     {"Destination": "/srv/islet-explorer/pubapp/www/local_images", "Source": "/project/releases/data/data/images", "RW": False},
 ]
@@ -156,9 +156,41 @@ for name in ["wrong-app", "writable-app", "wrong-data", "wrong-hash", "hidden-ap
     (root / (name + ".json")).write_text(json.dumps([item]))
 PYFIXTURE
 printf 'LISTEN 0 128 127.0.0.1:3838 0.0.0.0:*\n' > "${work_dir}/listeners"
-split_checks=(--expected-app /project/apps/a/app --expected-data /project/releases/data/data --expected-app-sha256 "${image_id#sha256:}")
+split_checks=(--expected-app /project/apps/a/pubapp --expected-data /project/releases/data/data --expected-app-sha256 "${image_id#sha256:}")
 check 0 env MOCK_INSPECTION="${work_dir}/correct.json" "${verifier[@]}" --url "${url}" "${split_checks[@]}"
 for bad in wrong-app writable-app wrong-data wrong-hash hidden-app hidden-data; do
   check 1 env MOCK_INSPECTION="${work_dir}/${bad}.json" "${verifier[@]}" --url "${url}" "${split_checks[@]}"
 done
+
+legacy_checks=(--expected-app /project/apps/legacy/app --expected-data /project/releases/data/data --expected-app-sha256 "${image_id#sha256:}")
+python3 - "${work_dir}" <<'PYFIXTURE'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+hash_value = "a" * 64
+mounts = [
+    {"Destination": "/srv/islet-explorer/app", "Source": "/project/apps/legacy/app", "RW": False},
+    {"Destination": "/srv/islet-explorer/scripts", "Source": "/project/apps/legacy/scripts", "RW": False},
+    {"Destination": "/srv/islet-explorer/app-bundle", "Source": "/project/apps/legacy", "RW": False},
+    {"Destination": "/srv/islet-explorer/data", "Source": "/project/releases/data/data", "RW": False},
+    {"Destination": "/srv/islet-explorer/app/shiny_app/www/local_images", "Source": "/project/releases/data/data/images", "RW": False},
+]
+base = {"Mounts": mounts, "Config": {"Labels": {"io.islet-explorer.app-manifest-sha256": hash_value}}}
+(root / "legacy-correct.json").write_text(json.dumps([base]))
+bad = json.loads(json.dumps(base))
+bad["Mounts"].append({"Destination": "/srv/islet-explorer/pubapp/R", "Source": "/old", "RW": False})
+(root / "legacy-hidden-app.json").write_text(json.dumps([bad]))
+old_unit = json.loads(json.dumps(base))
+old_unit["Mounts"] = [
+    mount for mount in old_unit["Mounts"]
+    if mount["Destination"] != "/srv/islet-explorer/app-bundle"
+]
+(root / "legacy-pre-migration.json").write_text(json.dumps([old_unit]))
+PYFIXTURE
+check 0 env MOCK_INSPECTION="${work_dir}/legacy-correct.json" "${verifier[@]}" --url "${url}" "${legacy_checks[@]}"
+check 1 env MOCK_INSPECTION="${work_dir}/legacy-hidden-app.json" "${verifier[@]}" --url "${url}" "${legacy_checks[@]}"
+check 1 env MOCK_INSPECTION="${work_dir}/legacy-pre-migration.json" "${verifier[@]}" --url "${url}" "${legacy_checks[@]}"
+check 0 env MOCK_INSPECTION="${work_dir}/legacy-pre-migration.json" "${verifier[@]}" --url "${url}" \
+  "${legacy_checks[@]}" --allow-legacy-app-bundle-missing
+check 64 env MOCK_INSPECTION="${work_dir}/correct.json" "${verifier[@]}" --url "${url}" \
+  "${split_checks[@]}" --allow-legacy-app-bundle-missing
 echo "Split running app/data mount and hash identity tests passed."

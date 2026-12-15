@@ -1,8 +1,8 @@
 # Python environment for the PubApp validation notebooks.
 #
-#   conda env create -f notebooks/pubapp_validation/environment.yml
+#   conda env create -f notebook/environment.yml
 #   conda activate pubapp-validation
-#   python notebooks/pubapp_validation/build_notebooks.py --execute
+#   python notebook/build_notebooks.py --execute
 #
 # Versions are those of the scvi-env interpreter that executed the committed notebooks
 # (2026-12-09). The app-reference exporters (app_reference/export_*.R) also need Rscript with

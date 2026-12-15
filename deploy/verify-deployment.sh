@@ -8,6 +8,7 @@ Usage: deploy/verify-deployment.sh --url URL [--container NAME]
        [--publish-address IPV4] [--expected-app ABS_PATH]
        [--expected-data ABS_PATH] [--expected-app-sha256 SHA256]
        [--expected-local-data ABS_PATH]
+       [--allow-legacy-app-bundle-missing]
 
 Checks container health, exclusive publication on one address (the VM loopback
 by default, or the private VM address UFRC's proxy connects to), application
@@ -26,6 +27,7 @@ expected_app=""
 expected_data=""
 expected_local_data=""
 expected_app_sha256=""
+allow_legacy_app_bundle_missing=0
 while (($#)); do
   case "$1" in
     --url) url="${2:?missing value for --url}"; shift 2 ;;
@@ -36,6 +38,7 @@ while (($#)); do
     --expected-local-data) expected_local_data="${2:?missing value}"; shift 2 ;;
     --expected-data) expected_data="${2:?missing value}"; shift 2 ;;
     --expected-app-sha256) expected_app_sha256="${2:?missing value}"; shift 2 ;;
+    --allow-legacy-app-bundle-missing) allow_legacy_app_bundle_missing=1; shift ;;
     --publish-address) publish_address="${2:?missing value for --publish-address}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "ERROR: unknown argument: $1" >&2; usage >&2; exit 64 ;;
@@ -113,37 +116,67 @@ if [[ -n "${expected_app}" ]]; then
   [[ "${expected_app}" == /* && "${expected_data}" == /* && "${expected_app_sha256}" =~ ^[0-9a-f]{64}$ ]] || {
     echo "ERROR: split verification requires app/data paths and app manifest hash." >&2; exit 64;
   }
+  if ((allow_legacy_app_bundle_missing)) && [[ "${expected_app##*/}" != app ]]; then
+    echo "ERROR: app-bundle omission is permitted only for retained legacy app layouts." >&2
+    exit 64
+  fi
   inspection="$(podman inspect "${container_name}")"
   python3 -c '
 import json, pathlib, sys
 container = json.loads(sys.argv[1])[0]
-app, data, manifest, local_data = sys.argv[2:]
+app, data, manifest, local_data, allow_missing = sys.argv[2:]
+app_path = pathlib.Path(app)
+bundle = app_path.parent
+allow_missing = allow_missing == "1"
 expected = {
-  "/srv/islet-explorer/app": app,
-  "/srv/islet-explorer/scripts": str(pathlib.Path(app).parent / "scripts"),
   "/srv/islet-explorer/data": data,
-  "/srv/islet-explorer/pubapp/www/local_images": str(pathlib.Path(data) / "images"),
 }
+if app_path.name == "pubapp":
+    expected.update({
+      "/srv/islet-explorer/pubapp": app,
+      "/srv/islet-explorer/app-bundle": str(bundle),
+      "/srv/islet-explorer/pubapp/www/local_images": str(pathlib.Path(data) / "images"),
+    })
+elif app_path.name == "app":
+    expected.update({
+      "/srv/islet-explorer/app": app,
+      "/srv/islet-explorer/scripts": str(bundle / "scripts"),
+      "/srv/islet-explorer/app/shiny_app/www/local_images": str(pathlib.Path(data) / "images"),
+    })
+    if not allow_missing:
+        expected["/srv/islet-explorer/app-bundle"] = str(bundle)
+else:
+    raise SystemExit("ERROR: expected app path is not a supported flat or legacy layout")
 if local_data:
     for tree in ("geometry", "cells", "spatial"):
         expected["/srv/islet-explorer/data/" + tree] = str(pathlib.Path(local_data) / tree)
 mounts = {m["Destination"]: m for m in container["Mounts"]}
+if allow_missing and "/srv/islet-explorer/app-bundle" in mounts:
+    raise SystemExit("ERROR: retained legacy unit unexpectedly carries an app-bundle mount")
 for destination, source in expected.items():
     mount = mounts.get(destination, {})
     if mount.get("Source") != source or mount.get("RW") is not False:
         raise SystemExit("ERROR: running mount differs from selected read-only artifact: " + destination)
 for destination in mounts:
-    if destination.startswith(("/srv/islet-explorer/app/", "/srv/islet-explorer/data/generation/", "/srv/islet-explorer/data/")) and destination not in expected:
+    if destination.startswith((
+        "/srv/islet-explorer/app/",
+        "/srv/islet-explorer/pubapp/",
+        "/srv/islet-explorer/scripts/",
+        "/srv/islet-explorer/data/generation/",
+        "/srv/islet-explorer/data/",
+    )) and destination not in expected:
         raise SystemExit("ERROR: unexpected mount hides app or data files: " + destination)
 if container.get("Config", {}).get("Labels", {}).get("io.islet-explorer.app-manifest-sha256") != manifest:
     raise SystemExit("ERROR: running app manifest identity differs")
-' "${inspection}" "${expected_app}" "${expected_data}" "${expected_app_sha256}" "${expected_local_data}"
-  podman exec "${container_name}" /bin/sh -ceu '
-    test -r /srv/islet-explorer/pubapp/app.R
-    test ! -w /srv/islet-explorer/pubapp/app.R
-    test ! -w /srv/islet-explorer/app
-    test ! -w /srv/islet-explorer/scripts
-  '
+' "${inspection}" "${expected_app}" "${expected_data}" "${expected_app_sha256}" "${expected_local_data}" \
+    "${allow_legacy_app_bundle_missing}"
+  case "${expected_app##*/}" in
+    pubapp) app_root=/srv/islet-explorer/pubapp ;;
+    app) app_root=/srv/islet-explorer/app/shiny_app ;;
+    *) echo "ERROR: unsupported expected app path: ${expected_app}" >&2; exit 65 ;;
+  esac
+  podman exec "${container_name}" /bin/sh -ceu \
+    'test -r "$1/app.R"; test ! -w "$1/app.R"' sh "${app_root}"
 fi
 
 # Reject every other binding on this port, including a specific other IP or a
@@ -173,15 +206,19 @@ podman exec "${container_name}" /bin/sh -ceu '
   test -z "${OPENAI_API_KEY:-}"
   test -r /srv/islet-explorer/data
   test ! -w /srv/islet-explorer/data
-  test -r /srv/islet-explorer/pubapp/www/local_images
-  test ! -w /srv/islet-explorer/pubapp/www/local_images
+  case "${LOCAL_IMAGE_ROOT:-}" in
+    /srv/islet-explorer/pubapp/www/local_images|/srv/islet-explorer/app/shiny_app/www/local_images) ;;
+    *) exit 1 ;;
+  esac
+  test -r "${LOCAL_IMAGE_ROOT}"
+  test ! -w "${LOCAL_IMAGE_ROOT}"
   test -w /tmp/islet-explorer
   test -w /var/log/shiny-server
 '
 podman exec "${container_name}" /opt/islet-explorer-py/bin/python -c \
   'import anndata, scanpy, igraph, leidenalg, fa2_modified'
 podman exec "${container_name}" Rscript -e \
-  'stopifnot(packageVersion("destiny")=="3.22.0", packageVersion("duckdb")=="1.5.2")'
+  'stopifnot(packageVersion("destiny")=="3.22.0", as.character(packageVersion("duckdb")) %in% c("1.5.2", "2.0.1"))'
 
 if [[ -n "${range_path}" ]]; then
   range_url="${url%/}/${range_path#/}"

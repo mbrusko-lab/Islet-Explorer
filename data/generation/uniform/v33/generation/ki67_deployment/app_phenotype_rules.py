@@ -8,7 +8,12 @@ import roots
 
 
 def write_rules(project, stage, labels, schema):
-    rules=pd.read_csv(project/'tmp/pubapp-endocrine-core-eligibility/data/generation/uniform/app_v27_phenotype_rules.csv',keep_default_na=False)
+    rules_path=roots.checkout_path(
+        project/'tmp/pubapp-endocrine-core-eligibility',
+        'data/generation/uniform/app_v27_phenotype_rules.csv',
+        'scripts/uniform/app_v27_phenotype_rules.csv',
+    )
+    rules=pd.read_csv(rules_path,keep_default_na=False)
     # Describe uncertainty at the point of use with the same denominator policy as the compiled data.
     explicit={'Unresolved identity':'Insufficient or competing evidence for a single final phenotype. The segmented cell contributes to eligible physical denominators.',
               'Panel undetected':'No qualifying cell-typing marker. The segmented cell contributes to eligible physical denominators.',
@@ -45,6 +50,11 @@ if __name__ == "__main__":
     deployment = roots.KI67 / "deployment"
     stage = deployment / "analysis-source"
     manifest = json.loads((stage / "uniform_release.json").read_text())
-    vocabulary = deployment.parent / "release/app-src/pubapp/config/v33_cell_labels.json"
+    app_src = deployment.parent / "release/app-src"
+    vocabulary = roots.checkout_path(
+        app_src,
+        "pubapp/config/v33_cell_labels.json",
+        "app/shiny_app/config/v33_cell_labels.json",
+    )
     assert hashlib.sha256(vocabulary.read_bytes()).hexdigest() == manifest["public_label_schema_sha256"]
     write_rules(deployment.parents[2], stage, manifest["labels"], json.loads(vocabulary.read_text()))

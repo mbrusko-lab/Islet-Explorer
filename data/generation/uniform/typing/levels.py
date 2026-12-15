@@ -229,7 +229,7 @@ def lineage_evidence_args() -> dict:
     e = json.loads(path.read_text())
     if e.get('schema') != 'uniform.endocrine_lineage_evidence/1':
         raise ValueError('Unsupported endocrine lineage evidence record')
-    root = Path(__file__).resolve().parents[3]
+    root = Path(__file__).resolve().parents[4]
     return {'classifier_run': root / e['classifier_run'],
             'classifier_replay': root / e['classifier_replay'],
             'classifier_replay_sha256': e['classifier_replay_sha256'],

@@ -1,12 +1,21 @@
+#!/usr/bin/env Rscript
 # Production-only dependency checks layered on top of the application's package
-# manifest. Keep version changes deliberate: update the constants, rebuild, run
-# scientific-parity tests, and commit the resulting release metadata together.
+# manifest. Version/source changes are pinned in deploy/duckdb-lock.json.
 
-source("/opt/islet-explorer-build/install_shiny_deps.R", local = new.env())
+build_dir <- "/opt/islet-explorer-build"
+Sys.setenv(ISLET_SKIP_DUCKDB_SOURCE_INSTALL = "1")
+source(file.path(build_dir, "install_shiny_deps.R"), local = new.env())
 
+lock_path <- file.path(build_dir, "duckdb-lock.json")
+lock <- jsonlite::read_json(lock_path, simplifyVector = TRUE)
+if (!identical(lock$schema, "islet.duckdb_source_lock/1") ||
+    !identical(lock$cve, "CVE-2026-111497") ||
+    !is.list(lock$current)) {
+  stop("Invalid DuckDB source lock.", call. = FALSE)
+}
 expected <- c(
   destiny = "3.22.0",
-  duckdb = "1.5.2"
+  duckdb = unname(lock$current$package_version)
 )
 
 repos <- getOption("repos")
@@ -28,49 +37,15 @@ if (!requireNamespace("destiny", quietly = TRUE) ||
   BiocManager::install("destiny", ask = FALSE, update = FALSE)
 }
 
-local({
-  # rocker/shiny:4.5.1 retains a 2025 CRAN snapshot, before DuckDB 1.5.2.
-  # Install the reviewed CRAN source archive, checking its bytes before R can
-  # execute any package configure/install code. Never substitute current CRAN.
-  duckdb_source <- "https://cran.r-project.org/src/contrib/Archive/duckdb/duckdb_1.5.2.tar.gz"
-  duckdb_sha256 <- "55f98a336513a94354f328791c8b94521b9f2e918a57d7e9fe6c0cb6b9a38db6"
-  archive <- tempfile(pattern = "duckdb-1.5.2-", fileext = ".tar.gz")
-  patched_archive <- tempfile(pattern = "duckdb-1.5.2-brotli-", fileext = ".tar.gz")
-  receipt <- "/opt/islet-explorer-build/duckdb-brotli-source.json"
-  tryCatch({
-    utils::download.file(duckdb_source, archive, mode = "wb", method = "libcurl")
-    actual_sha256 <- digest::digest(file = archive, algo = "sha256", serialize = FALSE)
-    if (!identical(actual_sha256, duckdb_sha256)) {
-      stop("DuckDB source SHA-256 mismatch; refusing to install.")
-    }
-    # The package version alone cannot distinguish the vulnerable decoder from
-    # this backport. Always rebuild the verified nested source, even when the
-    # base already has DuckDB 1.5.2. Do not reuse precompiled object files.
-    patch_status <- system2("python3", c(
-      "/opt/islet-explorer-build/patch-duckdb-brotli.py",
-      "--source", shQuote(archive), "--output", shQuote(patched_archive),
-      "--receipt", shQuote(receipt)
-    ))
-    if (patch_status != 0L) stop("DuckDB Brotli source patch verification failed.")
-    # DuckDB otherwise chooses build parallelism from host resources. Bound it
-    # for a predictable workstation/container build without changing the binary.
-    old_makeflags <- Sys.getenv("MAKEFLAGS", unset = NA_character_)
-    old_prebuilt <- Sys.getenv("DUCKDB_R_PREBUILT_ARCHIVE", unset = NA_character_)
-    Sys.setenv(MAKEFLAGS = "-j2")
-    Sys.unsetenv("DUCKDB_R_PREBUILT_ARCHIVE")
-    tryCatch({
-      install_status <- system2(file.path(R.home("bin"), "R"),
-        c("CMD", "INSTALL", "--preclean", shQuote(patched_archive)))
-      if (install_status != 0L) stop("Patched DuckDB source installation failed.")
-      Sys.chmod(receipt, mode = "0444")
-    }, finally = {
-      if (is.na(old_makeflags)) Sys.unsetenv("MAKEFLAGS") else
-        Sys.setenv(MAKEFLAGS = old_makeflags)
-      if (is.na(old_prebuilt)) Sys.unsetenv("DUCKDB_R_PREBUILT_ARCHIVE") else
-        Sys.setenv(DUCKDB_R_PREBUILT_ARCHIVE = old_prebuilt)
-    })
-  }, finally = unlink(c(archive, patched_archive)))
-})
+Sys.setenv(
+  ISLET_DUCKDB_LOCK = lock_path,
+  ISLET_DUCKDB_RECEIPT = file.path(build_dir, "duckdb-source.json")
+)
+status <- system2(
+  file.path(R.home("bin"), "Rscript"),
+  shQuote(file.path(build_dir, "install-duckdb-source.R"))
+)
+if (!identical(status, 0L)) stop("Pinned DuckDB source installation failed.", call. = FALSE)
 
 actual <- vapply(names(expected), function(pkg) {
   if (!requireNamespace(pkg, quietly = TRUE)) return(NA_character_)

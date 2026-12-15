@@ -14,7 +14,7 @@ import levels
 import registry
 
 MARKERS = ("PDPN", "HLADR")
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 OUT = ROOT / "data/development/physical-marker-measurements"
 
 

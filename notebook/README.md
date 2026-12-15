@@ -1,6 +1,6 @@
 # PubApp validation notebooks
 
-Current release and state: [README.md § Current state](../../README.md#current-state).
+Current release and state: [README.md § Current state](../README.md#current-state).
 
 Each notebook takes one group of PubApp outputs (tab, card or plot) and re-derives it from the files the app
 serves. It draws the intermediate plots along the way and compares every number with what the app itself returns.
@@ -77,13 +77,13 @@ Create the Python environment once from `environment.yml` (pinned versions; R fo
 not part of it):
 
 ```bash
-conda env create -f notebook/analysis/pubapp-validation/environment.yml
+conda env create -f notebook/environment.yml
 ```
 
 Then run with that environment active, so the notebook kernel uses its interpreter:
 
 ```bash
-cd notebook/analysis/pubapp-validation
+cd notebook
 ```
 
 ```bash
@@ -104,7 +104,7 @@ The app-side values live under `app_reference/out/<data id>/<tab>/` and are load
 and data:
 
 ```bash
-cd notebook/analysis/pubapp-validation/app_reference
+cd notebook/app_reference
 ```
 
 ```bash

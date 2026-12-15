@@ -687,7 +687,7 @@ tree_artifact <- function(path, root, startup_verify = TRUE) {
 }
 
 build_release <- function(options) {
-  repo_root <- dirname(dirname(script_path()))
+  repo_root <- dirname(dirname(dirname(script_path())))
   git_commit <- tryCatch(system2("git", c("-C", repo_root, "rev-parse", "HEAD"),
                                  stdout = TRUE, stderr = FALSE)[[1]],
                          error = function(e) NA_character_)
@@ -703,7 +703,7 @@ build_release <- function(options) {
   source_root <- normalizePath(options$source_root %||% file.path(repo_root, "data"),
                                mustWork = TRUE)
   image_root <- normalizePath(options$image_root %||%
-                                file.path(repo_root, "app", "shiny_app", "www", "local_images"),
+                                file.path(repo_root, "pubapp", "www", "local_images"),
                               mustWork = TRUE)
   if (is.null(options$output) || !nzchar(options$output)) {
     stop("--output is required and must name a new versioned release directory.", call. = FALSE)
@@ -743,10 +743,10 @@ build_release <- function(options) {
     library(tidyr)
     library(readxl)
   })
-  source(file.path(repo_root, "app", "shiny_app", "R", "utils_safe_join.R"), local = globalenv())
-  source(file.path(repo_root, "app", "shiny_app", "R", "01_runtime_data_backend.R"), local = globalenv())
-  source(file.path(repo_root, "app", "shiny_app", "R", "data_loading.R"), local = globalenv())
-  source(file.path(repo_root, "app", "shiny_app", "R", "object_class_rule.R"), local = globalenv())
+  source(file.path(repo_root, "pubapp", "R", "utils_safe_join.R"), local = globalenv())
+  source(file.path(repo_root, "pubapp", "R", "01_runtime_data_backend.R"), local = globalenv())
+  source(file.path(repo_root, "pubapp", "R", "data_loading.R"), local = globalenv())
+  source(file.path(repo_root, "pubapp", "R", "object_class_rule.R"), local = globalenv())
   # prep_data() adds the phenotype group aggregates ("All endocrine cells", "All T cells", "All macrophages"; app
   # commit 82ce23e), whose root-aware helpers live in 00_globals.R. Evaluate exactly those definitions, as
   # verify_release_parity.R does, rather than the UI stack.
@@ -758,7 +758,7 @@ build_release <- function(options) {
                        "unclassified_collapse", "phenotype_is_unclassified",
                        "phenotype_group", "phenotype_is_conflict", "is_phenotype_aggregate", "phenotype_aggregate_members",
                        "phenotype_aggregates_for", "add_phenotype_aggregate_columns")
-  for (expr in parse(file.path(repo_root, "app", "shiny_app", "R", "00_globals.R"))) {
+  for (expr in parse(file.path(repo_root, "pubapp", "R", "00_globals.R"))) {
     if (is.call(expr) && identical(expr[[1]], as.name("<-")) && is.symbol(expr[[2]]) &&
         as.character(expr[[2]]) %in% aggregate_names) eval(expr, globalenv())
   }

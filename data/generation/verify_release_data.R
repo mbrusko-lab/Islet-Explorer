@@ -64,8 +64,8 @@ main <- function() {
   data_path <<- function(...) file.path(data_root, ...)
   Sys.setenv(ISLET_VERIFY_RELEASE_HASHES = opts$mode %||% "full")
   if (!is.null(opts$schema)) Sys.setenv(ISLET_DATA_SCHEMA = opts$schema)
-  repo_root <- dirname(dirname(script_path()))
-  source(file.path(repo_root, "app", "shiny_app", "R", "01_runtime_data_backend.R"),
+  repo_root <- dirname(dirname(dirname(script_path())))
+  source(file.path(repo_root, "pubapp", "R", "01_runtime_data_backend.R"),
          local = globalenv())
   manifest <- islet_validate_release(data_root)
 

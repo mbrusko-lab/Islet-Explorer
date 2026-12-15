@@ -33,6 +33,25 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def pinned_validator_blob(repo, revision=VALIDATOR):
+    validator_paths = (
+        'data/generation/verify_release_parity.R',
+        'scripts/verify_release_parity.R',
+    )
+    found = []
+    for relative in validator_paths:
+        probe = subprocess.run(
+            ['git', '-C', str(repo), 'cat-file', '-e', f'{revision}:{relative}'],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
+        )
+        if probe.returncode == 0:
+            found.append(relative)
+    require(len(found) == 1, 'validator path is missing or ambiguous at the pinned revision')
+    return subprocess.check_output(
+        ['git', '-C', str(repo), 'show', revision + ':' + found[0]]
+    )
+
+
 def sha(path):
     h = hashlib.sha256()
     with Path(path).open('rb') as stream:
@@ -294,8 +313,8 @@ def validate_report(path, repo=None):
     require(proof['files'][str(Path(correction['source_root']) / 'cell_distance.csv')]['sha256'] == correction['source_cell_distance_sha256'], 'source state bytes mismatch')
     require(proof['files'][str(Path(correction['release_root']) / 'spatial/cell_distance.parquet')]['sha256'] == evidence['independent_uuid_audit']['release_distance_sha256'], 'release state bytes mismatch')
     validate_inputs(proof, evidence['release_manifest'])
-    repo = Path(repo or Path(__file__).resolve().parent.parent)
-    blob = subprocess.check_output(['git', '-C', str(repo), 'show', VALIDATOR + ':data/generation/verify_release_parity.R'])
+    repo = Path(repo or Path(__file__).resolve().parents[2])
+    blob = pinned_validator_blob(repo)
     require(hashlib.sha256(blob).hexdigest() == VERIFIER_SHA, 'committed validator blob mismatch')
     require(report == expected_composite(original, correction, p, report['created_at_utc']), 'composite altered retained checks or provenance')
     return {'passed': True, 'report_sha256': sha(path), 'producer_commit': PRODUCER,

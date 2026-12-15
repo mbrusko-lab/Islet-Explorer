@@ -70,9 +70,9 @@ from shapely import STRtree
 from shapely.geometry import mapping, shape
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
+REPO = HERE.parents[2]
 sys.path.insert(0, str(HERE / 'typing'))
-sys.path.insert(0, str(REPO / 'scripts'))
+sys.path.insert(0, str(HERE.parent))
 import codex_typing as CT  # noqa: E402
 import identity as ID  # noqa: E402
 import levels as LV  # noqa: E402
@@ -929,7 +929,7 @@ def main() -> int:
     combined.uns['morphology_names'] = np.asarray(list(MORPHOLOGY), dtype=object)
     combined.uns['case_to_imageid'] = {r['case_id']: int(r['case_id']) for r in rows}
     combined.uns['reference_frequencies'] = freqs
-    sys.path.insert(0, str(REPO / 'scripts'))
+    sys.path.insert(0, str(REPO / 'data' / 'generation'))
     from build_protein_embedding import fit_embedding
     from composition_embedding import fit_composition_embedding, MIN_CORE_CELLS
     # A cytoplasm-measured marker is undefined for a cell whose nucleus fills it (REDSEA writes NaN, as Senior's

@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
+REPO = HERE.parents[2]
 QUPATH = '/home/smith6jt/QuPath/bin/QuPath'
 FOOTER = HERE / 'qupath' / 'footer_template.groovy'
 CFG_PLACEHOLDER = '/*__V3_CFG__*/ null'
@@ -550,7 +550,7 @@ def main() -> int:
     args = ap.parse_args()
     out = args.out.resolve()
     rows = list(csv.DictReader(args.cohort.open()))
-    sys.path.insert(0, str(REPO / 'scripts'))
+    sys.path.insert(0, str(REPO / 'data' / 'generation'))
     from excluded_donors import assert_no_excluded
     assert_no_excluded([r['case_id'] for r in rows], 'Uniform cohort')
     names = [r['image_name'] for r in rows] if args.images == ['all'] else args.images

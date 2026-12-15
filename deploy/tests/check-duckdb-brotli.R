@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Compatibility check for the DuckDB 1.5.2 Brotli security backport.
+# Compatibility check for an approved fixed DuckDB Brotli implementation.
 # Use an existing, read-only release Parquet; all output goes to a temporary
 # directory. This complements deploy/verify-brotli.py's vulnerability probe.
 # Usage: Rscript --vanilla check-duckdb-brotli.R /input/islets.parquet
@@ -24,8 +24,9 @@ main <- function() {
   sha256 <- function(path) digest::digest(file = path, algo = "sha256")
   before_sha256 <- sha256(input)
   package_version <- as.character(utils::packageVersion("duckdb"))
-  assert(identical(package_version, "1.5.2"),
-         paste("Expected production DuckDB 1.5.2, found", package_version))
+  approved_versions <- c("1.5.2", "2.0.1")
+  assert(package_version %in% approved_versions,
+         paste("Expected an approved fixed DuckDB version, found", package_version))
 
   work <- tempfile("duckdb-brotli-compat-", tmpdir = tempdir())
   assert(dir.create(work, mode = "0700"), "Cannot create temporary directory")

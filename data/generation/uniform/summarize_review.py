@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
+REPO = HERE.parents[2]
 OLD_CENTROIDS = REPO / 'data/development/all-donor-20260921-restored/native_cells/{case}/native_centroids.tsv'
 FROZEN_H5AD = REPO / 'single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad'
 ADDITION_H5AD = REPO / 'data/development/protein-expanded-20261015-v3/additions/{case}.h5ad'

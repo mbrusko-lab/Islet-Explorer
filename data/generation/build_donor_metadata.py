@@ -42,7 +42,7 @@ Two things worth knowing about this cohort, both surfaced by this script:
     rides alongside so the discrepancy stays visible.
 
 Outputs:
-  - data/donor_metadata.csv  (15 rows)
+  - data/metadata/donor_metadata.csv  (15 rows)
 
 Usage:
     python data/generation/build_donor_metadata.py
@@ -64,8 +64,8 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from excluded_donors import assert_no_excluded
 
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-DEFAULT_OUT = os.path.join(REPO_ROOT, "data", "donor_metadata.csv")
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+DEFAULT_OUT = os.path.join(REPO_ROOT, "data", "metadata", "donor_metadata.csv")
 
 # The 15 CODEX donors. Keys are the app's `Case ID`; values are the nPOD case_id
 # where it differs (donor 112 is filed under the HDL prefix).

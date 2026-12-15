@@ -28,7 +28,8 @@ if [[ "${runtime_mode,,}" == "production" ]]; then
 fi
 
 readonly data_root="${ISLET_DATA_ROOT:-/srv/islet-explorer/data}"
-readonly image_root="${LOCAL_IMAGE_ROOT:-/srv/islet-explorer/pubapp/www/local_images}"
+readonly app_root="${ISLET_APP_ROOT:-/srv/islet-explorer/pubapp}"
+readonly image_root="${LOCAL_IMAGE_ROOT:-${app_root}/www/local_images}"
 readonly runtime_tmp="${TMPDIR:-/tmp/islet-explorer}"
 readonly runtime_r_user="${runtime_tmp}/r-user"
 readonly runtime_cache="${runtime_tmp}/cache"
@@ -37,8 +38,8 @@ readonly runtime_numba="${runtime_tmp}/numba"
 
 # A software-only image must never silently serve an embedded or missing app.
 # Activation verifies the complete bundle; this is also a direct-run guard.
-if [[ ! -r /srv/islet-explorer/pubapp/app.R ]]; then
-  echo "ERROR: mount a verified app bundle read-only at /srv/islet-explorer/app." >&2
+if [[ ! -r "${app_root}/app.R" ]]; then
+  echo "ERROR: mount a verified app bundle read-only at ${app_root}." >&2
   exit 66
 fi
 

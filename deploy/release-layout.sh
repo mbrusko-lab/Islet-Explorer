@@ -7,15 +7,21 @@ load_split_layout() {
   local resolved key value layout_dir
   layout_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
   resolved="$(python3 "${layout_dir}/release-artifacts.py" "$@")" || return $?
-  app_dir=""; app_scripts_dir=""; app_manifest_sha256=""; descriptor_sha256=""
+  app_bundle_dir=""; app_dir=""; app_entry_dir=""; app_layout=""; app_scripts_dir=""
+  app_validator=""; app_validator_container=""; app_root_container=""
+  local_image_root=""; app_manifest_sha256=""; descriptor_sha256=""
   runtime_base_image=""
   while IFS='=' read -r key value; do
     case "${key}" in
       IMAGE_REF) image_ref="${value}" ;;
       RUNTIME_COMMIT) runtime_commit="${value}" ;;
       APP_COMMIT) git_commit="${value}" ;;
+      APP_LAYOUT) app_layout="${value}" ;;
+      APP_BUNDLE_DIR) app_bundle_dir="${value}" ;;
       APP_DIR) app_dir="${value}" ;;
+      APP_ENTRY_DIR) app_entry_dir="${value}" ;;
       APP_SCRIPTS_DIR) app_scripts_dir="${value}" ;;
+      APP_VALIDATOR) app_validator="${value}" ;;
       DATA_DIR) data_dir="${value}" ;;
       DATA_SCHEMA) data_schema="${value}" ;;
       DATA_COMMIT) data_commit="${value}" ;;
@@ -28,9 +34,35 @@ load_split_layout() {
       DESCRIPTOR_SHA256) descriptor_sha256="${value}" ;;
     esac
   done <<< "${resolved}"
-  [[ -n "${app_dir}" && -n "${app_scripts_dir}" && -n "${app_manifest_sha256}" && -n "${runtime_base_image}" ]] || return 65
-  app_mounts=(--volume "${app_dir}:/srv/islet-explorer/app:ro"
-              --volume "${app_scripts_dir}:/srv/islet-explorer/scripts:ro")
+  [[ -n "${app_bundle_dir}" && -n "${app_dir}" && -n "${app_entry_dir}" &&
+     -n "${app_validator}" && -n "${app_manifest_sha256}" && -n "${runtime_base_image}" ]] || return 65
+  case "${app_layout}" in
+    flat)
+      [[ -z "${app_scripts_dir}" &&
+         "${app_dir}" == "${app_bundle_dir}/pubapp" &&
+         "${app_entry_dir}" == "${app_dir}" &&
+         "${app_validator}" == "${app_bundle_dir}/data/generation/verify_release_data.R" ]] || return 65
+      app_root_container=/srv/islet-explorer/pubapp
+      local_image_root=/srv/islet-explorer/pubapp/www/local_images
+      app_validator_container=/srv/islet-explorer/app-bundle/data/generation/verify_release_data.R
+      app_mounts=(--volume "${app_dir}:${app_root_container}:ro"
+                  --volume "${app_bundle_dir}:/srv/islet-explorer/app-bundle:ro")
+      ;;
+    legacy)
+      [[ -n "${app_scripts_dir}" &&
+         "${app_dir}" == "${app_bundle_dir}/app" &&
+         "${app_entry_dir}" == "${app_dir}/shiny_app" &&
+         "${app_scripts_dir}" == "${app_bundle_dir}/scripts" &&
+         "${app_validator}" == "${app_scripts_dir}/verify_release_data.R" ]] || return 65
+      app_root_container=/srv/islet-explorer/app/shiny_app
+      local_image_root=/srv/islet-explorer/app/shiny_app/www/local_images
+      app_validator_container=/srv/islet-explorer/app-bundle/scripts/verify_release_data.R
+      app_mounts=(--volume "${app_dir}:/srv/islet-explorer/app:ro"
+                  --volume "${app_scripts_dir}:/srv/islet-explorer/scripts:ro"
+                  --volume "${app_bundle_dir}:/srv/islet-explorer/app-bundle:ro")
+      ;;
+    *) return 65 ;;
+  esac
   app_checks=(--expected-app "${app_dir}" --expected-data "${data_dir}"
               --expected-app-sha256 "${app_manifest_sha256}")
 }

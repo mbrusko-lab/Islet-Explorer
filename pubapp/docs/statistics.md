@@ -1,4 +1,4 @@
-> **Historical record (2026-12-03).** Describes the state at that date; not current. Current state: [README.md § Current state](../../../README.md#current-state).
+> **Historical record (2026-12-03).** Describes the state at that date; not current. Current state: [README.md § Current state](../../README.md#current-state).
 
 # Statistics Tab — Detailed Reference
 

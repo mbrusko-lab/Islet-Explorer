@@ -35,6 +35,8 @@ release_dir="${project_root}/releases/${release}"
 app_mounts=()
 app_checks=()
 app_labels=()
+app_root_container="/srv/islet-explorer/app/shiny_app"
+local_image_root="/srv/islet-explorer/app/shiny_app/www/local_images"
 if [[ -n "${APP_BUNDLE:-}" || -f "${release_dir}/deployment.json" ]]; then
   source "${script_dir}/release-layout.sh"
   if [[ -n "${APP_BUNDLE:-}" ]]; then
@@ -102,7 +104,7 @@ container_id="$(podman run --detach --rm \
   --health-start-period=180s --health-retries=5 \
   "${app_mounts[@]}" "${app_labels[@]}" \
   --volume "${data_dir}:/srv/islet-explorer/data:ro" \
-  --volume "${data_dir}/images:/srv/islet-explorer/pubapp/www/local_images:ro" \
+  --volume "${data_dir}/images:${local_image_root}:ro" \
   --volume "${log_dir}:/var/log/shiny-server:rw" \
   --volume "${tmp_dir}:/tmp/islet-explorer:rw" \
   --tmpfs "/run:rw,size=16m,mode=0755,U" \
@@ -111,7 +113,8 @@ container_id="$(podman run --detach --rm \
   --env ISLET_RUNTIME_MODE=production \
   --env ISLET_DATA_ROOT=/srv/islet-explorer/data \
   --env "ISLET_DATA_SCHEMA=${data_schema}" \
-  --env LOCAL_IMAGE_ROOT=/srv/islet-explorer/pubapp/www/local_images \
+  --env "ISLET_APP_ROOT=${app_root_container}" \
+  --env "LOCAL_IMAGE_ROOT=${local_image_root}" \
   --env RETICULATE_PYTHON=/opt/islet-explorer-py/bin/python \
   --env ISLET_ENABLE_AI=FALSE \
   --env SHOW_STATISTICS_TAB=0 \

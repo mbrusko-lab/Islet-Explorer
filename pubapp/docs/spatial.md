@@ -2,12 +2,11 @@
 
 Detailed reference for the Spatial tab.
 
-Current release and state: [README.md § Current state](../../../README.md#current-state).
+Current release and state: [README.md § Current state](../../README.md#current-state).
 
 ## Current card controls (app 9b9d8eb)
 
-The [card update](../../../docs/card_controls_update_20261103.md) and
-[user guide](../../../docs/user-guide.md#spatial-tab) describe current controls.
+The [user guide](../../docs/user-guide.md#spatial-tab) describes the current controls.
 **Tissue scatter subject** is visible above the collapsed panels;
 it selects the subject shown in the tissue scatter, while other cards retain
 their own subject-status controls. The immune-gradient card was removed on 2026-12-04 (`b0378d1`). Tissue and Leiden cards retain their relative

@@ -4,7 +4,7 @@ if (!requireNamespace("lintr", quietly = TRUE)) {
   stop("The lintr package is required for the deployed-runtime lint gate.")
 }
 
-runtime_root <- file.path("app", "shiny_app")
+runtime_root <- "pubapp"
 if (!dir.exists(runtime_root)) {
   stop("Run this script from the repository root; missing ", runtime_root, ".")
 }

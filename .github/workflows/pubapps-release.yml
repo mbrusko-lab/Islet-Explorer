@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   image-and-scan:
     runs-on: ubuntu-24.04
@@ -236,6 +240,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/workflows/pubapps-release.yml
 
       - name: Initialize release-gate evidence directory
         run: |
@@ -292,35 +298,6 @@ jobs:
           e4fe8162f6f809b2aa8aa1f89ac7604b3809586a1f11f1a50fb87e3816b45db0  plotly_4.12.0.tar.gz
           PACKAGES
 
-      - name: Install checksum-verified DuckDB 2.0.1 test source
-        run: Rscript deploy/install-ci-duckdb.R
-
-      - name: Verify non-optional test capabilities
-        run: |
-          Rscript - <<'RSCRIPT'
-          required <- c(
-            "testthat", "shiny", "dplyr", "tidyr", "tibble", "lme4", "lmerTest",
-            "DBI", "duckdb", "digest", "jsonlite", "sf", "lintr", "data.table",
-            "ggplot2", "plotly", "ragg", "destiny"
-          )
-          missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
-          if (length(missing)) stop("Missing required CI packages: ", paste(missing, collapse = ", "))
-          stopifnot(packageVersion("ggplot2") == "4.0.3",
-                    packageVersion("plotly") == "4.12.0",
-                    packageVersion("duckdb") == "2.0.1")
-          if (!("GPKG" %in% sf::st_drivers()$name)) stop("sf/GDAL lacks the GPKG driver required by backend tests")
-          message("Test capabilities verified: ", paste(required, collapse = ", "))
-          RSCRIPT
-
-      - name: Run release R gates with zero skipped tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          Rscript data/generation/tests/test_v33_release_vocabulary.R 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/vocabulary-tests.log"
-          for suite in parity; do
-            Rscript data/generation/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-release-gates" 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/${suite}-tests.log"
-          done
-
       - name: Install pinned release-data test tools
         run: |
           python3 -m pip install --report "${RUNNER_TEMP}/islet-release-gates/python-install.json" \
@@ -350,6 +327,41 @@ jobs:
           path.write_text(json.dumps(summary, indent=2) + "\n")
           raise SystemExit(0 if result.wasSuccessful() and result.testsRun and not result.skipped else 1)
           PY
+
+      - name: Install checksum-verified DuckDB 2.0.1 test source
+        shell: bash
+        run: |
+          set -euo pipefail
+          started_at="$(date +%s)"
+          Rscript deploy/install-ci-duckdb.R 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/duckdb-install.log"
+          elapsed="$(( $(date +%s) - started_at ))"
+          printf 'DuckDB 2.0.1 source install completed in %s seconds.\n' "${elapsed}" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Verify non-optional test capabilities
+        run: |
+          Rscript - <<'RSCRIPT'
+          required <- c(
+            "testthat", "shiny", "dplyr", "tidyr", "tibble", "lme4", "lmerTest",
+            "DBI", "duckdb", "digest", "jsonlite", "sf", "lintr", "data.table",
+            "ggplot2", "plotly", "ragg", "destiny"
+          )
+          missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
+          if (length(missing)) stop("Missing required CI packages: ", paste(missing, collapse = ", "))
+          stopifnot(packageVersion("ggplot2") == "4.0.3",
+                    packageVersion("plotly") == "4.12.0",
+                    packageVersion("duckdb") == "2.0.1")
+          if (!("GPKG" %in% sf::st_drivers()$name)) stop("sf/GDAL lacks the GPKG driver required by backend tests")
+          message("Test capabilities verified: ", paste(required, collapse = ", "))
+          RSCRIPT
+
+      - name: Run release R gates with zero skipped tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          Rscript data/generation/tests/test_v33_release_vocabulary.R 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/vocabulary-tests.log"
+          for suite in parity; do
+            Rscript data/generation/run_ci_r_tests.R "$suite" "${RUNNER_TEMP}/islet-release-gates" 2>&1 | tee "${RUNNER_TEMP}/islet-release-gates/${suite}-tests.log"
+          done
 
       - name: Retain release-gate evidence
         if: always()

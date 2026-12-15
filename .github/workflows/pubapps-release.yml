@@ -228,7 +228,7 @@ jobs:
 
   release-gates:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     env:
       EXPECTED_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -330,6 +330,8 @@ jobs:
 
       - name: Install checksum-verified DuckDB 2.0.1 test source
         shell: bash
+        env:
+          ISLET_DUCKDB_BUILD_JOBS: '4'
         run: |
           set -euo pipefail
           started_at="$(date +%s)"

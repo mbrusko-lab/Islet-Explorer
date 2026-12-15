@@ -8,8 +8,17 @@ import numpy as np
 
 import roots
 OUT=roots.KI67/'deployment'
-CONTRACT=OUT.parent/'release/app-src/pubapp/config/v33_cell_labels.json'
-sys.path.insert(0,str(OUT.parent/'release/app-src/data/generation/uniform'))
+APP_SRC=OUT.parent/'release/app-src'
+CONTRACT=roots.checkout_path(
+    APP_SRC,
+    'pubapp/config/v33_cell_labels.json',
+    'app/shiny_app/config/v33_cell_labels.json',
+)
+sys.path.insert(0,str(roots.checkout_path(
+    APP_SRC,
+    'data/generation/uniform',
+    'scripts/uniform',
+)))
 import public_cell_labels as canonical
 # The label census is this checkout's (data/generation/uniform/verified_label_counts.py, which applies the run's image edge),
 # not the older copy in the sealed app-src folder above.

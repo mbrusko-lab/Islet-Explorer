@@ -3,7 +3,7 @@
 set -euo pipefail
 
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-repo="$(cd -- "$here/../../../.." && pwd)"
+repo="$(cd -- "$here/../../../../.." && pwd)"
 : "${V33_RUN:?V33_RUN is not set}" "${V33_DATA_CHECKOUT:?V33_DATA_CHECKOUT is not set}"
 : "${V33_TYPING_PYTHON:?V33_TYPING_PYTHON is not set}" "${V33_QUPATH:?V33_QUPATH is not set}"
 

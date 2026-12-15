@@ -21,8 +21,8 @@ import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[1]
-sys.path.insert(0, str(REPO / 'scripts'))
+REPO = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent))
 from excluded_donors import assert_no_excluded  # noqa: E402
 
 

@@ -8,6 +8,8 @@ on:
       - 'pubapp/**'
       - 'pubapp/assets/logo.png'
       - 'deploy/**'
+      - 'data/generation/**'
+      - 'data/metadata/**'
       - 'data/generation/install_shiny_deps.R'
       - 'data/generation/build_release_data.R'
       - 'data/generation/verify_release_data.R'
@@ -65,9 +67,9 @@ jobs:
             deploy/tests/smoke-shiny-server.py \
             deploy/shiny-server.conf deploy/container-entrypoint.sh deploy/r-worker.py \
             deploy/scan-image.sh deploy/correct-syft-vim-cpe.py deploy/verify-brotli.py \
-            deploy/evaluate-brotli-report.py deploy/duckdb-remediation-window.json \
+            deploy/evaluate-brotli-report.py \
             data/generation/install_shiny_deps.R deploy/install-production-r-deps.R \
-            deploy/patch-duckdb-brotli.py deploy/patches/duckdb-brotli-CVE-2026-111497.patch \
+            deploy/install-duckdb-source.R deploy/duckdb-lock.json \
             deploy/requirements-python.lock > "${build_root}/evidence/build-inputs.sha256"
 
       - name: Install Podman and reserve image/export disk space
@@ -290,7 +292,7 @@ jobs:
           e4fe8162f6f809b2aa8aa1f89ac7604b3809586a1f11f1a50fb87e3816b45db0  plotly_4.12.0.tar.gz
           PACKAGES
 
-      - name: Install verified DuckDB 1.5.2 test binary
+      - name: Install checksum-verified DuckDB 2.0.1 test source
         run: Rscript deploy/install-ci-duckdb.R
 
       - name: Verify non-optional test capabilities
@@ -303,7 +305,9 @@ jobs:
           )
           missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
           if (length(missing)) stop("Missing required CI packages: ", paste(missing, collapse = ", "))
-          stopifnot(packageVersion("ggplot2") == "4.0.3", packageVersion("plotly") == "4.12.0")
+          stopifnot(packageVersion("ggplot2") == "4.0.3",
+                    packageVersion("plotly") == "4.12.0",
+                    packageVersion("duckdb") == "2.0.1")
           if (!("GPKG" %in% sf::st_drivers()$name)) stop("sf/GDAL lacks the GPKG driver required by backend tests")
           message("Test capabilities verified: ", paste(required, collapse = ", "))
           RSCRIPT
@@ -393,6 +397,9 @@ jobs:
             bash -n "${script}"
           done
 
+      - name: Test Python deployment and repository contracts
+        run: python3 -m unittest discover -s deploy/tests -p 'test_*.py'
+
       - name: Run ShellCheck on deployment scripts
         shell: bash
         run: |
@@ -404,7 +411,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for suite in image-evidence deployment-verifier deployment-recovery; do
+          for suite in image-evidence deployment-verifier deployment-recovery split-deployment; do
             bash "deploy/tests/test-${suite}.sh" 2>&1 | tee "${RUNNER_TEMP}/islet-ci-deploy/${suite}.log"
           done
 
@@ -427,7 +434,14 @@ jobs:
           import os
           from pathlib import Path
           import unittest
-          suite = unittest.TestSuite(unittest.defaultTestLoader.discover("deploy/tests", pattern=pattern) for pattern in ("test_reviewer_access.py", "test_sbom_correction.py"))
+          suite = unittest.TestSuite(
+              unittest.defaultTestLoader.discover("deploy/tests", pattern=pattern)
+              for pattern in (
+                  "test_reviewer_access.py",
+                  "test_sbom_correction.py",
+                  "test_verify_brotli_provenance.py",
+              )
+          )
           result = unittest.TextTestRunner(verbosity=2).run(suite)
           summary = {"tests": result.testsRun, "failed": len(result.failures), "errors": len(result.errors), "skipped": len(result.skipped)}
           path = Path(os.environ["RUNNER_TEMP"]) / "islet-ci-deploy/reviewer-access-tests.json"

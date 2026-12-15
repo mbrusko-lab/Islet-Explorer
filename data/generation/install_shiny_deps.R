@@ -25,7 +25,7 @@ pkgs <- c(
   # Runtime-critical, but requireNamespace()-guarded in the app
   "sf","anndata","reticulate","data.table","magick","xml2","base64enc","httr2","curl",
   # Embedded read-only analytics + release-integrity verification
-  "DBI","duckdb","digest",
+  "DBI","digest","systemfonts",
   # Rendering / helpers. ragg: shiny::renderPlot() draws with the AGG device when it is installed (option
   # shiny.useragg, on by default), two to three times faster than png() on the 170 k-cell tissue scatter (Plan A
   # Level 2, B4, 2026-10-26); the image's system libraries (harfbuzz, fribidi, freetype, png, jpeg, tiff) are there.
@@ -46,6 +46,26 @@ message("Installed/verified: ", paste(pkgs, collapse=", "))
 missing <- pkgs[!pkgs %in% rownames(installed.packages())]
 if (length(missing)) {
   stop("Required packages failed to install: ", paste(missing, collapse = ", "))
+}
+
+if (!identical(tolower(Sys.getenv("ISLET_SKIP_DUCKDB_SOURCE_INSTALL", "0")), "1")) {
+  file_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
+  installer <- normalizePath(
+    if (length(file_arg)) sub("^--file=", "", file_arg[[1L]])
+    else "data/generation/install_shiny_deps.R",
+    mustWork = TRUE
+  )
+  repo_root <- dirname(dirname(dirname(installer)))
+  duckdb_installer <- file.path(repo_root, "deploy", "install-duckdb-source.R")
+  Sys.setenv(
+    ISLET_DUCKDB_LOCK = file.path(repo_root, "deploy", "duckdb-lock.json"),
+    ISLET_DUCKDB_LIBRARY = .libPaths()[[1L]]
+  )
+  status <- system2(file.path(R.home("bin"), "Rscript"), shQuote(duckdb_installer))
+  if (!identical(status, 0L)) stop("Pinned DuckDB source installation failed.", call. = FALSE)
+  if (!requireNamespace("duckdb", quietly = TRUE)) {
+    stop("DuckDB was installed but is not visible to R.", call. = FALSE)
+  }
 }
 
 # --- Development Bioconductor trajectory stack --------------------------------

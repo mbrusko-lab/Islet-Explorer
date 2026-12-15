@@ -65,14 +65,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 H5AD = REPO / "single_cell_analysis" / "CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad"
 ANNOTATIONS = REPO / "data" / "annotations.tsv"
 # QuPath groovy exports live OUTSIDE the repo. Note build_master_excel.py still
 # defaults to a stale 'data/results' path that does not exist.
 GROOVY_DIR = Path("/home/smith6jt/panc_CODEX/results/groovy_exports")
-OUT_CSV = REPO / "data" / "phenotype_gates_per_image.csv"
-OUT_PROV = REPO / "data" / "phenotype_gates_provenance.csv"
+OUT_CSV = REPO / "data" / "metadata" / "phenotype_gates_per_image.csv"
+OUT_PROV = REPO / "data" / "metadata" / "phenotype_gates_provenance.csv"
 
 RANDOM_STATE = 0
 

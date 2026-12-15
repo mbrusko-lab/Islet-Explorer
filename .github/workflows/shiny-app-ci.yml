@@ -7,18 +7,26 @@ on:
     paths:
       - 'pubapp/**'
       - 'data/generation/**'
+      - 'data/metadata/**'
       - 'deploy/**'
+      - 'notebook/**'
+      - 'docs/**'
+      - 'README.md'
       - '.gitignore'
-      - 'data/phenotype_rules.csv'
+      - 'pyrightconfig.json'
       - '.github/workflows/shiny-app-ci.yml'
   pull_request:
     branches: [main]
     paths:
       - 'pubapp/**'
       - 'data/generation/**'
+      - 'data/metadata/**'
       - 'deploy/**'
+      - 'notebook/**'
+      - 'docs/**'
+      - 'README.md'
       - '.gitignore'
-      - 'data/phenotype_rules.csv'
+      - 'pyrightconfig.json'
       - '.github/workflows/shiny-app-ci.yml'
 
 permissions:
@@ -92,7 +100,7 @@ jobs:
           e4fe8162f6f809b2aa8aa1f89ac7604b3809586a1f11f1a50fb87e3816b45db0  plotly_4.12.0.tar.gz
           PACKAGES
 
-      - name: Install verified DuckDB 1.5.2 test binary
+      - name: Install checksum-verified DuckDB 2.0.1 test source
         run: Rscript deploy/install-ci-duckdb.R
 
       - name: Verify non-optional test capabilities
@@ -105,15 +113,24 @@ jobs:
           )
           missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
           if (length(missing)) stop("Missing required CI packages: ", paste(missing, collapse = ", "))
-          stopifnot(packageVersion("ggplot2") == "4.0.3", packageVersion("plotly") == "4.12.0")
+          stopifnot(packageVersion("ggplot2") == "4.0.3",
+                    packageVersion("plotly") == "4.12.0",
+                    packageVersion("duckdb") == "2.0.1")
           if (!("GPKG" %in% sf::st_drivers()$name)) stop("sf/GDAL lacks the GPKG driver required by backend tests")
           message("Test capabilities verified: ", paste(required, collapse = ", "))
           RSCRIPT
 
       - name: Parse-check application and release R sources
         run: |
+          test -s pubapp/tests/parse_check.R
+          test -d pubapp/R
+          test -d data/generation
+          test -d deploy
           Rscript pubapp/tests/parse_check.R
-          Rscript -e 'files <- c(list.files("scripts", pattern = "[.]R$", recursive = TRUE, full.names = TRUE), list.files("deploy", pattern = "[.]R$", recursive = TRUE, full.names = TRUE)); if (!length(files)) stop("No data/generation/deploy R files found"); for (file in files) tryCatch(parse(file = file), error = function(e) stop(file, ": ", conditionMessage(e))); message("Parsed ", length(files), " data/generation/deploy R files")'
+          Rscript -e 'roots <- c("data/generation", "deploy"); files <- unlist(lapply(roots, list.files, pattern = "[.]R$", recursive = TRUE, full.names = TRUE), use.names = FALSE); if (any(!lengths(lapply(roots, list.files, pattern = "[.]R$", recursive = TRUE)))) stop("A required R source root is empty"); for (file in files) tryCatch(parse(file = file), error = function(e) stop(file, ": ", conditionMessage(e))); message("Parsed ", length(files), " data/generation/deploy R files")'
+
+      - name: Check canonical repository layout and documentation links
+        run: python3 -m unittest deploy.tests.test_repository_layout
 
       - name: Lint deployed R runtime for correctness and unsafe calls
         run: Rscript deploy/lint-runtime-r.R
@@ -124,9 +141,13 @@ jobs:
           import ast
           from pathlib import Path
 
-          files = sorted(Path("pubapp/python").rglob("*.py"))
-          files += sorted(Path("scripts").rglob("*.py"))
-          files += sorted(Path("deploy").rglob("*.py"))
+          roots = [Path("pubapp/python"), Path("data/generation"), Path("deploy")]
+          if any(not root.is_dir() for root in roots):
+              raise SystemExit(f"Missing Python source roots: {[str(root) for root in roots if not root.is_dir()]}")
+          grouped = [sorted(root.rglob("*.py")) for root in roots]
+          if any(not paths for paths in grouped):
+              raise SystemExit("Every configured Python source root must be nonempty")
+          files = [path for paths in grouped for path in paths]
           if not files:
               raise SystemExit("No application/script Python files found")
           for path in files:

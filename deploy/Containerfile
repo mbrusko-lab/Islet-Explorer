@@ -40,6 +40,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # are separately versioned, read-only mounts supplied by the Quadlet unit.
 COPY data/generation/install_shiny_deps.R /opt/islet-explorer-build/install_shiny_deps.R
 COPY deploy/install-production-r-deps.R /opt/islet-explorer-build/install-production-r-deps.R
+COPY deploy/install-duckdb-source.R /opt/islet-explorer-build/install-duckdb-source.R
+COPY deploy/duckdb-lock.json /opt/islet-explorer-build/duckdb-lock.json
 COPY deploy/requirements-python.lock /opt/islet-explorer-build/requirements-python.lock
 
 RUN set -eux; \
@@ -66,8 +68,6 @@ RUN set -eux; \
 # The existing application manifest supplies the core R stack. The production
 # installer additionally makes destiny and DuckDB mandatory and verifies their
 # release versions instead of allowing a best-effort install.
-COPY deploy/patch-duckdb-brotli.py /opt/islet-explorer-build/patch-duckdb-brotli.py
-COPY deploy/patches/duckdb-brotli-CVE-2026-111497.patch /opt/islet-explorer-build/patches/duckdb-brotli-CVE-2026-111497.patch
 RUN Rscript /opt/islet-explorer-build/install-production-r-deps.R
 
 # Remove unused system Python packaging tools only after all installs. Avoid

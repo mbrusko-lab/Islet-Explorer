@@ -205,7 +205,7 @@ def download_scope(comp_fields: list[str]) -> dict:
 
 
 def build_inventory(args: argparse.Namespace) -> dict:
-    repo = Path(__file__).resolve().parent.parent
+    repo = Path(__file__).resolve().parents[2]
     source = args.source_root.resolve()
     report = {"schema_version": 1, "created_at_utc": datetime.now(timezone.utc).isoformat(),
               "mode": "release_inventory" if args.release_root else "source_inventory_release_pending",

@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / 'typing'))
 import codex_typing as CT
 import structure_generation as SG
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parent / 'qupath-review-20261027'
 QUPATH = '/home/smith6jt/QuPath/bin/QuPath'

@@ -52,7 +52,7 @@ transitive npm inventory. Local reports, recognized-component CycloneDX,
 scanner lockfile, database, and provenance are stored at
 `/tmp/islet-ufrc-evidence/browser-vendor/` for transfer to the restricted evidence
 record. The source tree was not yet at its final release commit. No application
-or scientific data were uploaded. See [the readiness index](../../../../docs/admin/deployment.md)
+or scientific data were uploaded. See [the readiness index](../../../docs/admin/deployment.md)
 for the remaining exact-image and assessment evidence.
 
 ## Local containment and compatibility

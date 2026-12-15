@@ -13,9 +13,8 @@
 !deploy/tests/check-raster-fonts.R
 !deploy/install-raster-fonts.py
 !deploy/install-production-r-deps.R
-!deploy/patch-duckdb-brotli.py
-!deploy/patches/
-!deploy/patches/duckdb-brotli-CVE-2026-111497.patch
+!deploy/install-duckdb-source.R
+!deploy/duckdb-lock.json
 !deploy/requirements-python.lock
 !deploy/shiny-server.conf
 !deploy/container-entrypoint.sh

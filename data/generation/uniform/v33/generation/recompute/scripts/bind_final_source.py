@@ -22,7 +22,7 @@ calls = object_calls.calls()
 edge = calls.index[calls.disposition.eq(object_calls.EDGE_CUT)]
 pd.testing.assert_frame_equal(endpoints(stage/source), endpoints(science/'features'/source, edge), check_dtype=False, rtol=1e-12, atol=1e-14)
 with h5py.File(stage/'islet_explorer.h5ad') as atlas:
-    assert atlas['uns/data_provenance/source_sha256'][()].decode() == sha(roots.CODE/'recompute/data/generation/compile_app_source.py')
+    assert atlas['uns/data_provenance/source_sha256'][()].decode() == sha(roots.CODE/'recompute/scripts/compile_app_source.py')
 ready=read(science/'READY.json')
 path=stage/'uniform_release.json'
 manifest=read(path)

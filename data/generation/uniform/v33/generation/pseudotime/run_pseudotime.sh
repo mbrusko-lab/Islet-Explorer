@@ -7,13 +7,13 @@
 # optionally V33_PSEUDOTIME, the new directory the fit is written into (default: V33_RUN/pseudotime).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-repo=$(cd "$here/../../../../.." && pwd)
+repo=$(cd "$here/../../../../../.." && pwd)
 : "${V33_RUN:?}" "${V33_DATA_CHECKOUT:?}" "${V33_WORK_CHECKOUT:?}" "${V33_TYPING_PYTHON:?}"
 export V33_PSEUDOTIME=${V33_PSEUDOTIME:-$V33_RUN/pseudotime}
 [ ! -e "$V33_PSEUDOTIME" ] || { echo "$V33_PSEUDOTIME exists; the fit is written into a new directory" >&2; exit 1; }
 
 # Committed code only, as for the generation.
-code=("$here" "$here/../roots.py" "$here/../object_calls.py" "$here/../recompute/data/generation/workbook_donor_results.py"
+code=("$here" "$here/../roots.py" "$here/../object_calls.py" "$here/../recompute/scripts/workbook_donor_results.py"
   "$repo/data/generation/uniform/balanced_pseudotime.py" "$repo/data/generation/uniform/reconstruct_balanced_pseudotime.R")
 dirty=$(git --no-optional-locks -C "$repo" status --porcelain -- "${code[@]}")
 [ -z "$dirty" ] || { echo "Uncommitted pseudotime code:" >&2; echo "$dirty" >&2; exit 1; }

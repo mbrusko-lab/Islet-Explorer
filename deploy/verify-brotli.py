@@ -16,8 +16,10 @@ import subprocess
 import sys
 
 
-DUCKDB_SOURCE_RECEIPT = pathlib.Path("/opt/islet-explorer-build/duckdb-brotli-source.json")
-DUCKDB_SOURCE_PINS = {
+DUCKDB_LOCK = pathlib.Path("/opt/islet-explorer-build/duckdb-lock.json")
+DUCKDB_SOURCE_RECEIPT = pathlib.Path("/opt/islet-explorer-build/duckdb-source.json")
+LEGACY_DUCKDB_SOURCE_RECEIPT = pathlib.Path("/opt/islet-explorer-build/duckdb-brotli-source.json")
+LEGACY_DUCKDB_SOURCE_PINS = {
     "schema": "islet.duckdb_brotli_source_patch/1",
     "cve": "CVE-2026-111497",
     "package": "duckdb",
@@ -29,7 +31,7 @@ DUCKDB_SOURCE_PINS = {
     "upstream_1_1_1_backport_commit": "da9806362874b9bd4b552a3af360b5d6347beb12",
     "port_commit": "2b942af6319783a5cc3c21d76a8e560e191978b2",
 }
-DUCKDB_SOURCE_FILES = {
+LEGACY_DUCKDB_SOURCE_FILES = {
     "third_party/brotli/dec/decode.cpp": {
         "before_sha256": "27062f01a0f429f14ea0bc0587d9db83230e60f7725c7253817a6c3517eb08f4",
         "after_sha256": "fff654fe532c55f0f70503b6af1a0ad7166b33edb68ff89c2eb021353b40595d",
@@ -58,37 +60,42 @@ def unique_json_object(pairs):
     return result
 
 
-def verify_duckdb_source(path, runtime_version, errors):
+def read_json_object(path):
+    path = pathlib.Path(path)
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("receipt must be a regular, non-symlink file")
+    return json.loads(path.read_bytes(), object_pairs_hook=unique_json_object)
+
+
+def verify_legacy_duckdb_source(path, runtime_version, errors):
     """Validate the reviewed source receipt; the installed decoder is tested separately."""
     path = pathlib.Path(path)
     result = {"path": str(path), "result": "fail", "runtime_package_version": runtime_version}
     initial_errors = len(errors)
-    if runtime_version != DUCKDB_SOURCE_PINS["package_version"]:
+    if runtime_version != LEGACY_DUCKDB_SOURCE_PINS["package_version"]:
         errors.append(f"DuckDB {runtime_version} is not the pinned 1.5.2 source backport.")
     try:
-        if path.is_symlink() or not path.is_file():
-            raise ValueError("receipt must be a regular, non-symlink file")
         raw = path.read_bytes()
+        receipt = read_json_object(path)
         result["receipt_sha256"] = hashlib.sha256(raw).hexdigest()
-        receipt = json.loads(raw, object_pairs_hook=unique_json_object)
         if not isinstance(receipt, dict):
             raise ValueError("receipt must be a JSON object")
         result["receipt"] = receipt
-        for key, expected in DUCKDB_SOURCE_PINS.items():
+        for key, expected in LEGACY_DUCKDB_SOURCE_PINS.items():
             if receipt.get(key) != expected:
                 errors.append(f"DuckDB source receipt has an unverified {key}.")
         for key in ("patched_source_sha256", "helper_sha256"):
             if not isinstance(receipt.get(key), str) or not re.fullmatch(r"[0-9a-f]{64}", receipt[key]):
                 errors.append(f"DuckDB source receipt is missing a valid {key}.")
         files = receipt.get("files")
-        if (not isinstance(files, list) or len(files) != len(DUCKDB_SOURCE_FILES)
+        if (not isinstance(files, list) or len(files) != len(LEGACY_DUCKDB_SOURCE_FILES)
                 or any(not isinstance(item, dict) for item in files)):
             raise ValueError("receipt must describe exactly the two reviewed decoder source files")
         paths = [item.get("path") for item in files]
-        if any(not isinstance(name, str) for name in paths) or set(paths) != set(DUCKDB_SOURCE_FILES):
+        if any(not isinstance(name, str) for name in paths) or set(paths) != set(LEGACY_DUCKDB_SOURCE_FILES):
             raise ValueError("receipt decoder source inventory differs from the reviewed patch")
         for item in files:
-            for key, expected in DUCKDB_SOURCE_FILES[item["path"]].items():
+            for key, expected in LEGACY_DUCKDB_SOURCE_FILES[item["path"]].items():
                 if item.get(key) != expected:
                     errors.append(f"DuckDB source receipt has an unverified {item['path']} {key}.")
         verification = receipt.get("verification")
@@ -102,6 +109,70 @@ def verify_duckdb_source(path, runtime_version, errors):
     if len(errors) == initial_errors:
         result["result"] = "pass"
     return result
+
+
+def verify_current_duckdb_source(path, lock_path, installer_path, runtime_version, errors):
+    """Validate the checksum-pinned upstream source used by the current build."""
+    result = {
+        "path": str(path),
+        "lock_path": str(lock_path),
+        "result": "fail",
+        "runtime_package_version": runtime_version,
+    }
+    initial_errors = len(errors)
+    try:
+        lock_raw = pathlib.Path(lock_path).read_bytes()
+        lock = read_json_object(lock_path)
+        receipt_raw = pathlib.Path(path).read_bytes()
+        receipt = read_json_object(path)
+        if not isinstance(lock, dict) or not isinstance(receipt, dict):
+            raise ValueError("DuckDB lock and receipt must be JSON objects")
+        current = lock.get("current")
+        if (lock.get("schema") != "islet.duckdb_source_lock/1"
+                or lock.get("cve") != "CVE-2026-111497"
+                or not isinstance(current, dict)):
+            raise ValueError("DuckDB source lock identity is invalid")
+        result["lock_sha256"] = hashlib.sha256(lock_raw).hexdigest()
+        result["receipt_sha256"] = hashlib.sha256(receipt_raw).hexdigest()
+        result["receipt"] = receipt
+        expected = {
+            "schema": "islet.duckdb_source/2",
+            "cve": "CVE-2026-111497",
+            "package": current.get("package"),
+            "package_version": current.get("package_version"),
+            "result": "source_verified",
+            "source_url": current.get("source_url"),
+            "source_sha256": current.get("source_sha256"),
+            "lock_sha256": result["lock_sha256"],
+            "installer_sha256": file_sha256(installer_path),
+        }
+        for key, value in expected.items():
+            if receipt.get(key) != value:
+                errors.append(f"DuckDB source receipt has an unverified {key}.")
+        if runtime_version != current.get("package_version") or current.get("package") != "duckdb":
+            errors.append("DuckDB runtime version is not the pinned current source.")
+        library = receipt.get("library")
+        if not isinstance(library, str) or not pathlib.Path(library).is_dir():
+            errors.append("DuckDB source receipt names an unavailable runtime library.")
+    except (OSError, ValueError, TypeError) as exc:
+        errors.append(f"DuckDB source provenance failed: {exc}")
+    if len(errors) == initial_errors:
+        result["result"] = "pass"
+    return result
+
+
+def verify_duckdb_source(runtime_version, errors):
+    if runtime_version == LEGACY_DUCKDB_SOURCE_PINS["package_version"]:
+        return verify_legacy_duckdb_source(
+            LEGACY_DUCKDB_SOURCE_RECEIPT, runtime_version, errors
+        )
+    return verify_current_duckdb_source(
+        DUCKDB_SOURCE_RECEIPT,
+        DUCKDB_LOCK,
+        pathlib.Path("/opt/islet-explorer-build/install-duckdb-source.R"),
+        runtime_version,
+        errors,
+    )
 
 
 # Use the upstream regression vector, in an isolated subprocess with no data
@@ -198,7 +269,7 @@ def verify():
         "version": duckdb_version,
         "library": duckdb_library,
         "library_sha256": file_sha256(duckdb_library),
-        "source_provenance": verify_duckdb_source(DUCKDB_SOURCE_RECEIPT, duckdb_version, errors),
+        "source_provenance": verify_duckdb_source(duckdb_version, errors),
     }
     env = dict(os.environ)
     env["LD_LIBRARY_PATH"] = str(r_home / "lib") + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")

@@ -73,7 +73,7 @@ from shapely.ops import unary_union
 from shapely.validation import make_valid
 from skimage import filters, morphology
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 IMAGES = REPO / 'data/development/uniform-20donor-20261022-v10/images'
 LEVEL, DOWNSAMPLE = 3, 8
 PIXEL_UM = 0.3774

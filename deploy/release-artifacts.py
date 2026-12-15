@@ -199,7 +199,7 @@ def package_app(project, name, repo, revision):
     runtime_requirements = runpy.run_path(str(SCRIPT_DIR / "runtime-inputs.py"))
     fingerprint = runtime_requirements["runtime_fingerprint"](repo, commit)
     base_image = runtime_requirements["base_image_requirement"](repo, commit)
-    archive = git(repo, "archive", "--format=tar", commit, "app",
+    archive = git(repo, "archive", "--format=tar", commit, "pubapp",
                   "data/generation/verify_release_data.R")
 
     def build(stage):
@@ -251,9 +251,34 @@ def verify_app(root):
             "Invalid app provenance or missing committed base-image requirement")
     actual_links = {name: os.readlink(path) for name, path in tree_files(root).items() if path.is_symlink()}
     require(actual_links == meta.get("symlinks"), "App symlink targets changed")
-    regular(root / "pubapp/app.R")
-    regular(root / "data/generation/verify_release_data.R")
-    require((root / "pubapp/www/local_images").is_dir(), "Missing image mountpoint")
+    if (root / "pubapp/app.R").is_file():
+        bundle_dir = root
+        app_dir = root / "pubapp"
+        app_entry_dir = app_dir
+        layout = "flat"
+        scripts_dir = None
+        validator = root / "data/generation/verify_release_data.R"
+        regular(app_dir / "app.R")
+    elif (root / "app/shiny_app/app.R").is_file():
+        bundle_dir = root
+        app_dir = root / "app"
+        app_entry_dir = root / "app/shiny_app"
+        layout = "legacy"
+        scripts_dir = root / "scripts"
+        validator = scripts_dir / "verify_release_data.R"
+        regular(app_entry_dir / "app.R")
+        require(scripts_dir.is_dir(), "Legacy app bundle is missing scripts/")
+    else:
+        raise ValueError("Missing supported Shiny app layout")
+    regular(validator)
+    require((app_entry_dir / "www/local_images").is_dir(), "Missing image mountpoint")
+    meta = dict(meta)
+    meta["_layout"] = layout
+    meta["_bundle_dir"] = str(bundle_dir)
+    meta["_app_dir"] = str(app_dir)
+    meta["_app_entry_dir"] = str(app_entry_dir)
+    meta["_scripts_dir"] = "" if scripts_dir is None else str(scripts_dir)
+    meta["_validator"] = str(validator)
     return meta
 
 
@@ -482,8 +507,11 @@ def resolve_candidate(project, app, data, runtime):
     require(app_meta["base_image"] == runtime_meta["base_image"],
             "App base-image requirement differs from the runtime; select a compatible verified runtime")
     return {"IMAGE_REF": runtime_meta["image_ref"], "RUNTIME_COMMIT": runtime_meta["git_commit"],
-            "APP_COMMIT": app_meta["git_commit"], "APP_DIR": str(app_root / "app"),
-            "APP_SCRIPTS_DIR": str(app_root / "scripts"), "DATA_DIR": str(source / "data"),
+            "APP_COMMIT": app_meta["git_commit"], "APP_LAYOUT": app_meta["_layout"],
+            "APP_BUNDLE_DIR": app_meta["_bundle_dir"], "APP_DIR": app_meta["_app_dir"],
+            "APP_ENTRY_DIR": app_meta["_app_entry_dir"],
+            "APP_SCRIPTS_DIR": app_meta["_scripts_dir"], "APP_VALIDATOR": app_meta["_validator"],
+            "DATA_DIR": str(source / "data"),
             "DATA_SCHEMA": data_meta["data_schema"], "DATA_COMMIT": data_meta["git_commit"],
             "DATA_ID": data, "DATA_RELEASE_DIR": str(source), "DATA_MANIFEST": str(source / "MANIFEST.sha256"),
             "APP_MANIFEST": str(app_root / "MANIFEST.sha256"),

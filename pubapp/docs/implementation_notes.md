@@ -1,6 +1,6 @@
 # Shiny app implementation notes
 
-Current implementation contracts for the deployed app. The scientific method and release state remain in [README.md](../../../README.md#current-state), [trajectory.md](trajectory.md), [spatial.md](spatial.md) and [statistics.md](statistics.md). Paths below are relative to `pubapp/` unless stated otherwise. These notes describe the code as it stands; they are not a record of past rulings or superseded runs.
+Current implementation contracts for the deployed app. The scientific method and release state remain in [README.md](../../README.md#current-state), [trajectory.md](trajectory.md), [spatial.md](spatial.md) and [statistics.md](statistics.md). Paths below are relative to `pubapp/` unless stated otherwise. These notes describe the code as it stands; they are not a record of past rulings or superseded runs.
 
 ## Reviewer-facing wording
 
@@ -105,7 +105,7 @@ The current split uses `output$image_selector` for the dropdown and `output$view
 
 ## Phenotype-rule plumbing
 
-`data/phenotype_rules.csv` is parsed once into `PHENOTYPE_RULES_CSV` in `R/00_globals.R`. `PHENOTYPE_RESIDUALS` composes parent groups (`ECAD+`, APCs, Structural, Unknown) from those rules, `PHENOTYPE_ALIASES` and `PHENOTYPE_ALIASES_REV` reconcile the `PHENOTYPE_COLORS` names with CSV names, and `phenotype_display_label()` gives one canonical label for modals and card titles.
+`data/metadata/phenotype_rules.csv` is the tracked source rule input. When a release contains `phenotype_rules.csv`, `R/00_globals.R` parses that release copy once into `PHENOTYPE_RULES_CSV`. `PHENOTYPE_RESIDUALS` composes parent groups (`ECAD+`, APCs, Structural, Unknown) from those rules, `PHENOTYPE_ALIASES` and `PHENOTYPE_ALIASES_REV` reconcile the `PHENOTYPE_COLORS` names with CSV names, and `phenotype_display_label()` gives one canonical label for modals and card titles.
 
 The helper API is `get_phenotype_rule()`, `format_phenotype_rule()`, `extract_phenotype_from_column()`, `phenotype_hint_ui()`, `phenotype_rules_button()` and `phenotype_rules_modal_ui()`. Help lives in `?` popovers, one per card, through `card_title_help()`, `control_panel()` / `CONTROL_PANEL_CSS` and `www/card-help.js`. `root_phenotype_labels()` is for palette selection and is distinct from the display-label map.
 

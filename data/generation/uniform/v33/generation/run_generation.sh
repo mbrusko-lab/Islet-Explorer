@@ -5,7 +5,7 @@
 # (the owner's rule of 2026-12-07; see endocrine_object_call.py). Environment and checks: README.md.
 set -euo pipefail
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-repo="$(cd -- "$here/../../../.." && pwd)"
+repo="$(cd -- "$here/../../../../.." && pwd)"
 : "${V33_RUN:?V33_RUN is not set}" "${V33_DATA_CHECKOUT:?V33_DATA_CHECKOUT is not set}"
 : "${V33_WORK_CHECKOUT:?V33_WORK_CHECKOUT is not set}"
 : "${V33_TYPING_PYTHON:?V33_TYPING_PYTHON is not set}" "${V33_NATIVE_PYTHON:?V33_NATIVE_PYTHON is not set}"
@@ -122,22 +122,22 @@ if [ "${V33_GEOMETRY_PREVIEW_ONLY:-0}" = "1" ]; then
   exit 0
 fi
 step spatial-delta "$py" "$r/spatial_delta/build_spatial_delta.py"
-step recompute bash "$r/data/generation/scientific/recompute.sh"
-step cell-profiles-baseline "$py" "$r/data/generation/workbook_cell_profiles.py" baseline
-bgstep app-source-donors "$py" "$r/data/generation/app_source_donors.py"
+step recompute bash "$r/scripts/scientific/recompute.sh"
+step cell-profiles-baseline "$py" "$r/scripts/workbook_cell_profiles.py" baseline
+bgstep app-source-donors "$py" "$r/scripts/app_source_donors.py"
 step geometry-build "$py" "$r/geometry-build/build_geometry_sources.py" build
 step geometry-official "$py" "$r/geometry-build/build_geometry_sources.py" official
 step cache-pack "$py" "$r/geometry-build/cache.py" pack
 step cache-audit "$py" "$r/geometry-build/cache.py" audit
 step cache-seal "$py" "$r/geometry-build/cache.py" seal
 join
-step cell-profiles-current "$py" "$r/data/generation/workbook_cell_profiles.py" current
-step compile-app-source "$py" "$r/data/generation/compile_app_source.py"
-step leiden-sensitivity "$py" "$r/data/generation/workbook_leiden_sensitivity.py"
-step pinned-trajectory bash "$r/data/generation/run_workbook_pinned.sh"
-step donor-results "$py" "$r/data/generation/workbook_donor_results.py"
-step bind-final "$py" "$r/data/generation/bind_final_source.py"
+step cell-profiles-current "$py" "$r/scripts/workbook_cell_profiles.py" current
+step compile-app-source "$py" "$r/scripts/compile_app_source.py"
+step leiden-sensitivity "$py" "$r/scripts/workbook_leiden_sensitivity.py"
+step pinned-trajectory bash "$r/scripts/run_workbook_pinned.sh"
+step donor-results "$py" "$r/scripts/workbook_donor_results.py"
+step bind-final "$py" "$r/scripts/bind_final_source.py"
 # verify_source_and_workbook.py stages the eight workbook tables into analysis-source, which the read-back reads.
-step verify-source "$py" "$r/data/generation/verify_source_and_workbook.py"
-step workbook-readback "$V33_NATIVE_PYTHON" "$r/data/generation/scientific/workbook_readback.py"
+step verify-source "$py" "$r/scripts/verify_source_and_workbook.py"
+step workbook-readback "$V33_NATIVE_PYTHON" "$r/scripts/scientific/workbook_readback.py"
 echo "$(date -Is) ALL DONE"

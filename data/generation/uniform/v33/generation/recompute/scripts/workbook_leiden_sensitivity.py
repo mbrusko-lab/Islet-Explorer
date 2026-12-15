@@ -16,7 +16,9 @@ import roots;ROOT=roots.RUN;OUT=ROOT/'analysis';WORK=OUT/'composition-fits';WORK
 import object_calls
 RES=(0.3,0.5,0.8,1.0)
 SOURCE=ROOT/'analysis-source/islet_explorer.h5ad'
-PRODUCER=ROOT/'app-source/scripts'
+PRODUCER=ROOT/'app-source/data/generation'
+if not PRODUCER.is_dir():
+    PRODUCER=ROOT/'app-source/scripts'
 sys.path.insert(0,str(PRODUCER))
 from build_protein_embedding import cluster_graph
 

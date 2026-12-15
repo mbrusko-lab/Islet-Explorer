@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 CODE = Path(__file__).resolve().parent
-REPO = CODE.parents[3]
+REPO = CODE.parents[4]
 
 
 def _root(name):
@@ -29,6 +29,17 @@ def _root(name):
     if not value:
         raise RuntimeError(f"{name} is not set; see {CODE / 'README.md'}")
     return Path(value).resolve()
+
+
+def checkout_path(checkout, *relative_paths):
+    """Resolve one path from an old or new repository layout."""
+    root = Path(checkout)
+    found = [root / relative for relative in relative_paths if (root / relative).exists()]
+    if len(found) != 1:
+        raise FileNotFoundError(
+            f"{root}: expected exactly one of {list(relative_paths)}, found {found}"
+        )
+    return found[0]
 
 
 RUN = _root("V33_RUN")
@@ -77,7 +88,7 @@ def checkout_module(name):
     where older copies of these modules live. A module this checkout changes for the run (verified_label_counts.py,
     which applies the run's image edge) must be this checkout's in every step: a copy imported from anywhere else
     is refused."""
-    path = (REPO / "scripts" / "uniform" / f"{name}.py").resolve()
+    path = (REPO / "data" / "generation" / "uniform" / f"{name}.py").resolve()
     module = sys.modules.get(name)
     if module is None:
         spec = importlib.util.spec_from_file_location(name, path)

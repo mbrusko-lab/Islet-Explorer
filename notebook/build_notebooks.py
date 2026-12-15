@@ -1,6 +1,6 @@
 """Build the validation notebooks from their percent-format sources and optionally execute them.
 
-    python build_notebooks.py                 # write notebooks/pubapp_validation/*.ipynb
+    python build_notebooks.py                 # write this directory's *.ipynb files
     python build_notebooks.py --execute       # ... and run each one in place
     python build_notebooks.py --execute 02    # ... only those whose name starts with 02
 

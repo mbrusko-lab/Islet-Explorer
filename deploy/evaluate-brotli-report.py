@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Separate the measured decoder result from the dated release decision.
+"""Separate the measured decoder result from the historical release decision.
 
-No general CVE suppression: only the known DuckDB 1.5.2 decoder result may be
-deferred, and only through the patch date in the retained owner instruction.
+Current scans must pass. The known DuckDB 1.5.2 decoder result remains accepted
+only to verify historical evidence bound to its expired owner authorization.
 """
 import datetime
 import json
@@ -13,6 +13,7 @@ import sys
 DUCKDB_ERROR = "DuckDB's bundled Brotli fails the upstream block-switch regression (CVE-2026-111497)."
 DEFERRAL_ID = "duckdb-cve-2026-111497-until-20261110"
 DEFERRED_RESULT = "pass-with-duckdb-remediation-window"
+APPROVED_FIXED_VERSIONS = {"1.5.2", "2.0.1"}
 
 
 def check_window(window, today=None):
@@ -36,13 +37,14 @@ def evaluate(report, window=None, today=None):
     duckdb = report.get("duckdb", {})
     if (report.get("schema") != "islet.brotli_verification/2"
             or report.get("cve") != "CVE-2026-111497"
-            or duckdb.get("version") != "1.5.2"
+            or duckdb.get("version") not in APPROVED_FIXED_VERSIONS
             or duckdb.get("result") != 0
             or not re.fullmatch(r"[0-9a-f]{64}", str(duckdb.get("library_sha256", "")))):
         raise ValueError("A complete current DuckDB binary report is required.")
     if report.get("result") == "pass" and report.get("errors") == [] and duckdb.get("error_code") == -17:
         return "pass-no-high-or-critical"
-    if (report.get("result") != "fail" or report.get("errors") != [DUCKDB_ERROR]
+    if (duckdb.get("version") != "1.5.2"
+            or report.get("result") != "fail" or report.get("errors") != [DUCKDB_ERROR]
             or duckdb.get("error_code") != -9 or duckdb.get("expected_error_code") != -17):
         raise ValueError("Brotli checks failed outside the narrowly deferred DuckDB finding.")
     if window is None:

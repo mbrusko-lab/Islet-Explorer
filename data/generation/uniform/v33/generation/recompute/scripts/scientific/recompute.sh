@@ -2,8 +2,8 @@
 set -euo pipefail
 scripts_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 run_dir="$(cd -- "${V33_RUN:?V33_RUN is not set}" && pwd)"
-# The checkout holding this code: data/generation/uniform/v33/generation/recompute/data/generation/scientific.
-repo_dir="$(cd -- "$scripts_dir/../../../../../../.." && pwd)"
+# The checkout holding this code: data/generation/uniform/v33/generation/recompute/scripts/scientific.
+repo_dir="$(cd -- "$scripts_dir/../../../../../../../.." && pwd)"
 if [[ -e "$run_dir/scientific/READY.json" ]]; then
     echo "This generation is sealed. Run the generation into a new V33_RUN to reproduce it (data/generation/uniform/v33/generation/README.md)." >&2
     exit 2

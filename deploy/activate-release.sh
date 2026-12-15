@@ -110,8 +110,15 @@ release_dir="${project_root}/releases/${release}"
 split_release=0
 app_mounts=()
 app_checks=()
+app_bundle_dir=""
 app_dir=""
+app_entry_dir=""
+app_layout=""
 app_scripts_dir=""
+app_validator=""
+app_validator_container="/srv/islet-explorer/data/generation/verify_release_data.R"
+app_root_container="/srv/islet-explorer/app/shiny_app"
+local_image_root="/srv/islet-explorer/app/shiny_app/www/local_images"
 app_manifest_sha256=""
 descriptor_sha256=""
 if [[ -f "${release_dir}/deployment.json" ]]; then
@@ -278,7 +285,7 @@ podman run --rm \
   "${app_mounts[@]}" \
   --volume "${data_dir}:/srv/islet-explorer/data:ro" \
   --env "ISLET_DATA_SCHEMA=${data_schema}" \
-  "${image_ref}" /srv/islet-explorer/data/generation/verify_release_data.R \
+  "${image_ref}" "${app_validator_container}" \
   --root /srv/islet-explorer/data --mode core
 
 # A rootless CPU quota needs the cpu controller delegated to the user session
@@ -343,9 +350,20 @@ fi
 app_volumes=""
 app_mount_requirement=""
 if ((split_release)); then
-  app_volumes="Volume=${app_dir}:/srv/islet-explorer/app:ro"$'\n'"Volume=${app_scripts_dir}:/srv/islet-explorer/scripts:ro"$'\n'
+  case "${app_layout}" in
+    flat)
+      app_volumes="Volume=${app_dir}:/srv/islet-explorer/pubapp:ro"$'\n'
+      ;;
+    legacy)
+      app_volumes="Volume=${app_dir}:/srv/islet-explorer/app:ro"$'\n'
+      app_volumes+="Volume=${app_scripts_dir}:/srv/islet-explorer/scripts:ro"$'\n'
+      ;;
+    *) echo "ERROR: unsupported app layout: ${app_layout}" >&2; exit 65 ;;
+  esac
+  app_volumes+="Volume=${app_bundle_dir}:/srv/islet-explorer/app-bundle:ro"$'\n'
   app_volumes+="Label=io.islet-explorer.app-manifest-sha256=${app_manifest_sha256}"$'\n'
-  app_mount_requirement=" ${app_dir} ${app_scripts_dir}"
+  app_mount_requirement=" ${app_dir} ${app_bundle_dir}"
+  [[ -z "${app_scripts_dir}" ]] || app_mount_requirement+=" ${app_scripts_dir}"
 fi
 escape_sed() { printf '%s' "$1" | sed 's/[&|\\]/\\&/g'; }
 rendered="$(mktemp)"
@@ -381,6 +399,8 @@ sed \
   -e "s|@@PORT@@|${port}|g" \
   -e "s|@@DATA_DIR@@|$(escape_sed "${data_dir}")|g" \
   -e "s|@@IMAGE_DIR@@|$(escape_sed "${image_dir}")|g" \
+  -e "s|@@APP_ROOT@@|$(escape_sed "${app_root_container}")|g" \
+  -e "s|@@LOCAL_IMAGE_ROOT@@|$(escape_sed "${local_image_root}")|g" \
   -e "s|@@LOG_DIR@@|$(escape_sed "${log_dir}")|g" \
   -e "s|@@TMP_DIR@@|$(escape_sed "${tmp_dir}")|g" \
   -e "s|@@CONTAINER_UID@@|${container_uid}|g" \
@@ -480,15 +500,30 @@ restore_previous_unit() {
       echo "Prior unit restored and left stopped; release state is unchanged." >&2
       return 0
     fi
-    local previous_app previous_app_sha previous_data previous_local_data
+    local previous_app previous_app_bundle previous_app_root previous_app_sha previous_data previous_local_data
     local previous_app_checks=()
-    previous_app="$(sed -n 's|^Volume=\(.*\):/srv/islet-explorer/app:ro$|\1|p' "${backup}")"
+    previous_app="$(sed -n 's|^Volume=\(.*\):/srv/islet-explorer/pubapp:ro$|\1|p' "${backup}")"
+    if [[ -z "${previous_app}" ]]; then
+      previous_app="$(sed -n 's|^Volume=\(.*\):/srv/islet-explorer/app:ro$|\1|p' "${backup}")"
+    fi
     previous_data="$(sed -n 's|^Volume=\(.*\):/srv/islet-explorer/data:ro$|\1|p' "${backup}")"
+    previous_app_bundle="$(sed -n 's|^Volume=\(.*\):/srv/islet-explorer/app-bundle:ro$|\1|p' "${backup}")"
     previous_app_sha="$(sed -n 's/^Label=io.islet-explorer.app-manifest-sha256=//p' "${backup}")"
     previous_local_data="$(sed -n 's|^Volume=\(.*\)/geometry:/srv/islet-explorer/data/geometry:ro$|\1|p' "${backup}")"
     if [[ -n "${previous_app}" ]]; then
-      python3 "${script_dir}/release-artifacts.py" verify-app --app-dir "${previous_app%/app}" --expected-manifest "${previous_app_sha}" || return 1
+      case "${previous_app}" in
+        */pubapp) previous_app_root="${previous_app%/pubapp}" ;;
+        */app/shiny_app) previous_app_root="${previous_app%/app/shiny_app}" ;;
+        */app) previous_app_root="${previous_app%/app}" ;;
+        *) return 1 ;;
+      esac
+      python3 "${script_dir}/release-artifacts.py" verify-app \
+        --app-dir "${previous_app_root}" --expected-manifest "${previous_app_sha}" || return 1
       previous_app_checks=(--expected-app "${previous_app}" --expected-data "${previous_data}" --expected-app-sha256 "${previous_app_sha}")
+      if [[ -z "${previous_app_bundle}" ]]; then
+        [[ "${previous_app##*/}" == app ]] || return 1
+        previous_app_checks+=(--allow-legacy-app-bundle-missing)
+      fi
       [[ -z "${previous_local_data}" ]] || previous_app_checks+=(--expected-local-data "${previous_local_data}")
     fi
     systemctl --user daemon-reload || return 1

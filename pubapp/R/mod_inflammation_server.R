@@ -105,7 +105,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
           tags$strong("nPOD clinical metadata not loaded. "),
           "Only age and sex are available. Run ",
           tags$code("python data/generation/build_donor_metadata.py"),
-          " to generate ", tags$code("data/donor_metadata.csv"), "."))
+          " to generate ", tags$code("data/metadata/donor_metadata.csv"), "."))
       }
       dur <- suppressWarnings(as.numeric(d$t1d_duration_years))
       dur <- dur[is.finite(dur)]
@@ -184,7 +184,7 @@ inflammation_server <- function(id, prepared, donor_colors = reactive(DONOR_COLO
       content = function(file) {
         write_islet_csv(file, cohort(), islet_csv_header(
           "Subject cohort — nPOD clinical metadata",
-          "Source: data/generation/build_donor_metadata.py -> data/donor_metadata.csv",
+          "Source: data/generation/build_donor_metadata.py -> data/metadata/donor_metadata.csv",
           "age = H5AD value (canonical for modeling); age_years_npod = nPOD record",
           "t1d_duration_years is NA for non-diabetic subjects (not applicable, not zero)"))
       }

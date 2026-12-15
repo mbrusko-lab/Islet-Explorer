@@ -138,7 +138,7 @@ image_layout="$(podman image inspect --format '{{ index .Labels "io.islet-explor
 podman run --rm --entrypoint /opt/islet-explorer-py/bin/python "${image_id}" -c \
   'import anndata, scanpy, igraph, leidenalg, fa2_modified; print("python dependency probe: ok")'
 podman run --rm --entrypoint Rscript "${image_id}" -e \
-  'stopifnot(packageVersion("destiny")=="3.22.0", packageVersion("duckdb")=="1.5.2"); cat("R dependency probe: ok\n")'
+  'stopifnot(packageVersion("destiny")=="3.22.0", packageVersion("duckdb")=="2.0.1"); cat("R dependency probe: ok\n")'
 # The runtime must not carry a fallback app or a stale app-specific validator.
 podman run --rm --entrypoint /bin/sh "${image_id}" -ceu \
   'test ! -e /srv/islet-explorer/pubapp/app.R; test ! -e /srv/islet-explorer/data/generation/verify_release_data.R'

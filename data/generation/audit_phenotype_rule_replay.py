@@ -3,7 +3,7 @@
 
 This audit reads the canonical H5AD without loading its full expression matrix.
 It samples up to ``--per-stratum`` cells from each phenotype-by-donor stratum,
-replays ``data/phenotype_rules.csv`` on the saved rescaled ``X``, and writes only
+replays ``data/metadata/phenotype_rules.csv`` on the saved rescaled ``X``, and writes only
 aggregate results to an untracked JSON report. The aliases are deliberately
 favorable comparisons, not evidence that those names were historically mapped.
 
@@ -25,9 +25,9 @@ from pathlib import Path
 import numpy as np
 
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 DEFAULT_H5AD = REPO / "single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad"
-DEFAULT_RULES = REPO / "data/phenotype_rules.csv"
+DEFAULT_RULES = REPO / "data/metadata/phenotype_rules.csv"
 DEFAULT_REPORT = REPO / "tmp/phenotype_rule_replay.json"
 
 # These generous name matches make the comparison an upper bound for this CSV.

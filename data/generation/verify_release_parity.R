@@ -313,7 +313,7 @@ parity_cell_states <- function(source_root, release_root, release_env, native_re
 # resolved sidecars, the JSON form of the embedding metadata), so the check cannot drift from the build.
 parity_builder <- function(repo) {
   env <- new.env(parent = globalenv())
-  sys.source(file.path(repo, "scripts", "build_release_data.R"), envir = env)
+  sys.source(file.path(repo, "data", "generation", "build_release_data.R"), envir = env)
   # Use the same byte-for-byte SHA-256 check for large source files without
   # the much slower R digest implementation; small files keep the R path.
   env$sha256_file <- parity_hash
@@ -350,7 +350,7 @@ parity_runtime <- function(repo, root) {
                     # top-marker families (app commits 82ce23e-270d000)
                     "MACROPHAGE_LABELS", "MACROPHAGE_MARKERS", "macrophage_profile", "macrophage_collapse",
                     "TOP_MARKER_LABELS")
-  expressions <- parse(file.path(repo, "app", "shiny_app", "R", "00_globals.R"))
+  expressions <- parse(file.path(repo, "pubapp", "R", "00_globals.R"))
   for (expr in expressions) {
     if (is.call(expr) && identical(expr[[1]], as.name("<-")) &&
         is.symbol(expr[[2]]) && as.character(expr[[2]]) %in% policy_names) eval(expr, env)
@@ -361,13 +361,13 @@ parity_runtime <- function(repo, root) {
   # The app files after the definitions: drilldown_helpers.R uses some of them while it loads.
   for (file in c("00_audit.R", "utils_safe_join.R", "01_runtime_data_backend.R",
                   "macrophage_reportability.R", "data_loading.R", "drilldown_helpers.R")) {
-    sys.source(file.path(repo, "app", "shiny_app", "R", file), envir = env)
+    sys.source(file.path(repo, "pubapp", "R", file), envir = env)
   }
   # The release runtime still supplies tree ordering and comparison; only the
   # per-file SHA-256 implementation changes for large files in this validator.
   env$.islet_sha256_file <- parity_hash
   env$SF_AVAILABLE <- TRUE
-  sys.source(file.path(repo, "app", "shiny_app", "R", "spatial_helpers.R"), envir = env)
+  sys.source(file.path(repo, "pubapp", "R", "spatial_helpers.R"), envir = env)
   env
 }
 
@@ -459,12 +459,20 @@ parity_producer_prepared <- function(repo, commit, source_root) {
   dir.create(stage)
   on.exit(unlink(stage, recursive = TRUE, force = TRUE), add = TRUE)
   archive <- file.path(stage, "source.tar")
+  flat_layout <- identical(suppressWarnings(system2(
+    "git", c("-C", shQuote(repo), "cat-file", "-e", paste0(commit, ":pubapp/app.R")),
+    stdout = FALSE, stderr = FALSE)), 0L)
+  source_roots <- if (flat_layout) c("pubapp", "data/generation") else c("app", "scripts")
   status <- suppressWarnings(system2("git", c("-C", shQuote(repo), "archive", "--format=tar",
-    paste0("--output=", shQuote(archive)), commit, "app", "scripts"), stdout = FALSE, stderr = FALSE))
+    paste0("--output=", shQuote(archive)), commit, source_roots), stdout = FALSE, stderr = FALSE))
   if (!identical(status, 0L)) parity_fail("producer_export_failed")
   if (!identical(utils::untar(archive, exdir = stage), 0L)) parity_fail("producer_export_failed")
   unlink(archive)
-  verifier <- file.path(stage, "scripts", "verify_release_parity.R")
+  verifier <- if (flat_layout) {
+    file.path(stage, "data", "generation", "verify_release_parity.R")
+  } else {
+    file.path(stage, "scripts", "verify_release_parity.R")
+  }
   if (!file.exists(verifier)) parity_fail("producer_factory_missing")
   factory <- new.env(parent = globalenv())
   sys.source(verifier, envir = factory)
@@ -542,7 +550,7 @@ parity_spatial_groups <- function(modes, distances, statuses, workers, repo, sou
       path <- file.path(dir,paste0(i,".rds"))
       saveRDS(list(jobs=groups[[i]],statuses=statuses,source=source_root,release=release_root,repo=repo),path)
       processes[[i]] <- processx::process$new(file.path(R.home("bin"),"Rscript"),
-        c(file.path(repo,"scripts","verify_release_parity.R"),"--spatial-batch",path),
+        c(file.path(repo,"data","generation","verify_release_parity.R"),"--spatial-batch",path),
         stdout=paste0(path,".log"),stderr="2>&1")
     }
     results <- list()
@@ -587,7 +595,7 @@ parity_run <- function(options, repo) {
     normalizePath(options$release_root, mustWork = TRUE)
   } else NULL
   image_root <- normalizePath(options$image_root %||%
-    file.path(repo, "app", "shiny_app", "www", "local_images"), mustWork = TRUE)
+    file.path(repo, "pubapp", "www", "local_images"), mustWork = TRUE)
   report <- list(schema_version = 1L, created_at_utc = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
                  mode = if (is.null(release_root)) "source_only" else "release_comparison",
                  numeric_absolute_tolerance = 1e-12, categorical_count_na_parity = "exact",
@@ -806,7 +814,7 @@ parity_run <- function(options, repo) {
   }
 
   record("geometry_representative_bounding_boxes", {
-    sys.source(file.path(repo, "app", "shiny_app", "R", "segmentation_helpers.R"), envir = release_env)
+    sys.source(file.path(repo, "pubapp", "R", "segmentation_helpers.R"), envir = release_env)
     lookup <- read.csv(file.path(source_root, "islet_spatial_lookup.csv"), stringsAsFactors = FALSE)
     groups <- split(lookup, as.character(lookup$case_id))
     regions <- 0L; features <- 0L
@@ -893,7 +901,7 @@ parity_main <- function(args = commandArgs(trailingOnly = TRUE)) {
     stop("Evidence outputs already exist; choose a new prefix.", call. = FALSE)
   }
   script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[[1]])
-  repo <- dirname(dirname(normalizePath(script, mustWork = TRUE)))
+  repo <- dirname(dirname(dirname(normalizePath(script, mustWork = TRUE))))
   suppressPackageStartupMessages({ library(dplyr); library(tidyr); library(readxl) })
   required <- c("DBI", "duckdb", "data.table", "sf", "digest", "jsonlite", "anndata")
   if (!all(vapply(required, requireNamespace, logical(1), quietly = TRUE))) {

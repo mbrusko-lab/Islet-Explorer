@@ -8,3 +8,7 @@ This directory contains the Islet Explorer Shiny application.
 - Deployment: [../docs/admin/deployment.md](../docs/admin/deployment.md)
 
 The app expects a manifest-validated release root in production mode (`ISLET_DATA_ROOT`).
+
+Technical app notes live in `docs/`: [spatial](docs/spatial.md),
+[statistics](docs/statistics.md), [trajectory](docs/trajectory.md), and
+[implementation notes](docs/implementation_notes.md).

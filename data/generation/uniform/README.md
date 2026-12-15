@@ -4,9 +4,9 @@ The November 13 rule identifies macrophages by CD68 or CD163 positivity,
 including double-positive cells, within the established immune lineage gates.
 It assigns two types by LGALS3 positivity, Macrophage Gal3⁺ and Macrophage
 Gal3⁻. Historical macrophage labels pool by the same LGALS3 sign.
-See [cell eligibility](../../docs/cell_eligibility_and_type_resolution_20261202.md).
+See the [cell eligibility rules](../../../docs/data-reference.md#edge-and-exclusion-rules).
 
-Current release and state: [README.md § Current state](../../README.md#current-state).
+Current release and state: [README.md § Current state](../../../README.md#current-state).
 
 Production `split-v33-prod-bd4db94dec53-9b9d8ebd` serves the v33 generation9 data (`v33-data-20261209-bd4db94dec53`). The dev instance is stopped and masked (last release `split-v33-dev-be0395ca0987-a3c48fe1`). The October and November component-v2 notes below (builds, counts, service snapshots) are historical.
 
@@ -16,9 +16,9 @@ The served data are made by the v33 chain: [structures, approved 2026-12-02](v33
 [the v33 generation](v33/generation/README.md) (`run_generation.sh`: object call, image edge, generation9 hole
 closure), then the balanced pseudotime (`v33/generation/pseudotime/run_pseudotime.sh`), then
 `data/generation/build_release_data.R --schema 5`. The owner's endocrine object rule is in
-[the object call record](../../docs/data-reference.md) and the cell rule in
-[cell eligibility](../../docs/cell_eligibility_and_type_resolution_20261202.md). See also the
-[data provenance](../../data/DATA_PROVENANCE.md).
+[the object call record](../../../docs/data-reference.md#endocrine-object-class-rule-v33) and the
+[cell eligibility rules](../../../docs/data-reference.md#edge-and-exclusion-rules). See also the
+[data provenance](../../metadata/DATA_PROVENANCE.md).
 
 The chronological methods below (Oct 15 to Nov 3, generations v3 to v20) preserve earlier generations; they do not
 override later rulings. In the November 3 selection, v19 was selected for endocrine cells and v20 DG for the
@@ -26,7 +26,7 @@ Lymphatic geometry (historical).
 
 ### Historical first component build — superseded by v33
 
-The [component build](../../docs/component_build_20261102.md) is complete on HPG: job
+The dated component build (retained in prior Git revisions) completed on HPG: job
 `49141854`, source `b15f0fc`, app root
 `data/development/uniform-20donor-20261102-component-app-v1`. All 110,721 named v19
 endocrine cells are preserved across 20 subjects and 3,199,606 eligible cells. The control-to-DG
@@ -41,7 +41,7 @@ These failures do not contradict the exact replay of the original pixel masks. T
 QuPath review is `data/development/qupath-review-20261102-components-v1/project.qpproj` (historical).
 Image `41e62a97…` is built from the same source. The owner authorized production after actual
 data/release/runtime checks; DuckDB is deferred through 2026-11-10 UTC (historical), while these data
-failures remain unresolved. No service restart occurred. Use the [workflow guide](../../docs/workflow.md)
+failures remain unresolved. No service restart occurred. Use the [workflow guide](../../../docs/workflow.md)
 for review and release steps.
 
 ### Structure-only revisions
@@ -314,7 +314,7 @@ Departures, all for this panel (`typing/codex_typing.py`):
 
 Later 2026-10-16 corrections, applied:
 
-- **Cell quality** (2026-10-16; replaced by the 2026-12-02 rule: area at least 10 µm² inclusive, a missing nucleus allowed, a 5 µm image-edge inset; see [cell eligibility](../../docs/cell_eligibility_and_type_resolution_20261202.md)): only cells without a nucleus (and the technical failures that leave no measurement: empty
+- **Cell quality** (2026-10-16; replaced by the 2026-12-02 rule: area at least 10 µm² inclusive, a missing nucleus allowed, a 5 µm image-edge inset; see [cell eligibility](../../../docs/data-reference.md#edge-and-exclusion-rules)): only cells without a nucleus (and the technical failures that leave no measurement: empty
   raster, invalid centroid or area, duplicates) are excluded; size and solidity are recorded in `qc_flags` and
   exclude nothing. 86-94 % of cells are kept. Dropping the nucleus-less cells does not remove most small cells:
   of 302,619 cells under 20 um2, 23,602 have no nucleus, so 278,794 small cells (9 % of kept cells) stay.

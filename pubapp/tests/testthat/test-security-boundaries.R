@@ -107,11 +107,11 @@ test_that("path segments reject separators and dot traversal", {
   )
   candidates <- c(
     if (nzchar(runtime_source)) file.path(runtime_source, rel),
-    if (rel %in% names(installed_runtime)) unname(installed_runtime[[rel]]),
     rel,
     file.path("..", "..", rel),
+    file.path("..", "..", "..", rel),
     file.path("..", "..", "..", "..", rel),
-    file.path("app", "shiny_app", rel)
+    if (rel %in% names(installed_runtime)) unname(installed_runtime[[rel]])
   )
   hits <- candidates[file.exists(candidates)]
   if (!length(hits)) stop("Could not locate repository file: ", rel)

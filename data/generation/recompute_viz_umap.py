@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import scanpy as sc
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 traj_path = ROOT / "data" / "adata_ins_root.h5ad"
 
 print(f"Loading {traj_path}")

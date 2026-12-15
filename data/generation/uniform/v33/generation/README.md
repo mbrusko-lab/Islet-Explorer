@@ -1,6 +1,6 @@
 # v33 generation code
 
-Current release and state: [README.md § Current state](../../../../README.md#current-state).
+Current release and state: [README.md § Current state](../../../../../README.md#current-state).
 
 This folder holds the code that built the v33 data generations, as it ran. Production serves generation9: the
 candidate is `output/v33-generation9-candidate-955321d` and the balanced pseudotime refit is

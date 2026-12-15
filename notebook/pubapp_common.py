@@ -11,7 +11,8 @@ production serves: generation 9, release `split-v33-prod-bd4db94dec53-9b9d8ebd` 
 2026-12-09: app `9b9d8eb`, data `v33-data-20261209-bd4db94dec53`; rollback
 `split-v33-prod-bd4db94dec53-f144c8f4`). Its `production_activated.json` names the app commit
 and the data id; the data directory (`split/releases/*-<data hash>/data`) and the app tree
-(`split/apps/app-<commit>/app/shiny_app`) are found from them. A root without that file (a
+(`split/apps/app-<commit>/pubapp`, with `app/shiny_app` accepted for legacy bundles) are found
+from them. A root without that file (a
 candidate such as generation 10, `v33_generation10_release_20261209/release`, which is not
 served) must hold exactly one release and one app. To check another root, set the environment
 variable PUBAPP_RELEASE_ROOT before starting the kernel.
@@ -59,7 +60,11 @@ if ACTIVATION:
 else:
     RELEASE_DIR, APP_DIR = _one('split/releases/*'), _one('split/apps/*')
 DATA = RELEASE_DIR / 'data'
-APP = APP_DIR / 'app' / 'shiny_app'
+_APP_CANDIDATES = (APP_DIR / 'pubapp', APP_DIR / 'app' / 'shiny_app')
+_APP_MATCHES = tuple(path for path in _APP_CANDIDATES if (path / 'app.R').is_file())
+if len(_APP_MATCHES) != 1:
+    raise RuntimeError(f'{APP_DIR}: expected one app tree, found {list(_APP_MATCHES)}')
+APP = _APP_MATCHES[0]
 APP_COMMIT = json.loads((APP_DIR / 'app.json').read_text())['git_commit']
 # What production serves, from the activation record (None for a root that was never activated).
 SERVED_RELEASE = ACTIVATION['release'] if ACTIVATION else None
@@ -126,7 +131,8 @@ PERI_ENDOCRINE_TITLE = 'peri endocrine cells (% of peri cells): proximity to oth
 # ---- structure objects and regions (owner, 2026-12-10) ------------------------------------------
 # The structure objects are CD34, CD31, PDPN and ColIV. Their layer (class) names in geometry/<case>.gpkg,
 # spatial/microenvironment/targets.parquet and the app (R/microenvironment.R MICROENVIRONMENT_TARGETS;
-# scripts/uniform/qupath/native_structure_hierarchy.groovy; scripts/uniform/native_structure_objects.py):
+# data/generation/uniform/qupath/native_structure_hierarchy.groovy;
+# data/generation/uniform/native_structure_objects.py):
 STRUCTURE_LAYERS = {'CD34': 'CD34 sensitive', 'CD31': 'Capillary', 'PDPN': 'Lymphatic', 'ColIV': 'Collagen IV'}
 STRUCTURE_CLASSES = tuple(STRUCTURE_LAYERS.values())
 # Object densities are shown for intra + peri only: the object and its 0-20 um band together, the one

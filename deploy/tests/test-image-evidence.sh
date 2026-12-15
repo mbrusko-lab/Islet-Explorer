@@ -91,7 +91,7 @@ print(json.dumps({"schema": "islet.brotli_verification/2", "cve": "CVE-2026-1114
 PY
         exit 1
       fi
-      printf '{"schema":"islet.brotli_verification/2","cve":"CVE-2026-111497","result":"pass","errors":[],"duckdb":{"version":"1.5.2","result":0,"error_code":-17,"library_sha256":"%s"}}\n' \
+      printf '{"schema":"islet.brotli_verification/2","cve":"CVE-2026-111497","result":"pass","errors":[],"duckdb":{"version":"2.0.1","result":0,"error_code":-17,"library_sha256":"%s"}}\n' \
         "$(printf 'a%.0s' {1..64})"
       ;;
     *) : ;;

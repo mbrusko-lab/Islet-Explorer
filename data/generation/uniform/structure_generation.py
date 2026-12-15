@@ -22,7 +22,7 @@ import codex_typing as CT
 CLASSES = ('Nerve', 'Capillary', 'Lymphatic', 'Collagen IV')
 BINDING = 'structure_generation.json'
 COHORT = HERE / 'cohort.csv'
-PREVIOUS_BASELINE = HERE.parents[1] / 'data/development/uniform-20donor-20261027'
+PREVIOUS_BASELINE = HERE.parents[2] / 'data/development/uniform-20donor-20261027'
 _CACHE = {}
 _HASH_CACHE = {}
 DERIVED_SCHEMA = 'uniform.structure_generation_derivation/1'

@@ -24,7 +24,7 @@ import pyarrow.parquet as pq
 from excluded_donors import assert_no_excluded
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 FROZEN = ROOT / "single_cell_analysis/CODEX_scvi_BioCov_phenotyped_newDuctal.h5ad"
 RAW = ROOT / "data/development/donor-additions-20260923-raw-v1/additions/raw"
 # The current additions. Donor 78 (HDL078/HPAP-078) was removed on 2026-10-15;

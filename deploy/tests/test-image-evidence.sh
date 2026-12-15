@@ -299,6 +299,8 @@ grep -Fq -- "--iidfile" "${mock_log}/podman-build.log" || \
   fail "build wrapper did not capture Podman's direct build image ID"
 grep -Fq -- "--entrypoint Rscript" "${mock_log}/podman-run.log" || \
   fail "build wrapper did not resolve Rscript through the image PATH"
+grep -Fq -- "--env EXPECTED_DUCKDB_VERSION=2.0.1" "${mock_log}/podman-run.log" || \
+  fail "build wrapper did not derive the DuckDB probe version from the selected revision"
 grep -Fqx "LOCAL_IMAGE_ID=${image_id}" "${build_scan_dir}/published-image.txt" || \
   fail "build wrapper did not publish immutable local-image evidence"
 grep -Fqx 'RUNTIME_LAYOUT=split-v1' "${build_scan_dir}/published-image.txt" || \
@@ -308,6 +310,33 @@ grep -Eq '^RUNTIME_INPUTS_SHA256=[0-9a-f]{64}$' "${build_scan_dir}/published-ima
 if grep -Fq 'tests/parse_check.R' "${mock_log}/podman-run.log"; then
   fail 'runtime build attempted to parse an embedded app'
 fi
+
+# A build from an older split revision must use that revision's DuckDB pin,
+# rather than the version pinned by this checkout's launcher.
+historical_context="${work_dir}/historical-context"
+mkdir -p -- "${historical_context}/data/generation"
+cp -a -- "${repo_root}/deploy" "${historical_context}/"
+cp -- "${repo_root}/data/generation/install_shiny_deps.R" \
+  "${historical_context}/data/generation/"
+python3 - "${historical_context}/deploy/duckdb-lock.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+lock = json.loads(path.read_text(encoding="utf-8"))
+lock["current"]["package_version"] = "1.5.2"
+path.write_text(json.dumps(lock), encoding="utf-8")
+PY
+historical_scan_dir="${work_dir}/historical-build-scan"
+env PATH="${mock_bin}:${PATH}" MOCK_LOG_DIR="${mock_log}" \
+  MOCK_ARCHIVE_ROOT="${historical_context}" MOCK_IMAGE_ID="${image_id}" \
+  MOCK_GIT_COMMIT="${commit}" \
+  "${repo_root}/deploy/build-image.sh" \
+  --tag local/test:historical --version release --base-image "${base_image}" \
+  --scan-dir "${historical_scan_dir}"
+grep -Fq -- "--env EXPECTED_DUCKDB_VERSION=1.5.2" "${mock_log}/podman-run.log" || \
+  fail "historical build did not derive the DuckDB probe version from its exported revision"
 
 push_scan_dir="${work_dir}/build-push-scan"
 push_tag="registry.example/islet-explorer:release"

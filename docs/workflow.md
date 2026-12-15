@@ -7,8 +7,8 @@ This guide covers local development, data generation/validation, and the reposit
 | Area | Path | What it contains |
 |---|---|---|
 | Web app | `pubapp/` | Shiny app (`app.R`, `R/`, `www/`, `python/`, `tests/`, `config/`) |
-| Analysis notebooks | `notebook/analysis/` | Validation notebooks (for example `pubapp-validation/`) |
-| Data generation | `data/generation/` | Data prep/build/validation scripts (`uniform/`, `release/`, `pipeline/`, `tools/`) |
+| Analysis notebooks | `notebook/` | Validation notebooks plus `src/` and `app_reference/` sources |
+| Data generation | `data/generation/` | Data prep/build/validation scripts (including `uniform/`, `hpg/`, and release tools) |
 | Tracked data metadata | `data/metadata/` | Provenance and tracked metadata CSV/MD inputs |
 | Documentation | `docs/` | User, workflow, data reference, admin docs |
 | Deployment code/config | `deploy/` | Container build, release, verification, and runtime config |
@@ -114,7 +114,7 @@ Rscript data/generation/run_ci_r_tests.R viewer
 
 ## Notebook workflow
 
-Notebooks live under `notebook/analysis/`. Keep notebook outputs reproducible and avoid committing large generated artifacts unless they are intentional tracked inputs.
+Notebooks and their reproducible `src/` files live under `notebook/`. The app-reference exports are under `notebook/app_reference/`; generated `out/` tables remain ignored.
 
 ## Deployment workflow
 
@@ -126,7 +126,11 @@ Deployment code/config is in `deploy/`. Use the admin docs for operations:
 For container image build (software image only):
 
 ```bash
-bash deploy/build-image.sh --image-ref localhost/islet-explorer:local --base-image <approved-base>
+bash deploy/build-image.sh \
+  --tag localhost/islet-explorer:local \
+  --version local \
+  --base-image <approved-base@sha256:digest> \
+  --scan-dir /tmp/islet-explorer-scan
 ```
 
 ## Change safety checklist
@@ -135,6 +139,6 @@ Before merging changes that affect paths or behavior:
 
 - update path references in R/Python/deploy/workflows/tests/docs;
 - run parse/tests relevant to the touched area;
-- confirm no stale old paths (`pubapp`, moved `data/generation/` root references, `notebook/analysis/pubapp-validation`) remain;
+- confirm no stale paths (`app/shiny_app`, top-level `scripts/`, `pubapp/shiny`, `notebook/analysis/pubapp-validation`) remain;
 - confirm docs links resolve;
 - for release/data changes, run release validation and record the resulting manifest/receipt.

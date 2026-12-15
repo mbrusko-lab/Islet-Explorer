@@ -5,7 +5,7 @@ This document summarizes the current data model, naming rules, and provenance fo
 ## Current data line
 
 - Data line: v33 generation9 (schema 5)
-- Donors: 20 (7 ND, 7 Aab+, 6 T1D)
+- Subjects: 20 (7 ND, 7 Aab+, 6 T1D)
 - Scientific table totals: 8,556 endocrine objects (1,209 Islets, 2,688 Clusters, 4,659 Singles), 3,525,894 cell outlines
 - Served totals: 8,277 objects (1,137 Islets, 2,577 Clusters, 4,563 Singles); 279 edge-cut objects remain in source records but are not served
 - Eligible Islet/Cluster pairs: 3,713
@@ -33,6 +33,7 @@ Other intra cells remain intra cells but do not count toward class. A Single con
 
 ### Edge and exclusion rules
 
+- Cell QC uses an inclusive 10 µm² area floor, permits a missing nucleus, and excludes cells that fail the 5 µm acquisition-edge inset.
 - Objects cut by the image/acquisition edge are edge-exclusion cases and are not served.
 - Staining-artifact objects recorded for this line are treated as no-class (`staining_artifact` disposition).
 - Every served Islet/Cluster has exactly one 20 µm peri band; Singles/no-class/edge-cut objects do not.
@@ -66,7 +67,7 @@ The release contains prepared summary tables and immutable artifacts used by the
 
 - object summaries (core area, targets, markers, islet summaries, region pair tables)
 - spatial distance tables
-- donor tissue tables
+- subject tissue tables
 - per-islet cell tables
 - trajectory H5AD and composition feature table
 - image assets/metadata (OME-TIFF and sidecars where used)
@@ -81,11 +82,11 @@ Key tracked metadata inputs (repository):
 
 ## Trajectory
 
-The app serves a precomputed, registered ND-referenced donor-balanced pseudotime for eligible Islet/Cluster objects. It displays the registered score and a PAGA/ForceAtlas2 layout of its two half-scores. No trajectory is fitted in the app.
+The app serves a precomputed, registered ND-referenced subject-balanced pseudotime for eligible Islet/Cluster objects. It displays the registered score and a PAGA/ForceAtlas2 layout of its two half-scores. No trajectory is fitted in the app.
 
 Interpretation limits:
 - cross-sectional ordering only (not a clinical timeline);
-- donor groups are observational categories, not disease-stage progression;
+- subject groups are observational categories, not disease-stage progression;
 - only eligible objects with required typed cells are included.
 
 Method details and historical method notes are in `pubapp/docs/trajectory.md` (technical appendix) and the generation scripts under `data/generation/uniform/v33/generation/pseudotime/`.
@@ -99,7 +100,7 @@ Method details and historical method notes are in `pubapp/docs/trajectory.md` (t
 
 ## Known limitations
 
-- Cross-sectional donor data cannot establish temporal disease progression.
+- Cross-sectional subject data cannot establish temporal disease progression.
 - Aab+ indicates autoantibody-positive status, not a clinical stage.
 - Some historical docs/records describe earlier cohorts or methods; use the current release manifest and this reference for the active v33 line.
 - Availability of specific measurements/images depends on the selected release.

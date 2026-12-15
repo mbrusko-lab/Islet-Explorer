@@ -5,7 +5,7 @@ Current release and state: [README.md § Current state](../README.md#current-sta
 **Current runtime:** `split-runtime-20261207-v1` (image `sha256:919eafe3…`, Node 24.22.3), live in production `split-v33-prod-bd4db94dec53-9b9d8ebd` at
 [Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/) since 2026-12-09. Its image gate passed with no High or Critical findings on 2026-12-07 and again on 2026-12-09 (see the 2026-12-07 section below). The development instance is stopped and masked (since 2026-12-09), and only production runs. The off-campus acceptance run and VM reboot test are not recorded since early November. The dated sections below are remediation records.
 
-**Production decision, 2026-11-02 (historical):** the owner directed the then-current build to the live production PubApp after its actual data/release/runtime checks passed, with the known DuckDB finding treated as nonblocking through the notice's patch deadline and the fix developed separately for dev. See [the dated release decision](../docs/duckdb_remediation_window_20261102.md). Production stopped relying on that deferral on 2026-11-05 (the strict-gate runtime was promoted), and the window has expired. Failed reports from before then remain unchanged; data checks and other security findings still apply.
+**Production decision, 2026-11-02 (historical):** the owner directed the then-current build to the live production PubApp after its actual data/release/runtime checks passed, with the known DuckDB finding treated as nonblocking through the notice's patch deadline and the fix developed separately for dev. See the [current and historical security policy](../docs/admin/security.md#historical-remediation-window). Production stopped relying on that deferral on 2026-11-05 (the strict-gate runtime was promoted), and the window has expired. Failed reports from before then remain unchanged; data checks and other security findings still apply.
 
 **Earlier outcome, 2026-11-03 (historical):** production and the separate strict-DuckDB dev release were active and verified at that time. Both images have since been replaced and archived. The following dated base-build records document the security method and remain historical evidence for the source build.
 
@@ -117,7 +117,7 @@ private decoder, so the image gate rejects that layout and checks Pillow's
 actual shared-library linkage to the Ubuntu-managed decoder.
 See [Ubuntu's package fix](https://ubuntu.com/security/CVE-2026-111497),
 [Pillow's dependency update](https://github.com/python-pillow/Pillow/pull/10340),
-and [the remediation record](../docs/container_security_20261102.md).
+and the [runtime security record](../docs/admin/security.md).
 
 DuckDB 1.5.2 also compiles a private Brotli 1.1.0 decoder into `duckdb.so`.
 The original pinned source lacks the fix, and the inspected installed library
@@ -137,7 +137,7 @@ are recorded at the top of this document.
 
 The stopped combined-backport attempt is retained on local branch
 `security/deferred-duckdb-brotli-20261102` at `3a12daa`, with its source helper, patch,
-receipt checks, and the [dated remediation record](../docs/container_security_20261102.md).
+receipt checks, summarized in the [runtime security record](../docs/admin/security.md).
 Its historical port was `2b942af6319783a5cc3c21d76a8e560e191978b2`, carrying
 upstream Brotli fix `0ed4268a4401abcb4472096340477cf4af7d1a2b`; patch SHA-256
 was `d00033af815fcb214daa9630d9da11b39a191dfab17b0f8cff367157af5806ca`.

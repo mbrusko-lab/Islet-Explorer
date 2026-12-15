@@ -70,7 +70,11 @@ install_duckdb_source <- function() {
     old_makeflags <- Sys.getenv("MAKEFLAGS", unset = NA_character_)
     old_prebuilt <- Sys.getenv("DUCKDB_R_PREBUILT_ARCHIVE", unset = NA_character_)
     old_system_lib <- Sys.getenv("DUCKDB_R_USE_SYSTEM_LIB", unset = NA_character_)
-    Sys.setenv(MAKEFLAGS = "-j2")
+    build_jobs <- Sys.getenv("ISLET_DUCKDB_BUILD_JOBS", "2")
+    if (!grepl("^[1-4]$", build_jobs)) {
+      stop("ISLET_DUCKDB_BUILD_JOBS must be an integer from 1 to 4.", call. = FALSE)
+    }
+    Sys.setenv(MAKEFLAGS = paste0("-j", build_jobs))
     Sys.unsetenv("DUCKDB_R_PREBUILT_ARCHIVE")
     Sys.unsetenv("DUCKDB_R_USE_SYSTEM_LIB")
     tryCatch({

@@ -160,6 +160,16 @@ class RepositoryLayout(unittest.TestCase):
                         problems.append(f"{relative}:{line_number}: missing: {raw}")
         self.assertEqual(problems, [])
 
+    def test_deployment_example_uses_an_unbaselined_runtime_change(self):
+        deployment = (
+            REPO / "docs/admin/deployment.md"
+        ).read_text(encoding="utf-8")
+        example = deployment.split("python3 deploy/release-artifacts.py assemble", 1)[1]
+        example = example.split("python3 deploy/release-artifacts.py verify", 1)[0]
+        self.assertIn("--change-kind runtime", example)
+        self.assertNotIn("--change-kind app", example)
+        self.assertNotIn("--base-release", example)
+
 
 if __name__ == "__main__":
     unittest.main()

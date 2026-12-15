@@ -121,14 +121,16 @@ python3 deploy/release-artifacts.py assemble \
   --data DATA_ID \
   --runtime RUNTIME_ID \
   --validation /staging/evidence/validation.json \
-  --change-kind app \
-  --base-release BASE_RELEASE_ID
+  --change-kind runtime
 
 python3 deploy/release-artifacts.py verify \
   --release-dir /pubapps/<account>/islet-explorer/releases/RELEASE_ID
 ```
 
-Omit `--base-release` for the first descriptor. For an app/data-only update, choose the matching `--change-kind` and retain the already-verified independent artifacts.
+The first split descriptor uses `--change-kind runtime` and omits
+`--base-release`. For later updates, use `app` or `science` only when reusing the
+baseline runtime and data with `--base-release`; use `data` or `runtime` when
+either independent artifact changes.
 
 ## Standard release flow
 

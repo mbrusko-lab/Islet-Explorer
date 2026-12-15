@@ -69,7 +69,7 @@ jobs:
             deploy/scan-image.sh deploy/correct-syft-vim-cpe.py deploy/verify-brotli.py \
             deploy/evaluate-brotli-report.py \
             data/generation/install_shiny_deps.R deploy/install-production-r-deps.R \
-            deploy/install-duckdb-source.R deploy/duckdb-lock.json \
+            deploy/install-duckdb-source.R deploy/duckdb-version.py deploy/duckdb-lock.json \
             deploy/requirements-python.lock > "${build_root}/evidence/build-inputs.sha256"
 
       - name: Install Podman and reserve image/export disk space

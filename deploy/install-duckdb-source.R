@@ -68,7 +68,11 @@ install_duckdb_source <- function() {
       stop("DuckDB source SHA-256 mismatch; refusing to install.", call. = FALSE)
     }
     old_makeflags <- Sys.getenv("MAKEFLAGS", unset = NA_character_)
+    old_prebuilt <- Sys.getenv("DUCKDB_R_PREBUILT_ARCHIVE", unset = NA_character_)
+    old_system_lib <- Sys.getenv("DUCKDB_R_USE_SYSTEM_LIB", unset = NA_character_)
     Sys.setenv(MAKEFLAGS = "-j2")
+    Sys.unsetenv("DUCKDB_R_PREBUILT_ARCHIVE")
+    Sys.unsetenv("DUCKDB_R_USE_SYSTEM_LIB")
     tryCatch({
       status <- system2(
         file.path(R.home("bin"), "R"),
@@ -77,6 +81,10 @@ install_duckdb_source <- function() {
       if (!identical(status, 0L)) stop("DuckDB source installation failed.", call. = FALSE)
     }, finally = {
       if (is.na(old_makeflags)) Sys.unsetenv("MAKEFLAGS") else Sys.setenv(MAKEFLAGS = old_makeflags)
+      if (is.na(old_prebuilt)) Sys.unsetenv("DUCKDB_R_PREBUILT_ARCHIVE") else
+        Sys.setenv(DUCKDB_R_PREBUILT_ARCHIVE = old_prebuilt)
+      if (is.na(old_system_lib)) Sys.unsetenv("DUCKDB_R_USE_SYSTEM_LIB") else
+        Sys.setenv(DUCKDB_R_USE_SYSTEM_LIB = old_system_lib)
     })
   }
 

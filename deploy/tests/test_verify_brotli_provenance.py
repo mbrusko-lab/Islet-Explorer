@@ -83,6 +83,20 @@ class DuckDBSourceProvenance(unittest.TestCase):
         self.assertEqual(result["result"], "fail")
         self.assertTrue(any("runtime version" in error for error in errors))
 
+    def test_installer_clears_and_restores_source_bypasses(self):
+        source = (
+            Path(__file__).resolve().parents[1] / "install-duckdb-source.R"
+        ).read_text(encoding="utf-8")
+        variables = {
+            "DUCKDB_R_PREBUILT_ARCHIVE": "old_prebuilt",
+            "DUCKDB_R_USE_SYSTEM_LIB": "old_system_lib",
+        }
+        for name, saved in variables.items():
+            self.assertIn(f'{saved} <- Sys.getenv("{name}"', source)
+            self.assertIn(f'Sys.unsetenv("{name}")', source)
+            self.assertIn(f"if (is.na({saved}))", source)
+            self.assertIn(f"Sys.setenv({name} =", source)
+
 
 if __name__ == "__main__":
     unittest.main()

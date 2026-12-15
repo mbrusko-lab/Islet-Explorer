@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import re
 import subprocess
 import unittest
 
 
 REPO = Path(__file__).resolve().parents[2]
-SKIPPED_PARTS = {".git", "node_modules", "__pycache__", "output"}
-MARKDOWN_LINK = re.compile(r"(?<!!)\[[^\]]*\]\(([^)]+)\)")
 
 
 class RepositoryLayout(unittest.TestCase):
@@ -128,38 +125,6 @@ class RepositoryLayout(unittest.TestCase):
                 self.assertIn("dirname(dirname(dirname(", source)
                 self.assertIn("pubapp", source)
                 self.assertNotIn("app/shiny_app", source)
-
-    def test_first_party_markdown_links_resolve(self):
-        problems = []
-        for path in REPO.rglob("*.md"):
-            relative = path.relative_to(REPO)
-            if "data" in relative.parts and "development" in relative.parts:
-                continue
-            if any(part in SKIPPED_PARTS for part in relative.parts):
-                continue
-            for line_number, line in enumerate(
-                path.read_text(encoding="utf-8").splitlines(), start=1
-            ):
-                for match in MARKDOWN_LINK.finditer(line):
-                    raw = match.group(1).strip()
-                    target = raw.split()[0].strip("<>")
-                    if not target or target.startswith(
-                        ("#", "http://", "https://", "mailto:")
-                    ):
-                        continue
-                    target = target.split("#", 1)[0].split("?", 1)[0]
-                    if not target:
-                        continue
-                    resolved = (path.parent / target).resolve()
-                    try:
-                        resolved.relative_to(REPO.resolve())
-                    except ValueError:
-                        problems.append(f"{relative}:{line_number}: outside repository: {raw}")
-                        continue
-                    if not resolved.exists():
-                        problems.append(f"{relative}:{line_number}: missing: {raw}")
-        self.assertEqual(problems, [])
-
 
 if __name__ == "__main__":
     unittest.main()

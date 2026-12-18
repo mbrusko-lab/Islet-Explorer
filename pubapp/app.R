@@ -33,9 +33,12 @@ app_tabset <- tabsetPanel(id = "tabs",
     )
   },
   # The Viewer is the last tab (owner, 2026-10-21).
-  tabPanel("Viewer",
-    viewer_ui("viewer")
-  )
+  # Hidden when SHOW_VIEWER_TAB=0 (see 00_globals.R); tabsetPanel drops NULL entries.
+  if (SHOW_VIEWER_TAB) {
+    tabPanel("Viewer",
+      viewer_ui("viewer")
+    )
+  }
 )
 
 ui <- fluidPage(
@@ -676,7 +679,7 @@ server <- function(input, output, session) {
                     phenotype_palette_name = palette_name)
 
   # Viewer module
-  viewer_server("viewer", forced_image, reactive(input$tabs))
+  if (SHOW_VIEWER_TAB) viewer_server("viewer", forced_image, reactive(input$tabs))
 
   # Statistics module: wired to Plot module's reactive outputs.
   # NOTE: `raw_df_prezero` (not `raw_df`) — the Statistics tab owns its own

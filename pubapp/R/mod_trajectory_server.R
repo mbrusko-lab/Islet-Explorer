@@ -881,7 +881,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         spread_ties = spread_ties,
         size_by = input$traj_point_size %||% "uniform", point_size = input$traj_point_size_slider %||% 3.7,
         alpha = 1 - (input$traj_alpha %||% 0.4), trend = input$traj_show_trend %||% "by_donor",
-        # 95% CI bands on the LOESS trends (Bodenmiller 2025 Fig 2D/5E convention).
+        trend_method = input$traj_trend_method %||% "binned",
+        # 95% CI bands on the trends (Bodenmiller 2025 Fig 2D/5E convention).
         show_ci = isTRUE(input$traj_trend_ci %||% TRUE), status_cols = donor_colors_reactive(), ink = islet_ink(),
         x_label = traj_pt_axis_title(pt_scale()), x_hover = traj_pt_word(pt_scale()), y_label = y_label,
         # The pseudotime extent is shared with the strip heatmap below (traj_pt_extent()), so the two stay aligned.

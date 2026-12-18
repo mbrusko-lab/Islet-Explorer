@@ -1475,6 +1475,7 @@ spatial_server <- function(id, prepared, palette = reactive(PHENOTYPE_COLORS),
           x = match(sub$cell_type, cell_order) - 1 + status_offset(s), y = sub$z_summary, name = s,
           legendgroup = paste0("status-", s),
           type = "bar", width = 0.8 / length(statuses) * 0.92, text = phenotype_text(sub$cell_type),
+          textposition = "none",
           marker = list(color = dcols[s]),
           error_y = list(
             type = "data",

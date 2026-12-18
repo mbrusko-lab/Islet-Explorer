@@ -2,8 +2,8 @@
 
 Current release and state: [README.md § Current state](../README.md#current-state).
 
-**Current runtime:** `split-runtime-20261207-v1` (image `sha256:919eafe3…`, Node 24.22.3), live in production `split-v33-prod-bd4db94dec53-9b9d8ebd` at
-[Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/) since 2026-12-09. Its image gate passed with no High or Critical findings on 2026-12-07 and again on 2026-12-09 (see the 2026-12-07 section below). The development instance is stopped and masked (since 2026-12-09), and only production runs. The off-campus acceptance run and VM reboot test are not recorded since early November. The dated sections below are remediation records.
+**Current runtime:** `split-runtime-20261218-v1` (image `sha256:e65b341e…`, Node 24.24.0, DuckDB 2.0.1), live in production `split-v33-prod-bd4db94dec53-44911454` at
+[Islet Explorer](https://islet-explorer.rc.ufl.edu/islet-explorer/) since 2026-12-18 18:53 UTC. Its CI image gate passed with no High or Critical findings on 2026-12-18 (see the 2026-12-18 section below). The previous runtime images (`919eafe3`, production until 2026-12-18; `e14329ba`, dev) were deleted from the VM. The development instance is masked with no image, and only production runs. The off-campus acceptance run and VM reboot test are not recorded since early November. The dated sections below are remediation records.
 
 **Production decision, 2026-11-02 (historical):** the owner directed the then-current build to the live production PubApp after its actual data/release/runtime checks passed, with the known DuckDB finding treated as nonblocking through the notice's patch deadline and the fix developed separately for dev. See the [current and historical security policy](../docs/admin/security.md#historical-remediation-window). Production stopped relying on that deferral on 2026-11-05 (the strict-gate runtime was promoted), and the window has expired. Failed reports from before then remain unchanged; data checks and other security findings still apply.
 

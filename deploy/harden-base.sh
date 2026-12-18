@@ -43,11 +43,11 @@ pinned_shrinkwrap_sha256=26493689d712361a7d19c6017bf3d089a37f59c00a2c989a06e6f25
 upstream_sockjs_sha256=f5bc3729f08b2110f34d0196cb2e8b27a305792c4f7e255ac23e60d04795a253
 patched_sockjs_sha256=9c671905f16d61cb1b93c71717b2762266d0f08cf31e2cffc5635b01f7f2af32
 # The source revision's .nvmrc names v24.20.0. Since 2026-11-01 the build uses a later patch
-# release of the same LTS line. Since 2026-12-07 that is v24.22.3, the November 2026 security
-# release (seven High CVEs against v24.22.2, e.g. CVE-2026-126051); see BASE_HARDENING.md.
+# release of the same LTS line. Since 2026-12-18 that is v24.24.0, the December 2026 security
+# release (four High CVEs against v24.22.3, e.g. CVE-2026-143941); see BASE_HARDENING.md.
 upstream_node_version=v24.20.0
-node_version=v24.22.3
-node_sha256=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb
+node_version=v24.24.0
+node_sha256=e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
 node_url=https://nodejs.org/dist/$node_version/node-$node_version-linux-x64.tar.xz
 work_dir=$(mktemp -d /tmp/islet-shiny-build.XXXXXXXX)
 trap 'rm -rf "$work_dir"' EXIT

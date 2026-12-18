@@ -245,6 +245,11 @@ SHOW_INFLAMMATION_TAB <- identical(Sys.getenv("SHOW_INFLAMMATION_TAB", "0"), "1"
 #   SHOW_STATISTICS_TAB=1 in .Renviron  ->  tab reappears
 SHOW_STATISTICS_TAB <- identical(Sys.getenv("SHOW_STATISTICS_TAB", "0"), "1")
 
+# Viewer tab: SHOWN by default. Set SHOW_VIEWER_TAB=0 to hide it (e.g. local
+# serving without the OME-TIFF image assets). Gates both the tabPanel and the
+# viewer_server() call in app.R.
+SHOW_VIEWER_TAB <- !identical(Sys.getenv("SHOW_VIEWER_TAB", "1"), "0")
+
 # ---------------------------------------------------------------------------
 # Trajectory: the single pseudotime definition, and the islet cell-count range.
 # ---------------------------------------------------------------------------
@@ -1737,9 +1742,9 @@ CONTROL_PANEL_CSS <- paste0(
   ".pheno-group-wide .pheno-group-boxes { column-count: 2; column-gap: 14px; } ",
   ".pheno-group-boxes .checkbox { margin: 2px 0; break-inside: avoid; } ",
   ".pheno-group-boxes .checkbox label { overflow-wrap: anywhere; } ",
-  ".pheno-group-head { display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid var(--islet-border); ",
+  ".pheno-group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; border-bottom: 1px solid var(--islet-border); ",
   "margin-bottom: 2px; } ",
-  ".pheno-group-title { font-weight: 600; color: var(--islet-fg-strong); } ",
+  ".pheno-group-title { font-weight: 600; color: var(--islet-fg-strong); min-width: 0; overflow-wrap: anywhere; } ",
   ".pheno-groups-overall { margin-bottom: 4px; } ",
   ".pheno-select-links { font-size: 12px; white-space: nowrap; } ",
   ".pheno-select-links a { color: var(--islet-link); cursor: pointer; } ",

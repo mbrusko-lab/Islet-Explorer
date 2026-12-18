@@ -421,3 +421,22 @@ test_that("the trajectory scatter marks no root, keeps its draw order and ends e
   expect_true(all(grepl("<br>Cells: [0-9]+$", text)))
   expect_identical(.keys(points), plain$link_key[env$islet_umap_order(nrow(plain))])
 })
+
+test_that("binned trend is subject-balanced, masks thin bins and bootstraps over subjects", {
+  env <- .plot_figures_env()
+  set.seed(1)
+  x <- c(runif(40, 0, 1), runif(40, 0, 1), 0.95)
+  donor <- c(rep("A", 40), rep("B", 40), "A")
+  y <- ifelse(donor == "A", 1, 3)
+  w <- ifelse(donor == "A", 1 / 41, 1 / 40)
+  brks <- seq(0, 1, length.out = 6)
+  tr <- env$plot_binned_trend(x, y, w, donor, brks, se = TRUE, B = 200)
+  expect_true(all(tr$donors == 2))
+  expect_true(all(abs(tr$y - 2) < 0.5)) # equal subject weights: near the midpoint of 1 and 3, not the object-count mean
+  expect_true(all(tr$lo <= tr$y & tr$y <= tr$hi))
+  expect_true(all(tr$hi - tr$lo > 1)) # two subjects: the band spans their spread, not the object count
+  # a bin with one subject, or too few objects, is not drawn
+  thin <- env$plot_binned_trend(c(x[1:40], 0.99), c(y[1:40], 3), c(w[1:40], 1), c(donor[1:40], "B"), brks, min_n = 5)
+  expect_true(all(thin$x < 0.8 | thin$donors >= 2))
+  expect_null(env$plot_binned_trend(c(0.1, 0.2, 0.3), c(1, 2, 3), rep(1, 3), c("A", "A", "A"), brks))
+})

@@ -134,6 +134,90 @@ plot_add_loess <- function(p, curve, colour, width, fill = NULL, legendgroup = N
                     legendgroup = legendgroup)
 }
 
+#' Donor-balanced binned trend. Pooled equal-count bins over `x`; in each bin the weighted mean of `y`
+#' (sum(w * y) / sum(w), w = the donor weight, so every donor counts equally). A bin is kept only with at least
+#' `min_n` objects from at least `min_donors` donors, so the line is absent where data are too thin instead of
+#' extrapolated. With `se`, the band is a percentile interval of a donor-level cluster bootstrap: donors are
+#' resampled with replacement (objects stay with their donor) and the bin means recomputed, so the band reflects
+#' the donor-to-donor spread and not the number of objects. `breaks` are shared by all groups of one figure.
+#' Returns x (weighted mean position of the bin), y, lo, hi (NA without `se`), n, donors, or NULL.
+plot_binned_trend <- function(x, y, weights, donor, breaks, min_n = 5, min_donors = 2, se = FALSE, B = 500,
+                              seed = 42) {
+  ok <- is.finite(x) & is.finite(y) & is.finite(weights) & !is.na(donor)
+  x <- x[ok]; y <- y[ok]; w <- weights[ok]; donor <- as.character(donor[ok])
+  nb <- length(breaks) - 1L
+  if (length(x) < 3 || nb < 1) return(NULL)
+  bin <- as.integer(cut(x, breaks, include.lowest = TRUE))
+  keep <- !is.na(bin)
+  x <- x[keep]; y <- y[keep]; w <- w[keep]; donor <- donor[keep]; bin <- bin[keep]
+  ids <- unique(donor)
+  di <- match(donor, ids)
+  cell <- function(v) {
+    m <- matrix(0, length(ids), nb)
+    s <- tapply(v, list(factor(di, seq_along(ids)), factor(bin, seq_len(nb))), sum)
+    m[!is.na(s)] <- s[!is.na(s)]
+    m
+  }
+  sw <- cell(w); swy <- cell(w * y); swx <- cell(w * x)
+  n_obj <- colSums(cell(rep(1, length(x))))
+  n_don <- colSums(cell(rep(1, length(x))) > 0)
+  good <- which(n_obj >= min_n & n_don >= min_donors & colSums(sw) > 0)
+  if (!length(good)) return(NULL)
+  out <- data.frame(x = colSums(swx)[good] / colSums(sw)[good], y = colSums(swy)[good] / colSums(sw)[good],
+                    lo = NA_real_, hi = NA_real_, n = n_obj[good], donors = n_don[good])
+  if (isTRUE(se) && length(ids) >= 2) {
+    islet_with_seed(seed, {
+      boot <- vapply(seq_len(B), function(i) {
+        m <- tabulate(sample.int(length(ids), replace = TRUE), nbins = length(ids))
+        den <- colSums(sw * m)[good]
+        ifelse(den > 0, colSums(swy * m)[good] / den, NA_real_)
+      }, numeric(length(good)))
+      boot <- matrix(boot, nrow = length(good))
+      for (k in seq_along(good)) {
+        v <- boot[k, ]
+        if (sum(is.finite(v)) >= 0.8 * B) {
+          q <- stats::quantile(v, c(0.025, 0.975), na.rm = TRUE, names = FALSE)
+          out$lo[k] <- q[1]; out$hi[k] <- q[2]
+        }
+      }
+    })
+  }
+  out
+}
+
+#' A plot_binned_trend() as a band (when it has one), a line through adjacent supported bins (broken across
+#' unsupported bins) and a marker per bin whose area follows its object count; hover gives the bin's supports.
+plot_add_binned <- function(p, tr, colour, width, fill = NULL, label = NULL, nbins = NULL, bin_index = NULL) {
+  if (is.null(tr) || !nrow(tr)) return(p)
+  gap <- if (is.null(bin_index)) rep(FALSE, nrow(tr)) else c(FALSE, diff(bin_index) > 1)
+  if (!is.null(fill) && any(is.finite(tr$lo))) {
+    seg <- cumsum(gap)
+    for (g in unique(seg)) {
+      b <- tr[seg == g & is.finite(tr$lo), , drop = FALSE]
+      if (nrow(b) < 2) next
+      p <- plotly::add_trace(p, type = "scatter", mode = "lines", x = signif(c(b$x, rev(b$x)), 5),
+                             y = signif(c(b$hi, rev(b$lo)), 5), fill = "toself", fillcolor = fill,
+                             line = list(width = 0), hoverinfo = "skip", showlegend = FALSE)
+    }
+  }
+  # An NA between runs of adjacent supported bins breaks the line over an unsupported gap.
+  at <- rep(seq_len(nrow(tr)), 1L + gap)
+  lx <- tr$x[at]; ly <- tr$y[at]
+  brk <- which(c(head(at, -1) == at[-1], FALSE))
+  lx[brk] <- NA_real_; ly[brk] <- NA_real_
+  p <- plotly::add_trace(p, type = "scatter", mode = "lines", x = signif(lx, 5), y = signif(ly, 5),
+                         line = list(color = colour, width = width), hoverinfo = "skip", showlegend = FALSE,
+                         connectgaps = FALSE)
+  hover <- paste0(if (!is.null(label)) paste0(label, "<br>"), "Donor-balanced bin mean: ", signif(tr$y, 5),
+                  if (any(is.finite(tr$lo))) paste0("<br>95% CI (donor bootstrap): ", signif(tr$lo, 4), " to ",
+                                                    signif(tr$hi, 4)),
+                  "<br>Objects in bin: ", tr$n, "<br>Subjects in bin: ", tr$donors)
+  plotly::add_trace(p, type = "scatter", mode = "markers", x = signif(tr$x, 5), y = signif(tr$y, 5),
+                    marker = list(color = colour, size = 5 + 2.5 * sqrt(tr$n / max(tr$n)) * 2,
+                                  line = list(color = "#FFFFFF", width = 1)),
+                    text = hover, hoverinfo = "text", showlegend = FALSE)
+}
+
 #' A color with an alpha, as plotly wants it.
 plot_rgba <- function(colour, alpha) {
   rgb <- grDevices::col2rgb(colour)[, 1]
@@ -430,7 +514,28 @@ trajectory_scatter_figure <- function(df, o) {
                          marker = list(color = col[ord], size = if (length(size) > 1) size[ord] else size,
                                        opacity = o$alpha %||% 0.6, line = list(width = 0)))
   trend <- o$trend %||% "by_donor"
-  if (identical(trend, "overall")) {
+  if (identical(o$trend_method %||% "loess", "binned") && trend %in% c("overall", "by_donor")) {
+    # Equal-count bins pooled over every object, shared by all groups, so each bin has comparable support.
+    nb <- o$trend_bins %||% 10L
+    brks <- unique(stats::quantile(pt[is.finite(pt)], seq(0, 1, length.out = nb + 1), names = FALSE))
+    donor <- if ("case_id" %in% names(df)) as.character(df$case_id) else as.character(seq_len(n))
+    groups <- if (identical(trend, "overall")) list(all = seq_len(n)) else {
+      status <- as.character(df$donor_status)
+      setNames(lapply(intersect(PLOT_STATUS_LEVELS, unique(status)), function(s) which(status == s)),
+               intersect(PLOT_STATUS_LEVELS, unique(status)))
+    }
+    for (s in names(groups)) {
+      i <- groups[[s]]
+      tr <- plot_binned_trend(pt[i], value[i], weight[i], donor[i], brks, se = isTRUE(o$show_ci))
+      colour <- if (identical(trend, "overall")) o$ink %||% "#000000" else unname(o$status_cols[s])
+      if (is.na(colour)) colour <- "#9d9d9d"
+      idx <- if (is.null(tr)) NULL else as.integer(cut(tr$x, brks, include.lowest = TRUE))
+      p <- plot_add_binned(p, tr, colour, if (identical(trend, "overall")) 2.5 else 2,
+                           fill = plot_rgba(if (identical(trend, "overall")) "#999999" else colour,
+                                            if (identical(trend, "overall")) 0.4 else 0.15),
+                           label = if (identical(trend, "overall")) NULL else paste0("Status: ", s), bin_index = idx)
+    }
+  } else if (identical(trend, "overall")) {
     p <- plot_add_loess(p, plot_loess_curve(pt, value, weight, span = 0.75, se = isTRUE(o$show_ci)),
                         o$ink %||% "#000000", 2.5, fill = "rgba(153,153,153,0.4)")
   } else if (identical(trend, "by_donor")) {

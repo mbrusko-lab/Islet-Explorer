@@ -54,7 +54,10 @@ test_that("the per-status chart has no legend: its groups are on the x axis (own
   env$ISLET_THEME_PALETTE <- list(light = list(paper = "#ffffff"))
   env$islet_theme_mode <- function() "light"
   env$islet_ink <- function() "#000000"
-  d <- rbind(.donor(), transform(.donor(), case_id = "112", donor_status = "ND", islets = 40))
+  # Assign rather than transform(): R < 4.4 transform() renames `singles_CHGAplus_hormone-negative`.
+  nd <- .donor()
+  nd$case_id <- "112"; nd$donor_status <- "ND"; nd$islets <- 40
+  d <- rbind(.donor(), nd)
   d$donor_status <- factor(d$donor_status, levels = c("ND", "Aab+", "T1D"))
   p <- plotly::plotly_build(env$object_counts_plot(d, "islets", c(ND = "#111111", "Aab+" = "#222222")))$x
   expect_false(isTRUE(p$layout$showlegend))

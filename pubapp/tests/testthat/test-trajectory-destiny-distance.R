@@ -31,7 +31,13 @@ test_that("a destiny fit with no ND anatomical islet records the frozen referenc
 
   env$.barlow_cache <- new.env(parent = emptyenv())
   get_clusters <- env$barlow_features
-  env$barlow_features <- function() transform(get_clusters(), object_class = "Islet")
+  # Assign rather than transform(): R < 4.4 transform() renames non-syntactic columns such as
+  # `n_core_Beta cell`, which would make every object ineligible.
+  env$barlow_features <- function() {
+    d <- get_clusters()
+    d$object_class <- "Islet"
+    d
+  }
   fit <- env$compute_barlow_pseudotime(1)
   expect_equal(nrow(fit), 120L)
   expect_equal(fit$pseudotime[fit$islet_id == attr(fit, "root_islet_id")], 0)

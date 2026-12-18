@@ -250,6 +250,29 @@ One check did not pass. A separate wait for every bound output to finish renderi
 out after 300 s, although the session stayed connected throughout. That wait is not part
 of the release checks. For the 2026-12-09 releases (dev is masked) the checks were a loopback smoke test on the VM plus the local `check-app` runs, 37/37 standard and 54/54 expanded.
 
+## 2026-12-18: Node 24.24.0 (UFRC request 86262 follow-up)
+
+UFRC request 86262 (2026-12-14) reported the production image `919eafe3…` overdue on the
+CISA KEV deadline for CVE-2026-111497 in DuckDB 1.5.2, which the DuckDB 2.0.1 source build
+(`deploy/duckdb-lock.json`) resolves. The `main` image built by CI on 2026-12-15
+(`sha256:d0f4c991…`, commit `a3e4ac1`) passed the gate with that day's Grype database:
+DuckDB 2.0.1, Brotli decoder error -17, no High or Critical findings.
+
+Rescanning that image's SBOM on 2026-12-18 with the Grype database built that day found six
+High findings published after the CI scan:
+
+- Node 24.22.3 (`/opt/shiny-server/ext/node/bin/node`): CVE-2026-143941, -143942, -143943
+  and -143948, fixed in the 24.24.0 security release;
+- Ubuntu `login`/`passwd` 1:4.13+dfsg1-4ubuntu3.2: CVE-2026-150246, fixed in
+  1:4.13+dfsg1-4ubuntu3.4 (2026-12-16). The final stage's `apt-get upgrade` picks this up
+  on rebuild; only the new image scan establishes closure.
+
+The build now uses Node v24.24.0, the newest release of the 24 LTS line marked as a security
+release. Its `node-v24.24.0-linux-x64.tar.xz` SHA-256 was taken from the official
+[checksum list](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) and matched a download. It
+bundles npm 11.21.3 (previously 11.19.1); the build still installs from the unchanged
+pinned lock with `npm ci`, and both upstream test tiers must pass on the new Node.
+
 ## Original base review
 
 The inspected `rocker/shiny:4.5.1` base contained Shiny Server 1.5.24.1034,
@@ -285,7 +308,8 @@ Locked inputs in [`harden-base.sh`](harden-base.sh):
 | Input | URL and SHA-256 |
 |---|---|
 | Upstream source | `https://api.github.com/repos/rstudio/shiny-server/tarball/ae268b685b234b3a97a33bf6caa28e6d395cb232`; `4a1d74aa4e2c266f4aaa04198132a017cb8b1e07ef766d163f7dec5d9dc17a62` |
-| Node v24.22.3, Linux x64 (since 2026-12-07; SHA-256 `4f2b175a…66fcfb`, full value and URL in `harden-base.sh`) | see `harden-base.sh` |
+| Node v24.24.0, Linux x64 (since 2026-12-18; SHA-256 `e18f625c…16dde17`, full value and URL in `harden-base.sh`) | see `harden-base.sh` |
+| Node v24.22.3, Linux x64 (2026-12-07 to 2026-12-18) | `https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz`; `4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb` |
 | Node v24.22.2, Linux x64 (2026-11-01 to 2026-12-07; upstream's `.nvmrc` names v24.20.0) | `https://nodejs.org/dist/v24.22.2/node-v24.22.2-linux-x64.tar.xz`; `48cc0e21e048790e54c0cf5749c2725005313d652651c40b7a21feb9697aaf75`, verified against the [official checksum list](https://nodejs.org/dist/v24.22.2/SHASUMS256.txt) |
 | Node v24.20.0, Linux x64 (until 2026-11-01) | `https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz`; `2f2c0da162318f0de47665410c7c8c2ed3d36c8f3105de4bbc61176c70a7cbf2`, verified against the [official checksum list](https://nodejs.org/dist/v24.20.0/SHASUMS256.txt) |
 

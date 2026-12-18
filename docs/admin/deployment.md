@@ -11,12 +11,13 @@ This document describes the production deployment model and release procedure fo
 
 ## Current production record
 
-- Active release: `split-v33-prod-bd4db94dec53-9b9d8ebd` (activated 2026-12-09 23:24 UTC)
-- App: `9b9d8ebd`
+- Active release: `split-v33-prod-bd4db94dec53-44911454` (activated 2026-12-18 18:53 UTC; runtime change for UFRC request 86262)
+- App: `44911454`
 - Data: `v33-data-20261209-bd4db94dec53` (v33 generation9, schema 5)
-- Runtime: `split-runtime-20261207-v1`
-- Rollback: `split-v33-prod-bd4db94dec53-f144c8f4`
-- Activation record: `docs/admin/release-records/production-activation-2026-12-09.json`
+- Runtime: `split-runtime-20261218-v1` (image `sha256:e65b341e…`; DuckDB 2.0.1, Node 24.24.0)
+- Rollback: none without a rebuild. The earlier runtime images (`919eafe3`, `e14329ba`) carry DuckDB 1.5.2 and were deleted from the VM; do not restore them.
+- Development instance: masked, no image.
+- Activation record: `docs/admin/release-records/production-activation-2026-12-18.json`
 
 This page is the command-level release overview. Script-specific environment settings and validated historical records live beside the relevant scripts in `deploy/`; image security requirements are in [Runtime security](security.md).
 

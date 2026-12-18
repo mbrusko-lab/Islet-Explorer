@@ -1,0 +1,18 @@
+{
+  "release": "split-v33-prod-bd4db94dec53-44911454",
+  "change_kind": "runtime",
+  "reason": "UFRC request 86262: CVE-2026-111497 (CISA KEV) in DuckDB 1.5.2; also Node 24.22.3 and Ubuntu shadow High findings published 2026-12-16/17",
+  "descriptor_sha256": "52cda050c7796a412f6bb13578ed411ad857225c4e329a2ec59e2b6e8c3fa841",
+  "production_state_sha256": "87c3cc8c2d4ef1c137c3aef600c32ceb32e134466a14000a22c25a00c6ee38f9",
+  "app_commit": "44911454863e5b62a392286b9424c48b79fc4bb2",
+  "app_manifest_sha256": "f922b08f83272bab8c232c6be49fb404d56223c73e1653ae637fedae86b3d4ae",
+  "runtime": "split-runtime-20261218-v1",
+  "image_ref": "sha256:e65b341e6db50ee377600bbf1326e460a77e0fbdd58e8375b7f7f856010eaa8d",
+  "image_gate": "PubApps Image Build and Security Gate run 50344339202: pass-no-high-or-critical, scanned 2026-12-18T17:35:16Z, Grype DB built 2026-12-18T06:20:06Z; DuckDB 2.0.1, Node 24.24.0, Brotli decoder -17",
+  "data_id": "v33-data-20261209-bd4db94dec53",
+  "activation_started_at": "2026-12-18T18:50:55Z",
+  "activated_at": "2026-12-18T18:53:04Z",
+  "previous_release": "split-v33-prod-bd4db94dec53-9b9d8ebd",
+  "rollback": "None available without a rebuild. At the owner's direction the previous production image (sha256:919eafe3) and the dev image (sha256:e14329ba) were deleted from the VM after verification; both carry DuckDB 1.5.2 and must not be restored. islet-explorer-dev remains masked with no image.",
+  "evidence": "/pubapps/maigan/islet-explorer/incoming/split-v33-prod-bd4db94dec53-44911454-evidence"
+}

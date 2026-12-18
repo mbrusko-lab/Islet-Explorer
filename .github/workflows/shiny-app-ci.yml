@@ -96,13 +96,16 @@ jobs:
           set -euo pipefail
           cd "${RUNNER_TEMP}"
           repo=https://packagemanager.posit.co/cran/2026-06-01/bin/linux/noble-x86_64/4.3/src/contrib
+          # Posit rebuilt the gtable 0.3.6 and scales 1.4.0 binaries in this snapshot on
+          # 2026-12-15 (DESCRIPTION Built: 22:07 UTC). Both are pure R; every namespace
+          # object of the rebuilds matched a CRAN source install before re-pinning.
           while read -r checksum archive; do
             curl --fail --location --retry 3 --output "$archive" "$repo/$archive"
             printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check
             R CMD INSTALL --library="${R_LIBS_USER}" "$archive"
           done <<'PACKAGES'
-          774bafe1aa433b9be5649e6ce169287d011892a29f089f51b1273d793c011fc0  gtable_0.3.6.tar.gz
-          769bb1166b921f55caece0ede48299889fadaaf435eb1478264fb9a474d3fe16  scales_1.4.0.tar.gz
+          d27bcfb9ee476f14f2099a7b908789573d07433dc9837f25a75b35d0401d1cd8  gtable_0.3.6.tar.gz
+          b91f7ec153434363ea66c5623dd3e5af3fff109389891c03678c3d4dfc9e4fc0  scales_1.4.0.tar.gz
           f81f2e8f3f4a0f1af7446f941d8d58ca61a69ffb3f9d9bec36c399f8542bed09  S7_0.2.2.tar.gz
           4a038be98ca0ce5f9c7bfb0fb377cfeb8583d67989c8cc55fd62ad8483eb33cb  ggplot2_4.0.3.tar.gz
           e4fe8162f6f809b2aa8aa1f89ac7604b3809586a1f11f1a50fb87e3816b45db0  plotly_4.12.0.tar.gz

@@ -1,4 +1,4 @@
-testthat::test_that("both PAGA panels can use reproducible bounded placement in which no row is pinned", {
+testthat::test_that("both PAGA panels can use reproducible bounded placement in which only the root is pinned", {
   source(.find_source("R/paga_layout.R"), local = TRUE)
   d <- data.frame(islet_id = paste0("object", 1:6),
                   fa_1 = c(0, 0, 0, 0.07, 5, 10), fa_2 = c(2, 2, 2, 2, 3, 5))
@@ -12,9 +12,12 @@ testthat::test_that("both PAGA panels can use reproducible bounded placement in 
   testthat::expect_false(anyDuplicated(p[c("display_fa_1", "display_fa_2")]) > 0L)
   shuffled <- paga_display_positions(d[c(6:1), ])
   testthat::expect_identical(shuffled[match(p$islet_id, shuffled$islet_id), ], p)
-  # A root column of another fit changes no position.
+  # The root of the fit keeps its position, and the marks around it still separate within the bound.
   rooted <- paga_display_positions(cbind(d, is_dpt_root = c(TRUE, rep(FALSE, 5))))
-  testthat::expect_identical(rooted[names(p)], p)
+  move <- sqrt((rooted$display_fa_1 - d$fa_1)^2 + (rooted$display_fa_2 - d$fa_2)^2)
+  testthat::expect_identical(move[1], 0)
+  testthat::expect_lte(max(move), 0.02 * diff(range(d$fa_1)) + 1e-10)
+  testthat::expect_false(anyDuplicated(rooted[c("display_fa_1", "display_fa_2")]) > 0L)
 })
 
 testthat::test_that("a dense group of coincident marks is spread within the 2 % bound, in any row order", {

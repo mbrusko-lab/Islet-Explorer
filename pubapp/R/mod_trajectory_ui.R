@@ -8,14 +8,8 @@ trajectory_linked_plotly <- function(output_id, height) {
 
 trajectory_ui <- function(id) {
   ns <- NS(id)
-  # The registered analysis of this data root, or NULL. Its provenance record names the tested fractions.
+  # The registered cohort tables of this data root, or NULL. They hold the composition UMAP of the fitted objects.
   analysis <- workbook_analysis()
-  ready <- analysis$ready
-  n_donors <- suppressWarnings(as.integer(ready$n_donors %||% NA)[1])
-  donor_share <- if (!is.na(n_donors) && n_donors > 0) sprintf("Every subject is 1/%d of the axis", n_donors)
-                 else "Every subject has the same share of the axis"
-  # Public names of the nine input classes.
-  class_label <- function(class) unname(phenotype_text(class))
   linked_help <- tags$p(tags$strong("Linked plots."),
     " Hover over an object in either UMAP or the pseudotime scatter to highlight it in all three. Click to select it",
     " and open its segmentation map; Clear selection (Data controls) releases it. An object selected on the Plot",
@@ -31,25 +25,21 @@ trajectory_ui <- function(id) {
         phenotype_rules_button("show_phenotype_rules_traj"),
         tags$p("Data controls choose what is plotted. Click the panel's title to open or close it. The",
                " heatmap and PAGA cards keep their own selectors."),
-        tags$p(tags$strong("Fitted objects."),
-               " The axis holds complete islets and clusters with at least one typed intra β cell and at least one",
-               " measured peri cell. The status line gives the count and each subject's share of the axis."),
-        tags$p(tags$strong("Comparing subjects."), paste0(
-               " ", donor_share, ", whatever its number of objects. Trend lines and the strips under the scatter",
-               " use the same subject weights. Pseudotime by subject shows each subject's distribution and the share of",
-               " its eligible objects that are on the axis.")),
+        tags$p(tags$strong("Fitted objects."), sprintf(paste0(
+               " Every complete islet and cluster with %d or more intra cells and at least one measured peri cell,",
+               " whatever its class, as in Barlow et al. 2024. An object does not need a β cell. The Endocrine",
+               " objects selector of the other tabs does not change the fit."), TRAJ_MIN_CELLS)),
         tags$p(tags$strong("Y axis."),
                " Cell-type ratio is log(1 + cells / intra endocrine cells), with peri meaning 0–20 µm. Marker",
-               " expression is the mean of the object's intra cells on the cohort marker scale (0-1). Neither is",
-               " tested against the score."),
+               " expression is the mean of the object's intra cells on the cohort marker scale (0-1)."),
         cell_typing_help(),
         unclassified_help_ui()),
-      # The status line reports the eligible objects, the objects on the axis and each donor's share.
+      # The status line reports the endocrine objects, the fitted objects and the subjects.
       uiOutput(ns("traj_status")),
       control_grid(columns = 3,
         control_group("Measure",
-          # Y-axis measure: the fraction a registered feature test is about, the cell-type ratio
-          # log(1 + cells / intra endocrine cells), or the mean marker expression of the intra cells.
+          # Y-axis measure: the cell-type ratio log(1 + cells / intra endocrine cells), or the mean marker
+          # expression of the intra cells.
           # No "Cell-type fraction" choice (owner, 2026-12-09); Cell-type ratio is the default.
           selectInput(ns("traj_y_mode"), "Y axis",
                       choices = c("Cell-type ratio (log1p per intra endocrine cell)" = "ratio",
@@ -75,16 +65,15 @@ trajectory_ui <- function(id) {
           tags$p("View controls change how the pseudotime scatter and the UMAPs are drawn. Click the panel's title",
                  " to open or close it."),
           tags$p(tags$strong("Pseudotime scale."),
-                 " Subject-balanced percentile runs from 0 to 1 with every subject counting equally. Score is the value",
-                 " the percentile is taken from; 0 is the ND mean."),
+                 " Rank-normalized spreads the fitted objects evenly from 0 to 1. Raw DPT keeps the diffusion distances."),
           tags$p(tags$strong("Trend lines."),
-                 " LOESS fits, overall or per subject status, weighted so that every subject counts equally, with an",
-                 " optional 95% confidence band.")),
+                 " LOESS fits, overall or per subject status, weighted by log(1 + cells), with an optional 95%",
+                 " confidence band. Subjects with more fitted objects have more influence.")),
         control_grid(columns = 3,
           control_group("Pseudotime and trends",
             selectInput(ns("pt_scale"), "Pseudotime scale",
-                       choices = BALANCED_PT_SCALES,
-                       selected = "percentile"),
+                       choices = TRAJ_PT_SCALES,
+                       selected = "rank"),
             selectInput(ns("traj_show_trend"), "Trend lines",
                        choices = c("None" = "none",
                                    "Overall" = "overall",
@@ -125,56 +114,31 @@ trajectory_ui <- function(id) {
       )
     ),
     fluidRow(class = "trajectory-overview-row",
-      # Left card: the scatter, the three status strips and the registered test of the selected class.
+      # Left card: the scatter and the three status strips.
       column(7,
         div(class = "card trajectory-controls trajectory-main-card", style = "padding: 15px;",
           card_title_help("Pseudotime", help = list(
             tags$p("Each fitted object's selected value against pseudotime. The three strips below use the same 25 bins.",
-                   " Each row shows how that disease status's subject weight is spread along the axis, with every subject",
-                   " counting equally; hover for the share and the object count in each bin."),
-            tags$p(tags$strong("Pseudotime."), paste0(
-                   " Each object gets a score from nine cell fractions in two halves. Endocrine half, intra: ",
-                   class_label("Beta cell"), " share (lower = higher pseudotime) and ", class_label("Alpha cell"), ", ",
-                   class_label("Delta cell"), " and ", class_label("CHGA+ hormone-negative"),
-                   " shares (higher = higher pseudotime) of the typed intra endocrine cells. Immune half, intra + peri (0–20 µm): ",
-                   class_label("CD8a Tcell"), ", ", class_label("CD4 Tcell"), ", ", class_label("B cell"), ", ",
-                   class_label("Macrophage_LGALS3+"), " and ", class_label("Macrophage_LGALS3-"),
-                   " as fractions of all cells (higher = higher pseudotime).")),
-            tags$p(tags$strong("Comparison set."),
-                   " Each fraction is ranked among ND objects of similar size: the 200 ND objects nearest in cell",
-                   " count and intra area, taken from the other ND subjects when the object is itself ND. An object",
-                   " with one to three intra endocrine cells has its endocrine fractions ranked among ND objects",
-                   " with the same endocrine count. Every ND subject carries the same weight."),
-            tags$p(tags$strong("Normal score."),
-                   " The rank is expressed as a percentile and converted to the matching value of a standard normal",
-                   " curve, so the nine fractions share one scale. In each half the signed values are added and",
-                   " scaled. The score is the mean of the two halves; 0 is the ND mean."),
-            tags$p("Pseudotime is the percentile of the score among the fitted objects with every subject counting",
-                   " equally. There is no root object. Diagnosis is used once, to name the ND reference subjects."),
+                   " Each row shows how that disease status's fitted objects are spread along the axis; hover for the",
+                   " share and the object count in each bin."),
+            tags$p(tags$strong("Pseudotime."),
+                   " Diffusion pseudotime (scanpy DPT) on each object's cell make-up, after Barlow et al. 2024:",
+                   " log(1 + cells / intra endocrine cells) for each cell class, with summed nerve, lymphatic and",
+                   " vessel overlaps. Endocrine classes are counted in the intra region only and exocrine cells in",
+                   " the peri region (0–20 µm) only; macrophages enter as Gal3⁺ and Gal3⁻. Objects are joined to",
+                   " their 15 nearest neighbours by cosine distance."),
+            tags$p(tags$strong("Root."),
+                   " Pseudotime is the diffusion distance from one ND islet, marked with a star. It is the ND islet",
+                   " nearest the end of the diffusion map chosen by its shape and the number of subjects there."),
             tags$p(tags$strong("Reading it."), paste0(
-                   " The score is a cross-sectional ordering. Each subject contributed tissue at a single time point,",
-                   " and chronology is unknown. ", class_label("Beta cell"), " share is half of the score, so its",
-                   " trend along the axis is built in. One cell can move a small object far: hover shows each",
-                   " object's largest one-cell shift and marks objects with one or two intra endocrine cells and",
-                   " objects outside the ND size range. Tied points are spread for visibility; clear Spread tied",
-                   " points to see exact positions.")),
-            tags$p(tags$strong("Partial correlation."),
-                   " For the selected class the line under the plot reports, inside each subject, the correlation",
-                   " between the class fraction (ranked against ND objects of the same size) and the score after",
-                   " removing what log cell count and log intra area explain. Subjects are the replicates: the median",
-                   " over subjects, the number of subjects with the same sign, a Wilcoxon signed-rank p and a",
-                   " Benjamini–Hochberg q. An input class is compared with the other half of the score only."),
+                   " The order is cross-sectional. Each subject contributed tissue at a single time point, and",
+                   " chronology is unknown. ", unname(phenotype_text("Beta cell")), " and the other cell classes are",
+                   " inputs, so their trends along the axis are partly built in. Tied points are spread for",
+                   " visibility; clear Spread tied points to see exact positions.")),
             linked_help,
             unclassified_help_ui())),
           trajectory_linked_plotly(ns("traj_scatter"), height = 850),
-          plotlyOutput(ns("traj_heatmap"), height = 112),
-          # The registered test of the selected class, and every registered test as a CSV. The button stays
-          # on the page in every Y-axis mode.
-          div(style = "display: flex; align-items: flex-start; gap: 12px; margin-top: 8px;",
-            div(style = "flex: 1; min-width: 0; font-size: 14px; line-height: 1.4; color: var(--islet-fg);",
-              textOutput(ns("traj_feature_stats"))),
-            downloadButton(ns("dl_feature_tests_csv"), "Download feature tests CSV",
-                           class = "btn-sm btn-outline-secondary"))
+          plotlyOutput(ns("traj_heatmap"), height = 112)
         )
       ),
       # Keep the UMAP and pseudotime cards in one row; segmentation gets its own
@@ -186,7 +150,7 @@ trajectory_ui <- function(id) {
                    " These panels use the saved layout shown on the Spatial tab. The composition embedding uses",
                    " each object's intra endocrine proportions (Beta, Alpha, Delta and CHGA⁺ hormone-negative).",
                    " Objects with a pseudotime and no saved coordinates still appear in the scatter and PAGA.",
-                   if (is.null(analysis)) " The upper UMAP shows subject status and the lower UMAP shows the selected feature." else " Choose disease group, subject ID, final Leiden cluster, calibrated intra area (µm²) or one of the four fitted fractions for each panel. Each fraction uses all four typed intra endocrine populations as its denominator. Hover shows each object's pseudotime and score."),
+                   if (is.null(analysis)) " The upper UMAP shows subject status and the lower UMAP shows the selected feature." else " Choose disease group, subject ID, final Leiden cluster, calibrated intra area (µm²) or one of the four endocrine fractions for each panel. Each fraction uses all four typed intra endocrine populations as its denominator. Hover shows each object's pseudotime."),
             linked_help,
             unclassified_help_ui())),
           tags$p(textOutput(ns("traj_umap_coverage"), inline = TRUE)),
@@ -221,7 +185,7 @@ trajectory_ui <- function(id) {
       column(12,
         div(class = "card", style = "padding: 15px; margin-bottom: 20px;",
           card_title_help("Multi-Feature Heatmap", style = "color: var(--islet-heading); margin: 0 0 8px;",
-            help = list(tags$p("The pseudotime scale shown is cut into equal bins; each row is a feature's subject-weighted",
+            help = list(tags$p("The pseudotime scale shown is cut into equal bins; each row is a feature's",
                                " bin means, standardized across bins and clipped at ±2.5."),
                         unclassified_help_ui())),
           fluidRow(
@@ -237,19 +201,17 @@ trajectory_ui <- function(id) {
         )
       )
     ),
-    # ---- Display graph of the two half-scores (PAGA-initialised force-directed layout) ----
-    # Two panels draw the registered layout, each with its own color choice. The layout is read on request.
+    # ---- PAGA force-directed layout of the fitted graph ----
+    # Two panels draw one fitted layout, each with its own color choice. The layout is drawn on request.
     fluidRow(
       column(12,
         div(class = "card paga-comparison-card", style = "padding: 15px; margin-bottom: 20px; overflow: visible;",
           card_title_help("PAGA Force-Directed Layout",
             style = "color: var(--islet-heading); margin: 0 0 8px;",
-            help = list(tags$p("A PAGA-initialised force-directed layout of a 15-nearest-neighbour graph on the two",
-                               " half-scores (Leiden resolution 1). It draws the two halves of the score in two",
-                               " dimensions. It does not order the objects and is not evidence for the score. The axes",
-                               " have no units."),
-                        tags$p("Nearby markers are shifted by up to 2% of the longest fitted axis span for readability. Both panels use the same shifts, and the CSV includes the fitted and displayed positions."),
-                        tags$p("Choose a subject characteristic under Color by to see its recorded value across the layout. Each islet inherits its subject’s value. For numeric gradients, gray points have a missing, inapplicable, or censored value; hover for details."),
+            help = list(tags$p("The PAGA-initialised ForceAtlas2 layout of the 15-nearest-neighbour graph the pseudotime is",
+                               " fitted on (Leiden resolution 1), after Barlow et al. 2024. Each point is one fitted",
+                               " object. The axes have no units."),
+                        tags$p("Nearby markers are shifted by up to 2% of the longest fitted axis span for readability. The DPT root is ringed and stays in place. Both panels use the same shifts, and the CSV includes the fitted and displayed positions."),
                         tags$p("Hover over an object to highlight it in both PAGA panels and the other linked plots. Click to open its segmentation map."),
                         unclassified_help_ui())),
           checkboxInput(ns("paga_show_layout"), "Show PAGA layout",
@@ -266,7 +228,7 @@ trajectory_ui <- function(id) {
           fluidRow(
             column(6,
               selectInput(ns("paga_color_by"), "Color by", choices = PAGA_COLOR_CHOICES,
-                          selected = "pseudotime", width = "100%"),
+                          selected = "pseudotime_raw", width = "100%"),
               plotlyOutput(ns("paga_layout"), height = 710)
             ),
             column(6,
@@ -282,6 +244,13 @@ trajectory_ui <- function(id) {
         )
       )
     ),
-    workbook_view_ui(ns("workbook"), "trajectory")
+    if (!is.null(analysis)) workbook_card(
+      "Pseudotime by subject",
+      p(sprintf(paste0("Each box is one subject's fitted objects and the marker is the subject median. The percentage under each ",
+                       "subject is the share of its endocrine objects that are in the fit (%d or more intra cells)."), TRAJ_MIN_CELLS)),
+      plotlyOutput(ns("fit_subjects_plot"), height = "470px"),
+      downloadButton(ns("dl_fit_objects"), "Download fitted objects", class = "btn-sm btn-outline-secondary"),
+      downloadButton(ns("dl_fit_subjects"), "Download subject summaries", class = "btn-sm btn-outline-secondary")
+    )
   )
 }

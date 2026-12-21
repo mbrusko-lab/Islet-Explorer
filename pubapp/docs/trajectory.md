@@ -4,6 +4,15 @@ Current release and state: [README.md § Current state](../../README.md#current-
 
 # Phenotype counts and structural overlap in the islet trajectory
 
+> **Development build `dev/ten-cell-trajectory` (2026-12-21).** The Trajectory tab of this build does not show the
+> registered score described below. It shows the earlier diffusion pseudotime (scanpy DPT with its PAGA layout),
+> fitted at startup on the production data release: every complete islet and cluster with `TRAJ_MIN_CELLS` = 10 or
+> more intra cells and a measured peri cell, with no β-cell requirement. On `v33-data-20261209-bd4db94dec53` that is
+> 1,278 objects of 20 subjects, rooted at `6539_Islet_49`. The values are a new fit, not those shown in November
+> 2026. `trajectory_fitted()` in `R/paga_layout.R` is the only source. When the fit fails, the tab says so and shows
+> no substitute. The Viewer tab is hidden unless `SHOW_VIEWER_TAB=1`. `deploy/browser/check-app.mjs` and
+> `check-trajectory-links.mjs` test the registered score and do not apply to this tab.
+
 *Historical since 2026-12-04. Two graph fits preceded the current axis and are retired where a dataset registers `nd_reference_balanced_percentile`: the root-based v33 fit, whose inputs are described first, and the peri-only cosine fit of dataset `v33-data-20261204-844c1d31205a`, described after it. The current axis is in [section 13](#13-nd-referenced-balanced-pseudotime-method-and-december-4-registration-2026-12-04).*
 
 Each retained phenotype contributes its count and three sums of cell-outline overlap fractions, one each for nerve, lymphatic and blood-vessel structures. The fit pools each measurement across its eligible regions and applies log1p(total / max(intra endocrine count, 1)). The v28 data supply 16 phenotype counts and 48 overlap measurements. Earlier data with 14 counts supplied 42 overlap measurements. Area and peri protein expression are held out.

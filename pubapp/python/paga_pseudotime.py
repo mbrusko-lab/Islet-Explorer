@@ -40,7 +40,7 @@ N_NEIGHBORS = 15
 METRIC = "cosine"
 LEIDEN_RESOLUTION = 1.0
 N_DIFFMAP_COMPS = 10
-DEFAULT_MIN_CORE_CELLS = 1
+DEFAULT_MIN_CORE_CELLS = 10
 
 # ---------------------------------------------------------------------------
 # Graph inputs: the current typing format (owner, 2026-11-18)
@@ -248,14 +248,8 @@ def _context(min_cells, max_cells, object_classes=None):
         _FEATURES = pd.read_csv(path)
     b = _FEATURES
     n = b["total_cells_core"]
-    if "n_core_Beta cell" in b:
-        beta_detected = pd.to_numeric(b["n_core_Beta cell"], errors="coerce").ge(1)
-    elif "core_Beta cell" in b:
-        # Legacy exports stored log1p(beta count / intra endocrine cells).
-        beta_detected = pd.to_numeric(b["core_Beta cell"], errors="coerce").gt(0)
-    else:
-        return {"error": "The trajectory requires an intra beta-cell count or a measured beta-cell abundance."}
-    sel = (n >= mc) & beta_detected
+    # Size is the only cell-count rule. An object without a typed beta cell stays in the fit.
+    sel = n >= mc
     if "paired_regions_measured" in b:
         sel &= b["paired_regions_measured"].eq(True)
     for field in ("n_endocrine_core", "total_cells_peri"):
@@ -317,7 +311,7 @@ def _context(min_cells, max_cells, object_classes=None):
 
 
 ROOT_POLICY = "nd_after_geometric_endpoint"
-ROOT_METHOD = "Nearest ND anatomical islet to the donor-weighted representative of the selected diffusion endpoint"
+ROOT_METHOD = "Nearest ND anatomical islet to the subject-weighted representative of the selected diffusion endpoint"
 
 
 def _geometric_references(dm, eigenvalues, inv, sub):

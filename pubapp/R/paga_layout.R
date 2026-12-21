@@ -1,23 +1,76 @@
-# ---------------------------------------------------------------------------
-# The registered trajectory and its two-dimensional layout
-# ---------------------------------------------------------------------------
+# The fitted trajectory and its two-dimensional layout
 #
-# The app shows registered values only. trajectory_registered() returns the registered pseudotime of every fitted
-# object and, when asked, the registered display graph: its clusters and its PAGA-initialised ForceAtlas2
-# positions. paga_result() is that layout as the two PAGA panels draw it. Neither starts a fit.
-#
-# The display graph draws the two half-scores of the registered score in two dimensions. It does not order the
-# objects and is not evidence for the score.
+# The Trajectory tab shows a diffusion pseudotime (scanpy DPT) and its PAGA-initialised ForceAtlas2 layout, fitted
+# once per process on the objects with TRAJ_MIN_CELLS or more intra cells. trajectory_fitted() returns the
+# pseudotime of every fitted object and, when asked, the layout. paga_result() is that layout as the two PAGA
+# panels draw it. trajectory_registered() reads the registered balanced score, which this tab does not show.
 
 #' The registered pseudotime of every fitted object (workbook_default_graph()), with the clusters and positions of
-#' the display graph when `layout` is TRUE. NULL when the app serves no registered analysis. The app has no other
-#' source of pseudotime or layout.
+#' the display graph when `layout` is TRUE. NULL when the app serves no registered analysis.
 trajectory_registered <- function(layout = FALSE) {
   if (!exists("workbook_default_graph", mode = "function")) return(NULL)
   workbook_default_graph(1, Inf, NULL, layout = isTRUE(layout))
 }
 
-# Move only overlapping display markers, each by at most 2 % of the longer axis span. Any row can move. The
+#' The fitted pseudotime of every object with TRAJ_MIN_CELLS or more intra cells, with the clusters and positions of
+#' the PAGA layout when `layout` is TRUE. `pseudotime_raw` is the diffusion distance from the root, scaled 0 to 1.
+#' `pseudotime` is its rank among all fitted objects, (rank - 0.5) / n, so it does not depend on what is plotted.
+#' NULL when the fit is unavailable. No other pseudotime is put in its place.
+trajectory_fitted <- function(layout = FALSE) {
+  d <- if (isTRUE(layout)) compute_paga_layout(TRAJ_MIN_CELLS, Inf) else compute_scanpy_pseudotime(TRAJ_MIN_CELLS, Inf)
+  if (!is.data.frame(d) || !nrow(d) || !all(is.finite(d$pseudotime))) return(NULL)
+  d$pseudotime_raw <- d$pseudotime
+  d$pseudotime <- (rank(d$pseudotime_raw, ties.method = "average") - 0.5) / nrow(d)
+  d$case_id <- sub("_.*$", "", d$islet_id)
+  d$is_dpt_root <- .paga_root_mask(d$object_uuid, d$islet_id, attr(d, "root_uuid"), attr(d, "root_islet_id"))
+  attr(d, "engine") <- "scanpy diffusion pseudotime"
+  attr(d, "n_fitted") <- nrow(d)
+  attr(d, "n_donors") <- length(unique(d$case_id))
+  d
+}
+
+#' The object table's rows of the fitted objects, with the fitted values in place of the registered ones. The
+#' columns that belong to the registered score are dropped. An object missing from the table stops the call.
+trajectory_fit_objects <- function(fit, objects) {
+  if (!is.data.frame(fit) || !is.data.frame(objects)) return(NULL)
+  row <- match(fit$object_uuid, objects$object_uuid)
+  if (anyNA(row)) stop("A fitted object is not in the object table.", call. = FALSE)
+  keep <- c("object_uuid", "case_id", "donor_status", "object_key", "object_class", "total_cells_core",
+            "total_cells_peri", "area_um2", "leiden_cluster", "umap1", "umap2", "frac_alpha", "frac_beta",
+            "frac_delta", "frac_chga", "n_intra_beta", "n_typed_intra_endocrine")
+  out <- objects[row, intersect(keep, names(objects)), drop = FALSE]
+  if (any(paste(out$case_id, out$object_key, sep = "_") != fit$islet_id)) {
+    stop("A fitted object differs from its row of the object table.", call. = FALSE)
+  }
+  out$pseudotime_rank <- fit$pseudotime
+  out$pseudotime_raw <- fit$pseudotime_raw
+  out$is_dpt_root <- fit$is_dpt_root
+  rownames(out) <- NULL
+  out
+}
+
+#' One row per subject of the object table: its fitted objects, their pseudotime quartiles and the share of its
+#' objects that are fitted. A subject without a fitted object keeps its row with missing summaries.
+trajectory_fit_subjects <- function(fitted, objects) {
+  if (!is.data.frame(fitted) || !is.data.frame(objects)) return(NULL)
+  subjects <- unique(data.frame(case_id = as.character(objects$case_id), donor_status = as.character(objects$donor_status),
+                                stringsAsFactors = FALSE))
+  part <- function(column, f) vapply(subjects$case_id, function(id) {
+    x <- fitted[[column]][fitted$case_id == id]
+    if (length(x)) as.numeric(f(x)) else NA_real_
+  }, numeric(1), USE.NAMES = FALSE)
+  subjects$n_objects <- vapply(subjects$case_id, function(id) sum(fitted$case_id == id), integer(1), USE.NAMES = FALSE)
+  subjects$n_composition_objects <- vapply(subjects$case_id, function(id) sum(objects$case_id == id), integer(1),
+                                           USE.NAMES = FALSE)
+  subjects$retained_share <- subjects$n_objects / subjects$n_composition_objects
+  subjects$median_pseudotime <- part("pseudotime_rank", stats::median)
+  subjects$q25_pseudotime <- part("pseudotime_rank", function(x) stats::quantile(x, 0.25))
+  subjects$q75_pseudotime <- part("pseudotime_rank", function(x) stats::quantile(x, 0.75))
+  subjects$median_pseudotime_raw <- part("pseudotime_raw", stats::median)
+  subjects
+}
+
+# Move only overlapping display markers, each by at most 2 % of the longer axis span. The root stays in place. The
 # positions passed in stay in fa_1 / fa_2; the display positions are display_fa_1 / display_fa_2.
 paga_display_positions <- function(d) {
   d$display_fa_1 <- d$fa_1
@@ -39,6 +92,7 @@ paga_display_positions <- function(d) {
   within <- rowSums((origin[right, , drop = FALSE] - origin[left, , drop = FALSE])^2) <= reach^2
   left <- left[within]
   right <- right[within]
+  fixed <- which(d$is_dpt_root[index] %in% TRUE)
   xy <- origin
   for (step in seq_len(100L)) {
     delta <- xy[right, , drop = FALSE] - xy[left, , drop = FALSE]
@@ -62,6 +116,7 @@ paga_display_positions <- function(d) {
     offset <- xy - origin
     offset[moved, ] <- offset[moved, , drop = FALSE] + shifts / sqrt(tabulate(ids, nbins = n)[moved])
     offset <- offset * pmin(1, max_move / pmax(sqrt(rowSums(offset^2)), .Machine$double.eps))
+    offset[fixed, ] <- 0
     xy <- origin + offset
   }
   d$display_fa_1[index] <- xy[, 1L]
@@ -69,11 +124,11 @@ paga_display_positions <- function(d) {
   d
 }
 
-#' The registered layout as the two PAGA panels draw it: trajectory_registered(layout = TRUE) with fa_1 / fa_2
-#' holding the display positions of paga_display_positions() and base_fa_1 / base_fa_2 the registered positions.
-#' The attributes of the registered table are kept. NULL when the app serves no registered analysis.
+#' The fitted layout as the two PAGA panels draw it: trajectory_fitted(layout = TRUE) with fa_1 / fa_2 holding the
+#' display positions of paga_display_positions() and base_fa_1 / base_fa_2 the fitted positions. The attributes of
+#' the fitted table are kept. NULL when the fit is unavailable.
 paga_result <- function() {
-  shown <- trajectory_registered(layout = TRUE)
+  shown <- trajectory_fitted(layout = TRUE)
   if (!is.data.frame(shown)) return(NULL)
   spread <- paga_display_positions(shown)
   shown$base_fa_1 <- shown$fa_1
@@ -84,12 +139,12 @@ paga_result <- function() {
 }
 
 # ---------------------------------------------------------------------------
-# Live engine: scanpy diffusion pseudotime and PAGA layout (not called by the app)
+# Live engine: scanpy diffusion pseudotime and PAGA layout
 # ---------------------------------------------------------------------------
 #
 # R side of pubapp/python/paga_pseudotime.py. Through reticulate it fits a diffusion pseudotime from a root
-# object and a PAGA force-directed layout on a neighbor graph of the composition features. No code path of the app
-# calls these functions: the app reads its pseudotime and layout from trajectory_registered().
+# object and a PAGA force-directed layout on a neighbor graph of the composition features. The app calls these
+# functions through trajectory_fitted().
 #
 # The pseudotime and the layout share a cached neighbor graph. A layout is cached per cell-count range, because a
 # full fit takes about 15 s at n = 2,310.
@@ -156,6 +211,7 @@ compute_scanpy_pseudotime <- function(min_cells = TRAJ_MIN_CELLS, max_cells = NA
   out <- data.frame(islet_id = as.character(res$islet_id),
                     pseudotime = as.numeric(res$pseudotime),
                     stringsAsFactors = FALSE)
+  if (length(res$object_uuid) == nrow(out)) out$object_uuid <- as.character(res$object_uuid)
   # The graph inputs actually fitted, for the provenance lines of the exports.
   attr(out, "features") <- as.character(unlist(res$features))
   attr(out, "root_islet_id") <- as.character(res$root_islet_id)

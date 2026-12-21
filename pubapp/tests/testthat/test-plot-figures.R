@@ -374,15 +374,13 @@ test_that("the trajectory trend is the LOESS weighted by the subject weight, not
   expect_equal(as.numeric(lines(incomplete, trend = "overall", show_ci = FALSE)[[1]]$y), signif(equal$y, 5))
 })
 
-test_that("the trajectory scatter marks no root, keeps its draw order and ends each hover with the registered flags", {
+test_that("without a root the trajectory scatter marks none, keeps its draw order and ends each hover with the registered flags", {
   skip_if_not_installed("plotly")
   env <- .plot_figures_env()
   df <- .traj_df()
   n <- nrow(df)
   df$pt[1:3] <- 0
   df$value[1:3] <- 0
-  # Columns of a fit with a root object are not read.
-  df$is_dpt_root <- seq_len(n) == 2L
   df$object_uuid <- paste0("object-", seq_len(n))
   df$few_endocrine_cells <- seq_len(n) %in% 1:2
   df$outside_nd_size_range <- seq_len(n) %in% 2:3
@@ -420,4 +418,29 @@ test_that("the trajectory scatter marks no root, keeps its draw order and ends e
   expect_true(all(grepl("<br>Pseudotime: ", text, fixed = TRUE)))
   expect_true(all(grepl("<br>Cells: [0-9]+$", text)))
   expect_identical(.keys(points), plain$link_key[env$islet_umap_order(nrow(plain))])
+})
+
+test_that("the root of the fit is a star at its measured position, painted last, and trend_weight sets the LOESS weights", {
+  skip_if_not_installed("plotly")
+  env <- .plot_figures_env()
+  df <- .traj_df()
+  n <- nrow(df)
+  df$pt[1:3] <- 0
+  df$value[1:3] <- 0
+  df$is_dpt_root <- seq_len(n) == 2L
+  points <- .keyed(plotly::plotly_build(env$trajectory_scatter_figure(df, .traj_opts(df, trend = "none", spread_ties = TRUE)))$x$data)[[1]]
+  symbols <- unlist(points$marker$symbol)
+  expect_identical(which(symbols == "star"), n)
+  expect_identical(.keys(points)[n], df$link_key[2])
+  expect_equal(c(as.numeric(points$x)[n], as.numeric(points$y)[n]), c(0, 0))
+  expect_gte(unlist(points$marker$size)[n], 13)
+  expect_identical(which(grepl("<br>DPT root", unlist(points$text), fixed = TRUE)), n)
+  expect_setequal(.keys(points), df$link_key)
+
+  two <- .traj_two_donor_df()
+  opts <- .traj_opts(two, trend = "overall", show_ci = FALSE)
+  opts$trend_weight <- log1p(two$total_cells)
+  drawn <- Filter(function(t) identical(t$mode, "lines"), plotly::plotly_build(env$trajectory_scatter_figure(two, opts))$x$data)
+  by_cells <- env$plot_loess_curve(two$pt, two$value, log1p(two$total_cells), span = 0.75)
+  expect_equal(as.numeric(drawn[[1]]$y), signif(by_cells$y, 5))
 })

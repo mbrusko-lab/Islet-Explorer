@@ -33,9 +33,12 @@ app_tabset <- tabsetPanel(id = "tabs",
     )
   },
   # The Viewer is the last tab (owner, 2026-10-21).
-  tabPanel("Viewer",
-    viewer_ui("viewer")
-  )
+  # Hidden unless SHOW_VIEWER_TAB=1 (see 00_globals.R); tabsetPanel drops NULL entries.
+  if (SHOW_VIEWER_TAB) {
+    tabPanel("Viewer",
+      viewer_ui("viewer")
+    )
+  }
 )
 
 ui <- fluidPage(
@@ -534,7 +537,7 @@ if (identical(Sys.getenv("ISLET_WARM_TRAJECTORY", .warm_trajectory_default), "1"
     # The process's first PNG draw builds the font cache; one small text draw here moves it before the health
     # check (islet_warm_png(), 00_globals.R).
     islet_warm_png()
-    !is.null(trajectory_registered()) && !is.null(paga_result())
+    !is.null(trajectory_fitted()) && !is.null(paga_result())
   }, error = function(e) FALSE)
   islet_log_event(if (isTRUE(.warm_trajectory_ok)) "trajectory_warm_ok" else "trajectory_warm_failed")
 }
@@ -676,7 +679,7 @@ server <- function(input, output, session) {
                     phenotype_palette_name = palette_name)
 
   # Viewer module
-  viewer_server("viewer", forced_image, reactive(input$tabs))
+  if (SHOW_VIEWER_TAB) viewer_server("viewer", forced_image, reactive(input$tabs))
 
   # Statistics module: wired to Plot module's reactive outputs.
   # NOTE: `raw_df_prezero` (not `raw_df`) — the Statistics tab owns its own

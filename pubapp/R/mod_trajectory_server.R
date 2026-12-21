@@ -19,137 +19,133 @@ traj_pt_extent <- function(pt, jitter_frac = 0.012) {
   list(dom = dom, jitter = j, lim = c(dom[1] - j, dom[2] + j))
 }
 
-# Registered values carried with the percentile to every plotted row.
-TRAJ_REGISTERED_COLUMNS <- c("score", "score_endocrine", "score_immune", "donor_weight", "one_cell_shift",
-                             "few_endocrine_cells", "outside_nd_size_range")
+# Fitted values carried with the rank-normalized pseudotime to every plotted row.
+TRAJ_FITTED_COLUMNS <- c("pseudotime_raw", "is_dpt_root")
 
-# The registered pseudotime (donor-balanced percentile) of each `obs` row. trajectory_registered() is the
-# only source, and nothing is fitted here. Objects that are not on the registered axis get NA, which
-# removes them from every plot. The "registered" attribute holds the other registered columns, one row
-# per `obs` row.
+# The two scales of the pseudotime axis.
+TRAJ_PT_SCALES <- c("Rank-normalized" = "rank", "Raw DPT" = "raw")
+
+# The fitted pseudotime (rank-normalized over every fitted object) of each `obs` row. trajectory_fitted() is the only
+# source. Objects outside the fit get NA, which removes them from every plot. The "fitted" attribute holds the other
+# fitted columns, one row per `obs` row.
 traj_pseudotime_column <- function(obs) {
   out <- rep(NA_real_, nrow(obs))
-  registered <- trajectory_registered()
-  if (!is.data.frame(registered) || !nrow(registered)) {
+  fit <- trajectory_fitted()
+  if (!is.data.frame(fit) || !nrow(fit)) {
     attr(out, "engine") <- "unavailable"
     attr(out, "n_islets") <- 0L
     return(out)
   }
   ids <- as.character(obs$combined_islet_id)
-  if (all(is.na(ids)) || !any(ids %in% registered$islet_id)) {
+  if (all(is.na(ids)) || !any(ids %in% fit$islet_id)) {
     ids <- paste0(as.character(obs$imageid), "_",
                   sub("^Islet_Islet_", "Islet_", as.character(obs$base_islet_id)))
   }
-  row <- match(ids, registered$islet_id)
-  # One name stands for one object. A different UUID means the table describes other objects.
-  if (!is.null(obs$qupath_object_id) && !is.null(registered$object_uuid)) {
-    differs <- as.character(obs$qupath_object_id) != as.character(registered$object_uuid[row])
-    if (any(differs, na.rm = TRUE)) stop("A trajectory object differs from its registered object.", call. = FALSE)
+  row <- match(ids, fit$islet_id)
+  # One name stands for one object. A different UUID means the feature table describes other objects.
+  if (!is.null(obs$qupath_object_id) && !is.null(fit$object_uuid)) {
+    differs <- as.character(obs$qupath_object_id) != as.character(fit$object_uuid[row])
+    if (any(differs, na.rm = TRUE)) stop("A trajectory object differs from its fitted object.", call. = FALSE)
   }
-  out <- as.numeric(registered$pseudotime[row])
-  attr(out, "engine") <- attr(registered, "engine") %||% "registered"
-  attr(out, "method") <- attr(registered, "method")
+  out <- as.numeric(fit$pseudotime[row])
+  attr(out, "engine") <- attr(fit, "engine")
   attr(out, "n_islets") <- sum(is.finite(out))
-  attr(out, "n_registered") <- nrow(registered)
-  attr(out, "n_donors") <- attr(registered, "n_donors")
-  values <- registered[row, intersect(TRAJ_REGISTERED_COLUMNS, names(registered)), drop = FALSE]
+  attr(out, "n_fitted") <- nrow(fit)
+  attr(out, "n_donors") <- attr(fit, "n_donors")
+  for (field in c("features", "root_islet_id", "root_method", "root_uuid", "n_without_inputs")) {
+    attr(out, field) <- attr(fit, field)
+  }
+  values <- fit[row, TRAJ_FITTED_COLUMNS, drop = FALSE]
   rownames(values) <- NULL
-  attr(out, "registered") <- values
+  attr(out, "fitted") <- values
   out
 }
 
-#' One line naming the inputs of the registered score in their two halves, in display names.
-#' `inputs` is the registered list (ready$inputs): source_class, half and direction per input.
-trajectory_inputs_text <- function(inputs) {
-  if (is.data.frame(inputs)) inputs <- lapply(seq_len(nrow(inputs)), function(i) as.list(inputs[i, , drop = FALSE]))
-  field <- function(name) vapply(inputs, function(i) as.character(i[[name]] %||% NA)[1], character(1))
-  half <- field("half")
-  label <- field("source_class")
-  keep <- !is.na(half) & !is.na(label)
-  if (!any(keep)) return("Score inputs: not registered for this data root")
-  label <- unname(phenotype_text(label))
-  direction <- suppressWarnings(as.numeric(field("direction")))
-  sense <- ifelse(is.na(direction), "", ifelse(direction < 0, " (lower = higher pseudotime)", " (higher = higher pseudotime)"))
-  measured <- c(endocrine = " (intra, share of the typed intra endocrine cells)",
-                immune = " (intra + peri (0–20 µm), fraction of all cells)")
-  part <- function(h) {
-    i <- which(keep & half == h)
-    # Neighbouring classes with one direction share its note.
-    run <- cumsum(c(TRUE, sense[i][-1] != sense[i][-length(i)]))
-    classes <- vapply(split(i, run), function(j) paste0(paste(label[j], collapse = ", "), sense[j[1]]),
-                      character(1))
-    paste0(h, " half", if (h %in% names(measured)) measured[[h]] else "", ": ", paste(classes, collapse = "; "))
+#' One provenance line naming the graph inputs the pseudotime was fitted on, by region, in display names.
+#' `features` are the fitted input names ("core_Beta cell", "peri_Exocrine", ...) the engine reports.
+trajectory_inputs_text <- function(features) {
+  features <- as.character(features %||% character(0))
+  features <- features[!is.na(features) & grepl("^(core|peri|combined)_", features)]
+  labels <- sub("^(core|peri|combined)_", "", features)
+  keep <- !phenotype_is_unclassified(sub("__.*$", "", labels))
+  features <- features[keep]
+  labels <- labels[keep]
+  if (!length(features)) return("Trajectory inputs: not reported by the pseudotime engine")
+  label <- phenotype_text(sub("__.*$", "", labels))
+  suffix <- sub("^.*__", "", labels)
+  overlap <- grepl("__", labels, fixed = TRUE) & suffix %in% names(MICROENVIRONMENT_OVERLAP_CLASSES)
+  label[overlap] <- paste(label[overlap],
+    microenvironment_label(MICROENVIRONMENT_OVERLAP_CLASSES[suffix[overlap]]), "overlap")
+  region <- sub("_.*$", "", features)
+  part <- function(key, title) {
+    if (!any(region == key)) return(NULL)
+    sprintf("%s (%d): %s", title, sum(region == key), paste(label[region == key], collapse = ", "))
   }
-  paste0("Score inputs: ", paste(vapply(unique(half[keep]), part, character(1)), collapse = " | "))
+  paste0("Trajectory inputs: log1p(count or summed overlap / intra endocrine cells) per class | ",
+         paste(c(part("core", "intra"), part("peri", "peri (0–20 µm)"), part("combined", "intra + peri (0–20 µm)")),
+               collapse = " | "),
+         " | endocrine classes in the intra region only, exocrine in the peri region only, macrophages grouped by Gal3")
 }
 
-# The plotted x value of the selected scale: the registered percentile, or the registered score.
-# Both are used as registered. Nothing is ranked here.
+# The fitted cohort in words, for the status line and the downloads.
+trajectory_cohort_text <- function() {
+  sprintf("islets and clusters with %d or more intra cells, any class", TRAJ_MIN_CELLS)
+}
+
+# The plotted x value of the selected scale: the rank over every fitted object, or the raw diffusion pseudotime.
+# Nothing is ranked here, so the axis does not move with the selected feature.
 apply_pt_scale <- function(df, pt_scale) {
-  column <- if (identical(pt_scale, "score")) "score" else "percentile"
+  column <- if (identical(pt_scale, "raw")) "pseudotime_raw" else "pt_rank"
   df$pt <- if (column %in% names(df)) as.numeric(df[[column]]) else rep(NA_real_, nrow(df))
   df
 }
 
 traj_pt_axis_title <- function(pt_scale) {
-  if (identical(pt_scale, "score")) "Score (0 = ND mean)" else "Pseudotime (subject-balanced percentile)"
+  if (identical(pt_scale, "raw")) "Pseudotime (raw DPT)" else "Pseudotime (rank-normalized)"
 }
 
 # The name of the x value in hover text.
-traj_pt_word <- function(pt_scale) if (identical(pt_scale, "score")) "Score" else "Pseudotime"
+traj_pt_word <- function(pt_scale) if (identical(pt_scale, "raw")) "Raw DPT" else "Pseudotime"
 
 # The provenance line that names the scale shown.
 traj_pt_scale_line <- function(pt_scale) {
-  if (identical(pt_scale, "score")) "Scale shown: score (0 = ND mean)"
-  else "Scale shown: pseudotime (subject-balanced percentile of the score)"
+  if (identical(pt_scale, "raw")) "Scale shown: raw diffusion pseudotime"
+  else "Scale shown: pseudotime rank-normalized over every fitted object"
 }
 
-# The registered columns behind the object columns of a download, named by the download's column.
-TRAJ_COLUMN_SOURCES <- c(pseudotime = "pseudotime_rank", score = "pseudotime_raw",
-                         score_endocrine = "score_endocrine", score_immune = "score_immune",
-                         donor_weight = "donor_weight", one_cell_shift = "one_cell_shift",
-                         few_endocrine_cells = "few_endocrine_cells",
-                         outside_nd_size_range = "outside_nd_size_range")
-
-# The registered definition of each of those columns as a CSV header line, "column: definition".
-# A column the registered record does not define gets no line.
-trajectory_column_definitions <- function(ready) {
-  definitions <- as.list(ready$column_definitions)
-  lines <- vapply(names(TRAJ_COLUMN_SOURCES), function(column) {
-    text <- definitions[[TRAJ_COLUMN_SOURCES[[column]]]]
-    if (is.character(text) && length(text) == 1L && !is.na(text) && nzchar(text)) paste0(column, ": ", text)
-    else NA_character_
-  }, character(1))
-  unname(lines[!is.na(lines)])
-}
+# The definitions of the fitted columns as CSV header lines.
+TRAJ_COLUMN_DEFINITIONS <- c(
+  "pseudotime: rank of pseudotime_raw among every fitted object, (rank - 0.5) / n.",
+  "pseudotime_raw: diffusion pseudotime (scanpy DPT), the diffusion distance from the root scaled 0 to 1.",
+  "is_dpt_root: TRUE for the root object of the fit.")
 
 # AnnData retains its feature axis even when R gives an empty var metadata frame numeric row names.
 trajectory_marker_names <- function(adata) as.character(adata$var_names)
 
-# The scatter's object rows as downloaded. `pseudotime` is the registered percentile and `score` the
-# registered score, whatever scale is shown.
+# The scatter's object rows as downloaded. `pseudotime` is the rank-normalized value and `pseudotime_raw` the
+# diffusion pseudotime, whatever scale is shown.
 trajectory_umap_export <- function(displayed, metadata) {
   if (!is.data.frame(displayed) || !nrow(displayed)) return(NULL)
   columns <- c("case_id", "islet_key", "combined_islet_id", "object_uuid", "donor_status",
-               "umap_1", "umap_2", "percentile", TRAJ_REGISTERED_COLUMNS, "feature_name", "value",
+               "umap_1", "umap_2", "pt_rank", TRAJ_FITTED_COLUMNS, "feature_name", "value",
                "numerator", "denominator", "cells_core", "total_cells", "islet_diam_um")
   out <- displayed[, intersect(columns, names(displayed)), drop = FALSE]
   out <- trajectory_join_donor_metadata(out, metadata)
-  titles <- c(percentile = "pseudotime", value = "feature_value", numerator = "feature_numerator",
+  titles <- c(pt_rank = "pseudotime", value = "feature_value", numerator = "feature_numerator",
               denominator = "feature_denominator", cells_core = "total_cells_core")
   selected <- intersect(names(titles), names(out))
   names(out)[match(selected, names(out))] <- unname(titles[selected])
   out
 }
 
-# The composition UMAP download: the registered rows of the drawn objects with their donor fields, and
-# the scatter's selected measure joined by object name. `scatter` is trajectory_umap_export() output or
-# NULL; `metadata` is the donor table or NULL.
-trajectory_registered_umap_export <- function(objects, scatter = NULL, metadata = NULL) {
+# The composition UMAP download: the fitted rows of the drawn objects with their subject fields, and the scatter's
+# selected measure joined by object name. `scatter` is trajectory_umap_export() output or NULL; `metadata` is the
+# donor table or NULL.
+trajectory_fitted_umap_export <- function(objects, scatter = NULL, metadata = NULL) {
   if (!is.data.frame(objects) || !nrow(objects)) return(NULL)
-  titles <- c(pseudotime_rank = "pseudotime", pseudotime_raw = "score", umap1 = "umap_1", umap2 = "umap_2")
+  titles <- c(pseudotime_rank = "pseudotime", umap1 = "umap_1", umap2 = "umap_2")
   columns <- c("object_uuid", "case_id", "object_key", "object_class", "donor_status",
-               "pseudotime_rank", "pseudotime_raw", setdiff(TRAJ_REGISTERED_COLUMNS, "score"),
+               "pseudotime_rank", TRAJ_FITTED_COLUMNS,
                "umap1", "umap2", "leiden_cluster", "area_um2", "frac_alpha", "frac_beta", "frac_delta",
                "frac_chga", "total_cells_core", "total_cells_peri")
   out <- objects[, intersect(columns, names(objects)), drop = FALSE]
@@ -166,16 +162,15 @@ trajectory_registered_umap_export <- function(objects, scatter = NULL, metadata 
   out
 }
 
-# Both PAGA panels draw one registered layout, with independent display colorings.
-PAGA_COLOR_CHOICES <- c("Pseudotime" = "pseudotime", "Score" = "score",
-                        "Endocrine half-score" = "score_endocrine", "Immune half-score" = "score_immune",
+# Both PAGA panels draw one fitted layout, with independent display colorings.
+PAGA_COLOR_CHOICES <- c("Pseudotime (raw DPT)" = "pseudotime_raw", "Pseudotime (rank-normalized)" = "pseudotime",
                         "Subject Status" = "donor_status", "Leiden Cluster" = "leiden", "Subject" = "case_id",
                         "Selected Feature" = "feature")
 
-# The PAGA download: one row per object with the positions as drawn (fa_1 / fa_2), the registered
-# positions (base_fa_1 / base_fa_2), the registered values and the donor fields.
+# The PAGA download: one row per object with the positions as drawn (fa_1 / fa_2), the fitted
+# positions (base_fa_1 / base_fa_2), the fitted values and the donor fields.
 PAGA_EXPORT_COLUMNS <- c("islet_id", "object_uuid", "case_id", "donor_status", "total_cells_core", "leiden",
-                         "fa_1", "fa_2", "base_fa_1", "base_fa_2", "pseudotime", TRAJ_REGISTERED_COLUMNS)
+                         "fa_1", "fa_2", "base_fa_1", "base_fa_2", "pseudotime", TRAJ_FITTED_COLUMNS)
 paga_export <- function(d, donor_fields = unname(TRAJ_DONOR_FIELDS)) {
   if (!is.data.frame(d)) return(data.frame())
   columns <- c(PAGA_EXPORT_COLUMNS, donor_fields, "C_peptide_censored")
@@ -199,7 +194,7 @@ paga_display_data <- function(d, colour_by, feature_data = NULL, clinical_fields
   clinical_fields <- clinical_fields[clinical_fields %in% names(d)]
   choices <- c(PAGA_COLOR_CHOICES[PAGA_COLOR_CHOICES %in% c(names(d), "feature")], clinical_fields)
   if (!is.character(colour_by) || length(colour_by) != 1L ||
-      is.na(colour_by) || !(colour_by %in% unname(choices))) colour_by <- "pseudotime"
+      is.na(colour_by) || !(colour_by %in% unname(choices))) colour_by <- "pseudotime_raw"
   d$.key <- trajectory_link_key(d$case_id, sub("^[0-9]+_", "", d$islet_id))
   title <- names(choices)[match(colour_by, choices)]
   if (identical(colour_by, "feature")) {
@@ -217,18 +212,13 @@ paga_display_data <- function(d, colour_by, feature_data = NULL, clinical_fields
   number <- function(label, column) {
     if (column %in% names(d)) paste0("<br>", label, ": ", round(d[[column]], 4)) else ""
   }
-  flags <- c("few_endocrine_cells", "outside_nd_size_range", "one_cell_shift")
   d$.hover <- paste0("Object: ", d$islet_id,
                      "<br>Subject: ", d$case_id, " (", d$donor_status, ")",
-                     number("Pseudotime", "pseudotime"), number("Score", "score"),
-                     number("Endocrine half-score", "score_endocrine"),
-                     number("Immune half-score", "score_immune"),
+                     number("Pseudotime", "pseudotime"), number("Raw DPT", "pseudotime_raw"),
                      "<br>Leiden: ", d$leiden,
                      if (identical(colour_by, "feature")) paste0("<br>", title, ": ",
                        ifelse(is.finite(d$.colour), round(d$.colour, 4), "Unavailable")) else "",
-                     if (all(flags %in% names(d)))
-                       balanced_flag_lines(d$few_endocrine_cells, d$outside_nd_size_range, d$one_cell_shift)
-                     else "")
+                     ifelse(d$is_dpt_root %in% TRUE, "<br>DPT root", ""))
   if (colour_by %in% clinical_fields) {
     shown <- trajectory_donor_display(d, colour_by)
     d$.hover <- paste0(d$.hover, "<br>", htmltools::htmlEscape(title), ": ", htmltools::htmlEscape(shown))
@@ -271,7 +261,6 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
   # passes them to every analysis module, and changing that signature is a wider
   # edit than this tab. The Trajectory tab no longer exposes or applies them.
   moduleServer(id, function(input, output, session) {
-    workbook_view_server("workbook", "trajectory", donor_colors_reactive)
     ns <- session$ns
     bind_macrophage_marker_inputs(input, session, "mac_markers", macrophage_markers)
 
@@ -302,7 +291,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       mode <- input$traj_y_mode %||% "ratio"
       if (mode %in% c("ratio", "marker")) mode else "ratio"
     }
-    pt_scale <- function() input$pt_scale %||% "percentile"
+    pt_scale <- function() input$pt_scale %||% "rank"
 
     # ---------- Lazy H5AD loader ----------
     observe({
@@ -360,7 +349,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       }
 
       # Extract only the identifiers and metadata used by the reviewer view. The pseudotime columns
-      # stored in the H5AD are not read: the axis comes from the registered analysis.
+      # stored in the H5AD are not read: the axis comes from trajectory_fitted().
       cols <- intersect(
         c("combined_islet_id", "base_islet_id", "donor_status", "Case ID",
           "case_id", "imageid", "age", "gender", "total_cells", "total_cells_core", "qupath_object_id"),
@@ -392,38 +381,51 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         )
       }
 
-      # Filled from the registered analysis in traj_with_pseudotime().
+      # Filled from the fit in traj_with_pseudotime().
       obs2$pseudotime <- NA_real_
 
       traj(list(obs = obs2, obsm = obsm, uns = uns, var_names = var_names, adata = ad))
     })
 
-    # ---------- Registered pseudotime ----------
-    # The loaded objects with their registered values. Nothing is fitted or ranked here. An object that
-    # is not on the registered axis keeps NA and is left out of every plot.
+    # ---------- Fitted pseudotime ----------
+    # The loaded objects with their fitted values. The fit runs once per process (trajectory_fitted()) and its cohort
+    # does not depend on any control. An object outside the fit keeps NA and is left out of every plot.
     traj_with_pseudotime <- reactive({
       tr <- traj()
       if (is.null(tr) || !is.null(tr$error)) return(tr)
 
       obs <- tr$obs
-      pt <- tryCatch(traj_pseudotime_column(obs), error = function(e) {
-        islet_log_event("trajectory_data_load_failed")
-        NULL
-      })
+      pt <- tryCatch(
+        withProgress(message = "Computing pseudotime", detail = trajectory_cohort_text(), value = 0.4,
+                     traj_pseudotime_column(obs)),
+        error = function(e) {
+          islet_log_event("trajectory_data_load_failed")
+          NULL
+        })
       if (is.null(pt)) {
-        return(list(error = "The registered pseudotime failed its checks for this data root.",
-                    error_detail = NULL))
+        return(list(error = "The fitted pseudotime does not match the loaded objects.", error_detail = NULL))
       }
       obs$pseudotime <- as.numeric(pt)
-      registered <- attr(pt, "registered")
-      for (column in TRAJ_REGISTERED_COLUMNS) obs[[column]] <- registered[[column]] %||% NA
+      fitted <- attr(pt, "fitted")
+      for (column in TRAJ_FITTED_COLUMNS) obs[[column]] <- fitted[[column]] %||% NA
 
       list(obs = obs, obsm = tr$obsm, uns = tr$uns, var_names = tr$var_names, adata = tr$adata,
            pseudotime_engine = attr(pt, "engine") %||% "unavailable",
            pseudotime_n = as.integer(attr(pt, "n_islets") %||% 0L),
-           registered_n = as.integer(attr(pt, "n_registered") %||% 0L),
-           n_donors = as.integer(attr(pt, "n_donors") %||% 0L))
+           fitted_n = as.integer(attr(pt, "n_fitted") %||% 0L),
+           n_donors = as.integer(attr(pt, "n_donors") %||% 0L),
+           n_without_inputs = as.integer(attr(pt, "n_without_inputs") %||% 0L),
+           features = attr(pt, "features"), root_islet_id = attr(pt, "root_islet_id"),
+           root_uuid = attr(pt, "root_uuid"), root_method = attr(pt, "root_method"))
     })
+
+    # The fitted objects with their composition UMAP, cluster and fractions, and one summary row per subject.
+    fit_objects <- reactive({
+      analysis <- workbook_analysis()
+      if (is.null(analysis)) return(NULL)
+      trajectory_fit_objects(trajectory_fitted(), analysis$object_scores)
+    })
+    fit_subjects <- reactive(trajectory_fit_subjects(fit_objects(), workbook_analysis()$object_scores))
 
     # The selected y measure in words: the plotted quantity with its denominator or scale.
     selected_measure_label <- reactive({
@@ -462,13 +464,18 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       }
     })
 
-    # The provenance lines of the Trajectory CSV files: the registered method, the scale shown and the
+    # The provenance lines of the Trajectory CSV files: the fit, its cohort and inputs, the scale shown and the
     # selected measure.
     trajectory_provenance <- reactive({
-      ready <- registered_ready()
+      tr <- tryCatch(traj_with_pseudotime(), error = function(e) NULL)
+      ready <- !is.null(tr) && is.null(tr$error) && !identical(tr$pseudotime_engine, "unavailable")
       list(
-        method = if (is.null(ready)) "The registered pseudotime is not available for this data root."
-                 else balanced_provenance(ready),
+        method = if (!ready) "The fitted pseudotime is not available for this data root." else c(
+          paste0("Pseudotime method: ", tr$pseudotime_engine, " on the 15-nearest-neighbour cosine graph | Root: ",
+                 tr$root_islet_id, " | ", tr$root_method),
+          sprintf("Fitted cohort: %s (%s objects, %d subjects)", trajectory_cohort_text(),
+                  format(tr$fitted_n, big.mark = ","), tr$n_donors),
+          trajectory_inputs_text(tr$features)),
         scale = traj_pt_scale_line(pt_scale()),
         measure = paste("Selected measure:", selected_measure_label())
       )
@@ -672,24 +679,15 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       islet_keys <- as.character(obs_df$base_islet_id)
       islet_keys <- gsub("^Islet_Islet_", "Islet_", islet_keys)
 
-      registered_column <- function(name, as_type) {
-        as_type(obs_df[[name]] %||% rep(NA, nrow(obs_df)))
-      }
       result_df <- data.frame(
         case_id = as.character(obs_df$imageid),
         islet_key = islet_keys,
         combined_islet_id = as.character(obs_df$combined_islet_id),
         object_uuid = as.character(obs_df$qupath_object_id %||% rep(NA_character_, nrow(obs_df))),
-        # The registered values: the donor-balanced percentile, the score it is taken from, the two
-        # half-scores, the donor weight and the object flags.
-        percentile = as.numeric(obs_df$pseudotime),
-        score = registered_column("score", as.numeric),
-        score_endocrine = registered_column("score_endocrine", as.numeric),
-        score_immune = registered_column("score_immune", as.numeric),
-        donor_weight = registered_column("donor_weight", as.numeric),
-        one_cell_shift = registered_column("one_cell_shift", as.numeric),
-        few_endocrine_cells = registered_column("few_endocrine_cells", as.logical),
-        outside_nd_size_range = registered_column("outside_nd_size_range", as.logical),
+        # The fitted values: the rank over every fitted object, the diffusion pseudotime and the root flag.
+        pt_rank = as.numeric(obs_df$pseudotime),
+        pseudotime_raw = as.numeric(obs_df$pseudotime_raw),
+        is_dpt_root = obs_df$is_dpt_root %in% TRUE,
         donor_status = donor_clean,
         donor_id = donor_ids,
         value = as.numeric(expression_vals),
@@ -754,12 +752,12 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         result_df$islet_diam_um <- NA_real_
       }
 
-      # The x value of the scale shown: the registered percentile or the registered score.
+      # The x value of the scale shown: the rank or the raw diffusion pseudotime.
       result_df <- apply_pt_scale(result_df, pt_scale())
 
-      # Keep the objects on the registered axis that have the selected measure.
+      # Keep the fitted objects that have the selected measure.
       valid_idx <- which(
-        is.finite(result_df$percentile) &
+        is.finite(result_df$pt_rank) &
         is.finite(result_df$pt) &
         !is.na(result_df$value) &
         !is.na(result_df$case_id) &
@@ -803,30 +801,28 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       }
       if (identical(tr$pseudotime_engine, "unavailable")) {
         return(tags$div(style = "color:var(--islet-danger-fg);",
-          "The registered pseudotime is not available for this data root."))
+          "The fitted pseudotime is not available for this data root."))
       }
-      analysis <- tryCatch(workbook_analysis(), error = function(e) NULL)
       whole <- function(n) format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
-      eligible <- analysis$ready$n_composition_objects %||% NROW(analysis$object_scores)
       nfit <- tr$pseudotime_n %||% 0L
-      donors <- tr$n_donors %||% 0L
-      # Registered objects that are not among the loaded objects are counted, never dropped silently.
-      absent <- (tr$registered_n %||% nfit) - nfit
+      # Fitted objects that are not among the loaded objects are counted, never dropped silently.
+      absent <- (tr$fitted_n %||% nfit) - nfit
+      without <- tr$n_without_inputs %||% 0L
       src <- if (!is.null(traj_path) && file.exists(traj_path)) traj_path else cur
 
       tags$div(style = "color: var(--islet-fg-muted); font-size: 12px; margin-bottom: 10px;",
-        title = paste(c(paste("Source:", basename(src)), trajectory_inputs_text(analysis$ready$inputs)),
-                      collapse = "\n"),
-        sprintf("%s eligible objects | %s on the axis (at least one typed intra β cell) | %s subjects, each 1/%s of the axis",
-                whole(eligible), whole(nfit), whole(donors), whole(donors)),
-        if (absent > 0) sprintf(" | %s registered objects are not among the loaded objects", whole(absent))
+        title = paste(c(paste("Source:", basename(src)), trajectory_inputs_text(tr$features)), collapse = "\n"),
+        sprintf("Endocrine objects: %s total | %s fitted (%d or more intra cells, any class) | %s subjects",
+                whole(nrow(tr$obs)), whole(nfit), TRAJ_MIN_CELLS, whole(tr$n_donors %||% 0L)),
+        if (without > 0) sprintf(" | %s with insufficient graph inputs", whole(without)),
+        if (absent > 0) sprintf(" | %s fitted objects are not among the loaded objects", whole(absent))
       )
     })
 
     # ---------- Trajectory scatter plot ----------
     # Built with plot_ly() directly (R/plot_figures.R, Plan A Level 2): the ggplot + ggplotly() path cost most of
     # the step's server time. Optional tie spreading affects only marker positions.
-    # The LOESS trends use the measured coordinates and the registered donor weights.
+    # The LOESS trends use the measured coordinates and log1p(cells) weights.
     output$traj_scatter <- renderPlotly({
       df <- traj_data_clean()
       if (is.null(df) || nrow(df) == 0) {
@@ -839,7 +835,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         fitted <- tryCatch(traj_with_pseudotime(), error = function(e) NULL)
         if (identical(fitted$pseudotime_engine, "unavailable")) {
           return(trajectory_link_plot(plotly_islet_empty(
-            "The registered pseudotime is not available for this data root"), ns))
+            "The fitted pseudotime is not available for this data root"), ns))
         }
         return(trajectory_link_plot(plotly_islet_empty("No trajectory data available"), ns))
       }
@@ -874,8 +870,6 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       # Owner, 2026-12-09: the y-axis title drops "(0–20 µm)" and "(ties spread for display)".
       y_label <- trimws(gsub(" ?\\(0[-–]20 µm\\)", "", selected_measure_label()))
 
-      # The figure weights its LOESS trends by df$donor_weight, so every donor counts equally, and ends
-      # each hover with the object's registered flags.
       fig <- trajectory_scatter_figure(df, list(
         color_by = color_by, colours = colours, colour_label = colour_label,
         spread_ties = spread_ties,
@@ -884,46 +878,20 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         # 95% CI bands on the LOESS trends (Bodenmiller 2025 Fig 2D/5E convention).
         show_ci = isTRUE(input$traj_trend_ci %||% TRUE), status_cols = donor_colors_reactive(), ink = islet_ink(),
         x_label = traj_pt_axis_title(pt_scale()), x_hover = traj_pt_word(pt_scale()), y_label = y_label,
+        trend_weight = log1p(as.numeric(df$total_cells)),
         # The pseudotime extent is shared with the strip heatmap below (traj_pt_extent()), so the two stay aligned.
         pt_ext = traj_pt_extent(df$pt)))
       trajectory_link_plot(fig, ns)
     })
-
-    # ---------- Registered test of the selected class (under the scatter) ----------
-    output$traj_feature_stats <- renderText({
-      if (!identical(y_mode(), "fraction")) {
-        return("Marker means and cell-type ratios are not tested against the score.")
-      }
-      balanced_feature_statistics(input$traj_fraction_feature %||% "", registered_ready())
-    })
-
-    # Every registered feature test, as registered.
-    output$dl_feature_tests_csv <- downloadHandler(
-      filename = function() paste0("trajectory_feature_tests_",
-                                   format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
-      content = function(file) {
-        ready <- registered_ready()
-        out <- if (is.null(ready)) NULL else balanced_feature_table(ready)
-        write_islet_csv(file, out, islet_csv_header(
-          "Trajectory: registered tests of cell-type fractions against the score",
-          trajectory_provenance()$method,
-          if (length(ready$feature_roles$test)) paste("Test:", as.character(ready$feature_roles$test)[1]),
-          "feature is the registered id of the row. class is the public label of the cell class. region is where its cells are counted: intra, peri (0–20 µm) or intra + peri (0–20 µm). target is the score the fraction is tested against: an input is tested against the other half-score only. percent_objects_present is the percentage of objects with a defined fraction that hold the class.",
-          "Marker means and cell-type ratios are not tested against the score.",
-          paste("Rows:", NROW(out), "registered feature tests")
-        ))
-      }
-    )
 
     # One validated selection route for the scatter, UMAPs and both PAGA panels.
     # PAGA keeps every object of the layout when the selected Y feature is missing.
     linked_cohort_keys <- reactive({
       df <- traj_data_clean()
       keys <- if (is.null(df)) character(0) else df$link_key
-      registered <- workbook_analysis()
-      if (!is.null(registered)) {
+      cohort <- fit_objects()
+      if (!is.null(cohort)) {
         visible <- prepared()$comp
-        cohort <- registered$trajectory_scores
         fitted <- trajectory_link_key(cohort$case_id, cohort$object_key)
         keys <- union(keys, intersect(fitted, trajectory_link_key(visible$`Case ID`, visible$islet_key)))
       }
@@ -1089,7 +1057,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       analysis <- workbook_analysis()
       if (is.null(analysis)) return(NULL)
       visible <- prepared()$comp
-      obj <- analysis$trajectory_scores
+      obj <- fit_objects()
+      if (is.null(obj)) return(NULL)
       obj$link_key <- trajectory_link_key(obj$case_id,obj$object_key)
       obj <- obj[obj$link_key %in% trajectory_link_key(visible$`Case ID`,visible$islet_key),,drop=FALSE]
       display <- c("donor_status"="Disease group","donor"="Subject ID","leiden"="Final Leiden cluster",
@@ -1102,7 +1071,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       label <- unname(display[key])
       obj$workbook_hover <- paste0("Subject ",obj$case_id," (",obj$donor_status,")<br>",obj$object_key,
         "<br>",label,": ",if (is.numeric(obj$.colour)) signif(obj$.colour,4) else htmltools::htmlEscape(obj$.colour),
-        "<br>Pseudotime: ",signif(obj$pseudotime_rank,4),"<br>Score: ",signif(obj$pseudotime_raw,4))
+        "<br>Pseudotime: ",signif(obj$pseudotime_rank,4),"<br>Raw DPT: ",signif(obj$pseudotime_raw,4))
       palette <- switch(key,donor_status=donor_colors_reactive(),donor=workbook_donor_palette(unique(obj$case_id)),
         leiden={lv<-leiden_levels(analysis$object_scores$leiden_cluster);setNames(rep_len(LEIDEN_PALETTE,length(lv)),lv)},NULL)
       if (!is.null(palette)) obj$.colour <- factor(as.character(obj$.colour),levels=names(palette))
@@ -1119,7 +1088,12 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     registered_left <- reactive(registered_umap(input$workbook_umap_left %||% "donor_status"))
     registered_right <- reactive(registered_umap(input$workbook_umap_right %||% "frac_beta"))
     output$traj_umap_coverage <- renderText({
-      if (!is.null(workbook_analysis())) return(sprintf("Composition UMAP: %s trajectory-fitted objects with intra β cells in the current selection.", format(nrow(registered_left()$data),big.mark=",")))
+      if (!is.null(workbook_analysis())) {
+        shown <- registered_left()
+        if (is.null(shown)) return("")
+        return(sprintf("Composition UMAP: %s trajectory-fitted objects in the current selection.",
+                       format(nrow(shown$data), big.mark = ",")))
+      }
       df <- traj_data_clean()
       if (is.null(df)) return("")
       n <- sum(is.finite(df$umap_1) & is.finite(df$umap_2))
@@ -1169,8 +1143,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         return(trajectory_link_plot(plotly_islet_empty("UMAP coordinates not available"), ns))
       }
       df$link_hover <- if ("workbook_hover" %in% names(df)) df$workbook_hover else paste0("Subject: ", df$case_id, "<br>Object: ", df$islet_key,
-        "<br>Status: ", df$donor_status, "<br>Pseudotime: ", signif(df$percentile, 3),
-        "<br>Score: ", signif(df$score, 3),
+        "<br>Status: ", df$donor_status, "<br>Pseudotime: ", signif(df$pt_rank, 3),
+        "<br>Raw DPT: ", signif(df$pseudotime_raw, 3),
         "<br>", selected_measure_label(), ": ", signif(df$value, 3))
       df$donor_status <- factor(df$donor_status, levels = c("ND", "Aab+", "T1D"))
       fonts <- plotly_islet_fonts()
@@ -1264,8 +1238,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
     # ---------- Strips: where each disease status lies on the axis ----------
     # One row per disease status over 25 bins of the scale shown. Fill strength is the share of the
-    # status's donor weight in the bin, so every donor counts equally inside its status. Hover gives that
-    # share and the object counts.
+    # status's fitted objects in the bin. Hover gives that share and the object counts.
     output$traj_heatmap <- renderPlotly({
       df <- traj_data_clean()
       if (is.null(df) || nrow(df) == 0) return(NULL)
@@ -1281,7 +1254,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       bin_w        <- diff(brks)[1]
 
       status_levels <- c("ND", "Aab+", "T1D")
-      shares <- balanced_weighted_shares(df$pt, df$donor_status, df$donor_weight, brks, status_levels)
+      shares <- balanced_weighted_shares(df$pt, df$donor_status, rep(1, nrow(df)), brks, status_levels)
       # Object counts in the bins the shares use.
       bin <- as.integer(cut(df$pt, brks, include.lowest = TRUE))
       counts <- vapply(status_levels, function(s) {
@@ -1312,7 +1285,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       whole <- function(n) format(n, big.mark = ",", scientific = FALSE, trim = TRUE)
       edge <- function(x) trimws(formatC(x, digits = 3, format = "g"))
       hm$hover <- sprintf(
-        "%s %s to %s<br>%s: %.1f%% of its subject weight, every subject counting equally<br>%s of %s %s objects",
+        "%s %s to %s<br>%s: %.1f%% of its fitted objects<br>%s of %s %s objects",
         traj_pt_word(pt_scale()), edge(hm$lower), edge(hm$upper), hm$status, 100 * hm$share,
         whole(hm$n), whole(hm$status_total), hm$status)
       hm$status <- factor(hm$status, levels = rev(status_levels))
@@ -1352,8 +1325,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                          inline = TRUE)
     })
 
-    # The selected marker means of the objects on the registered axis, with the x value of the scale
-    # shown and the donor weight.
+    # The selected marker means of the fitted objects, with the x value of the scale shown.
     traj_multi_feature_data <- reactive({
       markers <- input$multi_heatmap_markers
       if (is.null(markers) || length(markers) == 0) return(NULL)
@@ -1365,11 +1337,10 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       expr <- tryCatch(as.matrix(tr$adata$X[, idx, drop = FALSE]), error = function(e) NULL)
       if (is.null(expr)) return(NULL)
       colnames(expr) <- valid
-      registered <- function(name) as.numeric(tr$obs[[name]] %||% rep(NA_real_, nrow(tr$obs)))
-      result <- apply_pt_scale(data.frame(percentile = registered("pseudotime"), score = registered("score"),
-                                          donor_weight = registered("donor_weight")), pt_scale())
-      result <- cbind(result[, c("pt", "donor_weight")], as.data.frame(expr))
-      result <- result[is.finite(result$pt) & is.finite(result$donor_weight), , drop = FALSE]
+      result <- apply_pt_scale(data.frame(pt_rank = as.numeric(tr$obs$pseudotime),
+                                          pseudotime_raw = as.numeric(tr$obs$pseudotime_raw)), pt_scale())
+      result <- cbind(result["pt"], as.data.frame(expr))
+      result <- result[is.finite(result$pt), , drop = FALSE]
       if (nrow(result) == 0) return(NULL)
 
       list(data = result, markers = valid)
@@ -1395,8 +1366,8 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
 
       hm_rows <- list()
       for (mk in markers) {
-        # Donor-weighted bin means, so every donor counts equally.
-        bin_means <- balanced_weighted_bin_means(df$pt, df[[mk]], df$donor_weight, brks)
+        # Plain means of the objects in each bin.
+        bin_means <- balanced_weighted_bin_means(df$pt, df[[mk]], rep(1, nrow(df)), brks)
         bin_counts <- tabulate(bin[!is.na(bin) & is.finite(df[[mk]])], nbins = nb)
         # Z-score across bins
         valid_means <- bin_means[is.finite(bin_means)]
@@ -1467,7 +1438,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     )
 
     # The heatmap's underlying matrix. `z` is the plotted (clamped) value;
-    # `bin_mean` is the donor-weighted bin mean it was standardized from, so the
+    # `bin_mean` is the bin mean it was standardized from, so the
     # z-scoring is reproducible from the file.
     output$dl_multi_heatmap_csv <- downloadHandler(
       filename = function() paste0("trajectory_multi_heatmap_",
@@ -1493,13 +1464,13 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
           paste("Markers:", paste(mm$marker_order %||% "(none)", collapse = ", ")),
           paste("Pseudotime bins:", if (is.null(mm)) NA else mm$n_bins,
                 "equal-width bins over the range of the scale shown. pseudotime_mid is the bin centre on that scale."),
-          "bin_mean is the subject-weighted mean of the objects' marker means in the bin, sum(donor_weight * value) / sum(donor_weight), so every subject counts equally. n_islets_in_bin is the number of objects in the bin.",
+          "bin_mean is the mean of the objects' marker means in the bin. n_islets_in_bin is the number of objects in the bin with a measured value.",
           "z_clamped = (bin_mean - mean of that marker's bin means) / sd, clamped to [-2.5, 2.5]. Z-scoring is ACROSS BINS within a marker, not across islets."
         ))
       }
     )
 
-    # The objects of the two UMAP panels with their registered values and the selected measure.
+    # The objects of the two UMAP panels with their fitted values and the selected measure.
     output$dl_umap_csv <- downloadHandler(
       filename = function() paste0("trajectory_umap_",
                                    format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
@@ -1508,7 +1479,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         out <- trajectory_umap_export(td, donor_metadata())
         if (!is.null(workbook_analysis())) {
           drawn <- tryCatch(registered_left()$data, error = function(e) NULL)
-          out <- trajectory_registered_umap_export(drawn, out, donor_metadata())
+          out <- trajectory_fitted_umap_export(drawn, out, donor_metadata())
           if (!is.null(out)) {
             out$upper_umap_color <- input$workbook_umap_left %||% "donor_status"
             out$lower_umap_color <- input$workbook_umap_right %||% "frac_beta"
@@ -1517,9 +1488,9 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         pr <- trajectory_provenance()
         write_islet_csv(file, trajectory_export_names(out), islet_csv_header(
           "Trajectory: UMAP coordinates and object values",
-          "Each row is an object on the registered axis. The pseudotime and score columns hold the registered values, whatever scale is shown.",
-          trajectory_column_definitions(registered_ready()),
-          "feature_value is the selected measure. feature_numerator and feature_denominator are its cell counts in cell-type fraction mode. Blank UMAP coordinates indicate no saved position.",
+          "Each row is a fitted object. The pseudotime and pseudotime_raw columns hold the fitted values, whatever scale is shown.",
+          TRAJ_COLUMN_DEFINITIONS,
+          "feature_value is the selected measure. Blank UMAP coordinates indicate no saved position.",
           pr$method,
           pr$scale,
           pr$measure,
@@ -1529,17 +1500,37 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
     )
 
 
+    # ---------- Pseudotime by subject ----------
+    output$fit_subjects_plot <- renderPlotly({
+      subjects <- req(fit_subjects())
+      workbook_donor_pseudotime_plot(subjects, fit_objects(), donor_colors_reactive(), score = "median_pseudotime_raw",
+                                     score_label = "Median raw DPT", axis_title = "Pseudotime (rank-normalized)",
+                                     download_name = "trajectory_pseudotime_by_subject")
+    })
+    fit_download <- function(stem, title, rows, ...) downloadHandler(
+      filename = function() paste0(stem, "_", format(Sys.time(), "%Y%m%d_%H%M%S"), ".csv"),
+      content = function(file) {
+        out <- rows()
+        write_islet_csv(file, out, islet_csv_header(title, ..., trajectory_provenance()$method, paste("Rows:", NROW(out))))
+      }
+    )
+    output$dl_fit_objects <- fit_download("trajectory_fitted_objects", "Trajectory: fitted objects", fit_objects,
+      sub("^pseudotime:", "pseudotime_rank:", TRAJ_COLUMN_DEFINITIONS))
+    output$dl_fit_subjects <- fit_download("trajectory_subject_summaries", "Trajectory: pseudotime by subject", fit_subjects,
+      "n_objects is the number of fitted objects and n_composition_objects the subject's endocrine objects. The pseudotime quartiles are rank-normalized.")
+
     # =====================================================================
-    # Display graph of the two half-scores (PAGA-initialised force-directed layout)
+    # PAGA force-directed layout of the fitted graph (Barlow et al. 2024, Fig 2B/2E)
     # =====================================================================
-    # The registered layout as drawn: fa_1 / fa_2 are the display positions, base_fa_1 / base_fa_2 the
-    # registered ones. Nothing is fitted here.
+    # The fitted layout as drawn: fa_1 / fa_2 are the display positions, base_fa_1 / base_fa_2 the fitted ones.
     paga_data <- reactive({
       req(isTRUE(input$paga_show_layout))
-      tryCatch(paga_result(), error = function(e) {
-        islet_log_event("trajectory_data_load_failed")
-        NULL
-      })
+      tryCatch(
+        withProgress(message = "Computing PAGA layout", detail = trajectory_cohort_text(), value = 0.4, paga_result()),
+        error = function(e) {
+          islet_log_event("trajectory_data_load_failed")
+          NULL
+        })
     })
 
     paga_annotated <- reactive({
@@ -1552,13 +1543,13 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       choices <- list("Trajectory" = PAGA_COLOR_CHOICES)
       for (id in c("paga_color_by", "paga_color_right")) {
         current <- isolate(input[[id]])
-        default <- if (id == "paga_color_by") "pseudotime" else "donor_status"
+        default <- if (id == "paga_color_by") "pseudotime_raw" else "donor_status"
         updateSelectInput(session, id, choices = choices,
                           selected = if (!is.null(current) && current %in% unlist(choices)) current else default)
       }
     })
 
-    paga_unavailable <- "The registered layout is not available for this data root"
+    paga_unavailable <- "The fitted layout is not available for this data root"
 
     output$paga_note <- renderUI({
       req(isTRUE(input$paga_show_layout))
@@ -1567,7 +1558,14 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
         return(div(style = "font-size: 11px; color: var(--islet-fg-subtle); padding-top: 6px;",
           paste0(paga_unavailable, ".")))
       }
-      NULL
+      root <- which(d$is_dpt_root %in% TRUE)
+      div(style = paste0("padding: 7px 9px; border-radius: 4px; font-size: 11px;",
+                         " line-height: 1.45; color: var(--islet-info-fg); background: var(--islet-info-bg);",
+                         " border-left: 3px solid #4477AA;"),
+        sprintf("%s %s, %d Leiden clusters (resolution 1). ", format(nrow(d), big.mark = ","), trajectory_cohort_text(),
+                attr(d, "n_clusters") %||% NA_integer_),
+        if (length(root) == 1L) sprintf("DPT root %s (%s). ", d$islet_id[root], d$donor_status[root]),
+        "Raw DPT is the diffusion distance from the root.")
     })
 
     paga_figure <- function(colour_by, output_id) {
@@ -1618,7 +1616,7 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       xr <- grDevices::extendrange(d$fa_1, f = 0.025)
       yr <- grDevices::extendrange(d$fa_2, f = 0.025)
       p <- p %>% layout(
-        uirevision = "paga-registered-layout",
+        uirevision = "paga-fitted-layout",
         font = fonts$global,
         title = list(text = display$title, font = fonts$title),
         margin = list(l = 38, r = 38, t = 40, b = 110, autoexpand = FALSE),
@@ -1633,11 +1631,26 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
                       x = 0.5, xanchor = "center", y = -0.3, yanchor = "bottom",
                       itemsizing = "constant", tracegroupgap = 2)
       ) %>% plotly_islet_config(paste0("trajectory_", output_id))
+      # The root: an open ring and a label. Shapes leave the point itself as the only selectable object.
+      root <- which(d$is_dpt_root %in% TRUE)
+      if (length(root) == 1L) {
+        at <- list(x = signif(d$fa_1[root], 5), y = signif(d$fa_2[root], 5))
+        radius <- point_size / 2 + 3
+        p <- plotly::layout(p,
+          shapes = list(list(type = "circle", xref = "x", yref = "y", xsizemode = "pixel", ysizemode = "pixel",
+                             xanchor = at$x, yanchor = at$y, x0 = -radius, x1 = radius, y0 = -radius, y1 = radius,
+                             line = list(color = "#909090", width = 1.6), fillcolor = "rgba(0,0,0,0)",
+                             editable = FALSE, layer = "above")),
+          annotations = list(list(text = "DPT root", x = at$x, y = at$y, xref = "x", yref = "y", showarrow = TRUE,
+                                  ax = 0, ay = -34, arrowhead = 2, arrowwidth = 1.3, arrowcolor = "#808080",
+                                  standoff = radius + 1, font = list(size = 13, color = islet_ink()),
+                                  bgcolor = "rgba(0,0,0,0)", captureevents = FALSE)))
+      }
       p <- trajectory_link_plot(p, ns)
       paired_plotly_guides(p, c(ns("paga_layout"), ns("paga_layout_right")))
     }
     output$paga_layout <- renderPlotly({
-      paga_figure(input$paga_color_by %||% "pseudotime", "paga_layout")
+      paga_figure(input$paga_color_by %||% "pseudotime_raw", "paga_layout")
     })
     output$paga_layout_right <- renderPlotly({
       paga_figure(input$paga_color_right %||% "donor_status", "paga_layout_right")
@@ -1648,22 +1661,17 @@ trajectory_server <- function(id, prepared, selected_islet, forced_image, active
       content = function(file) {
         d <- paga_annotated()
         out <- paga_export(d)
-        graph <- registered_ready()$display_graph
         write_islet_csv(file, trajectory_export_names(out), islet_csv_header(
-          "Trajectory: display graph of the two half-scores (PAGA force-directed layout)",
-          "Each row is an object on the registered axis.",
-          trajectory_column_definitions(registered_ready()),
+          "Trajectory: PAGA force-directed layout",
+          "Each row is a fitted object.",
+          TRAJ_COLUMN_DEFINITIONS,
           trajectory_provenance()$method,
-          sprintf("Display graph: %s nearest neighbours (%s) on the two half-scores | Leiden resolution %s, %s clusters | layout %s",
-                  graph$neighbours %||% 15, graph$metric %||% "euclidean",
-                  format(as.numeric(graph$leiden_resolution %||% 1)),
-                  attr(d, "n_clusters") %||% graph$n_clusters %||% "NA",
-                  attr(d, "layout_key") %||% graph$layout_key %||% "(n/a)"),
-          "The layout draws the two half-scores in two dimensions. It does not order the objects and is not evidence for the score.",
+          sprintf("Neighbors: cosine, 15 NN | Leiden resolution 1, %s clusters | layout %s",
+                  attr(d, "n_clusters") %||% "NA", attr(d, "layout_key") %||% "(n/a)"),
           # deploy/browser/check-paired-paga.mjs reads this line as written, dash included.
-          paste("Color by — left:", input$paga_color_by %||% "pseudotime",
+          paste("Color by — left:", input$paga_color_by %||% "pseudotime_raw",
                 "| right:", input$paga_color_right %||% "donor_status"),
-          "fa_1 / fa_2 are the positions as drawn in both panels. base_fa_1 / base_fa_2 are the registered positions. Nearby marks are moved apart by up to 2% of the longer axis span for display.",
+          "fa_1 / fa_2 are the positions as drawn in both panels. base_fa_1 / base_fa_2 are the fitted positions. Nearby marks are moved apart by up to 2% of the longer axis span for display.",
           "The positions are layout coordinates without units. Only relative position is meaningful.",
           paste("Rows:", NROW(out), "objects")
         ))

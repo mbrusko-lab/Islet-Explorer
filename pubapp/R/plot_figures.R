@@ -386,7 +386,8 @@ traj_spread_ties <- function(values, width, keys, seed, limits = range(values[is
 #' donor status) and its 95 % band. The trend is weighted by the registered donor weight (df$donor_weight), so a
 #' donor counts the same whatever its number of objects; every object counts the same when `df` has no
 #' donor_weight or it is not all finite. A point's hover ends with its registered flags (balanced_flag_lines())
-#' when `df` carries few_endocrine_cells, outside_nd_size_range and one_cell_shift.
+#' when `df` carries few_endocrine_cells, outside_nd_size_range and one_cell_shift. `o$trend_weight` (one value per
+#' row) replaces the donor weight. The one row with is_dpt_root is a star, painted last at its measured position.
 #' `df`: traj_data_clean() rows with link_key; `o`: list(color_by, colours (named over the color column's values),
 #' colour_label, spread_ties, size_by, point_size, alpha, trend, show_ci, status_cols, ink, x_label, x_hover (the
 #' name of the pseudotime value in the hover, default "Pseudotime"), y_label, pt_ext (traj_pt_extent(df$pt))).
@@ -396,7 +397,8 @@ trajectory_scatter_figure <- function(df, o) {
   group <- as.character(df[[colour_col]])
   col <- unname(o$colours[group])
   col[is.na(col)] <- "#9d9d9d"
-  weight <- if ("donor_weight" %in% names(df)) suppressWarnings(as.numeric(df$donor_weight)) else numeric()
+  weight <- if (length(o$trend_weight)) suppressWarnings(as.numeric(o$trend_weight))
+            else if ("donor_weight" %in% names(df)) suppressWarnings(as.numeric(df$donor_weight)) else numeric()
   if (length(weight) != n || !all(is.finite(weight))) weight <- rep(1, n)
   pt <- as.numeric(df$pt)
   value <- as.numeric(df$value)
@@ -415,6 +417,12 @@ trajectory_scatter_figure <- function(df, o) {
   if (all(c("few_endocrine_cells", "outside_nd_size_range", "one_cell_shift") %in% names(df))) {
     hover <- paste0(hover, balanced_flag_lines(df$few_endocrine_cells, df$outside_nd_size_range, df$one_cell_shift))
   }
+  root <- which(df$is_dpt_root %in% TRUE)
+  if (length(root) == 1L) {
+    x[root] <- pt[root]
+    y[root] <- value[root]
+    hover[root] <- paste0(hover[root], "<br>DPT root")
+  }
   point_size <- o$point_size %||% 3
   size <- if (identical(o$size_by, "islet_diam_um") && "islet_diam_um" %in% names(df) &&
               any(is.finite(suppressWarnings(as.numeric(df$islet_diam_um))))) {
@@ -424,11 +432,20 @@ trajectory_scatter_figure <- function(df, o) {
   } else plotly_point_px(point_size)
   # One trace in a fixed interleaved order, so no donor status is painted over another (islet_umap_plotly()).
   ord <- islet_umap_order(n)
+  symbol <- "circle"
+  outline <- list(width = 0)
+  if (length(root) == 1L) {
+    size <- rep_len(size, n)
+    size[root] <- max(13, size[root])
+    ord <- c(ord[ord != root], root)
+    symbol <- ifelse(ord == root, "star", "circle")
+    outline <- list(width = ifelse(ord == root, 1.5, 0), color = o$ink %||% "#000000")
+  }
   p <- plotly::plot_ly()
   p <- plotly::add_trace(p, type = "scatter", mode = "markers", x = x[ord], y = y[ord],
                          key = keys[ord], text = hover[ord], hoverinfo = "text", showlegend = FALSE,
-                         marker = list(color = col[ord], size = if (length(size) > 1) size[ord] else size,
-                                       opacity = o$alpha %||% 0.6, line = list(width = 0)))
+                         marker = list(color = col[ord], symbol = symbol, size = if (length(size) > 1) size[ord] else size,
+                                       opacity = o$alpha %||% 0.6, line = outline))
   trend <- o$trend %||% "by_donor"
   if (identical(trend, "overall")) {
     p <- plot_add_loess(p, plot_loess_curve(pt, value, weight, span = 0.75, se = isTRUE(o$show_ci)),

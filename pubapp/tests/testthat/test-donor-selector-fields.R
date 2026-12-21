@@ -25,9 +25,9 @@ test_that("legacy donation and tissue columns stay out of selectable donor field
   expect_true(all(retained %in% names(annotations)))
   sys.source(.find_source("R/trajectory_links.R"), envir = env)
   sys.source(.find_source("R/mod_trajectory_server.R"), envir = env)
-  fit <- data.frame(case_id = "1", islet_id = "1_Islet_1", donor_status = "ND", leiden = "1", pseudotime = .5)
+  fit <- data.frame(case_id = "1", islet_id = "1_Islet_1", donor_status = "ND", leiden = "1", pseudotime = .5, pseudotime_raw = .3)
   for (field in removed) {
     fit[[field]] <- 1
-    expect_identical(env$paga_display_data(fit, field, clinical_fields = env$TRAJ_DONOR_FIELDS)$colour_by, "pseudotime")
+    expect_identical(env$paga_display_data(fit, field, clinical_fields = env$TRAJ_DONOR_FIELDS)$colour_by, "pseudotime_raw")
   }
 })

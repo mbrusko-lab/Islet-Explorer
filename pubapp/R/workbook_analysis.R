@@ -529,7 +529,9 @@ workbook_donor_endpoint_plot <- function(endpoints, endpoint, colors) {
 # One box per donor over the pseudotime of its fitted objects, with a marker at the registered donor median.
 # Donors are in the order ND, Aab+, T1D and then by donor ID. The second line under each donor is the share of
 # its eligible objects that are fitted.
-workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
+workbook_donor_pseudotime_plot <- function(donors, objects, colors, score = "median_score", score_label = "Median score",
+                                           axis_title = "Pseudotime (subject-balanced percentile)",
+                                           download_name = "shared_score_by_donor") {
   groups <- c("ND", "Aab+", "T1D")
   donors <- donors[order(match(donors$donor_status, groups), suppressWarnings(as.integer(donors$case_id))), , drop = FALSE]
   share <- sprintf("%.0f%%", 100 * donors$retained_share)
@@ -539,7 +541,7 @@ workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
     "<br>On the axis: ", whole(donors$n_objects), " of ", whole(donors$n_composition_objects),
     " eligible objects (", share, ")",
     "<br>Median pseudotime: ", sprintf("%.3f", donors$median_pseudotime),
-    "<br>Median score: ", sprintf("%.3f", donors$median_score)
+    "<br>", score_label, ": ", sprintf("%.3f", donors[[score]])
   )
   p <- plotly::plot_ly()
   for (group in groups) {
@@ -561,7 +563,7 @@ workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
       text = hover[rows], hoverinfo = "text"
     )
   }
-  p <- workbook_plotly(p, "shared_score_by_donor")
+  p <- workbook_plotly(p, download_name)
   xaxis <- list(
     title = "Subject ID (% of the subject's eligible objects on the axis)", type = "category",
     categoryorder = "array", categoryarray = donors$case_id, tickmode = "array", tickvals = donors$case_id,
@@ -571,7 +573,7 @@ workbook_donor_pseudotime_plot <- function(donors, objects, colors) {
   if (any(donors$n_objects == 0L)) xaxis$range <- c(-0.5, nrow(donors) - 0.5)
   plotly::layout(p,
     xaxis = xaxis,
-    yaxis = list(title = "Pseudotime (subject-balanced percentile)", range = c(0, 1), hoverformat = ".3f")
+    yaxis = list(title = axis_title, range = c(0, 1), hoverformat = ".3f")
   )
 }
 

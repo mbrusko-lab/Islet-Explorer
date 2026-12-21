@@ -245,6 +245,11 @@ SHOW_INFLAMMATION_TAB <- identical(Sys.getenv("SHOW_INFLAMMATION_TAB", "0"), "1"
 #   SHOW_STATISTICS_TAB=1 in .Renviron  ->  tab reappears
 SHOW_STATISTICS_TAB <- identical(Sys.getenv("SHOW_STATISTICS_TAB", "0"), "1")
 
+# Viewer tab: HIDDEN by default in this build. Gates both the tabPanel and the
+# viewer_server() call in app.R, so no Viewer code runs when it is hidden.
+#   SHOW_VIEWER_TAB=1 in .Renviron  ->  tab reappears
+SHOW_VIEWER_TAB <- identical(Sys.getenv("SHOW_VIEWER_TAB", "0"), "1")
+
 # ---------------------------------------------------------------------------
 # Trajectory: the single pseudotime definition, and the islet cell-count range.
 # ---------------------------------------------------------------------------
@@ -260,7 +265,7 @@ SHOW_STATISTICS_TAB <- identical(Sys.getenv("SHOW_STATISTICS_TAB", "0"), "1")
 #
 # Total measured core cells of any phenotype define trajectory size eligibility for both
 # Islets and EndocrineClusters. Core endocrine count is the feature denominator.
-TRAJ_MIN_CELLS <- 1L
+TRAJ_MIN_CELLS <- 10L
 
 
 # AI chat card: OFF, so it is both disabled and hidden. Gating rather than

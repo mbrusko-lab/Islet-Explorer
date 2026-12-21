@@ -390,80 +390,89 @@ test_that("a data root without a registered analysis, or an empty selection, giv
   d
 }
 
-# R/paga_layout.R with a stand-in for the loader. A fit or a call across the python bridge stops the test.
-.registered_env <- function(registered) {
+# R/paga_layout.R over a stand-in for the engine: four objects of three subjects, two of them tied.
+.fitted_env <- function(ok = TRUE) {
   env <- new.env(parent = globalenv())
   sys.source(.find_source("R/paga_layout.R"), envir = env)
+  env$TRAJ_MIN_CELLS <- 10L
   env$calls <- list()
-  env$workbook_default_graph <- function(min_cells, max_cells, object_classes, layout = FALSE) {
-    env$calls[[length(env$calls) + 1L]] <- list(min_cells = min_cells, max_cells = max_cells,
-                                                object_classes = object_classes, layout = layout)
-    registered(layout)
+  fit <- function(min_cells, max_cells, ...) {
+    env$calls[[length(env$calls) + 1L]] <- c(min_cells, max_cells)
+    if (!ok) return(NULL)
+    d <- data.frame(islet_id = c("112_Islet_3", "112_Cluster_2", "6450_Islet_1", "6533_Islet_4"),
+                    pseudotime = c(0, 0.4, 0.4, 1), object_uuid = c("u3", "u2", "u1", "u4"), stringsAsFactors = FALSE)
+    attr(d, "root_islet_id") <- "112_Islet_3"
+    attr(d, "root_uuid") <- "u3"
+    d
   }
-  for (name in c("compute_scanpy_pseudotime", "compute_paga_layout", "paga_available", ".paga_module")) {
-    assign(name, function(...) stop("the live engine must not run"), envir = env)
+  env$compute_scanpy_pseudotime <- fit
+  env$compute_paga_layout <- function(...) {
+    d <- fit(...)
+    if (is.null(d)) return(NULL)
+    d$leiden <- c("0", "0", "1", "1")
+    d$fa_1 <- c(0, 0, 5, 10)
+    d$fa_2 <- c(2, 2, 3, 5)
+    d
   }
   env
 }
 
-test_that("the registered pseudotime and layout are read without a fit, and no row of the layout is pinned", {
-  env <- .registered_env(.registered_graph)
-  axis <- env$trajectory_registered()
-  expect_identical(axis, .registered_graph(FALSE))
-  expect_identical(env$calls[[1]], list(min_cells = 1, max_cells = Inf, object_classes = NULL, layout = FALSE))
-  registered <- .registered_graph(TRUE)
-  expect_identical(env$trajectory_registered(layout = TRUE), registered)
-  expect_identical(env$calls[[2]], list(min_cells = 1, max_cells = Inf, object_classes = NULL, layout = TRUE))
-
-  expect_length(formals(env$paga_result), 0L)
-  shown <- env$paga_result()
-  expect_length(env$calls, 3L)
-  expect_identical(names(shown), c(names(registered), "base_fa_1", "base_fa_2"))
-  expect_identical(shown$islet_id, axis$islet_id)
-  expect_identical(shown$pseudotime, axis$pseudotime)
-  expect_identical(shown$base_fa_1, registered$fa_1)
-  expect_identical(shown$base_fa_2, registered$fa_2)
-  for (column in setdiff(names(registered), c("fa_1", "fa_2"))) expect_identical(shown[[column]], registered[[column]])
-  for (name in c("method", "engine", "n_fitted", "n_donors", "registered_graph", "n_clusters", "layout_key",
-                 "min_cells", "max_cells")) {
-    expect_identical(attr(shown, name), attr(registered, name))
-  }
-  # fa_1 / fa_2 are the display positions. The three objects that share a registered position all move, the first
-  # row included; the two isolated objects stay where they are registered.
-  spread <- env$paga_display_positions(registered)
-  expect_identical(shown$fa_1, spread$display_fa_1)
-  expect_identical(shown$fa_2, spread$display_fa_2)
-  move <- sqrt((shown$fa_1 - shown$base_fa_1)^2 + (shown$fa_2 - shown$base_fa_2)^2)
-  expect_true(all(move[1:3] > 0))
-  expect_equal(move[4:5], c(0, 0))
-  expect_lte(max(move), 0.02 * diff(range(registered$fa_1)) + 1e-10)
-  expect_false(anyDuplicated(shown[c("fa_1", "fa_2")]) > 0L)
+test_that("the fitted pseudotime is the rank over the whole ten-cell cohort beside the raw value", {
+  env <- .fitted_env()
+  d <- env$trajectory_fitted()
+  expect_identical(env$calls[[1]], c(10, Inf))
+  expect_identical(d$pseudotime_raw, c(0, 0.4, 0.4, 1))
+  expect_equal(d$pseudotime, c(0.125, 0.5, 0.5, 0.875))
+  expect_identical(d$case_id, c("112", "112", "6450", "6533"))
+  expect_identical(d$is_dpt_root, c(TRUE, FALSE, FALSE, FALSE))
+  expect_identical(attr(d, "n_fitted"), 4L)
+  expect_identical(attr(d, "n_donors"), 3L)
+  # A failed fit has no substitute.
+  failed <- .fitted_env(FALSE)
+  expect_null(failed$trajectory_fitted())
+  expect_null(failed$paga_result())
 })
 
-test_that("the registered trajectory is NULL when no registered analysis is served", {
-  env <- .registered_env(function(layout) NULL)
-  expect_null(env$trajectory_registered())
-  expect_null(env$trajectory_registered(layout = TRUE))
-  expect_null(env$paga_result())
-  expect_length(env$calls, 3L)
-  # Without the loader there is nothing to read, and nothing is fitted in its place.
-  rm("workbook_default_graph", envir = env)
-  expect_false(exists("workbook_default_graph", envir = env, mode = "function"))
-  expect_null(env$trajectory_registered())
-  expect_null(env$trajectory_registered(layout = TRUE))
-  expect_null(env$paga_result())
+test_that("the drawn layout keeps the fitted positions and does not move the root", {
+  env <- .fitted_env()
+  d <- env$paga_result()
+  expect_identical(d$base_fa_1, c(0, 0, 5, 10))
+  expect_identical(d$base_fa_2, c(2, 2, 3, 5))
+  move <- sqrt((d$fa_1 - d$base_fa_1)^2 + (d$fa_2 - d$base_fa_2)^2)
+  expect_identical(move[1], 0)
+  expect_gt(move[2], 0)
+  expect_lte(max(move), 0.02 * 10 + 1e-10)
+  expect_equal(move[3:4], c(0, 0))
 })
 
-test_that("the registered accessors do not reach the live engine, which stays defined without a registered shortcut", {
-  env <- new.env(parent = globalenv())
-  sys.source(.find_source("R/paga_layout.R"), envir = env)
-  engine <- c("compute_scanpy_pseudotime", "compute_paga_layout", "paga_available", ".paga_module")
-  for (name in c("trajectory_registered", "paga_result", "paga_display_positions")) {
-    expect_false(any(engine %in% all.names(body(env[[name]]))))
-  }
-  for (name in c("compute_scanpy_pseudotime", "compute_paga_layout")) {
-    expect_true(is.function(env[[name]]))
-    expect_false(any(c("workbook_default_graph", "trajectory_registered") %in% all.names(body(env[[name]]))))
-  }
-  expect_false(exists("paga_gutter_callout", envir = env, inherits = FALSE))
+test_that("fitted objects take their row of the object table and no value of the registered score", {
+  env <- .fitted_env()
+  objects <- data.frame(object_uuid = paste0("u", 1:5), case_id = c("6450", "112", "112", "6533", "6533"),
+                        donor_status = c("Aab+", "ND", "ND", "T1D", "T1D"),
+                        object_key = c("Islet_1", "Cluster_2", "Islet_3", "Islet_4", "Cluster_9"),
+                        pseudotime_rank = 9, pseudotime_raw = 9, score_endocrine = 9, donor_weight = 9, umap1 = 1:5,
+                        stringsAsFactors = FALSE)
+  out <- env$trajectory_fit_objects(env$trajectory_fitted(), objects)
+  expect_identical(out$object_uuid, c("u3", "u2", "u1", "u4"))
+  expect_identical(out$umap1, c(3L, 2L, 1L, 4L))
+  expect_equal(out$pseudotime_rank, c(0.125, 0.5, 0.5, 0.875))
+  expect_identical(out$pseudotime_raw, c(0, 0.4, 0.4, 1))
+  expect_false(any(c("score_endocrine", "donor_weight") %in% names(out)))
+  expect_error(env$trajectory_fit_objects(env$trajectory_fitted(), objects[-1, ]), "not in the object table")
+  renamed <- objects
+  renamed$object_key[1] <- "Islet_7"
+  expect_error(env$trajectory_fit_objects(env$trajectory_fitted(), renamed), "differs from its row")
+  expect_null(env$trajectory_fit_objects(NULL, objects))
+
+  subjects <- env$trajectory_fit_subjects(out, objects)
+  expect_identical(subjects$case_id, c("6450", "112", "6533"))
+  expect_identical(subjects$n_objects, c(1L, 2L, 1L))
+  expect_identical(subjects$n_composition_objects, c(1L, 2L, 2L))
+  expect_equal(subjects$retained_share, c(1, 1, 0.5))
+  expect_equal(subjects$median_pseudotime, c(0.5, 0.3125, 0.875))
+  expect_equal(subjects$median_pseudotime_raw, c(0.4, 0.2, 1))
+  # A subject without a fitted object keeps its row.
+  none <- env$trajectory_fit_subjects(out[out$case_id != "6450", ], objects)
+  expect_identical(none$n_objects[1], 0L)
+  expect_true(is.na(none$median_pseudotime[1]))
 })
